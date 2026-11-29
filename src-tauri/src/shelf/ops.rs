@@ -28,7 +28,45 @@ fn existing(root: &Path, id: &str, depth: usize) -> Result<PathBuf> {
     if !path.exists() {
         return Err(ShelfError::NotFound(id.to_string()));
     }
+    // Only real books, chapters and pages are addressable; everything else
+    // (bilder/, buch.json, unknown files and folders) is never touched.
+    let segments: Vec<&str> = id.split('/').collect();
+    let is_entry = match depth {
+        1 => path.is_dir(),
+        2 => chapter_names(&root.join(segments[0]))?.iter().any(|n| n == segments[1]),
+        _ => {
+            chapter_names(&root.join(segments[0]))?.iter().any(|n| n == segments[1])
+                && page_names(&root.join(segments[0]).join(segments[1]))?
+                    .iter()
+                    .any(|n| n == segments[2])
+        }
+    };
+    if !is_entry {
+        return Err(invalid("not a book, chapter or page", id));
+    }
     Ok(path)
+}
+
+/// True if `folder` is `base` or `base (n)`, i.e. what `unique_name` yields.
+fn is_name_or_uniquified(folder: &str, base: &str) -> bool {
+    folder.strip_prefix(base).is_some_and(|rest| {
+        rest.is_empty()
+            || rest
+                .strip_prefix(" (")
+                .and_then(|r| r.strip_suffix(')'))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+    })
+}
+
+/// Sends every existing cover image of a book to the trash.
+fn trash_covers(dir: &Path) -> Result<()> {
+    for name in COVER_NAMES {
+        let path = dir.join(name);
+        if path.is_file() {
+            to_trash(&path)?;
+        }
+    }
+    Ok(())
 }
 
 fn existing_dir(root: &Path, id: &str, depth: usize) -> Result<PathBuf> {
@@ -133,7 +171,7 @@ pub fn update_book(
     let mut new_dir = dir.clone();
     if let Some(title) = title {
         let base = sanitize_name(title);
-        if base != book_id {
+        if !is_name_or_uniquified(book_id, &base) {
             new_id = if base.to_lowercase() == book_id.to_lowercase() {
                 base // case-only change of our own folder
             } else {
@@ -165,8 +203,9 @@ pub fn set_cover(root: &Path, book_id: &str, src: &Path) -> Result<BookSummary> 
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
     }
-    for name in COVER_NAMES.iter().filter(|n| **n != target) {
-        let _ = fs::remove_file(dir.join(name));
+    if let Err(e) = trash_covers(&dir) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
     }
     if let Err(e) = fs::rename(&tmp, dir.join(&target)) {
         let _ = fs::remove_file(&tmp);
@@ -177,12 +216,7 @@ pub fn set_cover(root: &Path, book_id: &str, src: &Path) -> Result<BookSummary> 
 
 pub fn remove_cover(root: &Path, book_id: &str) -> Result<BookSummary> {
     let dir = existing_dir(root, book_id, 1)?;
-    for name in COVER_NAMES {
-        let path = dir.join(name);
-        if path.is_file() {
-            fs::remove_file(path)?;
-        }
-    }
+    trash_covers(&dir)?;
     summary(root, book_id)
 }
 
@@ -591,19 +625,62 @@ mod tests {
     }
 
     #[test]
-    fn set_cover_replaces_other_ext() {
+    fn set_cover_copies_new_cover() {
         let tmp = TempDir::new().unwrap();
-        write(tmp.path(), "B/cover.jpg", "old");
+        write(tmp.path(), "B/buch.json", "{}");
         write(tmp.path(), "src/neu.PNG", "new");
         let s = set_cover(tmp.path(), "B", &tmp.path().join("src/neu.PNG")).unwrap();
-        assert_eq!(list(tmp.path(), "B"), ["cover.png"]);
         assert_eq!(fs::read_to_string(tmp.path().join("B/cover.png")).unwrap(), "new");
         assert!(s.cover.unwrap().ends_with("cover.png"));
         write(tmp.path(), "src/x.gif", "");
         assert!(set_cover(tmp.path(), "B", &tmp.path().join("src/x.gif")).is_err());
+    }
+
+    #[test]
+    #[ignore = "moves files to the real recycle bin"]
+    fn set_cover_replaces_other_ext() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/cover.jpg", "old");
+        write(tmp.path(), "src/neu.png", "new");
+        set_cover(tmp.path(), "B", &tmp.path().join("src/neu.png")).unwrap();
+        assert_eq!(list(tmp.path(), "B"), ["cover.png"]);
         let s = remove_cover(tmp.path(), "B").unwrap();
         assert!(s.cover.is_none());
         assert!(list(tmp.path(), "B").is_empty());
+    }
+
+    #[test]
+    fn update_book_keeps_uniquified_folder_when_title_unchanged() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Kochen").unwrap();
+        create_book(tmp.path(), "Kochen").unwrap();
+        let b = update_book(tmp.path(), "Kochen (2)", Some("Kochen"), None).unwrap();
+        assert_eq!((b.id.as_str(), b.title.as_str()), ("Kochen (2)", "Kochen"));
+        let b = update_book(tmp.path(), "Kochen (2)", Some("Kochen"), Some("#123456")).unwrap();
+        assert_eq!((b.id.as_str(), b.color.as_str()), ("Kochen (2)", "#123456"));
+        assert_eq!(list(tmp.path(), ""), ["Kochen", "Kochen (2)"]);
+    }
+
+    #[test]
+    fn non_entries_are_never_touched() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/buch.json", "{}");
+        write(tmp.path(), "B/bilder/a.png", "img");
+        write(tmp.path(), "B/01 K/01 p.md", "p");
+        write(tmp.path(), "B/01 K/x.txt", "t");
+        write(tmp.path(), "B/01 K/sub/y.md", "y");
+        for id in ["B/bilder", "B/buch.json", "B/01 K/x.txt", "B/01 K/sub", "B/bilder/a.png"] {
+            assert!(rename_entry(tmp.path(), id, "x").is_err(), "rename {id}");
+            assert!(delete_entry(tmp.path(), id).is_err(), "delete {id}");
+            assert!(move_page(tmp.path(), id, "B/01 K", 0).is_err(), "move {id}");
+        }
+        assert!(move_page(tmp.path(), "B/01 K/01 p.md", "B/bilder", 0).is_err());
+        assert!(create_page(tmp.path(), "B/bilder", "x", None, "").is_err());
+        assert!(create_page(tmp.path(), "B/01 K", "x", Some("B/01 K/x.txt"), "").is_err());
+        assert!(read_page(tmp.path(), "B/01 K/x.txt").is_err());
+        assert_eq!(list(tmp.path(), "B"), ["01 K", "bilder", "buch.json"]);
+        assert_eq!(list(tmp.path(), "B/01 K"), ["01 p.md", "sub", "x.txt"]);
+        assert_eq!(list(tmp.path(), "B/bilder"), ["a.png"]);
     }
 
     #[test]
