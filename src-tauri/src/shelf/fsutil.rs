@@ -59,6 +59,28 @@ pub fn to_trash(path: &Path) -> Result<()> {
     trash::delete(path).map_err(|e| ShelfError::Io(std::io::Error::other(e.to_string())))
 }
 
+/// 8 random hex digits, so temporary names never meet leftovers of an earlier run.
+fn temp_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
+    format!("{:08x}", h.finish() as u32)
+}
+
+/// Temporary name for entry `i` during a renumber. Files keep their extension,
+/// so a leftover after a crash is still listed (and opened) as a page.
+fn temp_name(token: &str, i: usize, original: &str, is_dir: bool) -> String {
+    let ext = match original.rsplit_once('.') {
+        Some((stem, ext)) if !is_dir && !stem.is_empty() => format!(".{ext}"),
+        _ => String::new(),
+    };
+    format!("__buchapp_tmp_{token}_{i}{ext}")
+}
+
 /// Renames the entries of `dir` (given in their desired order, by current
 /// file name) to `NN Title.ext`. Entries whose name is already correct are
 /// left alone; the others are moved in two phases through temporary names so
@@ -84,9 +106,12 @@ pub fn renumber(dir: &Path, ordered: &[String]) -> Result<Vec<String>> {
     for &i in &changing {
         occupied.remove(&ordered[i].to_lowercase());
     }
-    let temp_name = |i: usize| format!("__buchapp_tmp_{i}");
+    let token = temp_token();
+    let temps: Vec<String> = (0..total)
+        .map(|i| temp_name(&token, i, &ordered[i], dir.join(&ordered[i]).is_dir()))
+        .collect();
     for &i in &changing {
-        for name in [&targets[i], &temp_name(i)] {
+        for name in [&targets[i], &temps[i]] {
             if occupied.contains(&name.to_lowercase()) {
                 return Err(ShelfError::Invalid(format!("name already taken: {name}")));
             }
@@ -101,10 +126,10 @@ pub fn renumber(dir: &Path, ordered: &[String]) -> Result<Vec<String>> {
     };
     let outcome = (|| -> Result<()> {
         for &i in &changing {
-            step(dir.join(&ordered[i]), dir.join(temp_name(i)))?;
+            step(dir.join(&ordered[i]), dir.join(&temps[i]))?;
         }
         for &i in &changing {
-            step(dir.join(temp_name(i)), dir.join(&targets[i]))?;
+            step(dir.join(&temps[i]), dir.join(&targets[i]))?;
         }
         Ok(())
     })();
@@ -157,6 +182,18 @@ mod tests {
         assert!(matches!(err, ShelfError::Invalid(_)));
         assert_eq!(fs::read_to_string(tmp.path().join("b.md")).unwrap(), "mine");
         assert_eq!(fs::read_to_string(tmp.path().join("01 b.md")).unwrap(), "foreign");
+    }
+
+    #[test]
+    fn renumber_temp_names_keep_extension_and_are_random() {
+        let a = temp_token();
+        let b = temp_token();
+        assert_eq!(a.len(), 8);
+        assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
+        assert_eq!(temp_name(&a, 3, "05 Seite.md", false), format!("__buchapp_tmp_{a}_3.md"));
+        assert_eq!(temp_name(&a, 0, "02 Skript v2.PDF", false), format!("__buchapp_tmp_{a}_0.PDF"));
+        assert_eq!(temp_name(&a, 1, "01 Kapitel 1.5", true), format!("__buchapp_tmp_{a}_1"));
     }
 
     #[test]

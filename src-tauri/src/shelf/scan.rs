@@ -231,6 +231,20 @@ mod tests {
     }
 
     #[test]
+    fn leftover_renumber_temp_entries_stay_visible() {
+        let tmp = TempDir::new().unwrap();
+        touch(tmp.path(), "Buch/01 A/01 x.md");
+        touch(tmp.path(), "Buch/01 A/__buchapp_tmp_deadbeef_1.md");
+        touch(tmp.path(), "Buch/__buchapp_tmp_deadbeef_0/01 y.pdf");
+        let book = load_book(tmp.path(), "Buch").unwrap();
+        let chapters: Vec<_> = book.chapters.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(chapters, ["A", "__buchapp_tmp_deadbeef_0"]);
+        let pages: Vec<_> = book.chapters[0].pages.iter().map(|p| p.title.as_str()).collect();
+        assert_eq!(pages, ["x", "__buchapp_tmp_deadbeef_1"]);
+        assert_eq!(book.chapters[1].pages.len(), 1);
+    }
+
+    #[test]
     fn load_book_rejects_bad_ids() {
         let tmp = TempDir::new().unwrap();
         assert!(matches!(load_book(tmp.path(), "nope"), Err(ShelfError::NotFound(_))));
