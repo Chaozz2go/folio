@@ -206,7 +206,9 @@ export function BookView() {
         )}
         {page && (
           <Backlinks
-            key={page.id}
+            // Own key space: the editor next to it is keyed by the page id already, and
+            // duplicate sibling keys make React leave stale editors behind.
+            key={`backlinks:${page.id}`}
             pageId={page.id}
             onOpen={(b, p) => void leave(() => openBook(b, p))}
           />
