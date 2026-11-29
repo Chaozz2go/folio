@@ -1,0 +1,41 @@
+import type { Extensions } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { Markdown } from "@tiptap/markdown";
+import { BookImage } from "./BookImage";
+
+// The stock table serializer wraps its output in newlines, which leaves an extra
+// blank line around every table. Trim them so a table is separated from its
+// neighbours by exactly one blank line, like every other block.
+const GfmTable = Table.extend({
+  renderMarkdown(node, helpers, ctx) {
+    return (this.parent?.(node, helpers, ctx) ?? "").replace(/^\n+|\n+$/g, "");
+  },
+});
+
+export interface ExtensionOptions {
+  /** Maps a relative image src (`../bilder/x.png`) to a loadable URL for rendering. */
+  resolveImage: (relSrc: string) => string;
+}
+
+/** The single extension set used by the editor UI and by Markdown parse/serialize. */
+export function createExtensions(opts: ExtensionOptions): Extensions {
+  return [
+    // TipTap 3's StarterKit already bundles Underline and Link; configure them here
+    // instead of registering the standalone packages a second time.
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      link: { openOnClick: false, autolink: true },
+    }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    GfmTable.configure({ resizable: false }),
+    TableRow,
+    TableHeader,
+    TableCell,
+    BookImage.configure({ resolveImage: opts.resolveImage }),
+    Markdown.configure({ markedOptions: { gfm: true } }),
+  ];
+}

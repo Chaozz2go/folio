@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { Editor } from "@tiptap/core";
+import { createExtensions } from "./extensions";
+import { parseMarkdown, serializeMarkdown, splitFrontMatter } from "./markdown";
+
+const fixtures = import.meta.glob<string>("./fixtures/*.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("markdown round-trip", () => {
+  const names = Object.keys(fixtures).sort();
+
+  it("finds all fixtures", () => {
+    expect(names).toEqual([
+      "./fixtures/basic.md",
+      "./fixtures/blocks.md",
+      "./fixtures/image.md",
+      "./fixtures/lists.md",
+    ]);
+  });
+
+  for (const name of names) {
+    it(`round-trips ${name}`, () => {
+      const md = fixtures[name];
+      expect(serializeMarkdown(parseMarkdown(md))).toBe(md);
+    });
+  }
+
+  it("separates a table from following blocks by one blank line", () => {
+    const md = "| a   |\n| --- |\n| 1   |\n\nDanach.\n";
+    expect(serializeMarkdown(parseMarkdown(md))).toBe(md);
+  });
+
+  it("serializes an empty document to an empty string", () => {
+    expect(serializeMarkdown(parseMarkdown(""))).toBe("");
+  });
+
+  it("keeps relative image src", () => {
+    const doc = parseMarkdown("![a](../bilder/a.png)\n");
+    expect(JSON.stringify(doc)).toContain('"src":"../bilder/a.png"');
+  });
+
+  it("renders images through resolveImage but stores the relative src", () => {
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (src) => `asset://bilder/${src.split("/").pop()}` }),
+      content: "![a](../bilder/a.png)\n",
+      contentType: "markdown",
+    });
+    try {
+      expect(editor.getHTML()).toContain('src="asset://bilder/a.png"');
+      expect(JSON.stringify(editor.getJSON())).toContain('"src":"../bilder/a.png"');
+      expect(editor.getMarkdown()).toBe("![a](../bilder/a.png)");
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("parses <u> as underline mark", () => {
+    const json = JSON.stringify(parseMarkdown("<u>unter</u>\n"));
+    expect(json).toContain('"type":"underline"');
+  });
+
+  it("parses fenced code language", () => {
+    const json = JSON.stringify(parseMarkdown("```rust\nfn x() {}\n```\n"));
+    expect(json).toContain('"language":"rust"');
+  });
+
+  it("parses checked task items", () => {
+    const json = JSON.stringify(parseMarkdown("- [x] a\n- [ ] b\n"));
+    expect(json).toContain('"checked":true');
+    expect(json).toContain('"checked":false');
+  });
+});
+
+describe("splitFrontMatter", () => {
+  it("splits a closed front matter block", () => {
+    const md = "---\ntitle: x\n---\n# Body\n";
+    const r = splitFrontMatter(md);
+    expect(r).toEqual({ frontMatter: "---\ntitle: x\n---\n", body: "# Body\n" });
+    expect(r.frontMatter + r.body).toBe(md);
+  });
+
+  it("accepts a closing delimiter at EOF", () => {
+    const md = "---\ntitle: x\n---";
+    expect(splitFrontMatter(md)).toEqual({ frontMatter: md, body: "" });
+  });
+
+  it("returns empty front matter when there is none", () => {
+    const md = "# Body\n\n---\n\nmore\n";
+    expect(splitFrontMatter(md)).toEqual({ frontMatter: "", body: md });
+  });
+
+  it("returns empty front matter when unclosed", () => {
+    const md = "---\ntitle: x\n# Body\n";
+    expect(splitFrontMatter(md)).toEqual({ frontMatter: "", body: md });
+  });
+});

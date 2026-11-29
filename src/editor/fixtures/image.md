@@ -1,0 +1,1 @@
+![Installer](../bilder/installer.png)
