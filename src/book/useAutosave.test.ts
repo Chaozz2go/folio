@@ -44,6 +44,31 @@ describe("useAutosave", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("a save failing after discard() does not bring the discarded content back", async () => {
+    let reject!: (e: Error) => void;
+    const save = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<void>((_, rej) => (reject = rej)))
+      .mockResolvedValue(undefined);
+    const { result } = renderHook(() => useAutosave(save));
+    act(() => result.current.schedule("alt"));
+    let flushing!: Promise<void>;
+    act(() => {
+      flushing = result.current.flush();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(save).toHaveBeenCalledWith("alt");
+    act(() => result.current.discard());
+    await act(async () => {
+      reject(new Error("weg"));
+      await flushing.catch(() => {});
+    });
+    expect(result.current.hasPending()).toBe(false);
+    expect(result.current.dirty).toBe(false);
+    await act(() => result.current.flush());
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps failed content pending so the next flush retries", async () => {
     const save = vi.fn().mockRejectedValueOnce(new Error("voll")).mockResolvedValue(undefined);
     const { result } = renderHook(() => useAutosave(save));

@@ -18,7 +18,8 @@ export interface Autosave {
 /**
  * Debounced saving: `save` runs with the last scheduled content once `delayMs`
  * passed without a new `schedule`. Saves never overlap; a failed save keeps its
- * content pending (unless newer content arrived) so the next flush retries it.
+ * content pending (unless newer content arrived or it was discarded meanwhile)
+ * so the next flush retries it.
  */
 export function useAutosave(
   save: (content: string) => Promise<void>,
@@ -30,6 +31,8 @@ export function useAutosave(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const paused = useRef(false);
+  /** Bumped by `discard`, so a save that fails afterwards cannot restore dropped content. */
+  const generation = useRef(0);
   const [dirty, setDirty] = useState(false);
 
   const flush = useCallback((): Promise<void> => {
@@ -41,10 +44,11 @@ export function useAutosave(
       const content = pending.current;
       if (content === null) return;
       pending.current = null;
+      const started = generation.current;
       try {
         await saveRef.current(content);
       } catch (e) {
-        if (pending.current === null) pending.current = content;
+        if (pending.current === null && generation.current === started) pending.current = content;
         throw e;
       } finally {
         setDirty(pending.current !== null);
@@ -78,6 +82,7 @@ export function useAutosave(
       timer.current = null;
     }
     pending.current = null;
+    generation.current++;
     setDirty(false);
   }, []);
 
