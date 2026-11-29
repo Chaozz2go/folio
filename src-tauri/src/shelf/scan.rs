@@ -1,0 +1,227 @@
+//! Reads the shelf folder structure into the model types.
+
+use std::fs;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use super::names::{color_for, split_prefix};
+use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
+
+const COVER_NAMES: [&str; 4] = ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp"];
+const IMAGES_DIR: &str = "bilder";
+
+#[derive(Deserialize, Default)]
+struct BuchJson {
+    titel: Option<String>,
+    farbe: Option<String>,
+}
+
+pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
+    let mut books = Vec::new();
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if is_hidden(&name) || !entry.file_type()?.is_dir() {
+            continue;
+        }
+        books.push(read_book(&entry.path(), &name)?.summary);
+    }
+    books.sort_by_key(|b| b.title.to_lowercase());
+    Ok(books)
+}
+
+pub fn load_book(root: &Path, book_id: &str) -> Result<Book> {
+    if book_id.is_empty()
+        || book_id == ".."
+        || book_id.contains(['/', '\\'])
+        || is_hidden(book_id)
+    {
+        return Err(ShelfError::Invalid(format!("book id: {book_id}")));
+    }
+    let dir = root.join(book_id);
+    if !dir.is_dir() {
+        return Err(ShelfError::NotFound(book_id.to_string()));
+    }
+    read_book(&dir, book_id)
+}
+
+fn is_hidden(name: &str) -> bool {
+    name.starts_with('.')
+}
+
+fn read_book(dir: &Path, name: &str) -> Result<Book> {
+    let meta: BuchJson = fs::read_to_string(dir.join("buch.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+
+    let chapters = read_chapters(dir, name)?;
+    let summary = BookSummary {
+        id: name.to_string(),
+        title: meta.titel.unwrap_or_else(|| name.to_string()),
+        color: meta.farbe.unwrap_or_else(|| color_for(name).to_string()),
+        cover: find_cover(dir),
+        chapter_count: chapters.len(),
+        page_count: chapters.iter().map(|c| c.pages.len()).sum(),
+    };
+    Ok(Book { summary, chapters })
+}
+
+fn find_cover(dir: &Path) -> Option<String> {
+    COVER_NAMES
+        .iter()
+        .map(|n| dir.join(n))
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Sort key: prefixed entries first (by number), then unprefixed; ties by name.
+fn sort_key(display_source: &str) -> (bool, u32, String) {
+    let (prefix, rest) = split_prefix(display_source);
+    (prefix.is_none(), prefix.unwrap_or(0), rest.to_lowercase())
+}
+
+fn read_chapters(book_dir: &Path, book_id: &str) -> Result<Vec<Chapter>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(book_dir)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if is_hidden(&name) || name == IMAGES_DIR || !entry.file_type()?.is_dir() {
+            continue;
+        }
+        found.push((name, entry.path()));
+    }
+    found.sort_by_key(|(name, _)| sort_key(name));
+
+    found
+        .into_iter()
+        .map(|(name, path)| {
+            let id = format!("{book_id}/{name}");
+            let pages = read_pages(&path, &id)?;
+            Ok(Chapter { title: split_prefix(&name).1.to_string(), id, pages })
+        })
+        .collect()
+}
+
+fn read_pages(chapter_dir: &Path, chapter_id: &str) -> Result<Vec<Page>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(chapter_dir)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if is_hidden(&name) || !entry.file_type()?.is_file() {
+            continue;
+        }
+        let Some((stem, ext)) = name.rsplit_once('.') else { continue };
+        let kind = match ext.to_lowercase().as_str() {
+            "md" => PageKind::Markdown,
+            "pdf" => PageKind::Pdf,
+            _ => continue,
+        };
+        found.push((stem.to_string(), name, kind));
+    }
+    found.sort_by_key(|(stem, _, _)| sort_key(stem));
+
+    Ok(found
+        .into_iter()
+        .map(|(stem, name, kind)| Page {
+            id: format!("{chapter_id}/{name}"),
+            title: split_prefix(&stem).1.to_string(),
+            kind,
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    fn touch(root: &Path, rel: &str) {
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, "").unwrap();
+    }
+
+    #[test]
+    fn scan_reads_buch_json_and_falls_back() {
+        let tmp = TempDir::new().unwrap();
+        fs::create_dir_all(tmp.path().join("A")).unwrap();
+        fs::write(
+            tmp.path().join("A/buch.json"),
+            r##"{"titel":"Rust: Basics","farbe":"#123456"}"##,
+        )
+        .unwrap();
+        fs::create_dir_all(tmp.path().join("B")).unwrap();
+        fs::create_dir_all(tmp.path().join("C")).unwrap();
+        fs::write(tmp.path().join("C/buch.json"), "not json").unwrap();
+
+        let books = scan_shelf(tmp.path()).unwrap();
+        let a = books.iter().find(|b| b.id == "A").unwrap();
+        assert_eq!(a.title, "Rust: Basics");
+        assert_eq!(a.color, "#123456");
+        let b = books.iter().find(|b| b.id == "B").unwrap();
+        assert_eq!(b.title, "B");
+        assert_eq!(b.color, color_for("B"));
+        let c = books.iter().find(|b| b.id == "C").unwrap();
+        assert_eq!(c.title, "C");
+        let titles: Vec<_> = books.iter().map(|b| b.title.as_str()).collect();
+        assert_eq!(titles, ["B", "C", "Rust: Basics"]);
+    }
+
+    #[test]
+    fn scan_finds_cover_and_counts() {
+        let tmp = TempDir::new().unwrap();
+        touch(tmp.path(), "Buch/cover.png");
+        touch(tmp.path(), "Buch/01 A/01 x.md");
+        touch(tmp.path(), "Buch/01 A/02 y.md");
+        touch(tmp.path(), "Buch/02 B/z.pdf");
+        fs::create_dir_all(tmp.path().join(".buchapp")).unwrap();
+
+        let books = scan_shelf(tmp.path()).unwrap();
+        assert_eq!(books.len(), 1);
+        let b = &books[0];
+        let expected = tmp.path().join("Buch").join("cover.png");
+        assert_eq!(b.cover.as_deref(), Some(expected.to_string_lossy().as_ref()));
+        assert_eq!((b.chapter_count, b.page_count), (2, 3));
+    }
+
+    #[test]
+    fn load_book_orders_and_ignores_unknown() {
+        let tmp = TempDir::new().unwrap();
+        touch(tmp.path(), "Buch/02 B/02 y.md");
+        touch(tmp.path(), "Buch/02 B/01 x.pdf");
+        touch(tmp.path(), "Buch/02 B/Notizen.md");
+        touch(tmp.path(), "Buch/02 B/bild.png");
+        fs::create_dir_all(tmp.path().join("Buch/01 A")).unwrap();
+        fs::create_dir_all(tmp.path().join("Buch/bilder")).unwrap();
+        fs::create_dir_all(tmp.path().join("Buch/.buchapp")).unwrap();
+        touch(tmp.path(), "Buch/readme.txt");
+
+        let book = load_book(tmp.path(), "Buch").unwrap();
+        let titles: Vec<_> = book.chapters.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["A", "B"]);
+        let pages: Vec<_> =
+            book.chapters[1].pages.iter().map(|p| (p.title.as_str(), p.kind)).collect();
+        assert_eq!(
+            pages,
+            [("x", PageKind::Pdf), ("y", PageKind::Markdown), ("Notizen", PageKind::Markdown)]
+        );
+    }
+
+    #[test]
+    fn ids_use_forward_slashes() {
+        let tmp = TempDir::new().unwrap();
+        touch(tmp.path(), "Book/02 B/01 x.pdf");
+        let book = load_book(tmp.path(), "Book").unwrap();
+        assert_eq!(book.chapters[0].id, "Book/02 B");
+        assert_eq!(book.chapters[0].pages[0].id, "Book/02 B/01 x.pdf");
+    }
+
+    #[test]
+    fn load_book_rejects_bad_ids() {
+        let tmp = TempDir::new().unwrap();
+        assert!(matches!(load_book(tmp.path(), "nope"), Err(ShelfError::NotFound(_))));
+        assert!(matches!(load_book(tmp.path(), "../x"), Err(ShelfError::Invalid(_))));
+    }
+}

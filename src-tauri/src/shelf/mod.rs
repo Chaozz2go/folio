@@ -1,0 +1,68 @@
+//! Shelf model: bookshelf -> books -> chapters -> pages, all plain files.
+
+pub mod names;
+pub mod scan;
+
+use serde::{Serialize, Serializer};
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BookSummary {
+    pub id: String,
+    pub title: String,
+    pub color: String,
+    /// Absolute path of the cover image, if any.
+    pub cover: Option<String>,
+    pub chapter_count: usize,
+    pub page_count: usize,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Book {
+    pub summary: BookSummary,
+    pub chapters: Vec<Chapter>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Chapter {
+    /// Relative id, e.g. "Book/01 Einstieg".
+    pub id: String,
+    pub title: String,
+    pub pages: Vec<Page>,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum PageKind {
+    Markdown,
+    Pdf,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    /// Relative id, e.g. "Book/01 Einstieg/01 Installation.md".
+    pub id: String,
+    pub title: String,
+    pub kind: PageKind,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ShelfError {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("not found: {0}")]
+    NotFound(String),
+    #[error("invalid: {0}")]
+    Invalid(String),
+}
+
+impl Serialize for ShelfError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_string())
+    }
+}
+
+pub type Result<T> = std::result::Result<T, ShelfError>;
