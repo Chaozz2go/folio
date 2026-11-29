@@ -26,3 +26,14 @@ export interface Book {
   summary: BookSummary;
   chapters: Chapter[];
 }
+
+export interface SearchHit {
+  pageId: string;
+  bookId: string;
+  bookTitle: string;
+  chapterTitle: string;
+  pageTitle: string;
+  snippet: string;
+  /** Char offsets [start, end) into `snippet`. */
+  ranges: [number, number][];
+}

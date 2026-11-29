@@ -1,17 +1,19 @@
 //! Tauri commands: thin async wrappers around `shelf` and `settings`.
 
+use crate::search::{self, SearchHit, SearchIndex};
 use crate::settings::{self, Settings};
 use crate::shelf::{self, Book, BookSummary, Chapter, Page};
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use crate::watcher::ShelfWatcher;
 use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Default)]
 pub struct AppState {
     pub root: Mutex<Option<PathBuf>>,
     pub watcher: Mutex<Option<ShelfWatcher>>,
+    pub index: Mutex<SearchIndex>,
 }
 
 #[derive(Serialize, Clone)]
@@ -21,7 +23,7 @@ struct ShelfChanged {
 
 /// Called for every debounced batch of external changes.
 fn on_shelf_changed(app: &AppHandle, ids: Vec<String>) {
-    // Task 5: also update the search index for `ids` here.
+    reindex(&app.state::<AppState>(), &ids);
     let _ = app.emit("shelf-changed", ShelfChanged { ids });
 }
 
@@ -31,6 +33,37 @@ pub fn restart_watcher(app: &AppHandle, root: PathBuf) {
     let watcher = ShelfWatcher::start(root, move |ids| on_shelf_changed(&handle, ids)).ok();
     if let Ok(mut slot) = app.state::<AppState>().watcher.lock() {
         *slot = watcher;
+    }
+}
+
+/// Re-reads `ids` (book, chapter or page ids) into the search index.
+fn reindex(state: &AppState, ids: &[String]) {
+    let Some(root) = state.root.lock().ok().and_then(|r| r.clone()) else {
+        return;
+    };
+    if let Ok(mut index) = state.index.lock() {
+        index.update(&root, ids);
+    }
+}
+
+/// Re-indexes `ids` after an operation and passes `result` through.
+fn indexed<T>(
+    state: &State<'_, AppState>,
+    ids: &[&str],
+    result: Result<T, String>,
+) -> Result<T, String> {
+    let ids: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+    reindex(state, &ids);
+    result
+}
+
+/// Builds a fresh index for `root` without holding the lock while reading.
+pub fn rebuild_index(state: &AppState, root: &Path) {
+    let mut fresh = SearchIndex::default();
+    if fresh.rebuild(root).is_ok() {
+        if let Ok(mut index) = state.index.lock() {
+            *index = fresh;
+        }
     }
 }
 
@@ -45,7 +78,11 @@ fn mark_own(state: &State<'_, AppState>, prefix: &str) {
 
 /// Marks `prefix` again after the work finished (the TTL counts from the last
 /// mark, so long-running operations stay covered) and passes `result` through.
-fn marked<T>(state: &State<'_, AppState>, prefix: &str, result: Result<T, String>) -> Result<T, String> {
+fn marked<T>(
+    state: &State<'_, AppState>,
+    prefix: &str,
+    result: Result<T, String>,
+) -> Result<T, String> {
     mark_own(state, prefix);
     result
 }
@@ -87,10 +124,16 @@ pub async fn set_shelf_path(
     let path = PathBuf::from(path);
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    settings::save(&dir, &Settings { shelf_path: Some(path.clone()) })
-        .map_err(|e| e.to_string())?;
+    settings::save(
+        &dir,
+        &Settings {
+            shelf_path: Some(path.clone()),
+        },
+    )
+    .map_err(|e| e.to_string())?;
     allow_asset_scope(&app, &path);
     *state.root.lock().map_err(|e| e.to_string())? = Some(path.clone());
+    rebuild_index(&state, &path);
     restart_watcher(&app, path);
     Ok(())
 }
@@ -109,7 +152,8 @@ pub async fn load_book(state: State<'_, AppState>, book_id: String) -> Result<Bo
 pub async fn create_book(state: State<'_, AppState>, title: String) -> Result<BookSummary, String> {
     let book = s(shelf::ops::create_book(&root_of(&state)?, &title))?;
     mark_own(&state, &book.id);
-    Ok(book)
+    let id = book.id.clone();
+    indexed(&state, &[&id], Ok(book))
 }
 
 #[tauri::command]
@@ -127,9 +171,14 @@ pub async fn update_book(
         color.as_deref(),
     ));
     mark_own(&state, &book_id);
-    let book = result?;
-    mark_own(&state, &book.id);
-    Ok(book)
+    match result {
+        Ok(book) => {
+            mark_own(&state, &book.id);
+            let id = book.id.clone();
+            indexed(&state, &[&book_id, &id], Ok(book))
+        }
+        Err(e) => indexed(&state, &[&book_id], Err(e)),
+    }
 }
 
 #[tauri::command]
@@ -139,7 +188,15 @@ pub async fn set_cover(
     src: String,
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
-    marked(&state, &book_id, s(shelf::ops::set_cover(&root_of(&state)?, &book_id, Path::new(&src))))
+    marked(
+        &state,
+        &book_id,
+        s(shelf::ops::set_cover(
+            &root_of(&state)?,
+            &book_id,
+            Path::new(&src),
+        )),
+    )
 }
 
 #[tauri::command]
@@ -148,7 +205,11 @@ pub async fn remove_cover(
     book_id: String,
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
-    marked(&state, &book_id, s(shelf::ops::remove_cover(&root_of(&state)?, &book_id)))
+    marked(
+        &state,
+        &book_id,
+        s(shelf::ops::remove_cover(&root_of(&state)?, &book_id)),
+    )
 }
 
 #[tauri::command]
@@ -158,7 +219,16 @@ pub async fn create_chapter(
     title: String,
 ) -> Result<Chapter, String> {
     mark_own(&state, &book_id);
-    marked(&state, &book_id, s(shelf::ops::create_chapter(&root_of(&state)?, &book_id, &title)))
+    let result = marked(
+        &state,
+        &book_id,
+        s(shelf::ops::create_chapter(
+            &root_of(&state)?,
+            &book_id,
+            &title,
+        )),
+    );
+    indexed(&state, &[&book_id], result)
 }
 
 #[tauri::command]
@@ -170,7 +240,7 @@ pub async fn create_page(
     content: String,
 ) -> Result<Page, String> {
     mark_own(&state, book_of(&chapter_id));
-    marked(
+    let result = marked(
         &state,
         book_of(&chapter_id),
         s(shelf::ops::create_page(
@@ -180,7 +250,8 @@ pub async fn create_page(
             after.as_deref(),
             &content,
         )),
-    )
+    );
+    indexed(&state, &[book_of(&chapter_id)], result)
 }
 
 #[tauri::command]
@@ -190,7 +261,13 @@ pub async fn rename_entry(
     title: String,
 ) -> Result<String, String> {
     mark_own(&state, book_of(&id));
-    marked(&state, book_of(&id), s(shelf::ops::rename_entry(&root_of(&state)?, &id, &title)))
+    let result = marked(
+        &state,
+        book_of(&id),
+        s(shelf::ops::rename_entry(&root_of(&state)?, &id, &title)),
+    );
+    let new_id = result.as_deref().unwrap_or(&id).to_string();
+    indexed(&state, &[&id, &new_id], result)
 }
 
 #[tauri::command]
@@ -200,7 +277,16 @@ pub async fn reorder_chapters(
     ordered: Vec<String>,
 ) -> Result<Book, String> {
     mark_own(&state, &book_id);
-    marked(&state, &book_id, s(shelf::ops::reorder_chapters(&root_of(&state)?, &book_id, &ordered)))
+    let result = marked(
+        &state,
+        &book_id,
+        s(shelf::ops::reorder_chapters(
+            &root_of(&state)?,
+            &book_id,
+            &ordered,
+        )),
+    );
+    indexed(&state, &[&book_id], result)
 }
 
 #[tauri::command]
@@ -211,13 +297,28 @@ pub async fn move_page(
     index: usize,
 ) -> Result<Book, String> {
     mark_own(&state, book_of(&page_id));
-    marked(&state, book_of(&page_id), s(shelf::ops::move_page(&root_of(&state)?, &page_id, &target_chapter_id, index)))
+    let result = marked(
+        &state,
+        book_of(&page_id),
+        s(shelf::ops::move_page(
+            &root_of(&state)?,
+            &page_id,
+            &target_chapter_id,
+            index,
+        )),
+    );
+    indexed(&state, &[book_of(&page_id)], result)
 }
 
 #[tauri::command]
 pub async fn delete_entry(state: State<'_, AppState>, id: String) -> Result<(), String> {
     mark_own(&state, book_of(&id));
-    marked(&state, book_of(&id), s(shelf::ops::delete_entry(&root_of(&state)?, &id)))
+    let result = marked(
+        &state,
+        book_of(&id),
+        s(shelf::ops::delete_entry(&root_of(&state)?, &id)),
+    );
+    indexed(&state, &[&id], result)
 }
 
 #[tauri::command]
@@ -232,7 +333,16 @@ pub async fn write_page(
     content: String,
 ) -> Result<(), String> {
     mark_own(&state, &page_id);
-    marked(&state, &page_id, s(shelf::ops::write_page(&root_of(&state)?, &page_id, &content)))
+    let result = marked(
+        &state,
+        &page_id,
+        s(shelf::ops::write_page(
+            &root_of(&state)?,
+            &page_id,
+            &content,
+        )),
+    );
+    indexed(&state, &[&page_id], result)
 }
 
 #[tauri::command]
@@ -243,7 +353,16 @@ pub async fn save_image(
     bytes: Vec<u8>,
 ) -> Result<String, String> {
     mark_own(&state, &book_id);
-    marked(&state, &book_id, s(shelf::ops::save_image(&root_of(&state)?, &book_id, &file_name, &bytes)))
+    marked(
+        &state,
+        &book_id,
+        s(shelf::ops::save_image(
+            &root_of(&state)?,
+            &book_id,
+            &file_name,
+            &bytes,
+        )),
+    )
 }
 
 #[tauri::command]
@@ -253,5 +372,45 @@ pub async fn import_pdf(
     src: String,
 ) -> Result<Page, String> {
     mark_own(&state, book_of(&chapter_id));
-    marked(&state, book_of(&chapter_id), s(shelf::ops::import_pdf(&root_of(&state)?, &chapter_id, Path::new(&src))))
+    let result = marked(
+        &state,
+        book_of(&chapter_id),
+        s(shelf::ops::import_pdf(
+            &root_of(&state)?,
+            &chapter_id,
+            Path::new(&src),
+        )),
+    );
+    indexed(&state, &[book_of(&chapter_id)], result)
+}
+
+#[tauri::command]
+pub async fn search(
+    state: State<'_, AppState>,
+    q: String,
+    limit: Option<usize>,
+) -> Result<Vec<SearchHit>, String> {
+    let index = state.index.lock().map_err(|e| e.to_string())?;
+    Ok(index.query(&q, limit.unwrap_or(50)))
+}
+
+#[tauri::command]
+pub async fn store_pdf_text(
+    state: State<'_, AppState>,
+    page_id: String,
+    text: String,
+) -> Result<(), String> {
+    let root = root_of(&state)?;
+    mark_own(&state, book_of(&page_id));
+    let result = s(search::store_pdf_text(&root, &page_id, &text));
+    indexed(
+        &state,
+        &[&page_id],
+        marked(&state, book_of(&page_id), result),
+    )
+}
+
+#[tauri::command]
+pub async fn pdfs_missing_text(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    Ok(search::pdfs_missing_text(&root_of(&state)?))
 }

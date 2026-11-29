@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod search;
 pub mod settings;
 pub mod shelf;
 pub mod watcher;
@@ -17,6 +18,7 @@ pub fn run() {
             if let Some(path) = settings::load(&dir).shelf_path {
                 commands::allow_asset_scope(app.handle(), &path);
                 *app.state::<AppState>().root.lock().unwrap() = Some(path.clone());
+                commands::rebuild_index(&app.state::<AppState>(), &path);
                 commands::restart_watcher(app.handle(), path);
             }
             Ok(())
@@ -40,6 +42,9 @@ pub fn run() {
             commands::write_page,
             commands::save_image,
             commands::import_pdf,
+            commands::search,
+            commands::store_pdf_text,
+            commands::pdfs_missing_text,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

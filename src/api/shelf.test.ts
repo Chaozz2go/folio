@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { createPage, pageAbsPath, bookAbsPath, saveImage } from "./shelf";
+import { createPage, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
 
 describe("shelf api", () => {
   it("createPage invokes create_page with camelCase args", async () => {
@@ -26,6 +26,13 @@ describe("shelf api", () => {
       fileName: "a.png",
       bytes: [1, 2],
     });
+  });
+
+  it("search invokes search with query and limit", async () => {
+    await search("rust install");
+    expect(invoke).toHaveBeenCalledWith("search", { q: "rust install", limit: 50 });
+    await search("x", 5);
+    expect(invoke).toHaveBeenCalledWith("search", { q: "x", limit: 5 });
   });
 
   it("joins paths with forward slashes", () => {

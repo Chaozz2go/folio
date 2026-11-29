@@ -1,5 +1,5 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import type { Book, BookSummary, Chapter, Page } from "./types";
+import type { Book, BookSummary, Chapter, Page, SearchHit } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
@@ -34,6 +34,11 @@ export const saveImage = (bookId: string, fileName: string, bytes: Uint8Array) =
   invoke<string>("save_image", { bookId, fileName, bytes: Array.from(bytes) });
 export const importPdf = (chapterId: string, src: string) =>
   invoke<Page>("import_pdf", { chapterId, src });
+
+export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
+export const storePdfText = (pageId: string, text: string) =>
+  invoke<void>("store_pdf_text", { pageId, text });
+export const pdfsMissingText = () => invoke<string[]>("pdfs_missing_text");
 
 export const getShelfPath = () => invoke<string | null>("get_shelf_path");
 export const setShelfPath = (path: string) => invoke<void>("set_shelf_path", { path });
