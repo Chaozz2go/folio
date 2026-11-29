@@ -44,3 +44,10 @@
 .dialog .danger {
   color: #c0392b;
 }
+
+.dialog .dialog-detail {
+  margin-top: 0.5rem;
+  color: #c0392b;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

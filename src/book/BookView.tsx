@@ -5,6 +5,7 @@ import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { Sidebar } from "./Sidebar";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "./book.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -19,6 +20,8 @@ export function BookView() {
   const [book, setBook] = useState<Book | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  /** Set when saving failed while the window was closing. */
+  const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
 
   const flushAll = useCallback(async () => {
@@ -60,8 +63,13 @@ export function BookView() {
     win
       .onCloseRequested(async (e) => {
         e.preventDefault();
-        // A failed save must not trap the user in the app; the window closes anyway.
-        await flushAll().catch(() => {});
+        try {
+          await flushAll();
+        } catch (err) {
+          // Never lose edits silently: let the user decide (fix the cause or close anyway).
+          setCloseError(errText(err));
+          return;
+        }
         await win.destroy();
       })
       .then((fn) => {
@@ -127,6 +135,20 @@ export function BookView() {
           <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
         )}
       </main>
+      {closeError !== null && (
+        <ConfirmDialog
+          label="Schließen"
+          message="Änderungen konnten nicht gespeichert werden. Trotzdem schließen?"
+          detail={closeError}
+          confirmLabel="Trotzdem schließen"
+          danger
+          onCancel={() => setCloseError(null)}
+          onConfirm={() => {
+            setCloseError(null);
+            void getCurrentWindow().destroy();
+          }}
+        />
+      )}
     </div>
   );
 }

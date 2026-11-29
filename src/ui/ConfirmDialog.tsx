@@ -4,6 +4,8 @@ interface Props {
   /** Accessible name of the dialog. */
   label: string;
   message: string;
+  /** Optional secondary text, e.g. an error message. */
+  detail?: string;
   confirmLabel: string;
   /** Styles the confirm button as destructive. */
   danger?: boolean;
@@ -12,7 +14,15 @@ interface Props {
 }
 
 /** Modal yes/no question; Escape or a click outside cancels. */
-export function ConfirmDialog({ label, message, confirmLabel, danger, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({
+  label,
+  message,
+  detail,
+  confirmLabel,
+  danger,
+  onConfirm,
+  onCancel,
+}: Props) {
   return (
     <div className="dialog-overlay" onClick={onCancel}>
       <div
@@ -23,6 +33,7 @@ export function ConfirmDialog({ label, message, confirmLabel, danger, onConfirm,
         onKeyDown={(e) => e.key === "Escape" && onCancel()}
       >
         <p>{message}</p>
+        {detail && <p className="dialog-detail">{detail}</p>}
         <div className="dialog-actions">
           <button type="button" autoFocus onClick={onCancel}>
             Abbrechen
