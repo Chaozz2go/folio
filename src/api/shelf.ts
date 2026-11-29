@@ -37,6 +37,9 @@ export const importImage = (bookId: string, srcPath: string) =>
   invoke<string>("import_image", { bookId, srcPath });
 export const importPdf = (chapterId: string, src: string) =>
   invoke<Page>("import_pdf", { chapterId, src });
+/** Imports a PDF that has no filesystem path (e.g. dropped from the file manager). */
+export const importPdfBytes = (chapterId: string, fileName: string, bytes: Uint8Array) =>
+  invoke<Page>("import_pdf_bytes", { chapterId, fileName, bytes: Array.from(bytes) });
 
 export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
 export const storePdfText = (pageId: string, text: string) =>

@@ -4,6 +4,7 @@ import { loadBook } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
+import { PdfView } from "../pdf/PdfView";
 import { Sidebar } from "./Sidebar";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "./book.css";
@@ -161,7 +162,17 @@ export function BookView() {
             readOnly={busy}
           />
         )}
-        {page?.kind === "pdf" && <div className="book-placeholder">PDF-Ansicht folgt</div>}
+        {page?.kind === "pdf" && (
+          <PdfView
+            key={page.id}
+            pageId={page.id}
+            title={page.title}
+            onError={setError}
+            onConverted={(id) => {
+              void reload().then(() => openBook(bookId, id));
+            }}
+          />
+        )}
         {book && !page && allPages(book).length === 0 && (
           <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
         )}

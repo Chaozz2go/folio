@@ -14,16 +14,20 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   createChapter,
   createPage,
   deleteEntry,
+  importPdf,
+  importPdfBytes,
   loadBook,
   movePage,
   renameEntry,
   reorderChapters,
 } from "../api/shelf";
 import type { Book, Chapter, Page } from "../api/types";
+import { extractAndStore, fetchPdfBytes } from "../pdf/backgroundExtract";
 import { BookCover } from "../shelf/BookCover";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "../shelf/shelf.css";
@@ -176,6 +180,8 @@ interface ChapterBlockProps {
   onOpenPage(id: string): void;
   onRename(entry: Entry, title: string): void;
   onCreatePage(chapterId: string, title: string): void;
+  onImportPdf(chapterId: string): void;
+  onDropFiles(chapterId: string, files: File[]): void;
   onMenu(entry: Entry, x: number, y: number): void;
 }
 
@@ -192,6 +198,14 @@ function ChapterBlock(p: ChapterBlockProps) {
       ref={setNodeRef}
       className={`sb-chapter${isDragging ? " dragging" : ""}`}
       style={{ transform: dragTransform(transform), transition }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        p.onDropFiles(c.id, Array.from(e.dataTransfer.files));
+      }}
     >
       <div
         ref={setActivatorNodeRef}
@@ -249,13 +263,23 @@ function ChapterBlock(p: ChapterBlockProps) {
           />
         </div>
       ) : (
-        <button
-          type="button"
-          className="sb-add"
-          onClick={() => p.setEditing({ kind: "newPage", chapterId: c.id })}
-        >
-          + Seite
-        </button>
+        <div className="sb-add-row">
+          <button
+            type="button"
+            className="sb-add"
+            onClick={() => p.setEditing({ kind: "newPage", chapterId: c.id })}
+          >
+            + Seite
+          </button>
+          <button
+            type="button"
+            className="sb-add"
+            title="PDF als Seite importieren"
+            onClick={() => p.onImportPdf(c.id)}
+          >
+            PDF importieren…
+          </button>
+        </div>
       )}
     </div>
   );
@@ -318,6 +342,52 @@ export function Sidebar(props: Props) {
       },
       () => created!.id,
     );
+  }
+
+  /** Imports PDFs as new pages at the end of the chapter and opens the last one. */
+  function importPdfs(run: () => Promise<Page[]>) {
+    let created: Page[] = [];
+    void change(
+      async () => {
+        created = await run();
+        return loadBook(bookId);
+      },
+      (fresh) => (created.length ? created[created.length - 1].id : keepOpen(fresh)),
+    ).then(() => {
+      // Make the new PDFs searchable; never blocks or fails the import.
+      for (const pg of created) {
+        void fetchPdfBytes(pg.id)
+          .then((bytes) => extractAndStore(pg.id, bytes))
+          .catch((e) => console.error("PDF-Text konnte nicht gelesen werden", e));
+      }
+    });
+  }
+
+  async function pickPdf(chapterId: string) {
+    let path: string | null = null;
+    try {
+      const chosen = await open({
+        multiple: false,
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      path = typeof chosen === "string" ? chosen : null;
+    } catch (e) {
+      props.onError(errText(e));
+      return;
+    }
+    if (path) importPdfs(async () => [await importPdf(chapterId, path)]);
+  }
+
+  function dropFiles(chapterId: string, files: File[]) {
+    const pdfs = files.filter((f) => f.name.toLowerCase().endsWith(".pdf"));
+    if (!pdfs.length) return;
+    importPdfs(async () => {
+      const pages: Page[] = [];
+      for (const f of pdfs) {
+        pages.push(await importPdfBytes(chapterId, f.name, new Uint8Array(await f.arrayBuffer())));
+      }
+      return pages;
+    });
   }
 
   function addChapter(title: string) {
@@ -395,6 +465,8 @@ export function Sidebar(props: Props) {
               onOpenPage={props.onOpenPage}
               onRename={rename}
               onCreatePage={addPage}
+              onImportPdf={(id) => void pickPdf(id)}
+              onDropFiles={dropFiles}
               onMenu={(entry, x, y) => setMenu({ entry, x, y })}
             />
           ))}

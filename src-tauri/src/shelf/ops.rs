@@ -420,17 +420,37 @@ pub fn import_image(root: &Path, book_id: &str, src: &Path) -> Result<String> {
 }
 
 pub fn import_pdf(root: &Path, chapter_id: &str, src: &Path) -> Result<Page> {
-    let dir = existing_dir(root, chapter_id, 2)?;
     let is_pdf = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     if !is_pdf || !src.is_file() {
         return Err(invalid("pdf file", &src.to_string_lossy()));
     }
     let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let title = sanitize_name(&stem);
+    append_pdf(root, chapter_id, &stem, |path| fs::copy(src, path).map(|_| ()))
+}
+
+/// Like `import_pdf`, for a file that has no path (e.g. dropped from the file manager).
+pub fn import_pdf_bytes(root: &Path, chapter_id: &str, file_name: &str, bytes: &[u8]) -> Result<Page> {
+    let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
+    let stem = match leaf.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case("pdf") && !stem.is_empty() => stem,
+        _ => return Err(invalid("pdf file", file_name)),
+    };
+    append_pdf(root, chapter_id, stem, |path| fs::write(path, bytes))
+}
+
+/// Writes a new PDF page (via `write`) at the end of the chapter and renumbers.
+fn append_pdf(
+    root: &Path,
+    chapter_id: &str,
+    stem: &str,
+    write: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<Page> {
+    let dir = existing_dir(root, chapter_id, 2)?;
+    let title = sanitize_name(stem);
     let names = page_names(&dir)?;
     let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), "pdf");
     let path = dir.join(&placeholder);
-    if let Err(e) = fs::copy(src, &path) {
+    if let Err(e) = write(&path) {
         let _ = fs::remove_file(&path);
         return Err(e.into());
     }
@@ -716,6 +736,18 @@ mod tests {
         assert_eq!(page.id, "B/01 K/02 Skript v2.pdf");
         assert_eq!(page.kind, PageKind::Pdf);
         assert!(tmp.path().join("src/Skript v2.pdf").is_file());
+    }
+
+    #[test]
+    fn import_pdf_bytes_appends_and_rejects_non_pdf() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K/01 a.md", "");
+        let page = import_pdf_bytes(tmp.path(), "B/01 K", "C:\\x\\Skript v2.PDF", b"%PDF").unwrap();
+        assert_eq!(page.id, "B/01 K/02 Skript v2.pdf");
+        assert_eq!(page.title, "Skript v2");
+        assert_eq!(fs::read(tmp.path().join("B/01 K/02 Skript v2.pdf")).unwrap(), b"%PDF");
+        assert!(import_pdf_bytes(tmp.path(), "B/01 K", "x.txt", b"1").is_err());
+        assert_eq!(list(tmp.path(), "B/01 K").len(), 2);
     }
 
     #[test]

@@ -43,6 +43,7 @@ pub fn run() {
             commands::save_image,
             commands::import_image,
             commands::import_pdf,
+            commands::import_pdf_bytes,
             commands::search,
             commands::store_pdf_text,
             commands::pdfs_missing_text,

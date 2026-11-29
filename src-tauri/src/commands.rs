@@ -403,6 +403,27 @@ pub async fn import_pdf(
 }
 
 #[tauri::command]
+pub async fn import_pdf_bytes(
+    state: State<'_, AppState>,
+    chapter_id: String,
+    file_name: String,
+    bytes: Vec<u8>,
+) -> Result<Page, String> {
+    mark_own(&state, book_of(&chapter_id));
+    let result = marked(
+        &state,
+        book_of(&chapter_id),
+        s(shelf::ops::import_pdf_bytes(
+            &root_of(&state)?,
+            &chapter_id,
+            &file_name,
+            &bytes,
+        )),
+    );
+    indexed(&state, &[book_of(&chapter_id)], result)
+}
+
+#[tauri::command]
 pub async fn search(
     state: State<'_, AppState>,
     q: String,

@@ -13,8 +13,16 @@ vi.mock("../api/shelf", () => ({
   reorderChapters: vi.fn(),
   movePage: vi.fn(),
   loadBook: vi.fn(),
+  importPdf: vi.fn(),
+  importPdfBytes: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
 }));
+
+vi.mock("../pdf/backgroundExtract", () => ({
+  fetchPdfBytes: async () => new ArrayBuffer(1),
+  extractAndStore: async () => {},
+}));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 const api = vi.mocked(shelfApi);
 
@@ -175,5 +183,40 @@ describe("Sidebar", () => {
       fireEvent.click(screen.getByText("In den Papierkorb"));
     });
     expect(api.deleteEntry).toHaveBeenCalledWith("B/01 Einstieg/02 Erstes Programm.md");
+  });
+
+  it("importing via the dialog path appends the pdf and opens it", async () => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    vi.mocked(open).mockResolvedValue("/x/Skript.pdf");
+    const created = { id: "B/02 Variablen/02 Skript.pdf", title: "Skript", kind: "pdf" as const };
+    api.importPdf.mockResolvedValue(created);
+    api.loadBook.mockResolvedValue(book);
+    const p = renderSidebar();
+    const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
+    await act(async () => {
+      fireEvent.click(within(chapter).getByText("PDF importieren…"));
+    });
+    expect(api.importPdf).toHaveBeenCalledWith("B/02 Variablen", "/x/Skript.pdf");
+    expect(p.onBookChanged).toHaveBeenCalledWith(book, created.id);
+  });
+
+  it("dropping files on a chapter imports only the pdfs", async () => {
+    const created = { id: "B/02 Variablen/02 Skript.pdf", title: "Skript", kind: "pdf" as const };
+    api.importPdfBytes.mockResolvedValue(created);
+    api.loadBook.mockResolvedValue(book);
+    const p = renderSidebar();
+    const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
+    const pdf = new File([new Uint8Array([1, 2])], "Skript.PDF", { type: "application/pdf" });
+    const txt = new File(["x"], "notiz.txt");
+    await act(async () => {
+      fireEvent.drop(chapter, { dataTransfer: { files: [txt, pdf], types: ["Files"] } });
+    });
+    expect(api.importPdfBytes).toHaveBeenCalledTimes(1);
+    expect(api.importPdfBytes).toHaveBeenCalledWith(
+      "B/02 Variablen",
+      "Skript.PDF",
+      expect.any(Uint8Array),
+    );
+    expect(p.onBookChanged).toHaveBeenCalledWith(book, created.id);
   });
 });
