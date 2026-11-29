@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { createRef } from "react";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
+import { UnresolvedConflictError } from "./ConflictDialog";
 
 vi.mock("../api/shelf", () => ({
   readPage: vi.fn(),
@@ -203,6 +204,146 @@ describe("PaperEditor", () => {
     view.unmount();
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(onSaveError).toHaveBeenCalledWith(expect.stringContaining("disk full"));
+  });
+
+  it("keeps a UTF-8 BOM out of the text and writes it back", async () => {
+    const { ref } = await renderEditor("﻿# Hallo\n\nText\n");
+    expect(screen.getByRole("heading", { name: "Hallo" })).toBeInTheDocument();
+    act(() => {
+      ref.current!.editor!.commands.insertContent("x");
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    const content = api.writePage.mock.calls[0][1];
+    expect(content.startsWith("﻿# ")).toBe(true);
+    expect(content.slice(1)).not.toContain("﻿");
+    expect(content).not.toContain("\\#");
+  });
+
+  describe("pages the editor cannot save losslessly", () => {
+    const BANNER = /Diese Seite enthält Inhalte \(HTML, Kommentare oder Fußnoten\)/;
+
+    it("open read-only with a banner until the user unlocks them", async () => {
+      const { ref } = await renderEditor("# T\n\n<details>\n<summary>Mehr</summary>\n\nx\n</details>\n");
+      expect(screen.getByText(BANNER)).toBeInTheDocument();
+      expect(ref.current!.editor!.isEditable).toBe(false);
+      expect(screen.getByLabelText("Fett (Strg+B)")).toBeDisabled();
+      act(() => {
+        ref.current!.editor!.chain().insertContent("x").run();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(api.writePage).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByText("Trotzdem bearbeiten"));
+      expect(screen.queryByText(BANNER)).toBeNull();
+      expect(ref.current!.editor!.isEditable).toBe(true);
+      act(() => {
+        ref.current!.editor!.commands.insertContent("y");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(api.writePage).toHaveBeenCalledTimes(1);
+    });
+
+    it("also footnotes and comments, but not plain pages", async () => {
+      await renderEditor("Satz[^1].\n\n[^1]: Fußnote\n");
+      expect(screen.getByText(BANNER)).toBeInTheDocument();
+      cleanup();
+      await renderEditor("Text\n\n<!-- Notiz -->\n");
+      expect(screen.getByText(BANNER)).toBeInTheDocument();
+      cleanup();
+      const { ref } = await renderEditor("<u>Wichtig</u>\n\n```html\n<div>x</div>\n```\n");
+      expect(screen.queryByText(BANNER)).toBeNull();
+      expect(ref.current!.editor!.isEditable).toBe(true);
+    });
+
+    it("front matter is not checked", async () => {
+      await renderEditor("---\nnotiz: <div>\n---\n# T\n");
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
+  });
+
+  describe("own saves echoed by the watcher", () => {
+    it("an echo of the last save is a no-op", async () => {
+      const { ref } = await renderEditor("Alt\n");
+      act(() => {
+        ref.current!.editor!.commands.insertContent("x");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      const saved = api.writePage.mock.calls[0][1];
+      const reload = vi.spyOn(ref.current!.editor!, "chain");
+      await externalChange([PAGE], saved);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+      expect(ref.current!.editor!.isEditable).toBe(true);
+    });
+
+    it("an echo arriving before the save resolved is a no-op, even with newer edits", async () => {
+      let finishWrite!: () => void;
+      api.writePage.mockImplementationOnce(() => new Promise<void>((r) => (finishWrite = r)));
+      const { ref } = await renderEditor("Alt\n");
+      act(() => {
+        ref.current!.editor!.commands.insertContent("x");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      const writing = api.writePage.mock.calls[0][1];
+      act(() => {
+        ref.current!.editor!.commands.insertContent("y");
+      });
+      // the file already holds `writing`, the promise has not resolved yet
+      await externalChange([PAGE], writing);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => {
+        finishWrite();
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(api.writePage).toHaveBeenCalledTimes(2);
+      expect(api.writePage.mock.calls[1][1]).toContain("y");
+    });
+
+    it("a clean page is not reloaded by the echo of an in-flight save", async () => {
+      let finishWrite!: () => void;
+      api.writePage.mockImplementationOnce(() => new Promise<void>((r) => (finishWrite = r)));
+      const { ref } = await renderEditor("Alt\n");
+      act(() => {
+        ref.current!.editor!.commands.insertContent("x");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      const reload = vi.spyOn(ref.current!.editor!, "chain");
+      await externalChange([PAGE], api.writePage.mock.calls[0][1]);
+      await act(async () => finishWrite());
+      expect(reload).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("an external change right after an own save of a dirty page asks", async () => {
+      const { ref } = await renderEditor("Alt\n");
+      act(() => {
+        ref.current!.editor!.commands.insertContent("x");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      act(() => {
+        ref.current!.editor!.commands.insertContent("y");
+      });
+      await externalChange([PAGE], "Fremd\n");
+      expect(screen.getByText("Diese Seite wurde außerhalb der App geändert.")).toBeInTheDocument();
+    });
+  });
+
+  it("refuses to flush while the conflict dialog is open, without writing", async () => {
+    const { ref } = await renderEditor("Alt\n");
+    act(() => {
+      ref.current!.editor!.commands.insertContent("Meins");
+    });
+    await externalChange([PAGE], "Fremd\n");
+    await act(async () => {
+      await expect(ref.current!.flush()).rejects.toBeInstanceOf(UnresolvedConflictError);
+    });
+    expect(api.writePage).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    // after the decision flushing works again
+    fireEvent.click(screen.getByText("Meine Fassung behalten"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => ref.current!.flush());
+    expect(api.writePage).toHaveBeenCalledTimes(1);
   });
 
   it("is not editable while readOnly", async () => {

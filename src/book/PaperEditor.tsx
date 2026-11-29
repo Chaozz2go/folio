@@ -5,14 +5,22 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { bookAbsPath, fileUrl, importImage, readPage, saveImage, writePage } from "../api/shelf";
 import { createExtensions } from "../editor/extensions";
-import { parseMarkdown, serializeEditor, splitFrontMatter } from "../editor/markdown";
+import {
+  hasLossyContent,
+  parseMarkdown,
+  serializeEditor,
+  splitFrontMatter,
+} from "../editor/markdown";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
-import { ConflictDialog } from "./ConflictDialog";
+import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
 
 export interface PaperEditorHandle {
-  /** Writes pending edits now. */
+  /**
+   * Writes pending edits now. While the conflict dialog is open it writes nothing
+   * and rejects with `UnresolvedConflictError`.
+   */
   flush(): Promise<void>;
   /** The TipTap editor (for tests and integrations). */
   readonly editor: Editor | null;
@@ -69,26 +77,43 @@ export function PaperEditor({
   ref,
 }: Props) {
   const { shelfPath } = useApp();
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflictState] = useState(false);
+  const conflictRef = useRef(false);
+  const setConflict = (value: boolean) => {
+    conflictRef.current = value;
+    setConflictState(value);
+  };
   const callbacks = useRef({ onSaveError, onError, onPageGone });
   callbacks.current = { onSaveError, onError, onPageGone };
-  const readOnlyRef = useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  /** The page has content the editor would change on save (see `hasLossyContent`)... */
+  const [lossy, setLossy] = useState(false);
+  /** ...unless the user chose to edit it anyway, for this page view. */
+  const [unlocked, setUnlocked] = useState(false);
+  const unlockedRef = useRef(false);
+  const locked = lossy && !unlocked;
+  const effectiveReadOnly = readOnly || locked;
+  const readOnlyRef = useRef(effectiveReadOnly);
+  readOnlyRef.current = effectiveReadOnly;
   const frontMatter = useRef("");
   /** What the file is known to contain (normalized): last loaded or saved. */
   const lastDisk = useRef<string | null>(null);
+  /** Content of the save in progress: the file may already hold it before the save resolves. */
+  const inFlight = useRef<string | null>(null);
   // true until the page content is in the editor: nothing may be saved before.
   const loading = useRef(true);
   const editorRef = useRef<Editor | null>(null);
 
   const save = useCallback(
     async (md: string) => {
+      inFlight.current = md;
       try {
         await writePage(pageId, md);
         lastDisk.current = md;
       } catch (e) {
         callbacks.current.onSaveError(`Speichern fehlgeschlagen: ${errText(e)}`);
         throw e;
+      } finally {
+        inFlight.current = null;
       }
     },
     [pageId],
@@ -170,6 +195,10 @@ export function PaperEditor({
       const { frontMatter: fm, body } = splitFrontMatter(text);
       frontMatter.current = fm;
       lastDisk.current = text;
+      const isLossy = hasLossyContent(body);
+      setLossy(isLossy);
+      // Applies before the next render, so this load already honors the lock.
+      if (isLossy && !unlockedRef.current) readOnlyRef.current = true;
       ed.chain()
         .setMeta("addToHistory", false)
         .setContent(parseMarkdown(body), { emitUpdate: false })
@@ -197,8 +226,14 @@ export function PaperEditor({
   }, [editor, pageId, applyContent]);
 
   useEffect(() => {
-    if (editor && !editor.isDestroyed && !loading.current) editor.setEditable(!readOnly, false);
-  }, [editor, readOnly]);
+    if (editor && !editor.isDestroyed && !loading.current) {
+      editor.setEditable(!effectiveReadOnly, false);
+    }
+  }, [editor, effectiveReadOnly]);
+  function unlock() {
+    unlockedRef.current = true;
+    setUnlocked(true);
+  }
 
   // The file may change outside the app (Notepad, sync, ...).
   useShelfChanged((ids) => {
@@ -217,7 +252,8 @@ export function PaperEditor({
         return;
       }
       const text = normalize(raw);
-      if (text === lastDisk.current) return;
+      // Our own save (finished or still running) echoed by the watcher.
+      if (text === lastDisk.current || text === inFlight.current) return;
       if (hasPending()) {
         setPaused(true);
         setConflict(true);
@@ -226,8 +262,6 @@ export function PaperEditor({
       }
     })();
   });
-  const conflictRef = useRef(false);
-  conflictRef.current = conflict;
 
   function keepMine() {
     setConflict(false);
@@ -247,16 +281,22 @@ export function PaperEditor({
     }
   }
 
+  // Never write past an open conflict: the user decides first (also on close).
+  const guardedFlush = useCallback(
+    () => (conflictRef.current ? Promise.reject(new UnresolvedConflictError()) : flush()),
+    [flush],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
-      flush,
+      flush: guardedFlush,
       discard,
       get editor() {
         return editorRef.current;
       },
     }),
-    [flush, discard],
+    [guardedFlush, discard],
   );
 
   async function pickImage() {
@@ -272,7 +312,20 @@ export function PaperEditor({
 
   return (
     <div className="paper-editor">
-      {editor && <Toolbar editor={editor} disabled={readOnly} onInsertImage={() => void pickImage()} />}
+      {editor && (
+        <Toolbar editor={editor} disabled={effectiveReadOnly} onInsertImage={() => void pickImage()} />
+      )}
+      {locked && (
+        <div className="paper-locked" role="status">
+          <span>
+            Diese Seite enthält Inhalte (HTML, Kommentare oder Fußnoten), die der Editor nicht
+            verlustfrei speichern kann. Bearbeiten würde sie verändern.
+          </span>
+          <button type="button" onClick={unlock}>
+            Trotzdem bearbeiten
+          </button>
+        </div>
+      )}
       <div className="paper-bg">
         <div
           className="paper"

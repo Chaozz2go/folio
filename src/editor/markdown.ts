@@ -38,12 +38,19 @@ export function serializeEditor(editor: Editor): string {
   return finish(editor.getMarkdown());
 }
 
+const BOM = "﻿";
+
 /**
  * Splits a leading YAML front matter block (`---\n…\n---`) off the Markdown.
  * `frontMatter` includes both delimiters and the newline after the closing one;
- * `frontMatter + body === md` always holds.
+ * a UTF-8 byte order mark at the start goes there too, so it is neither parsed
+ * as text nor lost on save. `frontMatter + body === md` always holds.
  */
 export function splitFrontMatter(md: string): { frontMatter: string; body: string } {
+  if (md.startsWith(BOM)) {
+    const rest = splitFrontMatter(md.slice(BOM.length));
+    return { frontMatter: BOM + rest.frontMatter, body: rest.body };
+  }
   if (!md.startsWith("---\n")) return { frontMatter: "", body: md };
   const close = md.indexOf("\n---\n", 3);
   if (close !== -1) {
@@ -52,4 +59,33 @@ export function splitFrontMatter(md: string): { frontMatter: string; body: strin
   }
   if (md.length > 4 && md.endsWith("\n---")) return { frontMatter: md, body: "" };
   return { frontMatter: "", body: md };
+}
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// An HTML block starts with a tag or a comment (indented at most 3 spaces).
+const HTML_BLOCK = /^ {0,3}<(?:!--|\/?([A-Za-z][A-Za-z0-9-]*)(?=[\s/>]|$))/;
+const FOOTNOTE_DEFINITION = /^ {0,3}\[\^[^\]]+\]:/;
+
+/**
+ * True if the Markdown body contains things the editor cannot save unchanged:
+ * raw HTML blocks (e.g. `<details>`), HTML comments or footnote definitions.
+ * `<u>` is ours (underline) and code blocks are left alone. Expects LF line ends.
+ */
+export function hasLossyContent(body: string): boolean {
+  let fence: string | null = null;
+  for (const line of body.split("\n")) {
+    const opener = FENCE.exec(line)?.[1];
+    if (fence !== null) {
+      if (opener && opener[0] === fence[0] && opener.length >= fence.length) fence = null;
+      continue;
+    }
+    if (opener) {
+      fence = opener;
+      continue;
+    }
+    const html = HTML_BLOCK.exec(line);
+    if (html && html[1]?.toLowerCase() !== "u") return true;
+    if (FOOTNOTE_DEFINITION.test(line)) return true;
+  }
+  return false;
 }

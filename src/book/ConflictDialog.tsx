@@ -1,5 +1,13 @@
 import "../ui/dialog.css";
 
+/** Thrown by a flush while the conflict dialog waits for the user: nothing was written. */
+export class UnresolvedConflictError extends Error {
+  constructor() {
+    super("Bitte zuerst entscheiden, welche Fassung der Seite gelten soll.");
+    this.name = "UnresolvedConflictError";
+  }
+}
+
 interface Props {
   onKeepMine(): void;
   onLoadOther(): void;

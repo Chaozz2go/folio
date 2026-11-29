@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import { createExtensions } from "./extensions";
-import { parseMarkdown, serializeEditor, serializeMarkdown, splitFrontMatter } from "./markdown";
+import {
+  hasLossyContent,
+  parseMarkdown,
+  serializeEditor,
+  serializeMarkdown,
+  splitFrontMatter,
+} from "./markdown";
 
 const fixtures = import.meta.glob<string>("./fixtures/*.md", {
   query: "?raw",
@@ -128,5 +134,46 @@ describe("splitFrontMatter", () => {
   it("returns empty front matter when unclosed", () => {
     const md = "---\ntitle: x\n# Body\n";
     expect(splitFrontMatter(md)).toEqual({ frontMatter: "", body: md });
+  });
+});
+
+describe("splitFrontMatter with a BOM", () => {
+  it("keeps a UTF-8 BOM out of the body (and in front of the front matter)", () => {
+    expect(splitFrontMatter("﻿# Body\n")).toEqual({ frontMatter: "﻿", body: "# Body\n" });
+    const md = "﻿---\ntitle: x\n---\n# Body\n";
+    const r = splitFrontMatter(md);
+    expect(r).toEqual({ frontMatter: "﻿---\ntitle: x\n---\n", body: "# Body\n" });
+    expect(r.frontMatter + r.body).toBe(md);
+  });
+});
+
+describe("hasLossyContent", () => {
+  it.each([
+    ["an HTML block", 'Text\n\n<div class="x">\nhi\n</div>\n'],
+    ["a details block", "<details>\n<summary>Mehr</summary>\n\nInhalt\n</details>\n"],
+    ["an HTML comment", "Text\n\n<!-- Notiz -->\n"],
+    ["a self-closing tag", "<br/>\n"],
+    ["a closing tag line", "</section>\n"],
+    ["an indented tag (up to 3 spaces)", "   <table>\n"],
+    ["a tag alone on a line", "<span>\n"],
+    ["a footnote definition", "Satz[^1].\n\n[^1]: Die Fußnote.\n"],
+    ["a named footnote definition", "  [^quelle]: Buch\n"],
+  ])("detects %s", (_, md) => {
+    expect(hasLossyContent(md)).toBe(true);
+  });
+
+  it.each([
+    ["plain markdown", "# Titel\n\n- a\n- [x] b\n\n| a |\n| - |\n| 1 |\n"],
+    ["our own underline", "<u>Wichtig</u> ist das.\n"],
+    ["a closing underline at line start", "</u> x\n"],
+    ["an autolink", "<https://example.com>\n"],
+    ["an email autolink", "<a@b.de>\n"],
+    ["HTML inside a fenced code block", "```html\n<div>x</div>\n<!-- c -->\n```\n"],
+    ["HTML inside a tilde fence", "~~~\n<p>x</p>\n~~~\n"],
+    ["indented code (4 spaces)", "    <div>x</div>\n"],
+    ["a footnote reference only", "Satz[^1].\n"],
+    ["a comparison", "a < b\n\n<3 Grüße\n"],
+  ])("accepts %s", (_, md) => {
+    expect(hasLossyContent(md)).toBe(false);
   });
 });
