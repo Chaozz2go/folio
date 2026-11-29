@@ -32,6 +32,9 @@ export const writePage = (pageId: string, content: string) =>
   invoke<void>("write_page", { pageId, content });
 export const saveImage = (bookId: string, fileName: string, bytes: Uint8Array) =>
   invoke<string>("save_image", { bookId, fileName, bytes: Array.from(bytes) });
+/** Copies an image file chosen by the user into the book's `bilder/`; returns the relative src. */
+export const importImage = (bookId: string, srcPath: string) =>
+  invoke<string>("import_image", { bookId, srcPath });
 export const importPdf = (chapterId: string, src: string) =>
   invoke<Page>("import_pdf", { chapterId, src });
 

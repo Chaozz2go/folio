@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import { createExtensions } from "./extensions";
-import { parseMarkdown, serializeMarkdown, splitFrontMatter } from "./markdown";
+import { parseMarkdown, serializeEditor, serializeMarkdown, splitFrontMatter } from "./markdown";
 
 const fixtures = import.meta.glob<string>("./fixtures/*.md", {
   query: "?raw",
@@ -22,6 +22,19 @@ describe("markdown round-trip", () => {
   });
 
   for (const name of names) {
+    it(`serializeEditor matches serializeMarkdown for ${name}`, () => {
+      const doc = parseMarkdown(fixtures[name]);
+      const editor = new Editor({
+        extensions: createExtensions({ resolveImage: (src) => `asset://${src}` }),
+        content: doc,
+      });
+      try {
+        expect(serializeEditor(editor)).toBe(serializeMarkdown(doc));
+      } finally {
+        editor.destroy();
+      }
+    });
+
     it(`round-trips ${name}`, () => {
       const md = fixtures[name];
       expect(serializeMarkdown(parseMarkdown(md))).toBe(md);

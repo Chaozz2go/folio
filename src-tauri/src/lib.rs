@@ -41,6 +41,7 @@ pub fn run() {
             commands::read_page,
             commands::write_page,
             commands::save_image,
+            commands::import_image,
             commands::import_pdf,
             commands::search,
             commands::store_pdf_text,

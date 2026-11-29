@@ -1,0 +1,475 @@
+import { useEffect, useState } from "react";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  pointerWithin,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import {
+  createChapter,
+  createPage,
+  deleteEntry,
+  loadBook,
+  movePage,
+  renameEntry,
+  reorderChapters,
+} from "../api/shelf";
+import type { Book, Chapter, Page } from "../api/types";
+import { BookCover } from "../shelf/BookCover";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import "../shelf/shelf.css";
+
+interface Props {
+  book: Book;
+  activePageId: string | null;
+  /** The open page has unsaved edits. */
+  activeDirty: boolean;
+  onBack(): void;
+  onOpenPage(pageId: string): void;
+  /** Runs before every structural change (flushes the editor); a rejection aborts the change. */
+  onBeforeChange(): Promise<void>;
+  /** The book after a change, and the (possibly renamed) page to keep open; null = none. */
+  onBookChanged(book: Book, activePageId: string | null): void;
+  onError(message: string): void;
+}
+
+type DragData = { type: "chapter" } | { type: "page"; chapterId: string };
+type Entry = { id: string; title: string };
+type Editing =
+  | { kind: "rename"; id: string }
+  | { kind: "newPage"; chapterId: string }
+  | { kind: "newChapter" };
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Chapter and page titles of a page, used to find it again after ids changed. */
+function locate(book: Book, pageId: string | null) {
+  for (const c of book.chapters) {
+    const p = c.pages.find((x) => x.id === pageId);
+    if (p) return { chapterTitle: c.title, pageTitle: p.title };
+  }
+  return null;
+}
+
+function findPage(book: Book, loc: ReturnType<typeof locate>): string | null {
+  if (!loc) return null;
+  const c = book.chapters.find((x) => x.title === loc.chapterTitle);
+  return c?.pages.find((p) => p.title === loc.pageTitle)?.id ?? null;
+}
+
+const isWithin = (id: string | null, entry: string) =>
+  id !== null && (id === entry || id.startsWith(`${entry}/`));
+
+const dragTransform = (t: { x: number; y: number } | null) =>
+  t ? `translate3d(${Math.round(t.x)}px, ${Math.round(t.y)}px, 0)` : undefined;
+
+// Pages land on the page under the pointer, else on the chapter (appended);
+// chapters only ever land on chapters.
+const collision: CollisionDetection = (args) => {
+  const type = (args.active.data.current as DragData | undefined)?.type;
+  const of = (t: DragData["type"]) =>
+    args.droppableContainers.filter((c) => (c.data.current as DragData | undefined)?.type === t);
+  if (type === "chapter") return closestCenter({ ...args, droppableContainers: of("chapter") });
+  const pages = of("page");
+  const onPage = pointerWithin({ ...args, droppableContainers: pages });
+  if (onPage.length) return onPage;
+  const onChapter = pointerWithin({ ...args, droppableContainers: of("chapter") });
+  if (onChapter.length) return onChapter;
+  return closestCenter({ ...args, droppableContainers: pages });
+};
+
+function InlineInput({
+  initial,
+  onCommit,
+  onCancel,
+}: {
+  initial: string;
+  onCommit(value: string): void;
+  onCancel(): void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <input
+      className="sb-input"
+      autoFocus
+      value={value}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setValue(e.target.value)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onBlur={onCancel}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && value.trim()) onCommit(value.trim());
+        else if (e.key === "Escape") onCancel();
+      }}
+    />
+  );
+}
+
+interface PageRowProps {
+  page: Page;
+  chapterId: string;
+  active: boolean;
+  dirty: boolean;
+  renaming: boolean;
+  onOpen(): void;
+  onRename(title: string | null): void;
+  onStartRename(): void;
+  onMenu(x: number, y: number): void;
+}
+
+function PageRow(p: PageRowProps) {
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: p.page.id,
+    data: { type: "page", chapterId: p.chapterId } satisfies DragData,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`sb-page${p.active ? " active" : ""}${isDragging ? " dragging" : ""}`}
+      style={{ transform: dragTransform(transform), transition }}
+      {...attributes}
+      {...listeners}
+      onClick={p.onOpen}
+      onDoubleClick={p.onStartRename}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        p.onMenu(e.clientX, e.clientY);
+      }}
+    >
+      {p.renaming ? (
+        <InlineInput
+          initial={p.page.title}
+          onCommit={(t) => p.onRename(t)}
+          onCancel={() => p.onRename(null)}
+        />
+      ) : (
+        <span data-testid="page-title">
+          {p.page.kind === "pdf" ? `📄 ${p.page.title}` : p.page.title}
+        </span>
+      )}
+      {p.active && p.dirty && (
+        <span className="sb-dirty" title="Ungespeicherte Änderungen">
+          •
+        </span>
+      )}
+    </div>
+  );
+}
+
+interface ChapterBlockProps {
+  chapter: Chapter;
+  number: number;
+  activePageId: string | null;
+  activeDirty: boolean;
+  editing: Editing | null;
+  setEditing(e: Editing | null): void;
+  onOpenPage(id: string): void;
+  onRename(entry: Entry, title: string): void;
+  onCreatePage(chapterId: string, title: string): void;
+  onMenu(entry: Entry, x: number, y: number): void;
+}
+
+function ChapterBlock(p: ChapterBlockProps) {
+  const { chapter: c } = p;
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
+    useSortable({ id: c.id, data: { type: "chapter" } satisfies DragData });
+  const renamingChapter = p.editing?.kind === "rename" && p.editing.id === c.id;
+  const addingPage = p.editing?.kind === "newPage" && p.editing.chapterId === c.id;
+  const stopEditing = () => p.setEditing(null);
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`sb-chapter${isDragging ? " dragging" : ""}`}
+      style={{ transform: dragTransform(transform), transition }}
+    >
+      <div
+        ref={setActivatorNodeRef}
+        className="sb-chapter-head"
+        {...attributes}
+        {...listeners}
+        onDoubleClick={() => p.setEditing({ kind: "rename", id: c.id })}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          p.onMenu(c, e.clientX, e.clientY);
+        }}
+      >
+        <span className="sb-chapter-num">{p.number} · </span>
+        {renamingChapter ? (
+          <InlineInput
+            initial={c.title}
+            onCommit={(t) => {
+              stopEditing();
+              p.onRename(c, t);
+            }}
+            onCancel={stopEditing}
+          />
+        ) : (
+          <span data-testid="chapter-title">{c.title}</span>
+        )}
+      </div>
+      <SortableContext items={c.pages.map((pg) => pg.id)} strategy={verticalListSortingStrategy}>
+        {c.pages.map((pg) => (
+          <PageRow
+            key={pg.id}
+            page={pg}
+            chapterId={c.id}
+            active={pg.id === p.activePageId}
+            dirty={p.activeDirty}
+            renaming={p.editing?.kind === "rename" && p.editing.id === pg.id}
+            onOpen={() => p.onOpenPage(pg.id)}
+            onStartRename={() => p.setEditing({ kind: "rename", id: pg.id })}
+            onRename={(t) => {
+              stopEditing();
+              if (t !== null) p.onRename(pg, t);
+            }}
+            onMenu={(x, y) => p.onMenu(pg, x, y)}
+          />
+        ))}
+      </SortableContext>
+      {addingPage ? (
+        <div className="sb-page">
+          <InlineInput
+            initial="Neue Seite"
+            onCommit={(t) => {
+              stopEditing();
+              p.onCreatePage(c.id, t);
+            }}
+            onCancel={stopEditing}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="sb-add"
+          onClick={() => p.setEditing({ kind: "newPage", chapterId: c.id })}
+        >
+          + Seite
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Book navigation: chapters and pages, with create, rename, delete and drag & drop. */
+export function Sidebar(props: Props) {
+  const { book, activePageId } = props;
+  const bookId = book.summary.id;
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu]);
+
+  /**
+   * Flushes the editor, runs `op` and reports the new book plus the page to keep
+   * open (`pick` maps the open page to its id after the change).
+   */
+  async function change(op: () => Promise<Book>, pick: (fresh: Book) => string | null) {
+    try {
+      await props.onBeforeChange();
+      const fresh = await op();
+      props.onBookChanged(fresh, pick(fresh));
+    } catch (e) {
+      props.onError(errText(e));
+    }
+  }
+
+  const loc = locate(book, activePageId);
+  const keepOpen = (fresh: Book) => findPage(fresh, loc);
+
+  function rename(entry: Entry, title: string) {
+    if (title === entry.title) return;
+    let newId = entry.id;
+    void change(
+      async () => {
+        newId = await renameEntry(entry.id, title);
+        return loadBook(bookId);
+      },
+      () =>
+        isWithin(activePageId, entry.id)
+          ? newId + activePageId!.slice(entry.id.length)
+          : activePageId,
+    );
+  }
+
+  function addPage(chapterId: string, title: string) {
+    let created: Page | null = null;
+    void change(
+      async () => {
+        created = await createPage(chapterId, title, null, "");
+        return loadBook(bookId);
+      },
+      () => created!.id,
+    );
+  }
+
+  function addChapter(title: string) {
+    void change(async () => {
+      await createChapter(bookId, title);
+      return loadBook(bookId);
+    }, keepOpen);
+  }
+
+  function remove(entry: Entry) {
+    void change(
+      async () => {
+        await deleteEntry(entry.id);
+        return loadBook(bookId);
+      },
+      (fresh) => (isWithin(activePageId, entry.id) ? null : keepOpen(fresh)),
+    );
+  }
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const a = active.data.current as DragData;
+    const o = over.data.current as DragData;
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    if (a.type === "chapter") {
+      const ids = book.chapters.map((c) => c.id);
+      const from = ids.indexOf(activeId);
+      const to = ids.indexOf(o.type === "chapter" ? overId : o.chapterId);
+      if (from < 0 || to < 0 || from === to) return;
+      void change(() => reorderChapters(bookId, arrayMove(ids, from, to)), keepOpen);
+      return;
+    }
+
+    const targetId = o.type === "page" ? o.chapterId : overId;
+    const target = book.chapters.find((c) => c.id === targetId);
+    if (!target) return;
+    const index =
+      o.type === "page" ? target.pages.findIndex((pg) => pg.id === overId) : target.pages.length;
+    if (a.chapterId === targetId && target.pages.findIndex((pg) => pg.id === activeId) === index) {
+      return;
+    }
+    const moved =
+      activeId === activePageId && loc ? { ...loc, chapterTitle: target.title } : loc;
+    void change(
+      () => movePage(activeId, targetId, index),
+      (fresh) => findPage(fresh, moved),
+    );
+  }
+
+  return (
+    <aside className="sidebar">
+      <button type="button" className="sb-back" onClick={props.onBack}>
+        ← Regal
+      </button>
+      <div className="sb-book">
+        <BookCover book={book.summary} size="mini" />
+        <b>{book.summary.title}</b>
+      </div>
+      <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
+        <SortableContext
+          items={book.chapters.map((c) => c.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {book.chapters.map((c, i) => (
+            <ChapterBlock
+              key={c.id}
+              chapter={c}
+              number={i + 1}
+              activePageId={activePageId}
+              activeDirty={props.activeDirty}
+              editing={editing}
+              setEditing={setEditing}
+              onOpenPage={props.onOpenPage}
+              onRename={rename}
+              onCreatePage={addPage}
+              onMenu={(entry, x, y) => setMenu({ entry, x, y })}
+            />
+          ))}
+        </SortableContext>
+      </DndContext>
+      {editing?.kind === "newChapter" ? (
+        <div className="sb-chapter-head">
+          <InlineInput
+            initial="Neues Kapitel"
+            onCommit={(t) => {
+              setEditing(null);
+              addChapter(t);
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="sb-add sb-add-chapter"
+          onClick={() => setEditing({ kind: "newChapter" })}
+        >
+          + Kapitel
+        </button>
+      )}
+
+      {menu && (
+        <>
+          <div
+            className="sb-menu-backdrop"
+            onMouseDown={() => setMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu(null);
+            }}
+          />
+          <div className="sb-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setEditing({ kind: "rename", id: menu.entry.id });
+                setMenu(null);
+              }}
+            >
+              Umbenennen
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="danger"
+              onClick={() => {
+                setConfirmDelete(menu.entry);
+                setMenu(null);
+              }}
+            >
+              Löschen
+            </button>
+          </div>
+        </>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          label="Löschen"
+          message={`„${confirmDelete.title}“ in den Papierkorb verschieben?`}
+          confirmLabel="In den Papierkorb"
+          danger
+          onCancel={() => setConfirmDelete(null)}
+          onConfirm={() => {
+            const entry = confirmDelete;
+            setConfirmDelete(null);
+            remove(entry);
+          }}
+        />
+      )}
+    </aside>
+  );
+}

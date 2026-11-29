@@ -1,0 +1,389 @@
+.book-view {
+  display: flex;
+  height: 100%;
+  color: #333;
+  background: #fff;
+}
+
+/* ---------- Sidebar ---------- */
+
+.sidebar {
+  width: 230px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 12px 10px 24px;
+  background: #f6f5f2;
+  border-right: 1px solid #e3e0da;
+  font-size: 13px;
+}
+
+.sb-back {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin-bottom: 12px;
+  color: #888;
+  font-size: 12px;
+}
+
+.sb-back:hover {
+  background: transparent;
+  color: #444;
+}
+
+.sb-book {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.sb-chapter {
+  position: relative;
+  background: #f6f5f2;
+}
+
+.sb-chapter.dragging {
+  z-index: 2;
+  opacity: 0.85;
+}
+
+.sb-chapter-head {
+  display: flex;
+  align-items: center;
+  margin: 10px 0 3px;
+  padding: 0 4px;
+  font-weight: 600;
+  cursor: grab;
+  user-select: none;
+}
+
+.sb-chapter-num {
+  color: #999;
+  font-weight: 400;
+  white-space: pre;
+}
+
+.sb-page {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 8px 4px 14px;
+  border-radius: 4px;
+  color: #555;
+  cursor: pointer;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+
+.sb-page:hover {
+  background: #eeebe5;
+}
+
+.sb-page.active {
+  background: #e6dfd3;
+  color: #222;
+  font-weight: 500;
+}
+
+.sb-page.dragging {
+  z-index: 3;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.sb-dirty {
+  color: #b08d57;
+}
+
+.sb-add {
+  display: block;
+  border: none;
+  background: transparent;
+  padding: 3px 14px;
+  color: #aaa;
+  font-size: 12px;
+}
+
+.sb-add:hover {
+  background: transparent;
+  color: #666;
+}
+
+.sb-add-chapter {
+  margin-top: 10px;
+  padding-left: 4px;
+}
+
+.sb-input {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  font: inherit;
+  border: 1px solid #b9ae9b;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.sb-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.sb-menu {
+  position: fixed;
+  z-index: 51;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.sb-menu > button {
+  border: none;
+  text-align: left;
+  padding: 0.4rem 0.7rem;
+  border-radius: 4px;
+}
+
+.sb-menu .danger {
+  color: #c0392b;
+}
+
+/* ---------- Main column ---------- */
+
+.book-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.book-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px 10px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  background: #fdecea;
+  color: #c0392b;
+  font-size: 0.85rem;
+}
+
+.book-error button {
+  border: none;
+  background: transparent;
+  padding: 0 0.4rem;
+  color: inherit;
+}
+
+.book-placeholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9e7e3;
+  color: #888;
+}
+
+.paper-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid #e6e6e6;
+  background: #fff;
+  font-size: 13px;
+}
+
+.tb-btn {
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  line-height: 1.3;
+}
+
+.tb-btn:hover {
+  border-color: #ddd;
+  background: transparent;
+}
+
+.tb-btn.on {
+  background: #e6dfd3;
+  border-color: #d6cdbd;
+}
+
+.tb-select {
+  padding: 3px 6px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+
+.tb-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: #ddd;
+}
+
+/* ---------- Paper ---------- */
+
+.paper-bg {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  background: #e9e7e3;
+}
+
+.paper {
+  max-width: 800px;
+  min-height: calc(100% - 8px);
+  margin: 0 auto;
+  padding: 48px 64px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  cursor: text;
+}
+
+.paper-content {
+  outline: none;
+  min-height: 200px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #222;
+}
+
+.paper-content > :first-child {
+  margin-top: 0;
+}
+
+.paper-content h1 {
+  font: 700 1.8em var(--page-font);
+  margin: 0.8em 0 0.4em;
+}
+
+.paper-content h2,
+.paper-content h3 {
+  font-family: var(--ui-font);
+  font-weight: 600;
+  margin: 1.2em 0 0.4em;
+}
+
+.paper-content h2 {
+  font-size: 1.3em;
+}
+
+.paper-content h3 {
+  font-size: 1.1em;
+}
+
+.paper-content p {
+  margin: 0 0 0.7em;
+}
+
+.paper-content img {
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+.paper-content img.ProseMirror-selectednode {
+  outline: 2px solid #b08d57;
+}
+
+.paper-content a {
+  color: #2980b9;
+}
+
+.paper-content blockquote {
+  margin: 0.8em 0;
+  padding-left: 1em;
+  border-left: 3px solid #ddd;
+  color: #555;
+}
+
+.paper-content code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #f2f2f2;
+  font: 0.9em Consolas, "Courier New", monospace;
+}
+
+.paper-content pre {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #f2f2f2;
+  overflow-x: auto;
+}
+
+.paper-content pre code {
+  padding: 0;
+  background: none;
+}
+
+.paper-content table {
+  border-collapse: collapse;
+  margin: 0.8em 0;
+  width: 100%;
+}
+
+.paper-content th,
+.paper-content td {
+  border: 1px solid #ccc;
+  padding: 4px 8px;
+  vertical-align: top;
+}
+
+.paper-content th {
+  background: #f6f5f2;
+  font-weight: 600;
+  text-align: left;
+}
+
+.paper-content th p,
+.paper-content td p {
+  margin: 0;
+}
+
+.paper-content .selectedCell {
+  background: #e8f0f8;
+}
+
+.paper-content ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.3em;
+}
+
+.paper-content ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+}
+
+.paper-content ul[data-type="taskList"] li > label {
+  margin-top: 0.25em;
+}
+
+.paper-content ul[data-type="taskList"] li > div {
+  flex: 1;
+}

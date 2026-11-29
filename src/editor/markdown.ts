@@ -22,11 +22,20 @@ export function parseMarkdown(md: string): JSONContent {
   return withHeadlessEditor(md, "markdown", (editor) => editor.getJSON());
 }
 
+// Files end with exactly one newline; an empty document stays empty.
+const finish = (md: string) => (md.trim() === "" ? "" : md.replace(/\n*$/, "\n"));
+
 /** Serializes a TipTap document to GFM Markdown (with a trailing newline). */
 export function serializeMarkdown(doc: JSONContent): string {
-  const md = withHeadlessEditor(doc, "json", (editor) => editor.getMarkdown());
-  // Files end with exactly one newline; an empty document stays empty.
-  return md.trim() === "" ? "" : md.replace(/\n*$/, "\n");
+  return finish(withHeadlessEditor(doc, "json", (editor) => editor.getMarkdown()));
+}
+
+/**
+ * Same result as `serializeMarkdown(editor.getJSON())` for an editor built from
+ * `createExtensions`, without creating a second editor (cheap enough per keystroke).
+ */
+export function serializeEditor(editor: Editor): string {
+  return finish(editor.getMarkdown());
 }
 
 /**

@@ -408,6 +408,17 @@ pub fn save_image(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -> 
     Ok(format!("../{IMAGES_DIR}/{name}"))
 }
 
+/// Copies the image file `src` into `<book>/bilder/` (see [`save_image`]).
+pub fn import_image(root: &Path, book_id: &str, src: &Path) -> Result<String> {
+    let ext = src.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+    if !matches!(ext.as_deref(), Some("png" | "jpg" | "jpeg" | "gif" | "webp")) {
+        return Err(invalid("image file", &src.to_string_lossy()));
+    }
+    let bytes = fs::read(src)?;
+    let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    save_image(root, book_id, &name, &bytes)
+}
+
 pub fn import_pdf(root: &Path, chapter_id: &str, src: &Path) -> Result<Page> {
     let dir = existing_dir(root, chapter_id, 2)?;
     let is_pdf = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
@@ -622,6 +633,19 @@ mod tests {
         assert_eq!(save_image(tmp.path(), "B", "..\\x/b:c.jpg", b"3").unwrap(), "../bilder/b-c.jpg");
         assert_eq!(fs::read(tmp.path().join("B/bilder/a (2).png")).unwrap(), b"2");
         assert_eq!(list(tmp.path(), "B/bilder").len(), 3);
+    }
+
+    #[test]
+    fn import_image_copies_file() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/buch.json", "{}");
+        write(tmp.path(), "src/Foto.png", "img");
+        let rel = import_image(tmp.path(), "B", &tmp.path().join("src/Foto.png")).unwrap();
+        assert_eq!(rel, "../bilder/Foto.png");
+        assert_eq!(fs::read_to_string(tmp.path().join("B/bilder/Foto.png")).unwrap(), "img");
+        assert!(import_image(tmp.path(), "B", &tmp.path().join("src/fehlt.png")).is_err());
+        write(tmp.path(), "src/x.txt", "");
+        assert!(import_image(tmp.path(), "B", &tmp.path().join("src/x.txt")).is_err());
     }
 
     #[test]

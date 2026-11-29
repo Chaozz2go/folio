@@ -366,6 +366,24 @@ pub async fn save_image(
 }
 
 #[tauri::command]
+pub async fn import_image(
+    state: State<'_, AppState>,
+    book_id: String,
+    src_path: String,
+) -> Result<String, String> {
+    mark_own(&state, &book_id);
+    marked(
+        &state,
+        &book_id,
+        s(shelf::ops::import_image(
+            &root_of(&state)?,
+            &book_id,
+            Path::new(&src_path),
+        )),
+    )
+}
+
+#[tauri::command]
 pub async fn import_pdf(
     state: State<'_, AppState>,
     chapter_id: String,

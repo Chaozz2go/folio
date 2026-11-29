@@ -1,14 +1,132 @@
-import { useApp } from "../state/AppState";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { loadBook } from "../api/shelf";
+import type { Book, Page } from "../api/types";
+import { useApp, useShelfChanged } from "../state/AppState";
+import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
+import { Sidebar } from "./Sidebar";
+import "./book.css";
 
-// Placeholder: replaced by the real book view in Task 9.
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
+
+/** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { openShelf } = useApp();
+  const { view, openBook, openShelf } = useApp();
+  const bookId = view.kind === "book" ? view.bookId : "";
+  const pageId = view.kind === "book" ? view.pageId : null;
+  const [book, setBook] = useState<Book | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const editorRef = useRef<PaperEditorHandle>(null);
+
+  const flushAll = useCallback(async () => {
+    await editorRef.current?.flush();
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      setBook(await loadBook(bookId));
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, [bookId]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  // Keep the sidebar current when files of this book change outside the app.
+  useShelfChanged((ids) => {
+    if (ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) void reload();
+  });
+
+  const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
+
+  // No (or a vanished) page selected: open the first page of the book.
+  useEffect(() => {
+    if (!book || page) return;
+    const first = allPages(book)[0];
+    if (first) openBook(bookId, first.id);
+    else if (pageId !== null) openBook(bookId, null);
+  }, [book, page, pageId, bookId, openBook]);
+
+  // Write pending edits before the window closes.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    const win = getCurrentWindow();
+    win
+      .onCloseRequested(async (e) => {
+        e.preventDefault();
+        // A failed save must not trap the user in the app; the window closes anyway.
+        await flushAll().catch(() => {});
+        await win.destroy();
+      })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [flushAll]);
+
+  /** Flushes, then runs `next`; a failed save keeps the user where they are. */
+  async function leave(next: () => void) {
+    try {
+      await flushAll();
+      next();
+    } catch (e) {
+      setError(`Speichern fehlgeschlagen: ${errText(e)}`);
+    }
+  }
+
   return (
-    <div>
-      <button type="button" onClick={openShelf}>
-        Zurück
-      </button>
-      <h1>Buch</h1>
+    <div className="book-view">
+      {book && (
+        <Sidebar
+          book={book}
+          activePageId={page?.id ?? null}
+          activeDirty={dirty}
+          onBack={() => void leave(openShelf)}
+          onOpenPage={(id) => {
+            if (id !== pageId) void leave(() => openBook(bookId, id));
+          }}
+          onBeforeChange={flushAll}
+          onBookChanged={(fresh, active) => {
+            setBook(fresh);
+            if (active !== pageId) openBook(bookId, active);
+          }}
+          onError={setError}
+        />
+      )}
+      <main className="book-main">
+        {error && (
+          <div className="book-error" role="alert">
+            <span>{error}</span>
+            <button type="button" aria-label="Meldung schließen" onClick={() => setError(null)}>
+              ×
+            </button>
+          </div>
+        )}
+        {page?.kind === "markdown" && (
+          <PaperEditor
+            key={page.id}
+            ref={editorRef}
+            pageId={page.id}
+            bookId={bookId}
+            onDirtyChange={setDirty}
+          />
+        )}
+        {page?.kind === "pdf" && <div className="book-placeholder">PDF-Ansicht folgt</div>}
+        {book && !page && allPages(book).length === 0 && (
+          <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
+        )}
+      </main>
     </div>
   );
 }

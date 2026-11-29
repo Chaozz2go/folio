@@ -15,6 +15,7 @@ import type { BookSummary } from "../api/types";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "./shelf.css";
 
 type Dialog =
@@ -179,36 +180,21 @@ export function ShelfView() {
         />
       )}
       {dialog?.kind === "delete" && (
-        <div className="shelf-overlay" onClick={() => setDialog(null)}>
-          <div
-            className="shelf-dialog"
-            role="dialog"
-            aria-label="Buch löschen"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.key === "Escape" && setDialog(null)}
-          >
-            <p>{`„${dialog.book.title}“ in den Papierkorb verschieben?`}</p>
-            <div className="shelf-dialog-actions">
-              <button type="button" autoFocus onClick={() => setDialog(null)}>
-                Abbrechen
-              </button>
-              <button
-                type="button"
-                className="danger"
-                onClick={() => {
-                  const book = dialog.book;
-                  setDialog(null);
-                  void run(async () => {
-                    await deleteEntry(book.id);
-                    setBooks((bs) => bs.filter((b) => b.id !== book.id));
-                  });
-                }}
-              >
-                In den Papierkorb
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          label="Buch löschen"
+          message={`„${dialog.book.title}“ in den Papierkorb verschieben?`}
+          confirmLabel="In den Papierkorb"
+          danger
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const book = dialog.book;
+            setDialog(null);
+            void run(async () => {
+              await deleteEntry(book.id);
+              setBooks((bs) => bs.filter((b) => b.id !== book.id));
+            });
+          }}
+        />
       )}
     </div>
   );
