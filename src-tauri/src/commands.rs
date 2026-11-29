@@ -50,7 +50,7 @@ fn reindex(state: &AppState, ids: &[String]) {
 
 /// Re-indexes `ids` after an operation and passes `result` through.
 fn indexed<T>(
-    state: &State<'_, AppState>,
+    state: &AppState,
     ids: &[&str],
     result: Result<T, String>,
 ) -> Result<T, String> {
@@ -70,7 +70,7 @@ pub fn rebuild_index(state: &AppState, root: &Path) {
 }
 
 /// Tells the watcher that the app itself is about to change `prefix`.
-fn mark_own(state: &State<'_, AppState>, prefix: &str) {
+fn mark_own(state: &AppState, prefix: &str) {
     if let Ok(slot) = state.watcher.lock() {
         if let Some(w) = slot.as_ref() {
             w.mark_own_write(prefix);
@@ -81,7 +81,7 @@ fn mark_own(state: &State<'_, AppState>, prefix: &str) {
 /// Marks `prefix` again after the work finished (the TTL counts from the last
 /// mark, so long-running operations stay covered) and passes `result` through.
 fn marked<T>(
-    state: &State<'_, AppState>,
+    state: &AppState,
     prefix: &str,
     result: Result<T, String>,
 ) -> Result<T, String> {
@@ -93,7 +93,7 @@ fn book_of(id: &str) -> &str {
     id.split('/').next().unwrap_or(id)
 }
 
-fn root_of(state: &State<'_, AppState>) -> Result<PathBuf, String> {
+fn root_of(state: &AppState) -> Result<PathBuf, String> {
     state
         .root
         .lock()
@@ -336,17 +336,15 @@ pub async fn write_page(
     page_id: String,
     content: String,
 ) -> Result<(), String> {
-    mark_own(&state, &page_id);
-    let result = marked(
-        &state,
-        &page_id,
-        s(shelf::ops::write_page(
-            &root_of(&state)?,
-            &page_id,
-            &content,
-        )),
-    );
-    indexed(&state, &[&page_id], result)
+    write_page_in(&state, &page_id, &content)
+}
+
+/// Page saves are deliberately not marked as own writes: the suppression is by
+/// path and time, so it would also swallow an external edit made right after an
+/// autosave. The editor recognizes the echo of its own save by content instead.
+fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), String> {
+    let result = s(shelf::ops::write_page(&root_of(state)?, page_id, content));
+    indexed(state, &[page_id], result)
 }
 
 #[tauri::command]
@@ -443,17 +441,75 @@ pub async fn store_pdf_text(
     page_id: String,
     text: String,
 ) -> Result<(), String> {
-    let root = root_of(&state)?;
-    mark_own(&state, book_of(&page_id));
-    let result = s(search::store_pdf_text(&root, &page_id, &text));
-    indexed(
-        &state,
-        &[&page_id],
-        marked(&state, book_of(&page_id), result),
-    )
+    store_pdf_text_in(&state, &page_id, &text)
+}
+
+/// Writes only below `.buchapp/`, which the watcher ignores anyway; marking the
+/// book would hide external changes to it.
+fn store_pdf_text_in(state: &AppState, page_id: &str, text: &str) -> Result<(), String> {
+    let result = s(search::store_pdf_text(&root_of(state)?, page_id, text));
+    indexed(state, &[page_id], result)
 }
 
 #[tauri::command]
 pub async fn pdfs_missing_text(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     Ok(search::pdfs_missing_text(&root_of(&state)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    /// State with a live watcher on a temp shelf; batches arrive on the receiver.
+    fn state_with_watcher(root: &Path) -> (AppState, mpsc::Receiver<Vec<String>>) {
+        let (tx, rx) = mpsc::channel();
+        let watcher = ShelfWatcher::start(root.to_path_buf(), move |ids| {
+            let _ = tx.send(ids);
+        })
+        .unwrap();
+        let state = AppState::default();
+        *state.root.lock().unwrap() = Some(root.to_path_buf());
+        *state.watcher.lock().unwrap() = Some(watcher);
+        (state, rx)
+    }
+
+    fn reported(rx: &mpsc::Receiver<Vec<String>>, id: &str) -> bool {
+        let end = Instant::now() + Duration::from_secs(3);
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(ids) if ids.iter().any(|i| i == id) => return true,
+                Ok(_) => {}
+                Err(_) => return false,
+            }
+        }
+        false
+    }
+
+    /// Page saves are not suppressed: an external edit right after an autosave
+    /// must reach the editor (which ignores the echo of its own save itself).
+    #[test]
+    fn write_page_does_not_suppress_watcher_events() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let page = "B/01 K/01 p.md";
+        std::fs::create_dir_all(tmp.path().join("B/01 K")).unwrap();
+        std::fs::write(tmp.path().join(page), "alt").unwrap();
+        let (state, rx) = state_with_watcher(tmp.path());
+        write_page_in(&state, page, "neu").unwrap();
+        std::fs::write(tmp.path().join(page), "fremd").unwrap();
+        assert!(reported(&rx, page));
+    }
+
+    #[test]
+    fn store_pdf_text_does_not_suppress_book_events() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let pdf = "B/01 K/01 a.pdf";
+        std::fs::create_dir_all(tmp.path().join("B/01 K")).unwrap();
+        std::fs::write(tmp.path().join(pdf), "%PDF").unwrap();
+        let (state, rx) = state_with_watcher(tmp.path());
+        store_pdf_text_in(&state, pdf, "Text").unwrap();
+        std::fs::write(tmp.path().join("B/01 K/02 b.md"), "x").unwrap();
+        assert!(reported(&rx, "B/01 K/02 b.md"));
+    }
 }
