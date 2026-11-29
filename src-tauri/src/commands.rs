@@ -7,6 +7,8 @@ use crate::watcher::ShelfWatcher;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use tauri::http::HeaderMap;
+use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Default)]
@@ -347,13 +349,52 @@ fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), S
     indexed(state, &[page_id], result)
 }
 
+/// Decodes a `%XX`-encoded header value (the frontend uses `encodeURIComponent`).
+fn percent_decode(value: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(value.len());
+    let mut bytes = value.bytes();
+    while let Some(b) = bytes.next() {
+        if b == b'%' {
+            let hex = [bytes.next()?, bytes.next()?];
+            out.push(u8::from_str_radix(std::str::from_utf8(&hex).ok()?, 16).ok()?);
+        } else {
+            out.push(b);
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The raw bytes of an upload plus the decoded values of the `names` headers.
+fn raw_upload<'a, const N: usize>(
+    body: &'a InvokeBody,
+    headers: &HeaderMap,
+    names: [&str; N],
+) -> Result<(&'a [u8], [String; N]), String> {
+    let InvokeBody::Raw(bytes) = body else {
+        return Err("expected raw bytes".to_string());
+    };
+    let values = names.map(|name| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .and_then(percent_decode)
+            .ok_or_else(|| format!("missing or invalid header: {name}"))
+    });
+    if let Some(Err(e)) = values.iter().find(|v| v.is_err()) {
+        return Err(e.clone());
+    }
+    Ok((bytes, values.map(Result::unwrap_or_default)))
+}
+
+/// Bytes arrive as the raw IPC body (no JSON number array); book id and file
+/// name in the `x-book-id` / `x-file-name` headers.
 #[tauri::command]
 pub async fn save_image(
     state: State<'_, AppState>,
-    book_id: String,
-    file_name: String,
-    bytes: Vec<u8>,
+    request: Request<'_>,
 ) -> Result<String, String> {
+    let (bytes, [book_id, file_name]) =
+        raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
     mark_own(&state, &book_id);
     marked(
         &state,
@@ -362,7 +403,7 @@ pub async fn save_image(
             &root_of(&state)?,
             &book_id,
             &file_name,
-            &bytes,
+            bytes,
         )),
     )
 }
@@ -404,13 +445,14 @@ pub async fn import_pdf(
     indexed(&state, &[book_of(&chapter_id)], result)
 }
 
+/// Like `save_image`: raw bytes, `x-chapter-id` / `x-file-name` headers.
 #[tauri::command]
 pub async fn import_pdf_bytes(
     state: State<'_, AppState>,
-    chapter_id: String,
-    file_name: String,
-    bytes: Vec<u8>,
+    request: Request<'_>,
 ) -> Result<Page, String> {
+    let (bytes, [chapter_id, file_name]) =
+        raw_upload(request.body(), request.headers(), ["x-chapter-id", "x-file-name"])?;
     mark_own(&state, book_of(&chapter_id));
     let result = marked(
         &state,
@@ -419,7 +461,7 @@ pub async fn import_pdf_bytes(
             &root_of(&state)?,
             &chapter_id,
             &file_name,
-            &bytes,
+            bytes,
         )),
     );
     indexed(&state, &[book_of(&chapter_id)], result)
@@ -499,6 +541,39 @@ mod tests {
         write_page_in(&state, page, "neu").unwrap();
         std::fs::write(tmp.path().join(page), "fremd").unwrap();
         assert!(reported(&rx, page));
+    }
+
+    fn headers(pairs: &[(&'static str, &'static str)]) -> tauri::http::HeaderMap {
+        let mut map = tauri::http::HeaderMap::new();
+        for (k, v) in pairs {
+            map.insert(*k, tauri::http::HeaderValue::from_static(v));
+        }
+        map
+    }
+
+    #[test]
+    fn raw_upload_reads_bytes_and_decoded_headers() {
+        let body = InvokeBody::Raw(vec![1, 2, 3]);
+        let h = headers(&[
+            ("x-book-id", "Mein%20Buch%20(2)"),
+            ("x-file-name", "Bildschirmfoto%20%C3%A4%2F1.png"),
+        ]);
+        let (bytes, values) = raw_upload(&body, &h, ["x-book-id", "x-file-name"]).unwrap();
+        assert_eq!(bytes, [1, 2, 3]);
+        assert_eq!(values, ["Mein Buch (2)", "Bildschirmfoto ä/1.png"]);
+    }
+
+    #[test]
+    fn raw_upload_rejects_json_bodies_and_bad_headers() {
+        let raw = InvokeBody::Raw(vec![1]);
+        let json = InvokeBody::Json(serde_json::json!({ "bytes": [1] }));
+        let ok = headers(&[("x-book-id", "B")]);
+        assert!(raw_upload(&json, &ok, ["x-book-id"]).is_err());
+        assert!(raw_upload(&raw, &ok, ["x-file-name"]).is_err());
+        for bad in ["%", "%G1", "%C3"] {
+            let h = headers(&[("x-book-id", bad)]);
+            assert!(raw_upload(&raw, &h, ["x-book-id"]).is_err(), "{bad}");
+        }
     }
 
     #[test]

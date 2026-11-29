@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { createPage, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
+import { createPage, importPdfBytes, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
 
 describe("shelf api", () => {
   it("createPage invokes create_page with camelCase args", async () => {
@@ -19,12 +19,22 @@ describe("shelf api", () => {
     });
   });
 
-  it("saveImage converts bytes to a number array", async () => {
-    await saveImage("B", "a.png", new Uint8Array([1, 2]));
-    expect(invoke).toHaveBeenCalledWith("save_image", {
-      bookId: "B",
-      fileName: "a.png",
-      bytes: [1, 2],
+  it("saveImage sends the bytes as raw body with encoded headers", async () => {
+    const bytes = new Uint8Array([1, 2]);
+    await saveImage("Mein Buch (2)", "Bild ä.png", bytes);
+    expect(invoke).toHaveBeenCalledWith("save_image", bytes, {
+      headers: {
+        "x-book-id": "Mein%20Buch%20(2)",
+        "x-file-name": "Bild%20%C3%A4.png",
+      },
+    });
+  });
+
+  it("importPdfBytes sends the bytes as raw body with encoded headers", async () => {
+    const bytes = new Uint8Array([3]);
+    await importPdfBytes("B/01 Kapitel", "Skript v2.pdf", bytes);
+    expect(invoke).toHaveBeenCalledWith("import_pdf_bytes", bytes, {
+      headers: { "x-chapter-id": "B%2F01%20Kapitel", "x-file-name": "Skript%20v2.pdf" },
     });
   });
 

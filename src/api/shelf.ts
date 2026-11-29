@@ -30,8 +30,16 @@ export const deleteEntry = (id: string) => invoke<void>("delete_entry", { id });
 export const readPage = (pageId: string) => invoke<string>("read_page", { pageId });
 export const writePage = (pageId: string, content: string) =>
   invoke<void>("write_page", { pageId, content });
+/** Byte uploads go as the raw IPC body; their string arguments as URI-encoded headers. */
+const upload = <T>(cmd: string, bytes: Uint8Array, headers: Record<string, string>) =>
+  invoke<T>(cmd, bytes, {
+    headers: Object.fromEntries(
+      Object.entries(headers).map(([k, v]) => [k, encodeURIComponent(v)]),
+    ),
+  });
+
 export const saveImage = (bookId: string, fileName: string, bytes: Uint8Array) =>
-  invoke<string>("save_image", { bookId, fileName, bytes: Array.from(bytes) });
+  upload<string>("save_image", bytes, { "x-book-id": bookId, "x-file-name": fileName });
 /** Copies an image file chosen by the user into the book's `bilder/`; returns the relative src. */
 export const importImage = (bookId: string, srcPath: string) =>
   invoke<string>("import_image", { bookId, srcPath });
@@ -39,7 +47,7 @@ export const importPdf = (chapterId: string, src: string) =>
   invoke<Page>("import_pdf", { chapterId, src });
 /** Imports a PDF that has no filesystem path (e.g. dropped from the file manager). */
 export const importPdfBytes = (chapterId: string, fileName: string, bytes: Uint8Array) =>
-  invoke<Page>("import_pdf_bytes", { chapterId, fileName, bytes: Array.from(bytes) });
+  upload<Page>("import_pdf_bytes", bytes, { "x-chapter-id": chapterId, "x-file-name": fileName });
 
 export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
 export const storePdfText = (pageId: string, text: string) =>
