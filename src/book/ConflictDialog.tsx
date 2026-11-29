@@ -13,10 +13,16 @@ interface Props {
   onLoadOther(): void;
 }
 
+/** Marks the open conflict in the DOM so app-wide navigation (search palette) can wait for it. */
+export const CONFLICT_MARKER = "data-page-conflict";
+
+/** true while a ConflictDialog is shown anywhere in the app. */
+export const conflictOpen = () => document.querySelector(`[${CONFLICT_MARKER}]`) !== null;
+
 /** Modal choice when the open page changed on disk while it has unsaved edits. */
 export function ConflictDialog({ onKeepMine, onLoadOther }: Props) {
   return (
-    <div className="dialog-overlay">
+    <div className="dialog-overlay" {...{ [CONFLICT_MARKER]: "" }}>
       <div className="dialog" role="dialog" aria-label="Seite geändert">
         <p>Diese Seite wurde außerhalb der App geändert.</p>
         <div className="dialog-actions">

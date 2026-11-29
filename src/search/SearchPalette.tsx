@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import { search } from "../api/shelf";
 import type { SearchHit } from "../api/types";
 import { useApp } from "../state/AppState";
+import { conflictOpen, UnresolvedConflictError } from "../book/ConflictDialog";
 import { highlight } from "./highlight";
 import "./search.css";
 
@@ -19,10 +20,12 @@ export function SearchPalette() {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen(true);
+        if (!conflictOpen()) setOpen(true);
       }
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      if (!conflictOpen()) setOpen(true);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("buchapp:open-search", onOpen);
     return () => {
@@ -82,6 +85,11 @@ function Palette({ onClose }: { onClose(): void }) {
   }, [selected, hits]);
 
   function pick(hit: SearchHit) {
+    // Leaving the page now would bypass the conflict decision (and could overwrite a version).
+    if (conflictOpen()) {
+      setError(new UnresolvedConflictError().message);
+      return;
+    }
     onClose();
     openBook(hit.bookId, hit.pageId);
   }

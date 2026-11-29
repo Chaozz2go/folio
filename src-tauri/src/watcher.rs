@@ -170,6 +170,21 @@ mod tests {
         assert!(!reported(&rx, "Book/01 Page.md", Duration::from_secs(1)));
     }
 
+    #[test]
+    fn image_mark_hides_images_but_not_pages_of_the_same_book() {
+        let dir = TempDir::new().unwrap();
+        let book = dir.path().join("Book");
+        fs::create_dir_all(book.join("bilder")).unwrap();
+        fs::create_dir_all(book.join("01 K")).unwrap();
+        let (w, rx) = start(&dir);
+        w.mark_own_write(&crate::commands::images_prefix("Book"));
+        fs::write(book.join("bilder").join("a.png"), "x").unwrap();
+        fs::write(book.join("01 K").join("01 S.md"), "extern").unwrap();
+        let ids = collect(&rx, Duration::from_secs(2));
+        assert!(ids.iter().any(|i| i == "Book/01 K/01 S.md"), "page edit must be reported: {ids:?}");
+        assert!(!ids.iter().any(|i| i.starts_with("Book/bilder")), "own image write leaked: {ids:?}");
+    }
+
     /// Collects everything reported within `window`.
     fn collect(rx: &Receiver<Vec<String>>, window: Duration) -> Vec<String> {
         let end = Instant::now() + window;

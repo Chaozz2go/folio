@@ -9,3 +9,6 @@ src-tauri/target/
 !.vscode/extensions.json
 .idea
 .DS_Store
+
+# fertige Builds (portable zip, installer)
+release/

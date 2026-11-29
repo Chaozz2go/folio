@@ -131,4 +131,34 @@ describe("SearchPalette", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Suche fehlgeschlagen: kaputt");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  describe("while a page conflict waits for the user", () => {
+    let marker: HTMLElement;
+    beforeEach(() => {
+      marker = document.createElement("div");
+      marker.setAttribute("data-page-conflict", "");
+      document.body.appendChild(marker);
+    });
+    afterEach(() => marker.remove());
+
+    it("does not open", () => {
+      render(<SearchPalette />);
+      fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+      act(() => void window.dispatchEvent(new CustomEvent("buchapp:open-search")));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("does not navigate from an already open palette", async () => {
+      marker.remove();
+      api.search.mockResolvedValue([hit(1)]);
+      const input = await openPalette();
+      await type(input, "a");
+      document.body.appendChild(marker); // conflict appears while the palette is open
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(openBook).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Bitte zuerst entscheiden, welche Fassung der Seite gelten soll.",
+      );
+    });
+  });
 });

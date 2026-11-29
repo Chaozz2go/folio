@@ -1,4 +1,5 @@
-//! App settings, stored as `settings.json` in the app config directory.
+//! App settings, stored as `settings.json` in the app config directory — or, in
+//! portable mode (a `portable.txt` next to the exe), next to the exe itself.
 
 use crate::shelf::ShelfError;
 use crate::shelf::fsutil::atomic_write;
@@ -33,9 +34,81 @@ pub fn save(dir: &Path, settings: &Settings) -> io::Result<()> {
     })
 }
 
+/// A file with this name next to the exe switches the app to portable mode.
+pub const PORTABLE_MARKER: &str = "portable.txt";
+
+/// Name of the shelf folder a portable app creates next to itself.
+pub const PORTABLE_SHELF: &str = "Bücherregal";
+
+/// Where settings live, and whether paths inside are stored relative to it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Location {
+    pub dir: PathBuf,
+    pub portable: bool,
+}
+
+/// The exe's folder when it carries the portable marker.
+pub fn portable_dir(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.parent()?;
+    dir.join(PORTABLE_MARKER).is_file().then(|| dir.to_path_buf())
+}
+
+/// The shelf folder from the settings; relative entries resolve against the settings folder.
+pub fn load_shelf(loc: &Location) -> Option<PathBuf> {
+    let p = load(&loc.dir).shelf_path?;
+    Some(if p.is_relative() { loc.dir.join(p) } else { p })
+}
+
+/// Saves the shelf folder. A portable app stores it relative when it lies inside its own
+/// folder, so the whole folder keeps working after moving it (or on another drive letter).
+pub fn save_shelf(loc: &Location, shelf: &Path) -> io::Result<()> {
+    let stored = match shelf.strip_prefix(&loc.dir) {
+        Ok(rel) if loc.portable && !rel.as_os_str().is_empty() => rel.to_path_buf(),
+        _ => shelf.to_path_buf(),
+    };
+    save(&loc.dir, &Settings { shelf_path: Some(stored) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn portable(dir: &Path) -> Location {
+        Location { dir: dir.to_path_buf(), portable: true }
+    }
+
+    #[test]
+    fn portable_dir_needs_marker() {
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = tmp.path().join("Buch-App.exe");
+        assert_eq!(portable_dir(&exe), None);
+        fs::write(tmp.path().join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_dir(&exe), Some(tmp.path().to_path_buf()));
+    }
+
+    #[test]
+    fn portable_shelf_inside_is_stored_relative_and_survives_moving() {
+        let tmp = tempfile::tempdir().unwrap();
+        let old = tmp.path().join("alt");
+        fs::create_dir_all(&old).unwrap();
+        save_shelf(&portable(&old), &old.join(PORTABLE_SHELF)).unwrap();
+        assert_eq!(load(&old).shelf_path, Some(PathBuf::from(PORTABLE_SHELF)));
+        let new = tmp.path().join("neu");
+        fs::rename(&old, &new).unwrap();
+        assert_eq!(load_shelf(&portable(&new)), Some(new.join(PORTABLE_SHELF)));
+    }
+
+    #[test]
+    fn shelf_outside_or_installed_stays_absolute() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = PathBuf::from("D:/Woanders");
+        save_shelf(&portable(tmp.path()), &outside).unwrap();
+        assert_eq!(load_shelf(&portable(tmp.path())), Some(outside));
+        let installed = Location { dir: tmp.path().to_path_buf(), portable: false };
+        let inside = tmp.path().join("Regal");
+        save_shelf(&installed, &inside).unwrap();
+        assert_eq!(load(tmp.path()).shelf_path, Some(inside));
+    }
 
     #[test]
     fn settings_roundtrip() {

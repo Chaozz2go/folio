@@ -1,7 +1,7 @@
 //! Tauri commands: thin async wrappers around `shelf` and `settings`.
 
 use crate::search::{self, SearchHit, SearchIndex};
-use crate::settings::{self, Settings};
+use crate::settings;
 use crate::shelf::{self, Book, BookSummary, Chapter, Page};
 use crate::watcher::ShelfWatcher;
 use serde::Serialize;
@@ -91,6 +91,13 @@ fn marked<T>(
     result
 }
 
+/// What an image save marks as the app's own write: only the book's `bilder/`
+/// folder (and, via the watcher's ancestor rule, the book folder event itself) —
+/// never the pages, so an outside edit of a page right after a paste is still seen.
+pub(crate) fn images_prefix(book_id: &str) -> String {
+    format!("{book_id}/bilder")
+}
+
 fn book_of(id: &str) -> &str {
     id.split('/').next().unwrap_or(id)
 }
@@ -129,19 +136,28 @@ pub async fn set_shelf_path(
 ) -> Result<(), String> {
     let path = PathBuf::from(path);
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    settings::save(
-        &dir,
-        &Settings {
-            shelf_path: Some(path.clone()),
-        },
-    )
-    .map_err(|e| e.to_string())?;
-    allow_asset_scope(&app, &path);
-    *state.root.lock().map_err(|e| e.to_string())? = Some(path.clone());
-    rebuild_index(&state, &path);
-    restart_watcher(&app, path);
+    settings::save_shelf(&settings_location(&app)?, &path).map_err(|e| e.to_string())?;
+    open_shelf(&app, &state, path);
     Ok(())
+}
+
+/// Where the settings live: next to the exe in portable mode, else the app config folder.
+pub fn settings_location(app: &AppHandle) -> Result<settings::Location, String> {
+    if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(settings::portable_dir) {
+        return Ok(settings::Location { dir, portable: true });
+    }
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    Ok(settings::Location { dir, portable: false })
+}
+
+/// Makes `path` the current shelf: asset access, search index and watcher.
+pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
+    allow_asset_scope(app, &path);
+    if let Ok(mut root) = state.root.lock() {
+        *root = Some(path.clone());
+    }
+    rebuild_index(state, &path);
+    restart_watcher(app, path);
 }
 
 #[tauri::command]
@@ -395,10 +411,11 @@ pub async fn save_image(
 ) -> Result<String, String> {
     let (bytes, [book_id, file_name]) =
         raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
-    mark_own(&state, &book_id);
+    let prefix = images_prefix(&book_id);
+    mark_own(&state, &prefix);
     marked(
         &state,
-        &book_id,
+        &prefix,
         s(shelf::ops::save_image(
             &root_of(&state)?,
             &book_id,
@@ -414,10 +431,11 @@ pub async fn import_image(
     book_id: String,
     src_path: String,
 ) -> Result<String, String> {
-    mark_own(&state, &book_id);
+    let prefix = images_prefix(&book_id);
+    mark_own(&state, &prefix);
     marked(
         &state,
-        &book_id,
+        &prefix,
         s(shelf::ops::import_image(
             &root_of(&state)?,
             &book_id,

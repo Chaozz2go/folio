@@ -11,7 +11,7 @@ export interface Autosave {
   hasPending(): boolean;
   /** Drops pending content without saving it. */
   discard(): void;
-  /** While paused the idle timer does not write; explicit `flush` calls still do. */
+  /** While paused neither the idle timer nor unmounting writes; explicit `flush` calls still do. */
   setPaused(paused: boolean): void;
 }
 
@@ -90,10 +90,11 @@ export function useAutosave(
     paused.current = value;
   }, []);
 
-  // Never drop edits when the owner unmounts.
+  // Never drop edits when the owner unmounts — except while paused: then an open
+  // conflict is waiting for the user, and writing would overwrite the other version.
   useEffect(
     () => () => {
-      if (pending.current !== null) flush().catch(() => {});
+      if (pending.current !== null && !paused.current) flush().catch(() => {});
     },
     [flush],
   );

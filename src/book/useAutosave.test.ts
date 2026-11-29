@@ -37,6 +37,25 @@ describe("useAutosave", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it("does not write on unmount while paused (an open conflict decides first)", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { result, unmount } = renderHook(() => useAutosave(save));
+    act(() => result.current.schedule("mine"));
+    act(() => result.current.setPaused(true));
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("still writes pending edits on unmount when not paused", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { result, unmount } = renderHook(() => useAutosave(save));
+    act(() => result.current.schedule("mine"));
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(save).toHaveBeenCalledWith("mine");
+  });
+
   it("flush with nothing pending does not save", async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => useAutosave(save));

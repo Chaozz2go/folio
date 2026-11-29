@@ -14,12 +14,25 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .setup(|app| {
-            let dir = app.path().app_config_dir()?;
-            if let Some(path) = settings::load(&dir).shelf_path {
-                commands::allow_asset_scope(app.handle(), &path);
-                *app.state::<AppState>().root.lock().unwrap() = Some(path.clone());
-                commands::rebuild_index(&app.state::<AppState>(), &path);
-                commands::restart_watcher(app.handle(), path);
+            let loc = commands::settings_location(app.handle())?;
+            let mut shelf = settings::load_shelf(&loc);
+            if shelf.is_none() && loc.portable {
+                // A portable app starts right away with its own shelf next to the exe.
+                let own = loc.dir.join(settings::PORTABLE_SHELF);
+                if std::fs::create_dir_all(&own).is_ok() && settings::save_shelf(&loc, &own).is_ok() {
+                    shelf = Some(own);
+                }
+            }
+            // The window is created here (not from the config) so a portable app can keep the
+            // webview's own data (cache) next to the exe instead of in the user profile.
+            let mut window =
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?;
+            if loc.portable {
+                window = window.data_directory(loc.dir.join(".buchapp-webview"));
+            }
+            window.build()?;
+            if let Some(path) = shelf {
+                commands::open_shelf(app.handle(), &app.state::<AppState>(), path);
             }
             Ok(())
         })
