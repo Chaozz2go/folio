@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { loadBook } from "../api/shelf";
+import { loadBook, resolveLink } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { Backlinks } from "./Backlinks";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
@@ -111,6 +113,22 @@ export function BookView() {
     };
   }, [flushAll]);
 
+  /** Ctrl+click on a link in the page: web links go to the browser, references open in the app. */
+  async function followLink(href: string) {
+    if (/^(https?|mailto):/i.test(href)) {
+      openUrl(href).catch((e) => setError(`Link konnte nicht geöffnet werden: ${errText(e)}`));
+      return;
+    }
+    if (!page) return;
+    try {
+      const target = await resolveLink(page.id, href);
+      if (!target) setError("Verweis-Ziel gibt es nicht mehr.");
+      else await leave(() => openBook(target.bookId, target.pageId));
+    } catch (e) {
+      setError(`Verweis konnte nicht geöffnet werden: ${errText(e)}`);
+    }
+  }
+
   /** Flushes, then runs `next`; a failed save keeps the user where they are. */
   async function leave(next: () => void) {
     try {
@@ -172,6 +190,7 @@ export function BookView() {
               void reload();
             }}
             readOnly={busy}
+            onFollowLink={(href) => void followLink(href)}
           />
         )}
         {page?.kind === "pdf" && (
@@ -183,6 +202,13 @@ export function BookView() {
             onConverted={(id) => {
               void reload().then(() => openBook(bookId, id));
             }}
+          />
+        )}
+        {page && (
+          <Backlinks
+            key={page.id}
+            pageId={page.id}
+            onOpen={(b, p) => void leave(() => openBook(b, p))}
           />
         )}
         {book && !page && allPages(book).length === 0 && (

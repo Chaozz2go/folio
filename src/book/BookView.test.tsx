@@ -13,9 +13,13 @@ const mocks = vi.hoisted(() => ({
   closeHandler: null as null | ((e: { preventDefault(): void }) => Promise<void>),
   view: { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" as string | null },
   sidebar: null as null | { onBack(): void },
+  openBook: vi.fn(),
+  openUrl: vi.fn(),
+  editorProps: null as null | { onFollowLink?(href: string): void },
 }));
 
-vi.mock("../api/shelf", () => ({ loadBook: vi.fn() }));
+vi.mock("../api/shelf", () => ({ loadBook: vi.fn(), resolveLink: vi.fn(), backlinks: vi.fn() }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     onCloseRequested: (h: (e: { preventDefault(): void }) => Promise<void>) => {
@@ -28,7 +32,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 vi.mock("../state/AppState", () => ({
   useApp: () => ({
     view: mocks.view,
-    openBook: vi.fn(),
+    openBook: mocks.openBook,
     openShelf: mocks.openShelf,
   }),
   useShelfChanged: () => {},
@@ -40,7 +44,12 @@ vi.mock("./Sidebar", () => ({
   },
 }));
 vi.mock("./PaperEditor", () => ({
-  PaperEditor: ({ ref }: { ref?: Ref<{ flush(): Promise<void>; editor: null }> }) => {
+  PaperEditor: (props: {
+    ref?: Ref<{ flush(): Promise<void>; editor: null }>;
+    onFollowLink?(href: string): void;
+  }) => {
+    const { ref } = props;
+    mocks.editorProps = props;
     useImperativeHandle(ref, () => ({ flush: mocks.flush, editor: null }));
     return <div>Editor</div>;
   },
@@ -75,6 +84,7 @@ describe("BookView window close", () => {
     mocks.closeHandler = null;
     mocks.view = { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" };
     api.loadBook.mockResolvedValue(book);
+    api.backlinks.mockResolvedValue([]);
     mocks.destroy.mockResolvedValue(undefined);
   });
   afterEach(cleanup);
@@ -137,6 +147,7 @@ describe("BookView switching books", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    api.backlinks.mockResolvedValue([]);
     mocks.view = { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" };
   });
   afterEach(cleanup);
@@ -164,5 +175,51 @@ describe("BookView switching books", () => {
     view.rerender(<BookView />);
     expect(await screen.findByText("Editor")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("BookView references", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.view = { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" };
+    api.loadBook.mockResolvedValue(book);
+    api.backlinks.mockResolvedValue([]);
+    mocks.flush.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  async function follow(href: string) {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    await act(async () => mocks.editorProps!.onFollowLink!(href));
+  }
+
+  it("saves, then opens the page a reference leads to", async () => {
+    api.resolveLink.mockResolvedValue({ kind: "book", bookId: "Z", pageId: "Z/01 K/01 S.md" });
+    await follow("../../Z/");
+    expect(api.resolveLink).toHaveBeenCalledWith("B/01 K/01 Seite.md", "../../Z/");
+    expect(mocks.flush).toHaveBeenCalled();
+    expect(mocks.openBook).toHaveBeenCalledWith("Z", "Z/01 K/01 S.md");
+  });
+
+  it("says so when the target is gone", async () => {
+    api.resolveLink.mockResolvedValue(null);
+    await follow("../../Weg/");
+    expect(mocks.openBook).not.toHaveBeenCalledWith("Weg", expect.anything());
+    expect(screen.getByRole("alert")).toHaveTextContent("Verweis-Ziel gibt es nicht mehr.");
+  });
+
+  it("opens web links in the browser", async () => {
+    await follow("https://example.com/a");
+    expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/a");
+    expect(api.resolveLink).not.toHaveBeenCalled();
+  });
+
+  it("lists the pages that refer to the open one", async () => {
+    api.backlinks.mockResolvedValue([{ pageId: "Q/01 K/01 S.md", bookId: "Q", label: "Q › K › S" }]);
+    render(<BookView />);
+    fireEvent.click(await screen.findByText("Q › K › S"));
+    await act(async () => {});
+    expect(mocks.openBook).toHaveBeenCalledWith("Q", "Q/01 K/01 S.md");
   });
 });

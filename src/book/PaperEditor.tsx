@@ -15,6 +15,8 @@ import { useApp, useShelfChanged } from "../state/AppState";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
+import { LinkPicker } from "./LinkPicker";
+import type { LinkTarget } from "../api/types";
 
 export interface PaperEditorHandle {
   /**
@@ -40,6 +42,8 @@ interface Props {
   onPageGone(): void;
   /** Makes the editor non-editable, e.g. while a sidebar operation runs. */
   readOnly?: boolean;
+  /** Ctrl+click on a link: `href` exactly as stored in the Markdown. */
+  onFollowLink?(href: string): void;
   ref?: Ref<PaperEditorHandle>;
 }
 
@@ -73,6 +77,7 @@ export function PaperEditor({
   onSaveError,
   onError,
   onPageGone,
+  onFollowLink,
   readOnly = false,
   ref,
 }: Props) {
@@ -83,8 +88,13 @@ export function PaperEditor({
     conflictRef.current = value;
     setConflictState(value);
   };
-  const callbacks = useRef({ onSaveError, onError, onPageGone });
-  callbacks.current = { onSaveError, onError, onPageGone };
+  /** Where the picked reference goes: replaces `from..to` (a selection becomes the link text). */
+  const [picker, setPicker] = useState<{ from: number; to: number } | null>(null);
+  const openPickerRef = useRef(setPicker);
+  openPickerRef.current = setPicker;
+
+  const callbacks = useRef({ onSaveError, onError, onPageGone, onFollowLink });
+  callbacks.current = { onSaveError, onError, onPageGone, onFollowLink };
   /** The page has content the editor would change on save (see `hasLossyContent`)... */
   const [lossy, setLossy] = useState(false);
   /** ...unless the user chose to edit it anyway, for this page view. */
@@ -166,6 +176,26 @@ export function PaperEditor({
           event.preventDefault();
           void insertImagesRef.current(files);
           return true;
+        },
+        // "[[" starts a reference: drop the brackets and open the picker there.
+        handleTextInput: (view, from, to, text) => {
+          if (text !== "[" || readOnlyRef.current || from < 1) return false;
+          if (view.state.doc.textBetween(from - 1, from) !== "[") return false;
+          view.dispatch(view.state.tr.delete(from - 1, to));
+          openPickerRef.current({ from: from - 1, to: from - 1 });
+          return true;
+        },
+        handleDOMEvents: {
+          // Like Word: Ctrl+click follows a link, a plain click places the cursor.
+          click: (_view, event) => {
+            if (!(event.ctrlKey || event.metaKey)) return false;
+            const a = (event.target as HTMLElement | null)?.closest?.("a");
+            const href = a?.getAttribute("href");
+            if (!href) return false;
+            event.preventDefault();
+            callbacks.current.onFollowLink?.(href);
+            return true;
+          },
         },
         handleDrop: (view, event, _slice, moved) => {
           if (moved) return false;
@@ -303,6 +333,25 @@ export function PaperEditor({
     [guardedFlush, discard],
   );
 
+  function insertReference(target: LinkTarget) {
+    const at = picker;
+    setPicker(null);
+    const ed = editorRef.current;
+    if (!at || !ed || ed.isDestroyed || readOnlyRef.current) return;
+    const href = target.href;
+    if (at.from < at.to) {
+      ed.chain().focus().setTextSelection(at).setLink({ href }).run();
+      return;
+    }
+    const text = target.label.split(" › ").pop() || target.label;
+    ed.chain()
+      .focus()
+      .insertContentAt(at.from, { type: "text", text, marks: [{ type: "link", attrs: { href } }] })
+      // Typing on after the reference must not extend the link.
+      .unsetMark("link")
+      .run();
+  }
+
   async function pickImage() {
     try {
       const chosen = await open({ filters: [{ name: "Bilder", extensions: IMAGE_EXTENSIONS }] });
@@ -317,7 +366,15 @@ export function PaperEditor({
   return (
     <div className="paper-editor">
       {editor && (
-        <Toolbar editor={editor} disabled={effectiveReadOnly} onInsertImage={() => void pickImage()} />
+        <Toolbar
+          editor={editor}
+          disabled={effectiveReadOnly}
+          onInsertImage={() => void pickImage()}
+          onInsertReference={() => {
+            const { from, to } = editor.state.selection;
+            setPicker({ from, to });
+          }}
+        />
       )}
       {locked && (
         <div className="paper-locked" role="status">
@@ -341,6 +398,15 @@ export function PaperEditor({
           <EditorContent editor={editor} />
         </div>
       </div>
+      {picker && (
+        <LinkPicker
+          onPick={insertReference}
+          onClose={() => {
+            setPicker(null);
+            editorRef.current?.commands.focus();
+          }}
+        />
+      )}
       {conflict && (
         <ConflictDialog onKeepMine={keepMine} onLoadOther={() => void loadOther()} />
       )}

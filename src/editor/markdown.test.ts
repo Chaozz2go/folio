@@ -56,6 +56,11 @@ describe("markdown round-trip", () => {
     expect(serializeMarkdown(parseMarkdown(""))).toBe("");
   });
 
+  it("keeps references to other books byte for byte", () => {
+    const md = "Siehe [Shell](../../Mein%20Buch/01%20K/02%20Shell.md#teil) und [B](../../Bücher/).\n";
+    expect(serializeMarkdown(parseMarkdown(md))).toBe(md);
+  });
+
   it("keeps relative image src", () => {
     const doc = parseMarkdown("![a](../bilder/a.png)\n");
     expect(JSON.stringify(doc)).toContain('"src":"../bilder/a.png"');

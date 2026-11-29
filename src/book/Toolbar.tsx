@@ -6,6 +6,8 @@ import { PromptDialog } from "../ui/PromptDialog";
 interface Props {
   editor: Editor;
   onInsertImage(): void;
+  /** Opens the picker for a reference to another book, chapter or page. */
+  onInsertReference(): void;
   /** Disables every control (the page is locked, e.g. during a sidebar operation). */
   disabled?: boolean;
 }
@@ -13,7 +15,7 @@ interface Props {
 type Block = "p" | "h1" | "h2" | "h3";
 
 /** Word-like formatting bar; button states follow the current selection. */
-export function Toolbar({ editor, onInsertImage, disabled = false }: Props) {
+export function Toolbar({ editor, onInsertImage, onInsertReference, disabled = false }: Props) {
   const [linkPrompt, setLinkPrompt] = useState<string | null>(null);
   const s = useEditorState({
     editor,
@@ -104,6 +106,7 @@ export function Toolbar({ editor, onInsertImage, disabled = false }: Props) {
         chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
       )}
       {btn("</> Code", "Codeblock", s.codeBlock, () => chain().toggleCodeBlock().run())}
+      {btn("📑 Verweis", "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", false, onInsertReference)}
       {btn("🔗", "Link", s.link, () =>
         setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""),
       )}

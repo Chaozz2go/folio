@@ -446,3 +446,44 @@
 .paper-locked button {
   flex-shrink: 0;
 }
+
+/* "Wird erwähnt in": pages referring to the open one, under the page. */
+.backlinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #ddd8d0;
+  background: #f4f2ee;
+  font-size: 0.85rem;
+}
+
+.backlinks-title {
+  color: #6b655c;
+  margin-right: 0.25rem;
+}
+
+.backlinks button {
+  border: 1px solid #d6d0c6;
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.backlinks button:hover {
+  background: #eef3fb;
+}
+
+/* References look like links; Ctrl+click follows them (like Word). */
+.paper-content a {
+  color: #2563a8;
+  text-decoration: underline;
+  cursor: text;
+}
+
+.paper-content a:hover {
+  text-decoration-thickness: 2px;
+}

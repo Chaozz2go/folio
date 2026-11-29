@@ -10,6 +10,7 @@ vi.mock("../api/shelf", () => ({
   writePage: vi.fn(),
   saveImage: vi.fn(),
   importImage: vi.fn(),
+  linkTargets: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
@@ -32,6 +33,7 @@ async function renderEditor(md: string) {
   const onSaveError = vi.fn();
   const onError = vi.fn();
   const onPageGone = vi.fn();
+  const onFollowLink = vi.fn();
   const ui = (
     <PaperEditor
       ref={ref}
@@ -41,11 +43,12 @@ async function renderEditor(md: string) {
       onSaveError={onSaveError}
       onError={onError}
       onPageGone={onPageGone}
+      onFollowLink={onFollowLink}
     />
   );
   const view = render(ui);
   await act(() => vi.advanceTimersByTimeAsync(0));
-  return { ref, onDirtyChange, onSaveError, onError, onPageGone, view };
+  return { ref, onDirtyChange, onSaveError, onError, onPageGone, onFollowLink, view };
 }
 
 async function externalChange(ids: string[], md: string | Error) {
@@ -77,6 +80,45 @@ describe("PaperEditor", () => {
   it("does not grab focus for a page with content", async () => {
     await renderEditor("# Hallo\n");
     expect(document.activeElement).not.toBe(document.querySelector(".ProseMirror"));
+  });
+
+  it("typing [[ opens the link picker and inserts the picked reference", async () => {
+    api.linkTargets.mockResolvedValue([
+      { kind: "page", id: "L/01 K/01 Shell.md", label: "L › K › Shell", href: "../../L/01%20K/01%20Shell.md" },
+    ]);
+    const { ref } = await renderEditor("Siehe\n");
+    const ed = ref.current!.editor!;
+    act(() => {
+      ed.commands.focus("end");
+      ed.commands.insertContent(" ");
+    });
+    const view = ed.view;
+    const typeChar = (ch: string) =>
+      act(() => {
+        const { from, to } = view.state.selection;
+        const handled = view.someProp("handleTextInput", (f) => f(view, from, to, ch, () => view.state.tr));
+        if (!handled) view.dispatch(view.state.tr.insertText(ch, from, to));
+      });
+    typeChar("[");
+    typeChar("[");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const input = screen.getByLabelText("Verweis-Ziel suchen");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await act(() => ref.current!.flush());
+    expect(api.writePage).toHaveBeenLastCalledWith(PAGE, "Siehe [Shell](../../L/01%20K/01%20Shell.md)\n");
+  });
+
+  it("follows a link on Ctrl+click", async () => {
+    const { onFollowLink } = await renderEditor("[Shell](../../L/01%20K/01%20Shell.md)\n");
+    const a = document.querySelector(".ProseMirror a")!;
+    fireEvent.click(a, { ctrlKey: true });
+    expect(onFollowLink).toHaveBeenCalledWith("../../L/01%20K/01%20Shell.md");
+  });
+
+  it("does not follow a link on a plain click", async () => {
+    const { onFollowLink } = await renderEditor("[Shell](../../L/x.md)\n");
+    fireEvent.click(document.querySelector(".ProseMirror a")!);
+    expect(onFollowLink).not.toHaveBeenCalled();
   });
 
   it("never saves a page that was only loaded", async () => {
