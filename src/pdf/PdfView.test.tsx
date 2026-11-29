@@ -80,7 +80,7 @@ describe("PdfView", () => {
       "B/01 K",
       "Skript (Text)",
       ID,
-      "Eins\n\n---\n\n\# Zwei\n",
+      "Eins\n\n---\n\n\\# Zwei\n",
     );
   });
 });
