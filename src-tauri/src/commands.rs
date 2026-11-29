@@ -30,7 +30,9 @@ fn on_shelf_changed(app: &AppHandle, ids: Vec<String>) {
 /// (Re)starts the watcher for `root`; dropping the previous one stops it.
 pub fn restart_watcher(app: &AppHandle, root: PathBuf) {
     let handle = app.clone();
-    let watcher = ShelfWatcher::start(root, move |ids| on_shelf_changed(&handle, ids)).ok();
+    let watcher = ShelfWatcher::start(root.clone(), move |ids| on_shelf_changed(&handle, ids))
+        .map_err(|e| eprintln!("Dateiüberwachung für {} nicht gestartet: {e}", root.display()))
+        .ok();
     if let Ok(mut slot) = app.state::<AppState>().watcher.lock() {
         *slot = watcher;
     }
@@ -106,7 +108,9 @@ fn s<T>(r: shelf::Result<T>) -> Result<T, String> {
 
 /// Lets the webview load files below `path` via the asset protocol.
 pub fn allow_asset_scope(app: &AppHandle, path: &Path) {
-    let _ = app.asset_protocol_scope().allow_directory(path, true);
+    if let Err(e) = app.asset_protocol_scope().allow_directory(path, true) {
+        eprintln!("Asset-Zugriff für {} nicht freigegeben: {e}", path.display());
+    }
 }
 
 #[tauri::command]
