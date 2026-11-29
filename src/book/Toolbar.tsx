@@ -6,12 +6,14 @@ import { PromptDialog } from "../ui/PromptDialog";
 interface Props {
   editor: Editor;
   onInsertImage(): void;
+  /** Disables every control (the page is locked, e.g. during a sidebar operation). */
+  disabled?: boolean;
 }
 
 type Block = "p" | "h1" | "h2" | "h3";
 
 /** Word-like formatting bar; button states follow the current selection. */
-export function Toolbar({ editor, onInsertImage }: Props) {
+export function Toolbar({ editor, onInsertImage, disabled = false }: Props) {
   const [linkPrompt, setLinkPrompt] = useState<string | null>(null);
   const s = useEditorState({
     editor,
@@ -62,6 +64,7 @@ export function Toolbar({ editor, onInsertImage }: Props) {
       title={title}
       aria-label={title}
       aria-pressed={active}
+      disabled={disabled}
       className={active ? "tb-btn on" : "tb-btn"}
       // Keep the editor selection while clicking.
       onMouseDown={(e) => e.preventDefault()}
@@ -76,6 +79,7 @@ export function Toolbar({ editor, onInsertImage }: Props) {
       <select
         className="tb-select"
         aria-label="Absatzformat"
+        disabled={disabled}
         value={s.block}
         onChange={(e) => setBlock(e.target.value as Block)}
       >

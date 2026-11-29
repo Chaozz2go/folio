@@ -139,6 +139,29 @@ describe("Sidebar", () => {
     expect(screen.getByText("Einstieg")).toBeInTheDocument();
   });
 
+  it("does not start an operation (so the editor stays unlocked) when cancelled or unchanged", () => {
+    const p = renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByText("Löschen"));
+    fireEvent.click(screen.getByText("Abbrechen"));
+    fireEvent.doubleClick(screen.getByText("Einstieg"));
+    fireEvent.keyDown(screen.getByDisplayValue("Einstieg"), { key: "Enter" });
+    expect(api.deleteEntry).not.toHaveBeenCalled();
+    expect(p.onBeforeChange).not.toHaveBeenCalled();
+  });
+
+  it("reports a failing operation through onError", async () => {
+    api.deleteEntry.mockRejectedValue(new Error("boom"));
+    const p = renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByText("Löschen"));
+    await act(async () => {
+      fireEvent.click(screen.getByText("In den Papierkorb"));
+    });
+    expect(p.onError).toHaveBeenCalledWith("boom");
+    expect(p.onBookChanged).not.toHaveBeenCalled();
+  });
+
   it("deletes a page after confirming", async () => {
     api.deleteEntry.mockResolvedValue(undefined);
     api.loadBook.mockResolvedValue(book);

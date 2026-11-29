@@ -153,7 +153,7 @@ export function PaperEditor({
         },
       },
       onUpdate: ({ editor: ed, transaction }) => {
-        if (loading.current || !transaction.docChanged) return;
+        if (loading.current || readOnlyRef.current || !transaction.docChanged) return;
         schedule(frontMatter.current + serializeEditor(ed));
       },
     },
@@ -272,7 +272,7 @@ export function PaperEditor({
 
   return (
     <div className="paper-editor">
-      {editor && <Toolbar editor={editor} onInsertImage={() => void pickImage()} />}
+      {editor && <Toolbar editor={editor} disabled={readOnly} onInsertImage={() => void pickImage()} />}
       <div className="paper-bg">
         <div
           className="paper"

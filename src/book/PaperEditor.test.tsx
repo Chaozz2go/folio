@@ -221,5 +221,14 @@ describe("PaperEditor", () => {
       />,
     );
     expect(ref.current!.editor!.isEditable).toBe(false);
+    const bold = screen.getByLabelText("Fett (Strg+B)");
+    expect(bold).toBeDisabled();
+    fireEvent.click(bold);
+    // even a command run behind the toolbar's back schedules no save
+    act(() => {
+      ref.current!.editor!.chain().insertContent("x").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
   });
 });
