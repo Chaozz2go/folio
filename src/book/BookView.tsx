@@ -18,7 +18,9 @@ export function BookView() {
   const { view, openBook, openShelf } = useApp();
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
-  const [book, setBook] = useState<Book | null>(null);
+  const [loadedBook, setBook] = useState<Book | null>(null);
+  // A search hit can switch books while this view stays mounted: ignore the previous book meanwhile.
+  const book = loadedBook?.summary.id === bookId ? loadedBook : null;
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   /** A structural sidebar operation is running: the editor must not take input. */

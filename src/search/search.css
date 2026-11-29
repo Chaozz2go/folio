@@ -1,0 +1,77 @@
+.search-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.search-palette {
+  width: min(640px, 92vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.search-palette input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  font: inherit;
+  font-size: 1.05rem;
+  border: 0;
+  border-bottom: 1px solid #e3e3e3;
+  outline: none;
+}
+
+.search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+}
+
+.search-hit {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.search-hit[aria-selected="true"] {
+  background: #eef3fb;
+}
+
+.search-hit-path {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.search-hit-snippet {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.search-hit-snippet mark {
+  background: #ffe58a;
+  color: inherit;
+  border-radius: 2px;
+}
+
+.search-empty,
+.search-error {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+  color: #666;
+}
+
+.search-error {
+  color: #c0392b;
+}

@@ -4,6 +4,7 @@ import { AppStateProvider, useApp } from "./state/AppState";
 import FirstStart from "./setup/FirstStart";
 import { ShelfView } from "./shelf/ShelfView";
 import { BookView } from "./book/BookView";
+import { SearchPalette } from "./search/SearchPalette";
 
 function Root() {
   const { loaded, shelfPath, view } = useApp();
@@ -15,7 +16,12 @@ function Root() {
 
   if (!loaded) return null;
   if (!shelfPath) return <FirstStart />;
-  return view.kind === "shelf" ? <ShelfView /> : <BookView />;
+  return (
+    <>
+      {view.kind === "shelf" ? <ShelfView /> : <BookView />}
+      <SearchPalette />
+    </>
+  );
 }
 
 export default function App() {

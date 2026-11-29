@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { search } from "../api/shelf";
+import type { SearchHit } from "../api/types";
+import { useApp } from "../state/AppState";
+import { highlight } from "./highlight";
+import "./search.css";
+
+const DEBOUNCE_MS = 150;
+const LIMIT = 50;
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Full-text search modal: opens on Ctrl/Cmd+K and on the `buchapp:open-search` window event. */
+export function SearchPalette() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    const onOpen = () => setOpen(true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("buchapp:open-search", onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("buchapp:open-search", onOpen);
+    };
+  }, []);
+
+  const close = useCallback(() => setOpen(false), []);
+  return open ? <Palette onClose={close} /> : null;
+}
+
+function Palette({ onClose }: { onClose(): void }) {
+  const { openBook } = useApp();
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  /** The trimmed query `hits` belong to (null: no result yet). */
+  const [answered, setAnswered] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState(0);
+  const seq = useRef(0);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const trimmed = query.trim();
+
+  useEffect(() => {
+    const mine = ++seq.current;
+    if (!trimmed) {
+      setHits([]);
+      setAnswered(null);
+      setError(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      search(trimmed, LIMIT).then(
+        (result) => {
+          if (mine !== seq.current) return; // a newer query superseded this one
+          setHits(result);
+          setAnswered(trimmed);
+          setError(null);
+          setSelected(0);
+        },
+        (e) => {
+          if (mine !== seq.current) return;
+          setHits([]);
+          setAnswered(null);
+          setError(`Suche fehlgeschlagen: ${errText(e)}`);
+        },
+      );
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [trimmed]);
+
+  useEffect(() => {
+    const el = listRef.current?.children[selected];
+    if (el instanceof HTMLElement) el.scrollIntoView?.({ block: "nearest" });
+  }, [selected, hits]);
+
+  function pick(hit: SearchHit) {
+    onClose();
+    openBook(hit.bookId, hit.pageId);
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === "ArrowDown" && hits.length > 0) {
+      e.preventDefault();
+      setSelected((s) => (s + 1) % hits.length);
+    } else if (e.key === "ArrowUp" && hits.length > 0) {
+      e.preventDefault();
+      setSelected((s) => (s - 1 + hits.length) % hits.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const hit = hits[selected];
+      if (hit) pick(hit);
+    }
+  }
+
+  return (
+    <div className="search-overlay" onMouseDown={onClose}>
+      <div
+        className="search-palette"
+        role="dialog"
+        aria-label="Suche"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <input
+          autoFocus
+          placeholder="Alles durchsuchen…"
+          aria-label="Suchbegriff"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        {error && (
+          <p className="search-error" role="alert">
+            {error}
+          </p>
+        )}
+        {!error && answered !== null && answered === trimmed && hits.length === 0 && (
+          <p className="search-empty">Keine Treffer für „{answered}“</p>
+        )}
+        {hits.length > 0 && (
+          <ul className="search-results" role="listbox" ref={listRef}>
+            {hits.map((hit, i) => (
+              <li
+                key={hit.pageId}
+                className="search-hit"
+                role="option"
+                aria-selected={i === selected}
+                onMouseEnter={() => setSelected(i)}
+                onClick={() => pick(hit)}
+              >
+                <div className="search-hit-path">
+                  {hit.bookTitle} › {hit.chapterTitle} › {hit.pageTitle}
+                </div>
+                <div className="search-hit-snippet">{highlight(hit.snippet, hit.ranges)}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

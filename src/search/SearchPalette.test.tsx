@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { SearchPalette } from "./SearchPalette";
+import * as shelfApi from "../api/shelf";
+import type { SearchHit } from "../api/types";
+
+const openBook = vi.fn();
+vi.mock("../api/shelf", () => ({ search: vi.fn() }));
+vi.mock("../state/AppState", () => ({ useApp: () => ({ openBook }) }));
+
+const api = vi.mocked(shelfApi);
+
+const hit = (n: number, snippet = `Treffer ${n}`): SearchHit => ({
+  pageId: `B${n}/01 K/01 S.md`,
+  bookId: `B${n}`,
+  bookTitle: `Buch ${n}`,
+  chapterTitle: "Kapitel",
+  pageTitle: "Seite",
+  snippet,
+  ranges: [[0, 3]],
+});
+
+async function openPalette() {
+  render(<SearchPalette />);
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  return screen.getByRole("textbox", { name: "Suchbegriff" });
+}
+
+async function type(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(150);
+  });
+}
+
+describe("SearchPalette", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("opens on Ctrl+K and on the window event, closes on Escape and backdrop", async () => {
+    render(<SearchPalette />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const ev = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true });
+    act(() => void window.dispatchEvent(ev));
+    expect(ev.defaultPrevented).toBe(true);
+    const input = screen.getByRole("textbox", { name: "Suchbegriff" });
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => void window.dispatchEvent(new CustomEvent("buchapp:open-search")));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("dialog").parentElement!);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("debounces, and Enter on the second hit opens it", async () => {
+    api.search.mockResolvedValue([hit(1), hit(2)]);
+    const input = await openPalette();
+    fireEvent.change(input, { target: { value: "tre" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(api.search).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    expect(api.search).toHaveBeenCalledWith("tre", 50);
+    expect(screen.getByText("Buch 1 › Kapitel › Seite")).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(openBook).toHaveBeenCalledWith("B2", "B2/01 K/01 S.md");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("preselects the first hit, wraps with arrows, hover selects, click opens", async () => {
+    api.search.mockResolvedValue([hit(1), hit(2)]);
+    const input = await openPalette();
+    await type(input, "x");
+    const options = screen.getAllByRole("option");
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseEnter(options[0]);
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(options[1]);
+    expect(openBook).toHaveBeenCalledWith("B2", "B2/01 K/01 S.md");
+  });
+
+  it("highlights umlaut snippets", async () => {
+    api.search.mockResolvedValue([{ ...hit(1, "Über Äpfel"), ranges: [[5, 10]] }]);
+    const input = await openPalette();
+    await type(input, "äpfel");
+    expect(screen.getByText("Äpfel", { selector: "mark" })).toBeInTheDocument();
+  });
+
+  it("shows the empty state only for a non-empty query", async () => {
+    api.search.mockResolvedValue([]);
+    const input = await openPalette();
+    await type(input, "   ");
+    expect(api.search).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Keine Treffer/)).toBeNull();
+    await type(input, "nix");
+    expect(screen.getByText("Keine Treffer für „nix“")).toBeInTheDocument();
+  });
+
+  it("ignores stale responses", async () => {
+    let resolveSlow!: (h: SearchHit[]) => void;
+    api.search
+      .mockReturnValueOnce(new Promise((r) => (resolveSlow = r)))
+      .mockResolvedValueOnce([hit(2, "Neu")]);
+    const input = await openPalette();
+    await type(input, "a");
+    await type(input, "ab");
+    expect(screen.getByText("Buch 2 › Kapitel › Seite")).toBeInTheDocument();
+    await act(async () => resolveSlow([hit(1, "Alt")]));
+    expect(screen.queryByText("Buch 1 › Kapitel › Seite")).toBeNull();
+    expect(screen.getByText("Buch 2 › Kapitel › Seite")).toBeInTheDocument();
+  });
+
+  it("shows search errors in the palette", async () => {
+    api.search.mockRejectedValue(new Error("kaputt"));
+    const input = await openPalette();
+    await type(input, "a");
+    expect(screen.getByRole("alert")).toHaveTextContent("Suche fehlgeschlagen: kaputt");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
