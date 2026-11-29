@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { ComponentProps } from "react";
 import { Sidebar } from "./Sidebar";
 import * as shelfApi from "../api/shelf";
-import type { Book } from "../api/types";
+import type { Book, Chapter, Page } from "../api/types";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 
 vi.mock("../api/shelf", () => ({
@@ -162,8 +162,25 @@ describe("Sidebar", () => {
     expect(p.onBeforeChange).not.toHaveBeenCalled();
   });
 
-  it("reports a failing operation through onError", async () => {
+  it("reports a failing operation through onError and reloads the book", async () => {
     api.deleteEntry.mockRejectedValue(new Error("boom"));
+    const reloaded = { ...book, chapters: book.chapters.slice(0, 1) };
+    api.loadBook.mockResolvedValue(reloaded);
+    const p = renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByText("Löschen"));
+    await act(async () => {
+      fireEvent.click(screen.getByText("In den Papierkorb"));
+    });
+    expect(p.onError).toHaveBeenCalledWith("boom");
+    // ids may have changed half-way: continue with what is on disk now
+    expect(api.loadBook).toHaveBeenCalledWith("B");
+    expect(p.onBookChanged).toHaveBeenCalledWith(reloaded, "B/01 Einstieg/01 Installation.md");
+  });
+
+  it("still reports the error when reloading after a failed operation fails too", async () => {
+    api.deleteEntry.mockRejectedValue(new Error("boom"));
+    api.loadBook.mockRejectedValue(new Error("weg"));
     const p = renderSidebar();
     fireEvent.contextMenu(screen.getByText("Erstes Programm"));
     fireEvent.click(screen.getByText("Löschen"));
@@ -202,6 +219,70 @@ describe("Sidebar", () => {
     });
     expect(api.importPdf).toHaveBeenCalledWith("B/02 Variablen", "/x/Skript.pdf");
     expect(p.onBookChanged).toHaveBeenCalledWith(book, created.id);
+  });
+
+  describe("keeps the open page by position, also with duplicate titles", () => {
+    const page = (ch: string, name: string): Page => ({
+      id: `B/${ch}/${name}.md`,
+      title: name.slice(3),
+      kind: "markdown",
+    });
+    const chapter = (name: string, pages: string[]): Chapter => ({
+      id: `B/${name}`,
+      title: name.slice(3),
+      pages: pages.map((n) => page(name, n)),
+    });
+    const mkBook = (chapters: Chapter[]): Book => ({
+      summary: { ...book.summary, chapterCount: chapters.length },
+      chapters,
+    });
+    // Two chapters with the same title, each with two pages titled "Neue Seite".
+    const dupes = mkBook([
+      chapter("01 Neu", ["01 Neue Seite", "02 Neue Seite", "03 X"]),
+      chapter("02 Neu", ["01 Neue Seite", "02 Neue Seite"]),
+    ]);
+    const OPEN = "B/01 Neu/02 Neue Seite.md";
+
+    it("adding a chapter keeps the second of two equal titles", async () => {
+      api.createChapter.mockResolvedValue({ id: "B/03 K", title: "K", pages: [] });
+      const fresh = mkBook([...dupes.chapters, chapter("03 K", [])]);
+      api.loadBook.mockResolvedValue(fresh);
+      const p = renderSidebar({ book: dupes, activePageId: OPEN });
+      fireEvent.click(screen.getByText("+ Kapitel"));
+      await act(async () => {
+        fireEvent.keyDown(screen.getByDisplayValue("Neues Kapitel"), { key: "Enter" });
+      });
+      expect(p.onBookChanged).toHaveBeenCalledWith(fresh, OPEN);
+    });
+
+    it("deleting a page before the open one follows it down", async () => {
+      api.deleteEntry.mockResolvedValue(undefined);
+      const fresh = mkBook([chapter("01 Neu", ["01 Neue Seite", "02 X"]), dupes.chapters[1]]);
+      api.loadBook.mockResolvedValue(fresh);
+      const p = renderSidebar({ book: dupes, activePageId: OPEN });
+      const first = screen.getAllByText("Neue Seite")[0];
+      fireEvent.contextMenu(first);
+      fireEvent.click(screen.getByText("Löschen"));
+      await act(async () => {
+        fireEvent.click(screen.getByText("In den Papierkorb"));
+      });
+      expect(api.deleteEntry).toHaveBeenCalledWith("B/01 Neu/01 Neue Seite.md");
+      expect(p.onBookChanged).toHaveBeenCalledWith(fresh, "B/01 Neu/01 Neue Seite.md");
+    });
+
+    it("deleting the open page opens the first page", async () => {
+      api.deleteEntry.mockResolvedValue(undefined);
+      const fresh = mkBook([chapter("01 Neu", ["01 Neue Seite", "02 X"]), dupes.chapters[1]]);
+      api.loadBook.mockResolvedValue(fresh);
+      const p = renderSidebar({ book: dupes, activePageId: OPEN });
+      fireEvent.contextMenu(screen.getAllByText("Neue Seite")[1]);
+      fireEvent.click(screen.getByText("Löschen"));
+      await act(async () => {
+        fireEvent.click(screen.getByText("In den Papierkorb"));
+      });
+      expect(api.deleteEntry).toHaveBeenCalledWith(OPEN);
+      expect(p.onBookChanged).toHaveBeenCalledWith(fresh, null);
+    });
   });
 
   it("dropping files on a chapter imports only the pdfs", async () => {

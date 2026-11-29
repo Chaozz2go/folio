@@ -29,6 +29,14 @@ import {
 import type { Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
 import { BookCover } from "../shelf/BookCover";
+import {
+  type Layout,
+  idAtPosition,
+  layoutOf,
+  moveInLayout,
+  removeFromLayout,
+  reorderLayout,
+} from "./openPosition";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "../shelf/shelf.css";
 
@@ -54,21 +62,6 @@ type Editing =
   | { kind: "newChapter" };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** Chapter and page titles of a page, used to find it again after ids changed. */
-function locate(book: Book, pageId: string | null) {
-  for (const c of book.chapters) {
-    const p = c.pages.find((x) => x.id === pageId);
-    if (p) return { chapterTitle: c.title, pageTitle: p.title };
-  }
-  return null;
-}
-
-function findPage(book: Book, loc: ReturnType<typeof locate>): string | null {
-  if (!loc) return null;
-  const c = book.chapters.find((x) => x.title === loc.chapterTitle);
-  return c?.pages.find((p) => p.title === loc.pageTitle)?.id ?? null;
-}
 
 const isWithin = (id: string | null, entry: string) =>
   id !== null && (id === entry || id.startsWith(`${entry}/`));
@@ -313,12 +306,20 @@ export function Sidebar(props: Props) {
       // Renames and moves change page ids, the key of the stored PDF text.
       void runBackgroundExtraction();
     } catch (e) {
+      // The operation may have failed half-way: continue with fresh ids from disk.
+      const fresh = await loadBook(bookId).catch(() => null);
+      if (fresh) {
+        props.onBookChanged(fresh, activePageId);
+        void runBackgroundExtraction();
+      }
       props.onError(errText(e));
     }
   }
 
-  const loc = locate(book, activePageId);
-  const keepOpen = (fresh: Book) => findPage(fresh, loc);
+  /** Picks the page at the open page's position in `layout` (the book with the change applied). */
+  const atPosition = (layout: Layout) => (fresh: Book) => idAtPosition(fresh, layout, activePageId);
+  // Creating pages and chapters only appends, so no open page moves.
+  const keepOpen = atPosition(layoutOf(book));
 
   function rename(entry: Entry, title: string) {
     if (title === entry.title) return;
@@ -405,7 +406,7 @@ export function Sidebar(props: Props) {
         await deleteEntry(entry.id);
         return loadBook(bookId);
       },
-      (fresh) => (isWithin(activePageId, entry.id) ? null : keepOpen(fresh)),
+      atPosition(removeFromLayout(layoutOf(book), entry.id)),
     );
   }
 
@@ -421,7 +422,11 @@ export function Sidebar(props: Props) {
       const from = ids.indexOf(activeId);
       const to = ids.indexOf(o.type === "chapter" ? overId : o.chapterId);
       if (from < 0 || to < 0 || from === to) return;
-      void change(() => reorderChapters(bookId, arrayMove(ids, from, to)), keepOpen);
+      const ordered = arrayMove(ids, from, to);
+      void change(
+        () => reorderChapters(bookId, ordered),
+        atPosition(reorderLayout(layoutOf(book), ordered)),
+      );
       return;
     }
 
@@ -433,11 +438,9 @@ export function Sidebar(props: Props) {
     if (a.chapterId === targetId && target.pages.findIndex((pg) => pg.id === activeId) === index) {
       return;
     }
-    const moved =
-      activeId === activePageId && loc ? { ...loc, chapterTitle: target.title } : loc;
     void change(
       () => movePage(activeId, targetId, index),
-      (fresh) => findPage(fresh, moved),
+      atPosition(moveInLayout(layoutOf(book), activeId, targetId, index)),
     );
   }
 
