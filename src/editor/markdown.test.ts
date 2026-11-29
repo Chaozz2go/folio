@@ -70,6 +70,26 @@ describe("markdown round-trip", () => {
     }
   });
 
+  for (const src of ["../bilder/image (2).png", "../bilder/Mein Foto.png", "../bilder/a(1).png"]) {
+    it(`round-trips an inserted image with src "${src}"`, () => {
+      const doc = {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "image", attrs: { src, alt: "" } }] }],
+      };
+      const md = serializeMarkdown(doc);
+      expect(md).toBe(`![](<${src}>)\n`);
+      const again = parseMarkdown(md);
+      expect(JSON.stringify(again)).toContain(`"src":${JSON.stringify(src)}`);
+      expect(serializeMarkdown(again)).toBe(md);
+    });
+  }
+
+  it("keeps plain image destinations without angle brackets", () => {
+    expect(serializeMarkdown(parseMarkdown("![a](../bilder/a-2.png)\n"))).toBe(
+      "![a](../bilder/a-2.png)\n",
+    );
+  });
+
   it("parses <u> as underline mark", () => {
     const json = JSON.stringify(parseMarkdown("<u>unter</u>\n"));
     expect(json).toContain('"type":"underline"');

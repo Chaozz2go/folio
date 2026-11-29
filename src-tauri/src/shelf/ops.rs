@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use super::fsutil::{atomic_write, renumber, resolve, to_trash};
-use super::names::{PALETTE, sanitize_name, split_prefix, unique_name};
+use super::names::{PALETTE, sanitize_name, split_prefix, unique_image_name, unique_name};
 use super::scan::{COVER_NAMES, chapter_names, load_book, page_names, scan_shelf};
 use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
 
@@ -391,7 +391,8 @@ pub fn write_page(root: &Path, page_id: &str, content: &str) -> Result<()> {
 }
 
 /// Stores an image in `<book>/bilder/` and returns the markdown link target
-/// (relative to a page): `../bilder/<unique name>`.
+/// (relative to a page): `../bilder/<unique name>`. The name is reduced to
+/// link-safe characters (see [`unique_image_name`]).
 pub fn save_image(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -> Result<String> {
     let book_dir = existing_dir(root, book_id, 1)?;
     let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
@@ -399,11 +400,9 @@ pub fn save_image(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -> 
         Some((stem, ext)) if !stem.is_empty() => (stem, ext),
         _ => (leaf, ""),
     };
-    let ext: String = ext.chars().filter(char::is_ascii_alphanumeric).take(10).collect();
-
     let images = book_dir.join(IMAGES_DIR);
     fs::create_dir_all(&images)?;
-    let name = unique_name(&images, &sanitize_name(stem), &ext);
+    let name = unique_image_name(&images, stem, ext);
     atomic_write(&images.join(&name), bytes)?;
     Ok(format!("../{IMAGES_DIR}/{name}"))
 }
@@ -649,10 +648,43 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         write(tmp.path(), "B/buch.json", "{}");
         assert_eq!(save_image(tmp.path(), "B", "a.png", b"1").unwrap(), "../bilder/a.png");
-        assert_eq!(save_image(tmp.path(), "B", "a.png", b"2").unwrap(), "../bilder/a (2).png");
-        assert_eq!(save_image(tmp.path(), "B", "..\\x/b:c.jpg", b"3").unwrap(), "../bilder/b-c.jpg");
-        assert_eq!(fs::read(tmp.path().join("B/bilder/a (2).png")).unwrap(), b"2");
-        assert_eq!(list(tmp.path(), "B/bilder").len(), 3);
+        assert_eq!(save_image(tmp.path(), "B", "a.png", b"2").unwrap(), "../bilder/a-2.png");
+        assert_eq!(save_image(tmp.path(), "B", "A.PNG", b"3").unwrap(), "../bilder/A-3.png");
+        assert_eq!(save_image(tmp.path(), "B", "..\\x/b:c.jpg", b"4").unwrap(), "../bilder/b-c.jpg");
+        assert_eq!(fs::read(tmp.path().join("B/bilder/a-2.png")).unwrap(), b"2");
+        assert_eq!(list(tmp.path(), "B/bilder").len(), 4);
+    }
+
+    #[test]
+    fn save_image_names_are_link_safe() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/buch.json", "{}");
+        let cases = [
+            ("Bildschirmfoto 2026-11-29 (2).PNG", "../bilder/Bildschirmfoto-2026-11-29-2.png"),
+            ("image (2).png", "../bilder/image-2.png"),
+            ("Über  uns!.jpg", "../bilder/ber-uns.jpg"),
+            ("äöü.webp", "../bilder/bild.webp"),
+            ("noext", "../bilder/noext"),
+            (".png", "../bilder/png"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(save_image(tmp.path(), "B", input, b"x").unwrap(), expected, "{input}");
+        }
+        for name in list(tmp.path(), "B/bilder") {
+            assert!(
+                name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn import_image_sanitizes_name() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/buch.json", "{}");
+        write(tmp.path(), "src/Mein Foto (1).JPG", "img");
+        let rel = import_image(tmp.path(), "B", &tmp.path().join("src/Mein Foto (1).JPG")).unwrap();
+        assert_eq!(rel, "../bilder/Mein-Foto-1.jpg");
     }
 
     #[test]

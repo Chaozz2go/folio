@@ -60,16 +60,50 @@ pub fn sanitize_name(title: &str) -> String {
     if reserved { format!("{trimmed}_") } else { trimmed.to_string() }
 }
 
+/// Image file names must be usable as a plain Markdown link destination, so
+/// they only contain `[A-Za-z0-9._-]`: every other character becomes "-",
+/// runs of "-" collapse, and leading/trailing "-" or "." are dropped.
+/// Returns the first free name `stem[-n][.ext]` in `dir` (case-insensitive);
+/// the extension is lowercased.
+pub fn unique_image_name(dir: &Path, stem: &str, ext: &str) -> String {
+    let mut safe = String::new();
+    for c in stem.chars() {
+        let c = if c.is_ascii_alphanumeric() || c == '.' || c == '_' { c } else { '-' };
+        if !(c == '-' && safe.ends_with('-')) {
+            safe.push(c);
+        }
+    }
+    let safe = safe.trim_matches(|c| c == '-' || c == '.');
+    // Also covers reserved Windows device names ("con" -> "con_").
+    let base = if safe.is_empty() { "bild".to_string() } else { sanitize_name(safe) };
+    let ext: String = ext
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(10)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let suffix = if ext.is_empty() { String::new() } else { format!(".{ext}") };
+    let taken = taken_names(dir);
+    (1u32..)
+        .map(|n| if n == 1 { format!("{base}{suffix}") } else { format!("{base}-{n}{suffix}") })
+        .find(|candidate| !taken.contains(&candidate.to_lowercase()))
+        .expect("unbounded range")
+}
+
+fn taken_names(dir: &Path) -> HashSet<String> {
+    fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect()
+        })
+        .unwrap_or_default()
+}
+
 /// First free file name `base[ (n)][.ext]` in `dir`, compared case-insensitively.
 /// `ext` may be given with or without the leading dot; the result includes it.
 pub fn unique_name(dir: &Path, base: &str, ext: &str) -> String {
     let ext = ext.trim_start_matches('.');
     let suffix = if ext.is_empty() { String::new() } else { format!(".{ext}") };
-    let taken: HashSet<String> = fs::read_dir(dir)
-        .map(|rd| {
-            rd.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect()
-        })
-        .unwrap_or_default();
+    let taken = taken_names(dir);
     (1u32..)
         .map(|n| if n == 1 { format!("{base}{suffix}") } else { format!("{base} ({n}){suffix}") })
         .find(|candidate| !taken.contains(&candidate.to_lowercase()))

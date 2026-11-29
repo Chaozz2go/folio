@@ -7,6 +7,15 @@ export interface BookImageOptions {
 }
 
 /**
+ * Markdown link destination for `src`. A src with spaces or parentheses is only
+ * valid CommonMark inside angle brackets (`<a (2).png>`); plain ones stay bare.
+ */
+export function markdownDestination(src: string): string {
+  if (!/[\s()<>]/.test(src)) return src;
+  return `<${src.replace(/[<>\\]/g, (c) => `\\${c}`)}>`;
+}
+
+/**
  * Image node whose `src` attribute stays relative (e.g. `../bilder/x.png`) in the
  * document and in Markdown. Only the rendered `<img>` uses `resolveImage(src)`.
  */
@@ -16,6 +25,15 @@ export const BookImage = Image.extend<BookImageOptions & ReturnType<NonNullable<
       ...this.parent!(),
       resolveImage: (relSrc: string) => relSrc,
     };
+  },
+
+  // Same output as the stock serializer, except for the destination.
+  renderMarkdown(node) {
+    const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
+    const dest = markdownDestination(src);
+    const alt = node.attrs?.alt ?? "";
+    const title = node.attrs?.title ?? "";
+    return title ? `![${alt}](${dest} "${title}")` : `![${alt}](${dest})`;
   },
 
   renderHTML({ node, HTMLAttributes }) {
