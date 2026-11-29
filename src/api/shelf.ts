@@ -1,0 +1,46 @@
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import type { Book, BookSummary, Chapter, Page } from "./types";
+
+export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
+export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
+
+export const createBook = (title: string) => invoke<BookSummary>("create_book", { title });
+export const updateBook = (bookId: string, title: string | null, color: string | null) =>
+  invoke<BookSummary>("update_book", { bookId, title, color });
+export const setCover = (bookId: string, src: string) =>
+  invoke<BookSummary>("set_cover", { bookId, src });
+export const removeCover = (bookId: string) => invoke<BookSummary>("remove_cover", { bookId });
+
+export const createChapter = (bookId: string, title: string) =>
+  invoke<Chapter>("create_chapter", { bookId, title });
+export const createPage = (
+  chapterId: string,
+  title: string,
+  after: string | null,
+  content: string,
+) => invoke<Page>("create_page", { chapterId, title, after, content });
+export const renameEntry = (id: string, title: string) =>
+  invoke<string>("rename_entry", { id, title });
+export const reorderChapters = (bookId: string, ordered: string[]) =>
+  invoke<Book>("reorder_chapters", { bookId, ordered });
+export const movePage = (pageId: string, targetChapterId: string, index: number) =>
+  invoke<Book>("move_page", { pageId, targetChapterId, index });
+export const deleteEntry = (id: string) => invoke<void>("delete_entry", { id });
+
+export const readPage = (pageId: string) => invoke<string>("read_page", { pageId });
+export const writePage = (pageId: string, content: string) =>
+  invoke<void>("write_page", { pageId, content });
+export const saveImage = (bookId: string, fileName: string, bytes: Uint8Array) =>
+  invoke<string>("save_image", { bookId, fileName, bytes: Array.from(bytes) });
+export const importPdf = (chapterId: string, src: string) =>
+  invoke<Page>("import_pdf", { chapterId, src });
+
+export const getShelfPath = () => invoke<string | null>("get_shelf_path");
+export const setShelfPath = (path: string) => invoke<void>("set_shelf_path", { path });
+
+/** URL usable in img, iframe or pdf.js for an absolute file path. */
+export const fileUrl = (absPath: string): string => convertFileSrc(absPath);
+
+const join = (root: string, rel: string) => `${root.replace(/[\\/]+$/, "")}/${rel}`;
+export const pageAbsPath = (root: string, id: string): string => join(root, id);
+export const bookAbsPath = (root: string, bookId: string): string => join(root, bookId);
