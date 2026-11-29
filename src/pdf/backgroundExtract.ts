@@ -20,25 +20,43 @@ export async function extractAndStore(pageId: string, bytes: ArrayBuffer): Promi
   }
 }
 
-let running: Promise<void> | null = null;
-
-/** Indexes all PDFs that have no stored text yet, one after the other. Runs at most once at a time. */
-export function runBackgroundExtraction(): Promise<void> {
-  running ??= (async () => {
-    try {
-      for (const id of await pdfsMissingText()) {
-        try {
-          await extractAndStore(id, await fetchPdfBytes(id));
-        } catch (e) {
-          console.error(`PDF ${id} übersprungen`, e);
-        }
-        await new Promise((r) => setTimeout(r, 0));
+async function extractMissing(): Promise<void> {
+  try {
+    for (const id of await pdfsMissingText()) {
+      try {
+        await extractAndStore(id, await fetchPdfBytes(id));
+      } catch (e) {
+        console.error(`PDF ${id} übersprungen`, e);
       }
-    } catch (e) {
-      console.error("Hintergrund-Textsuche fehlgeschlagen", e);
-    } finally {
-      running = null;
+      await new Promise((r) => setTimeout(r, 0));
     }
-  })();
-  return running;
+  } catch (e) {
+    console.error("Hintergrund-Textsuche fehlgeschlagen", e);
+  }
+}
+
+let running: Promise<void> | null = null;
+let queued: Promise<void> | null = null;
+
+function start(): Promise<void> {
+  const run: Promise<void> = extractMissing().finally(() => {
+    if (running === run) running = null;
+  });
+  running = run;
+  return run;
+}
+
+/**
+ * Indexes all PDFs that have no stored text yet, one after the other. Runs at
+ * most once at a time; a request during a run queues one more run afterwards
+ * (page ids, and with them the text cache keys, change with renames and moves).
+ */
+export function runBackgroundExtraction(): Promise<void> {
+  if (!running) return start();
+  queued ??= running.then(() => {
+    queued = null;
+    // Someone may have started a run in between; it covers this request too.
+    return running ?? start();
+  });
+  return queued;
 }

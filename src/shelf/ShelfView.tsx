@@ -16,6 +16,7 @@ import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 import "./shelf.css";
 
 type Dialog =
@@ -175,7 +176,11 @@ export function ShelfView() {
           onSubmit={(title) => {
             const book = dialog.book;
             setDialog(null);
-            void run(async () => replaceBook(book.id, await updateBook(book.id, title, null)));
+            void run(async () => {
+              replaceBook(book.id, await updateBook(book.id, title, null));
+              // A new folder name changes every page id, the key of the stored PDF text.
+              void runBackgroundExtraction();
+            });
           }}
         />
       )}

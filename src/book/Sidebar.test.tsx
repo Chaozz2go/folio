@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { Sidebar } from "./Sidebar";
 import * as shelfApi from "../api/shelf";
 import type { Book } from "../api/types";
+import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 
 vi.mock("../api/shelf", () => ({
   createPage: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("../api/shelf", () => ({
 vi.mock("../pdf/backgroundExtract", () => ({
   fetchPdfBytes: async () => new ArrayBuffer(1),
   extractAndStore: async () => {},
+  runBackgroundExtraction: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
@@ -137,6 +139,8 @@ describe("Sidebar", () => {
     expect(p.onBeforeChange).toHaveBeenCalled();
     expect(api.renameEntry).toHaveBeenCalledWith("B/01 Einstieg/01 Installation.md", "Setup");
     expect(p.onBookChanged).toHaveBeenCalledWith(book, "B/01 Einstieg/01 Setup.md");
+    // page ids changed: pdf text is re-extracted under the new ids
+    expect(runBackgroundExtraction).toHaveBeenCalledTimes(1);
   });
 
   it("Escape cancels renaming", () => {

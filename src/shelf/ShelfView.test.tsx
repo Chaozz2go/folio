@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ShelfView } from "./ShelfView";
 import * as shelfApi from "../api/shelf";
 import type { BookSummary } from "../api/types";
+import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 
 vi.mock("../api/shelf", () => ({
   scanShelf: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("../api/shelf", () => ({
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+vi.mock("../pdf/backgroundExtract", () => ({ runBackgroundExtraction: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({
@@ -102,5 +104,7 @@ describe("ShelfView", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await vi.waitFor(() => expect(api.updateBook).toHaveBeenCalledWith("Rust", "Rust 2", null));
     expect(await screen.findByText("Rust 2")).toBeInTheDocument();
+    // renaming a book changes all its page ids, so pdf text is extracted again
+    expect(runBackgroundExtraction).toHaveBeenCalled();
   });
 });

@@ -49,9 +49,43 @@ describe("runBackgroundExtraction", () => {
     expect(api.storePdfText).toHaveBeenCalledTimes(2);
   });
 
-  it("does not run twice concurrently", async () => {
+  it("queues one more run when asked while running, never more than one", async () => {
     extract.mockResolvedValue(["x"]);
-    await Promise.all([runBackgroundExtraction(), runBackgroundExtraction()]);
-    expect(api.pdfsMissingText).toHaveBeenCalledTimes(1);
+    let active = 0;
+    let maxActive = 0;
+    api.pdfsMissingText.mockImplementation(async () => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 0));
+      active--;
+      return ["B/01 K/01 a.pdf"];
+    });
+    await Promise.all([
+      runBackgroundExtraction(),
+      runBackgroundExtraction(),
+      runBackgroundExtraction(),
+      runBackgroundExtraction(),
+    ]);
+    // the first run, plus exactly one queued run for the three later requests
+    expect(api.pdfsMissingText).toHaveBeenCalledTimes(2);
+    expect(maxActive).toBe(1);
+  });
+
+  it("the queued run sees pdfs that appeared during the first run", async () => {
+    extract.mockResolvedValue(["x"]);
+    api.pdfsMissingText
+      .mockResolvedValueOnce(["B/01 K/01 a.pdf"])
+      .mockResolvedValueOnce(["B/02 L/01 a.pdf"]);
+    const first = runBackgroundExtraction();
+    const second = runBackgroundExtraction();
+    await Promise.all([first, second]);
+    expect(api.storePdfText).toHaveBeenCalledWith("B/02 L/01 a.pdf", "x");
+  });
+
+  it("runs again after a finished run", async () => {
+    extract.mockResolvedValue(["x"]);
+    await runBackgroundExtraction();
+    await runBackgroundExtraction();
+    expect(api.pdfsMissingText).toHaveBeenCalledTimes(2);
   });
 });

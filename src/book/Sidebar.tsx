@@ -27,7 +27,7 @@ import {
   reorderChapters,
 } from "../api/shelf";
 import type { Book, Chapter, Page } from "../api/types";
-import { extractAndStore, fetchPdfBytes } from "../pdf/backgroundExtract";
+import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
 import { BookCover } from "../shelf/BookCover";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "../shelf/shelf.css";
@@ -310,6 +310,8 @@ export function Sidebar(props: Props) {
       await props.onBeforeChange();
       const fresh = await op();
       props.onBookChanged(fresh, pick(fresh));
+      // Renames and moves change page ids, the key of the stored PDF text.
+      void runBackgroundExtraction();
     } catch (e) {
       props.onError(errText(e));
     }

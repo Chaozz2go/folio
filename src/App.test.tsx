@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import App from "./App";
 import * as shelfApi from "./api/shelf";
 import { open } from "@tauri-apps/plugin-dialog";
+import { act } from "@testing-library/react";
+import { runBackgroundExtraction } from "./pdf/backgroundExtract";
 
 vi.mock("./api/shelf", () => ({
   getShelfPath: vi.fn(),
@@ -12,7 +14,14 @@ vi.mock("./api/shelf", () => ({
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+const events = vi.hoisted(() => ({ handlers: [] as ((e: { payload: unknown }) => void)[] }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (_name: string, h: (e: { payload: unknown }) => void) => {
+    events.handlers.push(h);
+    return () => {};
+  }),
+}));
+vi.mock("./pdf/backgroundExtract", () => ({ runBackgroundExtraction: vi.fn() }));
 
 const api = vi.mocked(shelfApi);
 const dialog = vi.mocked(open);
@@ -20,6 +29,7 @@ const dialog = vi.mocked(open);
 describe("App", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    events.handlers = [];
     api.scanShelf.mockResolvedValue([]);
   });
   afterEach(cleanup);
@@ -41,6 +51,22 @@ describe("App", () => {
     api.getShelfPath.mockResolvedValue("C:/Regal");
     render(<App />);
     expect(await screen.findByText("Mein Regal")).toBeInTheDocument();
+  });
+
+  it("extracts pdf text again for every external change batch except pure page edits", async () => {
+    api.getShelfPath.mockResolvedValue("C:/Regal");
+    render(<App />);
+    expect(await screen.findByText("Mein Regal")).toBeInTheDocument();
+    const runs = vi.mocked(runBackgroundExtraction);
+    await vi.waitFor(() => expect(runs).toHaveBeenCalledTimes(1));
+    const emit = (ids: string[]) =>
+      act(() => events.handlers.forEach((h) => h({ payload: { ids } })));
+    emit(["B/01 K/01 a.pdf"]);
+    expect(runs).toHaveBeenCalledTimes(2);
+    emit(["B/02 Neu"]);
+    expect(runs).toHaveBeenCalledTimes(3);
+    emit(["B/01 K/01 Seite.md", "B/01 K/02 x.md"]);
+    expect(runs).toHaveBeenCalledTimes(3);
   });
 
   it("creates a Bücherregal subfolder in the chosen folder", async () => {

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { runBackgroundExtraction } from "./pdf/backgroundExtract";
-import { AppStateProvider, useApp } from "./state/AppState";
+import { AppStateProvider, useApp, useShelfChanged } from "./state/AppState";
 import FirstStart from "./setup/FirstStart";
 import { ShelfView } from "./shelf/ShelfView";
 import { BookView } from "./book/BookView";
@@ -13,6 +13,13 @@ function Root() {
   useEffect(() => {
     if (shelfPath) void runBackgroundExtraction();
   }, [shelfPath]);
+  // External renames and moves change page ids, which key the stored text. A batch
+  // of Markdown page edits only (every autosave, too) cannot affect any PDF.
+  useShelfChanged((ids) => {
+    if (shelfPath && !ids.every((id) => id.toLowerCase().endsWith(".md"))) {
+      void runBackgroundExtraction();
+    }
+  });
 
   if (!loaded) return null;
   if (!shelfPath) return <FirstStart />;
