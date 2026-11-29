@@ -43,6 +43,13 @@ fn mark_own(state: &State<'_, AppState>, prefix: &str) {
     }
 }
 
+/// Marks `prefix` again after the work finished (the TTL counts from the last
+/// mark, so long-running operations stay covered) and passes `result` through.
+fn marked<T>(state: &State<'_, AppState>, prefix: &str, result: Result<T, String>) -> Result<T, String> {
+    mark_own(state, prefix);
+    result
+}
+
 fn book_of(id: &str) -> &str {
     id.split('/').next().unwrap_or(id)
 }
@@ -113,12 +120,14 @@ pub async fn update_book(
     color: Option<String>,
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
-    let book = s(shelf::ops::update_book(
+    let result = s(shelf::ops::update_book(
         &root_of(&state)?,
         &book_id,
         title.as_deref(),
         color.as_deref(),
-    ))?;
+    ));
+    mark_own(&state, &book_id);
+    let book = result?;
     mark_own(&state, &book.id);
     Ok(book)
 }
@@ -130,7 +139,7 @@ pub async fn set_cover(
     src: String,
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
-    s(shelf::ops::set_cover(&root_of(&state)?, &book_id, Path::new(&src)))
+    marked(&state, &book_id, s(shelf::ops::set_cover(&root_of(&state)?, &book_id, Path::new(&src))))
 }
 
 #[tauri::command]
@@ -139,7 +148,7 @@ pub async fn remove_cover(
     book_id: String,
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
-    s(shelf::ops::remove_cover(&root_of(&state)?, &book_id))
+    marked(&state, &book_id, s(shelf::ops::remove_cover(&root_of(&state)?, &book_id)))
 }
 
 #[tauri::command]
@@ -149,7 +158,7 @@ pub async fn create_chapter(
     title: String,
 ) -> Result<Chapter, String> {
     mark_own(&state, &book_id);
-    s(shelf::ops::create_chapter(&root_of(&state)?, &book_id, &title))
+    marked(&state, &book_id, s(shelf::ops::create_chapter(&root_of(&state)?, &book_id, &title)))
 }
 
 #[tauri::command]
@@ -161,13 +170,17 @@ pub async fn create_page(
     content: String,
 ) -> Result<Page, String> {
     mark_own(&state, book_of(&chapter_id));
-    s(shelf::ops::create_page(
-        &root_of(&state)?,
-        &chapter_id,
-        &title,
-        after.as_deref(),
-        &content,
-    ))
+    marked(
+        &state,
+        book_of(&chapter_id),
+        s(shelf::ops::create_page(
+            &root_of(&state)?,
+            &chapter_id,
+            &title,
+            after.as_deref(),
+            &content,
+        )),
+    )
 }
 
 #[tauri::command]
@@ -177,7 +190,7 @@ pub async fn rename_entry(
     title: String,
 ) -> Result<String, String> {
     mark_own(&state, book_of(&id));
-    s(shelf::ops::rename_entry(&root_of(&state)?, &id, &title))
+    marked(&state, book_of(&id), s(shelf::ops::rename_entry(&root_of(&state)?, &id, &title)))
 }
 
 #[tauri::command]
@@ -187,7 +200,7 @@ pub async fn reorder_chapters(
     ordered: Vec<String>,
 ) -> Result<Book, String> {
     mark_own(&state, &book_id);
-    s(shelf::ops::reorder_chapters(&root_of(&state)?, &book_id, &ordered))
+    marked(&state, &book_id, s(shelf::ops::reorder_chapters(&root_of(&state)?, &book_id, &ordered)))
 }
 
 #[tauri::command]
@@ -198,13 +211,13 @@ pub async fn move_page(
     index: usize,
 ) -> Result<Book, String> {
     mark_own(&state, book_of(&page_id));
-    s(shelf::ops::move_page(&root_of(&state)?, &page_id, &target_chapter_id, index))
+    marked(&state, book_of(&page_id), s(shelf::ops::move_page(&root_of(&state)?, &page_id, &target_chapter_id, index)))
 }
 
 #[tauri::command]
 pub async fn delete_entry(state: State<'_, AppState>, id: String) -> Result<(), String> {
     mark_own(&state, book_of(&id));
-    s(shelf::ops::delete_entry(&root_of(&state)?, &id))
+    marked(&state, book_of(&id), s(shelf::ops::delete_entry(&root_of(&state)?, &id)))
 }
 
 #[tauri::command]
@@ -219,7 +232,7 @@ pub async fn write_page(
     content: String,
 ) -> Result<(), String> {
     mark_own(&state, &page_id);
-    s(shelf::ops::write_page(&root_of(&state)?, &page_id, &content))
+    marked(&state, &page_id, s(shelf::ops::write_page(&root_of(&state)?, &page_id, &content)))
 }
 
 #[tauri::command]
@@ -230,7 +243,7 @@ pub async fn save_image(
     bytes: Vec<u8>,
 ) -> Result<String, String> {
     mark_own(&state, &book_id);
-    s(shelf::ops::save_image(&root_of(&state)?, &book_id, &file_name, &bytes))
+    marked(&state, &book_id, s(shelf::ops::save_image(&root_of(&state)?, &book_id, &file_name, &bytes)))
 }
 
 #[tauri::command]
@@ -240,5 +253,5 @@ pub async fn import_pdf(
     src: String,
 ) -> Result<Page, String> {
     mark_own(&state, book_of(&chapter_id));
-    s(shelf::ops::import_pdf(&root_of(&state)?, &chapter_id, Path::new(&src)))
+    marked(&state, book_of(&chapter_id), s(shelf::ops::import_pdf(&root_of(&state)?, &chapter_id, Path::new(&src))))
 }

@@ -85,7 +85,9 @@ fn is_own_write(own: &OwnWrites, id: &str) -> bool {
     own.iter().any(|(prefix, t)| {
         now.duration_since(*t) < OWN_WRITE_TTL
             && (id == prefix
-                || id.strip_prefix(prefix.as_str()).is_some_and(|r| r.starts_with('/')))
+                || id.strip_prefix(prefix.as_str()).is_some_and(|r| r.starts_with('/'))
+                // Ancestor directories get Modify events when a child is created/renamed.
+                || prefix.strip_prefix(id).is_some_and(|r| r.starts_with('/')))
     })
 }
 
@@ -166,6 +168,44 @@ mod tests {
         w.mark_own_write("Book");
         fs::write(dir.path().join("Book").join("01 Page.md"), "x").unwrap();
         assert!(!reported(&rx, "Book/01 Page.md", Duration::from_secs(1)));
+    }
+
+    /// Collects everything reported within `window`.
+    fn collect(rx: &Receiver<Vec<String>>, window: Duration) -> Vec<String> {
+        let end = Instant::now() + window;
+        let mut all = Vec::new();
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(ids) => all.extend(ids),
+                Err(_) => break,
+            }
+        }
+        all
+    }
+
+    #[test]
+    fn own_atomic_write_reports_nothing_incl_parents() {
+        let dir = TempDir::new().unwrap();
+        let chapter = dir.path().join("Book").join("01 K");
+        fs::create_dir_all(&chapter).unwrap();
+        fs::write(chapter.join("01 Page.md"), "old").unwrap();
+        let (w, rx) = start(&dir);
+        w.mark_own_write("Book/01 K/01 Page.md");
+        fs::write(chapter.join("01 Page.md.buchapp-tmp"), "new").unwrap();
+        fs::rename(chapter.join("01 Page.md.buchapp-tmp"), chapter.join("01 Page.md")).unwrap();
+        let got = collect(&rx, Duration::from_secs(1));
+        assert!(got.is_empty(), "{got:?}");
+    }
+
+    #[test]
+    fn own_write_mark_expires() {
+        let dir = TempDir::new().unwrap();
+        fs::create_dir(dir.path().join("Book")).unwrap();
+        let (w, rx) = start(&dir);
+        w.mark_own_write("Book/01 Page.md");
+        std::thread::sleep(Duration::from_millis(2500));
+        fs::write(dir.path().join("Book").join("01 Page.md"), "x").unwrap();
+        assert!(reported(&rx, "Book/01 Page.md", Duration::from_secs(3)));
     }
 
     #[test]
