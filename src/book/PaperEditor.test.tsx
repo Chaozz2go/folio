@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
@@ -13,7 +13,13 @@ vi.mock("../api/shelf", () => ({
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
-vi.mock("../state/AppState", () => ({ useApp: () => ({ shelfPath: "C:/Regal" }) }));
+const changed = vi.hoisted(() => ({ cb: null as null | ((ids: string[]) => void) }));
+vi.mock("../state/AppState", () => ({
+  useApp: () => ({ shelfPath: "C:/Regal" }),
+  useShelfChanged: (cb: (ids: string[]) => void) => {
+    changed.cb = cb;
+  },
+}));
 
 const api = vi.mocked(shelfApi);
 const PAGE = "B/01 K/01 Seite.md";
@@ -22,9 +28,32 @@ async function renderEditor(md: string) {
   api.readPage.mockResolvedValue(md);
   const ref = createRef<PaperEditorHandle>();
   const onDirtyChange = vi.fn();
-  render(<PaperEditor ref={ref} pageId={PAGE} bookId="B" onDirtyChange={onDirtyChange} />);
+  const onSaveError = vi.fn();
+  const onError = vi.fn();
+  const onPageGone = vi.fn();
+  const ui = (
+    <PaperEditor
+      ref={ref}
+      pageId={PAGE}
+      bookId="B"
+      onDirtyChange={onDirtyChange}
+      onSaveError={onSaveError}
+      onError={onError}
+      onPageGone={onPageGone}
+    />
+  );
+  const view = render(ui);
   await act(() => vi.advanceTimersByTimeAsync(0));
-  return { ref, onDirtyChange };
+  return { ref, onDirtyChange, onSaveError, onError, onPageGone, view };
+}
+
+async function externalChange(ids: string[], md: string | Error) {
+  if (md instanceof Error) api.readPage.mockRejectedValue(md);
+  else api.readPage.mockResolvedValue(md);
+  await act(async () => {
+    changed.cb!(ids);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 }
 
 describe("PaperEditor", () => {
@@ -96,5 +125,101 @@ describe("PaperEditor", () => {
     ]) {
       expect(names).toContain(n);
     }
+  });
+
+
+  it("replaces the content silently when the page changed externally and is clean", async () => {
+    await renderEditor("Alt\n");
+    await externalChange([PAGE], "Neu\r\n");
+    expect(screen.getByText("Neu")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
+  });
+
+  it("ignores a chapter event when the page content is unchanged", async () => {
+    const { ref } = await renderEditor("Gleich\n");
+    await externalChange(["B/01 K"], "Gleich\n");
+    expect(screen.getByText("Gleich")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(ref.current!.editor!.isEditable).toBe(true);
+  });
+
+  it("ignores events for other pages", async () => {
+    await renderEditor("Alt\n");
+    await externalChange(["B/01 K/02 Andere.md"], "Neu\n");
+    expect(api.readPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks on conflict and loads the other version without saving", async () => {
+    const { ref } = await renderEditor("Alt\n");
+    act(() => {
+      ref.current!.editor!.commands.insertContent("Meins");
+    });
+    await externalChange([PAGE], "Fremd\n");
+    expect(screen.getByText("Diese Seite wurde außerhalb der App geändert.")).toBeInTheDocument();
+    // autosave is held while the dialog is open
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Andere Fassung laden"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Fremd")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
+  });
+
+  it("keeps my version on conflict by writing it", async () => {
+    const { ref } = await renderEditor("Alt\n");
+    act(() => {
+      ref.current!.editor!.commands.insertContent("Meins");
+    });
+    await externalChange([PAGE], "Fremd\n");
+    fireEvent.click(screen.getByText("Meine Fassung behalten"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(api.writePage).toHaveBeenCalledTimes(1);
+    expect(api.writePage.mock.calls[0][1]).toContain("Meins");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("reports a deleted page and never writes it back", async () => {
+    const { ref, onPageGone, view } = await renderEditor("Alt\n");
+    act(() => {
+      ref.current!.editor!.commands.insertContent("Meins");
+    });
+    await externalChange([PAGE], new Error("not found: " + PAGE));
+    expect(onPageGone).toHaveBeenCalledTimes(1);
+    view.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
+  });
+
+  it("reports a failing flush on unmount through onSaveError", async () => {
+    const { ref, onSaveError, view } = await renderEditor("Text\n");
+    act(() => {
+      ref.current!.editor!.commands.insertContent("!");
+    });
+    api.writePage.mockRejectedValue(new Error("disk full"));
+    view.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(onSaveError).toHaveBeenCalledWith(expect.stringContaining("disk full"));
+  });
+
+  it("is not editable while readOnly", async () => {
+    const { ref, view } = await renderEditor("Text\n");
+    expect(ref.current!.editor!.isEditable).toBe(true);
+    view.rerender(
+      <PaperEditor
+        ref={ref}
+        pageId={PAGE}
+        bookId="B"
+        onDirtyChange={vi.fn()}
+        onSaveError={vi.fn()}
+        onError={vi.fn()}
+        onPageGone={vi.fn()}
+        readOnly
+      />,
+    );
+    expect(ref.current!.editor!.isEditable).toBe(false);
   });
 });

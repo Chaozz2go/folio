@@ -7,6 +7,12 @@ export interface Autosave {
   flush(): Promise<void>;
   /** true while content is scheduled but not yet written. */
   dirty: boolean;
+  /** Synchronous variant of `dirty` (never lags behind a render). */
+  hasPending(): boolean;
+  /** Drops pending content without saving it. */
+  discard(): void;
+  /** While paused the idle timer does not write; explicit `flush` calls still do. */
+  setPaused(paused: boolean): void;
 }
 
 /**
@@ -23,6 +29,7 @@ export function useAutosave(
   const pending = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const paused = useRef(false);
   const [dirty, setDirty] = useState(false);
 
   const flush = useCallback((): Promise<void> => {
@@ -55,12 +62,28 @@ export function useAutosave(
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
         timer.current = null;
+        if (paused.current) return;
         // Errors leave the content pending; whoever flushes next sees them.
         flush().catch(() => {});
       }, delayMs);
     },
     [delayMs, flush],
   );
+
+  const hasPending = useCallback(() => pending.current !== null, []);
+
+  const discard = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    pending.current = null;
+    setDirty(false);
+  }, []);
+
+  const setPaused = useCallback((value: boolean) => {
+    paused.current = value;
+  }, []);
 
   // Never drop edits when the owner unmounts.
   useEffect(
@@ -70,5 +93,5 @@ export function useAutosave(
     [flush],
   );
 
-  return { schedule, flush, dirty };
+  return { schedule, flush, dirty, hasPending, discard, setPaused };
 }

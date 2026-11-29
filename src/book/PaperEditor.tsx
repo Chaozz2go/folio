@@ -6,21 +6,32 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { bookAbsPath, fileUrl, importImage, readPage, saveImage, writePage } from "../api/shelf";
 import { createExtensions } from "../editor/extensions";
 import { parseMarkdown, serializeEditor, splitFrontMatter } from "../editor/markdown";
-import { useApp } from "../state/AppState";
+import { useApp, useShelfChanged } from "../state/AppState";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
+import { ConflictDialog } from "./ConflictDialog";
 
 export interface PaperEditorHandle {
   /** Writes pending edits now. */
   flush(): Promise<void>;
   /** The TipTap editor (for tests and integrations). */
   readonly editor: Editor | null;
+  /** Drops unsaved edits without writing them (the page was deleted). */
+  discard(): void;
 }
 
 interface Props {
   pageId: string;
   bookId: string;
   onDirtyChange(dirty: boolean): void;
+  /** A save failed (also when it ran while this editor unmounted). */
+  onSaveError(message: string): void;
+  /** Loading the page or handling an image failed. */
+  onError(message: string): void;
+  /** The page no longer exists on disk. */
+  onPageGone(): void;
+  /** Makes the editor non-editable, e.g. while a sidebar operation runs. */
+  readOnly?: boolean;
   ref?: Ref<PaperEditorHandle>;
 }
 
@@ -28,6 +39,8 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"];
 const IMAGES_PREFIX = "../bilder/";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const isNotFound = (e: unknown) => /^not found:/i.test(errText(e));
+const normalize = (raw: string) => raw.replace(/\r\n/g, "\n");
 
 /** Maps a stored src (`../bilder/<file>`) to a URL the webview can load. */
 export function resolveImageUrl(shelfPath: string | null, bookId: string, relSrc: string): string {
@@ -45,10 +58,25 @@ const imageFiles = (list: FileList | null | undefined): File[] =>
   Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
 /** A white sheet on a gray desk that edits one Markdown page and saves it automatically. */
-export function PaperEditor({ pageId, bookId, onDirtyChange, ref }: Props) {
+export function PaperEditor({
+  pageId,
+  bookId,
+  onDirtyChange,
+  onSaveError,
+  onError,
+  onPageGone,
+  readOnly = false,
+  ref,
+}: Props) {
   const { shelfPath } = useApp();
-  const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const callbacks = useRef({ onSaveError, onError, onPageGone });
+  callbacks.current = { onSaveError, onError, onPageGone };
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const frontMatter = useRef("");
+  /** What the file is known to contain (normalized): last loaded or saved. */
+  const lastDisk = useRef<string | null>(null);
   // true until the page content is in the editor: nothing may be saved before.
   const loading = useRef(true);
   const editorRef = useRef<Editor | null>(null);
@@ -57,14 +85,15 @@ export function PaperEditor({ pageId, bookId, onDirtyChange, ref }: Props) {
     async (md: string) => {
       try {
         await writePage(pageId, md);
+        lastDisk.current = md;
       } catch (e) {
-        setError(`Speichern fehlgeschlagen: ${errText(e)}`);
+        callbacks.current.onSaveError(`Speichern fehlgeschlagen: ${errText(e)}`);
         throw e;
       }
     },
     [pageId],
   );
-  const { schedule, flush, dirty } = useAutosave(save);
+  const { schedule, flush, dirty, hasPending, discard, setPaused } = useAutosave(save);
 
   const onDirtyRef = useRef(onDirtyChange);
   onDirtyRef.current = onDirtyChange;
@@ -87,7 +116,7 @@ export function PaperEditor({ pageId, bookId, onDirtyChange, ref }: Props) {
           else ed.chain().focus().insertContentAt(pos, node).run();
         }
       } catch (e) {
-        setError(`Bild konnte nicht gespeichert werden: ${errText(e)}`);
+        callbacks.current.onError(`Bild konnte nicht gespeichert werden: ${errText(e)}`);
       }
     },
     [bookId],
@@ -132,41 +161,102 @@ export function PaperEditor({ pageId, bookId, onDirtyChange, ref }: Props) {
   );
   editorRef.current = editor;
 
+  /** Puts file content into the editor; loading is neither an update (→ save) nor an undo step. */
+  const applyContent = useCallback(
+    (raw: string) => {
+      const ed = editorRef.current;
+      if (!ed || ed.isDestroyed) return;
+      const text = normalize(raw);
+      const { frontMatter: fm, body } = splitFrontMatter(text);
+      frontMatter.current = fm;
+      lastDisk.current = text;
+      ed.chain()
+        .setMeta("addToHistory", false)
+        .setContent(parseMarkdown(body), { emitUpdate: false })
+        .run();
+      loading.current = false;
+      ed.setEditable(!readOnlyRef.current, false);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!editor) return;
     let cancelled = false;
     loading.current = true;
     readPage(pageId)
       .then((raw) => {
-        if (cancelled || editor.isDestroyed) return;
-        const { frontMatter: fm, body } = splitFrontMatter(raw.replace(/\r\n/g, "\n"));
-        frontMatter.current = fm;
-        // Neither an update (→ save) nor an undo step: loading is not an edit.
-        editor
-          .chain()
-          .setMeta("addToHistory", false)
-          .setContent(parseMarkdown(body), { emitUpdate: false })
-          .run();
-        loading.current = false;
-        editor.setEditable(true, false);
+        if (!cancelled) applyContent(raw);
       })
       .catch((e) => {
-        if (!cancelled) setError(`Seite konnte nicht geladen werden: ${errText(e)}`);
+        if (!cancelled) callbacks.current.onError(`Seite konnte nicht geladen werden: ${errText(e)}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [editor, pageId]);
+  }, [editor, pageId, applyContent]);
+
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && !loading.current) editor.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
+
+  // The file may change outside the app (Notepad, sync, ...).
+  useShelfChanged((ids) => {
+    if (!ids.some((id) => id === pageId || pageId.startsWith(`${id}/`))) return;
+    void (async () => {
+      if (loading.current || conflictRef.current) return;
+      let raw: string;
+      try {
+        raw = await readPage(pageId);
+      } catch (e) {
+        if (isNotFound(e)) {
+          // External deletion wins: never write the page back.
+          discard();
+          callbacks.current.onPageGone();
+        }
+        return;
+      }
+      const text = normalize(raw);
+      if (text === lastDisk.current) return;
+      if (hasPending()) {
+        setPaused(true);
+        setConflict(true);
+      } else {
+        applyContent(text);
+      }
+    })();
+  });
+  const conflictRef = useRef(false);
+  conflictRef.current = conflict;
+
+  function keepMine() {
+    setConflict(false);
+    setPaused(false);
+    flush().catch(() => {});
+  }
+
+  async function loadOther() {
+    setConflict(false);
+    discard();
+    setPaused(false);
+    try {
+      applyContent(await readPage(pageId));
+    } catch (e) {
+      if (isNotFound(e)) callbacks.current.onPageGone();
+      else callbacks.current.onError(`Seite konnte nicht geladen werden: ${errText(e)}`);
+    }
+  }
 
   useImperativeHandle(
     ref,
     () => ({
       flush,
+      discard,
       get editor() {
         return editorRef.current;
       },
     }),
-    [flush],
+    [flush, discard],
   );
 
   async function pickImage() {
@@ -176,21 +266,13 @@ export function PaperEditor({ pageId, bookId, onDirtyChange, ref }: Props) {
       const src = await importImage(bookId, chosen);
       editorRef.current?.chain().focus().insertContent({ type: "image", attrs: { src } }).run();
     } catch (e) {
-      setError(`Bild konnte nicht eingefügt werden: ${errText(e)}`);
+      callbacks.current.onError(`Bild konnte nicht eingefügt werden: ${errText(e)}`);
     }
   }
 
   return (
     <div className="paper-editor">
       {editor && <Toolbar editor={editor} onInsertImage={() => void pickImage()} />}
-      {error && (
-        <div className="book-error" role="alert">
-          <span>{error}</span>
-          <button type="button" aria-label="Meldung schließen" onClick={() => setError(null)}>
-            ×
-          </button>
-        </div>
-      )}
       <div className="paper-bg">
         <div
           className="paper"
@@ -202,6 +284,9 @@ export function PaperEditor({ pageId, bookId, onDirtyChange, ref }: Props) {
           <EditorContent editor={editor} />
         </div>
       </div>
+      {conflict && (
+        <ConflictDialog onKeepMine={keepMine} onLoadOther={() => void loadOther()} />
+      )}
     </div>
   );
 }

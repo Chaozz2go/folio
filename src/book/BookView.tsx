@@ -20,6 +20,8 @@ export function BookView() {
   const [book, setBook] = useState<Book | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  /** A structural sidebar operation is running: the editor must not take input. */
+  const [busy, setBusy] = useState(false);
   /** Set when saving failed while the window was closing. */
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
@@ -28,11 +30,14 @@ export function BookView() {
     await editorRef.current?.flush();
   }, []);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<Book | null> => {
     try {
-      setBook(await loadBook(bookId));
+      const fresh = await loadBook(bookId);
+      setBook(fresh);
+      return fresh;
     } catch (e) {
       setError(errText(e));
+      return null;
     }
   }, [bookId]);
 
@@ -41,8 +46,20 @@ export function BookView() {
   }, [reload]);
 
   // Keep the sidebar current when files of this book change outside the app.
+  const pageIdRef = useRef(pageId);
+  pageIdRef.current = pageId;
+  /** The open page was deleted outside the app; the first-page effect below moves on. */
+  const pageGone = useCallback(() => {
+    editorRef.current?.discard();
+    setError("Diese Seite gibt es nicht mehr.");
+  }, []);
   useShelfChanged((ids) => {
-    if (ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) void reload();
+    if (!ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) return;
+    void (async () => {
+      const fresh = await reload();
+      const open = pageIdRef.current;
+      if (fresh && open && !allPages(fresh).some((p) => p.id === open)) pageGone();
+    })();
   });
 
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
@@ -104,12 +121,19 @@ export function BookView() {
           onOpenPage={(id) => {
             if (id !== pageId) void leave(() => openBook(bookId, id));
           }}
-          onBeforeChange={flushAll}
+          onBeforeChange={async () => {
+            setBusy(true);
+            await flushAll();
+          }}
           onBookChanged={(fresh, active) => {
+            setBusy(false);
             setBook(fresh);
             if (active !== pageId) openBook(bookId, active);
           }}
-          onError={setError}
+          onError={(msg) => {
+            setBusy(false);
+            setError(msg);
+          }}
         />
       )}
       <main className="book-main">
@@ -128,6 +152,13 @@ export function BookView() {
             pageId={page.id}
             bookId={bookId}
             onDirtyChange={setDirty}
+            onSaveError={setError}
+            onError={setError}
+            onPageGone={() => {
+              pageGone();
+              void reload();
+            }}
+            readOnly={busy}
           />
         )}
         {page?.kind === "pdf" && <div className="book-placeholder">PDF-Ansicht folgt</div>}
