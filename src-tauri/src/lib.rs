@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod settings;
 pub mod shelf;
+pub mod watcher;
 
 use commands::AppState;
 use tauri::Manager;
@@ -15,7 +16,8 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             if let Some(path) = settings::load(&dir).shelf_path {
                 commands::allow_asset_scope(app.handle(), &path);
-                *app.state::<AppState>().root.lock().unwrap() = Some(path);
+                *app.state::<AppState>().root.lock().unwrap() = Some(path.clone());
+                commands::restart_watcher(app.handle(), path);
             }
             Ok(())
         })

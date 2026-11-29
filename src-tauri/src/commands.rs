@@ -4,11 +4,47 @@ use crate::settings::{self, Settings};
 use crate::shelf::{self, Book, BookSummary, Chapter, Page};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use crate::watcher::ShelfWatcher;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Default)]
 pub struct AppState {
     pub root: Mutex<Option<PathBuf>>,
+    pub watcher: Mutex<Option<ShelfWatcher>>,
+}
+
+#[derive(Serialize, Clone)]
+struct ShelfChanged {
+    ids: Vec<String>,
+}
+
+/// Called for every debounced batch of external changes.
+fn on_shelf_changed(app: &AppHandle, ids: Vec<String>) {
+    // Task 5: also update the search index for `ids` here.
+    let _ = app.emit("shelf-changed", ShelfChanged { ids });
+}
+
+/// (Re)starts the watcher for `root`; dropping the previous one stops it.
+pub fn restart_watcher(app: &AppHandle, root: PathBuf) {
+    let handle = app.clone();
+    let watcher = ShelfWatcher::start(root, move |ids| on_shelf_changed(&handle, ids)).ok();
+    if let Ok(mut slot) = app.state::<AppState>().watcher.lock() {
+        *slot = watcher;
+    }
+}
+
+/// Tells the watcher that the app itself is about to change `prefix`.
+fn mark_own(state: &State<'_, AppState>, prefix: &str) {
+    if let Ok(slot) = state.watcher.lock() {
+        if let Some(w) = slot.as_ref() {
+            w.mark_own_write(prefix);
+        }
+    }
+}
+
+fn book_of(id: &str) -> &str {
+    id.split('/').next().unwrap_or(id)
 }
 
 fn root_of(state: &State<'_, AppState>) -> Result<PathBuf, String> {
@@ -47,7 +83,8 @@ pub async fn set_shelf_path(
     settings::save(&dir, &Settings { shelf_path: Some(path.clone()) })
         .map_err(|e| e.to_string())?;
     allow_asset_scope(&app, &path);
-    *state.root.lock().map_err(|e| e.to_string())? = Some(path);
+    *state.root.lock().map_err(|e| e.to_string())? = Some(path.clone());
+    restart_watcher(&app, path);
     Ok(())
 }
 
@@ -63,7 +100,9 @@ pub async fn load_book(state: State<'_, AppState>, book_id: String) -> Result<Bo
 
 #[tauri::command]
 pub async fn create_book(state: State<'_, AppState>, title: String) -> Result<BookSummary, String> {
-    s(shelf::ops::create_book(&root_of(&state)?, &title))
+    let book = s(shelf::ops::create_book(&root_of(&state)?, &title))?;
+    mark_own(&state, &book.id);
+    Ok(book)
 }
 
 #[tauri::command]
@@ -73,12 +112,15 @@ pub async fn update_book(
     title: Option<String>,
     color: Option<String>,
 ) -> Result<BookSummary, String> {
-    s(shelf::ops::update_book(
+    mark_own(&state, &book_id);
+    let book = s(shelf::ops::update_book(
         &root_of(&state)?,
         &book_id,
         title.as_deref(),
         color.as_deref(),
-    ))
+    ))?;
+    mark_own(&state, &book.id);
+    Ok(book)
 }
 
 #[tauri::command]
@@ -87,6 +129,7 @@ pub async fn set_cover(
     book_id: String,
     src: String,
 ) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
     s(shelf::ops::set_cover(&root_of(&state)?, &book_id, Path::new(&src)))
 }
 
@@ -95,6 +138,7 @@ pub async fn remove_cover(
     state: State<'_, AppState>,
     book_id: String,
 ) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
     s(shelf::ops::remove_cover(&root_of(&state)?, &book_id))
 }
 
@@ -104,6 +148,7 @@ pub async fn create_chapter(
     book_id: String,
     title: String,
 ) -> Result<Chapter, String> {
+    mark_own(&state, &book_id);
     s(shelf::ops::create_chapter(&root_of(&state)?, &book_id, &title))
 }
 
@@ -115,6 +160,7 @@ pub async fn create_page(
     after: Option<String>,
     content: String,
 ) -> Result<Page, String> {
+    mark_own(&state, book_of(&chapter_id));
     s(shelf::ops::create_page(
         &root_of(&state)?,
         &chapter_id,
@@ -130,6 +176,7 @@ pub async fn rename_entry(
     id: String,
     title: String,
 ) -> Result<String, String> {
+    mark_own(&state, book_of(&id));
     s(shelf::ops::rename_entry(&root_of(&state)?, &id, &title))
 }
 
@@ -139,6 +186,7 @@ pub async fn reorder_chapters(
     book_id: String,
     ordered: Vec<String>,
 ) -> Result<Book, String> {
+    mark_own(&state, &book_id);
     s(shelf::ops::reorder_chapters(&root_of(&state)?, &book_id, &ordered))
 }
 
@@ -149,11 +197,13 @@ pub async fn move_page(
     target_chapter_id: String,
     index: usize,
 ) -> Result<Book, String> {
+    mark_own(&state, book_of(&page_id));
     s(shelf::ops::move_page(&root_of(&state)?, &page_id, &target_chapter_id, index))
 }
 
 #[tauri::command]
 pub async fn delete_entry(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    mark_own(&state, book_of(&id));
     s(shelf::ops::delete_entry(&root_of(&state)?, &id))
 }
 
@@ -168,6 +218,7 @@ pub async fn write_page(
     page_id: String,
     content: String,
 ) -> Result<(), String> {
+    mark_own(&state, &page_id);
     s(shelf::ops::write_page(&root_of(&state)?, &page_id, &content))
 }
 
@@ -178,6 +229,7 @@ pub async fn save_image(
     file_name: String,
     bytes: Vec<u8>,
 ) -> Result<String, String> {
+    mark_own(&state, &book_id);
     s(shelf::ops::save_image(&root_of(&state)?, &book_id, &file_name, &bytes))
 }
 
@@ -187,5 +239,6 @@ pub async fn import_pdf(
     chapter_id: String,
     src: String,
 ) -> Result<Page, String> {
+    mark_own(&state, book_of(&chapter_id));
     s(shelf::ops::import_pdf(&root_of(&state)?, &chapter_id, Path::new(&src)))
 }
