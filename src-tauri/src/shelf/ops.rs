@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use super::fsutil::{atomic_write, renumber, resolve, to_trash};
+use super::fsutil::{self, atomic_write, renumber, resolve, to_trash};
 use super::names::{PALETTE, sanitize_name, split_prefix, unique_image_name, unique_name};
 use super::scan::{COVER_NAMES, chapter_names, load_book, page_names, scan_shelf};
 use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
@@ -194,12 +194,12 @@ pub fn update_book(
                 unique_name(root, &base, "")
             };
             new_dir = root.join(&new_id);
-            fs::rename(&dir, &new_dir)?;
+            fsutil::rename(&dir, &new_dir)?;
         }
     }
     if let Err(e) = atomic_write(&new_dir.join("buch.json"), &buch_json_bytes(&meta)?) {
         if new_dir != dir {
-            let _ = fs::rename(&new_dir, &dir);
+            let _ = fsutil::rename(&new_dir, &dir);
         }
         return Err(e);
     }
@@ -308,7 +308,7 @@ pub fn rename_entry(root: &Path, id: &str, title: &str) -> Result<String> {
         unique_name(dir, &base, &ext)
     };
     if new != old {
-        fs::rename(&path, dir.join(&new))?;
+        fsutil::rename(&path, &dir.join(&new))?;
     }
     Ok(format!("{}/{new}", parent_id(id)))
 }
@@ -364,14 +364,14 @@ pub fn move_page(
     let (stem, ext) = rest.rsplit_once('.').unwrap_or((rest, ""));
     let placeholder = unique_name(&target_dir, &format!("{PLACEHOLDER_PREFIX}{stem}"), ext);
     let moved = target_dir.join(&placeholder);
-    fs::rename(&page_path, &moved)?;
+    fsutil::rename(&page_path, &moved)?;
 
     let target_names = page_names(&target_dir)?
         .into_iter()
         .filter(|n| *n != placeholder)
         .collect();
     if let Err(e) = insert_and_renumber(&target_dir, target_names, index, &placeholder) {
-        let _ = fs::rename(&moved, &page_path);
+        let _ = fsutil::rename(&moved, &page_path);
         return Err(e);
     }
     // The page has arrived; a failure here leaves the source folder merely

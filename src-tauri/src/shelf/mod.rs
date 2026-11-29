@@ -1,6 +1,7 @@
 //! Shelf model: bookshelf -> books -> chapters -> pages, all plain files.
 
 pub mod fsutil;
+pub mod links;
 pub mod names;
 pub mod ops;
 pub mod scan;
@@ -68,3 +69,4 @@ impl Serialize for ShelfError {
 }
 
 pub type Result<T> = std::result::Result<T, ShelfError>;
+

@@ -8,6 +8,32 @@ use std::path::{Component, Path, PathBuf};
 use super::names::{format_prefix, split_prefix};
 use super::{Result, ShelfError};
 
+thread_local! {
+    /// Renames done by [`rename`] while [`track_renames`] runs on this thread.
+    static RENAMES: std::cell::RefCell<Option<Vec<(PathBuf, PathBuf)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `fs::rename` that is recorded while [`track_renames`] runs. Every rename of a
+/// book, chapter or page goes through here, so references can be updated.
+pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::rename(from, to)?;
+    RENAMES.with(|r| {
+        if let Some(log) = r.borrow_mut().as_mut() {
+            log.push((from.to_path_buf(), to.to_path_buf()));
+        }
+    });
+    Ok(())
+}
+
+/// Runs `f` and returns, in order, the renames it made through [`rename`].
+pub fn track_renames<T>(f: impl FnOnce() -> T) -> (T, Vec<(PathBuf, PathBuf)>) {
+    let outer = RENAMES.with(|r| r.borrow_mut().replace(Vec::new()));
+    let result = f();
+    let log = RENAMES.with(|r| std::mem::replace(&mut *r.borrow_mut(), outer)).unwrap_or_default();
+    (result, log)
+}
+
 /// Turns a relative id ("Book/01 Chapter/01 Page.md") into a path below `root`.
 /// Every segment must be a plain, non-hidden name: no `..`, no absolute paths,
 /// no drive prefixes, no empty segments, no backslashes.
@@ -120,7 +146,7 @@ pub fn renumber(dir: &Path, ordered: &[String]) -> Result<Vec<String>> {
 
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut step = |from: PathBuf, to: PathBuf| -> Result<()> {
-        fs::rename(&from, &to)?;
+        rename(&from, &to)?;
         done.push((from, to));
         Ok(())
     };
@@ -135,7 +161,7 @@ pub fn renumber(dir: &Path, ordered: &[String]) -> Result<Vec<String>> {
     })();
     if let Err(e) = outcome {
         for (from, to) in done.iter().rev() {
-            let _ = fs::rename(to, from);
+            let _ = rename(to, from);
         }
         return Err(e);
     }

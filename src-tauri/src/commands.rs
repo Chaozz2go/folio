@@ -61,6 +61,25 @@ fn indexed<T>(
     result
 }
 
+/// Runs a structural operation, then repairs the references to whatever it
+/// renamed (see `shelf::links`). Rewritten pages are announced like outside
+/// changes: the watcher would treat them as the app's own writes and stay
+/// silent, and an open page must reload instead of saving the old link back.
+fn with_links<T>(
+    app: &AppHandle,
+    state: &AppState,
+    op: impl FnOnce(&Path) -> shelf::Result<T>,
+) -> Result<T, String> {
+    let root = root_of(state)?;
+    let (result, log) = shelf::fsutil::track_renames(|| op(&root));
+    let rewritten = shelf::links::after_renames(&root, &log);
+    if !rewritten.is_empty() {
+        reindex(state, &rewritten);
+        let _ = app.emit("shelf-changed", ShelfChanged { ids: rewritten });
+    }
+    s(result)
+}
+
 /// Builds a fresh index for `root` without holding the lock while reading.
 pub fn rebuild_index(state: &AppState, root: &Path) {
     let mut fresh = SearchIndex::default();
@@ -180,14 +199,15 @@ pub async fn create_book(state: State<'_, AppState>, title: String) -> Result<Bo
 
 #[tauri::command]
 pub async fn update_book(
+    app: AppHandle,
     state: State<'_, AppState>,
     book_id: String,
     title: Option<String>,
     color: Option<String>,
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
-    let result = s(shelf::ops::update_book(
-        &root_of(&state)?,
+    let result = with_links(&app, &state, |root| shelf::ops::update_book(
+        root,
         &book_id,
         title.as_deref(),
         color.as_deref(),
@@ -236,6 +256,7 @@ pub async fn remove_cover(
 
 #[tauri::command]
 pub async fn create_chapter(
+    app: AppHandle,
     state: State<'_, AppState>,
     book_id: String,
     title: String,
@@ -244,8 +265,8 @@ pub async fn create_chapter(
     let result = marked(
         &state,
         &book_id,
-        s(shelf::ops::create_chapter(
-            &root_of(&state)?,
+        with_links(&app, &state, |root| shelf::ops::create_chapter(
+            root,
             &book_id,
             &title,
         )),
@@ -255,6 +276,7 @@ pub async fn create_chapter(
 
 #[tauri::command]
 pub async fn create_page(
+    app: AppHandle,
     state: State<'_, AppState>,
     chapter_id: String,
     title: String,
@@ -265,8 +287,8 @@ pub async fn create_page(
     let result = marked(
         &state,
         book_of(&chapter_id),
-        s(shelf::ops::create_page(
-            &root_of(&state)?,
+        with_links(&app, &state, |root| shelf::ops::create_page(
+            root,
             &chapter_id,
             &title,
             after.as_deref(),
@@ -278,6 +300,7 @@ pub async fn create_page(
 
 #[tauri::command]
 pub async fn rename_entry(
+    app: AppHandle,
     state: State<'_, AppState>,
     id: String,
     title: String,
@@ -286,7 +309,7 @@ pub async fn rename_entry(
     let result = marked(
         &state,
         book_of(&id),
-        s(shelf::ops::rename_entry(&root_of(&state)?, &id, &title)),
+        with_links(&app, &state, |root| shelf::ops::rename_entry(root, &id, &title)),
     );
     let new_id = result.as_deref().unwrap_or(&id).to_string();
     indexed(&state, &[&id, &new_id], result)
@@ -294,6 +317,7 @@ pub async fn rename_entry(
 
 #[tauri::command]
 pub async fn reorder_chapters(
+    app: AppHandle,
     state: State<'_, AppState>,
     book_id: String,
     ordered: Vec<String>,
@@ -302,8 +326,8 @@ pub async fn reorder_chapters(
     let result = marked(
         &state,
         &book_id,
-        s(shelf::ops::reorder_chapters(
-            &root_of(&state)?,
+        with_links(&app, &state, |root| shelf::ops::reorder_chapters(
+            root,
             &book_id,
             &ordered,
         )),
@@ -313,6 +337,7 @@ pub async fn reorder_chapters(
 
 #[tauri::command]
 pub async fn move_page(
+    app: AppHandle,
     state: State<'_, AppState>,
     page_id: String,
     target_chapter_id: String,
@@ -322,8 +347,8 @@ pub async fn move_page(
     let result = marked(
         &state,
         book_of(&page_id),
-        s(shelf::ops::move_page(
-            &root_of(&state)?,
+        with_links(&app, &state, |root| shelf::ops::move_page(
+            root,
             &page_id,
             &target_chapter_id,
             index,
@@ -333,12 +358,12 @@ pub async fn move_page(
 }
 
 #[tauri::command]
-pub async fn delete_entry(state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     mark_own(&state, book_of(&id));
     let result = marked(
         &state,
         book_of(&id),
-        s(shelf::ops::delete_entry(&root_of(&state)?, &id)),
+        with_links(&app, &state, |root| shelf::ops::delete_entry(root, &id)),
     );
     indexed(&state, &[&id], result)
 }
@@ -446,6 +471,7 @@ pub async fn import_image(
 
 #[tauri::command]
 pub async fn import_pdf(
+    app: AppHandle,
     state: State<'_, AppState>,
     chapter_id: String,
     src: String,
@@ -454,8 +480,8 @@ pub async fn import_pdf(
     let result = marked(
         &state,
         book_of(&chapter_id),
-        s(shelf::ops::import_pdf(
-            &root_of(&state)?,
+        with_links(&app, &state, |root| shelf::ops::import_pdf(
+            root,
             &chapter_id,
             Path::new(&src),
         )),
@@ -466,6 +492,7 @@ pub async fn import_pdf(
 /// Like `save_image`: raw bytes, `x-chapter-id` / `x-file-name` headers.
 #[tauri::command]
 pub async fn import_pdf_bytes(
+    app: AppHandle,
     state: State<'_, AppState>,
     request: Request<'_>,
 ) -> Result<Page, String> {
@@ -475,8 +502,8 @@ pub async fn import_pdf_bytes(
     let result = marked(
         &state,
         book_of(&chapter_id),
-        s(shelf::ops::import_pdf_bytes(
-            &root_of(&state)?,
+        with_links(&app, &state, |root| shelf::ops::import_pdf_bytes(
+            root,
             &chapter_id,
             &file_name,
             bytes,
