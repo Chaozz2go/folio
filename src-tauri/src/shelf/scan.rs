@@ -5,10 +5,11 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use super::fsutil::resolve;
 use super::names::{color_for, split_prefix};
 use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
 
-const COVER_NAMES: [&str; 4] = ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp"];
+pub(super) const COVER_NAMES: [&str; 4] = ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp"];
 const IMAGES_DIR: &str = "bilder";
 
 #[derive(Deserialize, Default)]
@@ -20,26 +21,24 @@ struct BuchJson {
 pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
     let mut books = Vec::new();
     for entry in fs::read_dir(root)? {
-        let entry = entry?;
+        let Ok(entry) = entry else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_hidden(&name) || !entry.file_type()?.is_dir() {
+        if is_hidden(&name) || !entry.file_type().is_ok_and(|t| t.is_dir()) {
             continue;
         }
-        books.push(read_book(&entry.path(), &name)?.summary);
+        // One unreadable book must not hide the whole shelf.
+        let Ok(book) = read_book(&entry.path(), &name) else { continue };
+        books.push(book.summary);
     }
     books.sort_by_key(|b| b.title.to_lowercase());
     Ok(books)
 }
 
 pub fn load_book(root: &Path, book_id: &str) -> Result<Book> {
-    if book_id.is_empty()
-        || book_id == ".."
-        || book_id.contains(['/', '\\'])
-        || is_hidden(book_id)
-    {
+    if book_id.contains('/') {
         return Err(ShelfError::Invalid(format!("book id: {book_id}")));
     }
-    let dir = root.join(book_id);
+    let dir = resolve(root, book_id)?;
     if !dir.is_dir() {
         return Err(ShelfError::NotFound(book_id.to_string()));
     }
@@ -82,7 +81,8 @@ fn sort_key(display_source: &str) -> (bool, u32, String) {
     (prefix.is_none(), prefix.unwrap_or(0), rest.to_lowercase())
 }
 
-fn read_chapters(book_dir: &Path, book_id: &str) -> Result<Vec<Chapter>> {
+/// Names of the chapter folders of a book, in display order.
+pub(super) fn chapter_names(book_dir: &Path) -> Result<Vec<String>> {
     let mut found = Vec::new();
     for entry in fs::read_dir(book_dir)? {
         let entry = entry?;
@@ -90,21 +90,41 @@ fn read_chapters(book_dir: &Path, book_id: &str) -> Result<Vec<Chapter>> {
         if is_hidden(&name) || name == IMAGES_DIR || !entry.file_type()?.is_dir() {
             continue;
         }
-        found.push((name, entry.path()));
+        found.push(name);
     }
-    found.sort_by_key(|(name, _)| sort_key(name));
+    found.sort_by_key(|name| sort_key(name));
+    Ok(found)
+}
 
-    found
+/// File names of the pages of a chapter, in display order.
+pub(super) fn page_names(chapter_dir: &Path) -> Result<Vec<String>> {
+    Ok(list_pages(chapter_dir)?.into_iter().map(|(_, name, _)| name).collect())
+}
+
+fn read_chapters(book_dir: &Path, book_id: &str) -> Result<Vec<Chapter>> {
+    chapter_names(book_dir)?
         .into_iter()
-        .map(|(name, path)| {
+        .map(|name| {
             let id = format!("{book_id}/{name}");
-            let pages = read_pages(&path, &id)?;
+            let pages = read_pages(&book_dir.join(&name), &id)?;
             Ok(Chapter { title: split_prefix(&name).1.to_string(), id, pages })
         })
         .collect()
 }
 
 fn read_pages(chapter_dir: &Path, chapter_id: &str) -> Result<Vec<Page>> {
+    Ok(list_pages(chapter_dir)?
+        .into_iter()
+        .map(|(stem, name, kind)| Page {
+            id: format!("{chapter_id}/{name}"),
+            title: split_prefix(&stem).1.to_string(),
+            kind,
+        })
+        .collect())
+}
+
+/// (stem, file name, kind) of every page of a chapter, in display order.
+fn list_pages(chapter_dir: &Path) -> Result<Vec<(String, String, PageKind)>> {
     let mut found = Vec::new();
     for entry in fs::read_dir(chapter_dir)? {
         let entry = entry?;
@@ -121,15 +141,7 @@ fn read_pages(chapter_dir: &Path, chapter_id: &str) -> Result<Vec<Page>> {
         found.push((stem.to_string(), name, kind));
     }
     found.sort_by_key(|(stem, _, _)| sort_key(stem));
-
-    Ok(found
-        .into_iter()
-        .map(|(stem, name, kind)| Page {
-            id: format!("{chapter_id}/{name}"),
-            title: split_prefix(&stem).1.to_string(),
-            kind,
-        })
-        .collect())
+    Ok(found)
 }
 
 #[cfg(test)]

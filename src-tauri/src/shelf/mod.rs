@@ -1,6 +1,8 @@
 //! Shelf model: bookshelf -> books -> chapters -> pages, all plain files.
 
+pub mod fsutil;
 pub mod names;
+pub mod ops;
 pub mod scan;
 
 use serde::{Serialize, Serializer};

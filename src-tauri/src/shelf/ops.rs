@@ -1,0 +1,653 @@
+//! Mutating shelf operations. Every id is validated by `fsutil::resolve`;
+//! every folder an operation touches is renumbered, all others are left alone.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+
+use super::fsutil::{atomic_write, renumber, resolve, to_trash};
+use super::names::{PALETTE, sanitize_name, split_prefix, unique_name};
+use super::scan::{COVER_NAMES, chapter_names, load_book, page_names, scan_shelf};
+use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
+
+const IMAGES_DIR: &str = "bilder";
+const PLACEHOLDER_PREFIX: &str = "00 ";
+
+fn invalid(what: &str, id: &str) -> ShelfError {
+    ShelfError::Invalid(format!("{what}: {id}"))
+}
+
+/// Resolves an id with exactly `depth` segments (1 book, 2 chapter, 3 page)
+/// that must already exist.
+fn existing(root: &Path, id: &str, depth: usize) -> Result<PathBuf> {
+    if id.split('/').count() != depth {
+        return Err(invalid("id", id));
+    }
+    let path = resolve(root, id)?;
+    if !path.exists() {
+        return Err(ShelfError::NotFound(id.to_string()));
+    }
+    Ok(path)
+}
+
+fn existing_dir(root: &Path, id: &str, depth: usize) -> Result<PathBuf> {
+    let path = existing(root, id, depth)?;
+    if !path.is_dir() {
+        return Err(invalid("not a folder", id));
+    }
+    Ok(path)
+}
+
+fn existing_markdown(root: &Path, page_id: &str) -> Result<PathBuf> {
+    let path = existing(root, page_id, 3)?;
+    let is_md = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("md"));
+    if !path.is_file() || !is_md {
+        return Err(invalid("not a markdown page", page_id));
+    }
+    Ok(path)
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+fn parent_id(id: &str) -> &str {
+    id.rsplit_once('/').map_or("", |(parent, _)| parent)
+}
+
+/// ".md" for "a.md", "" for names without a dot.
+fn dotted_ext(name: &str) -> String {
+    name.rsplit_once('.').map(|(_, e)| format!(".{e}")).unwrap_or_default()
+}
+
+fn summary(root: &Path, book_id: &str) -> Result<BookSummary> {
+    Ok(load_book(root, book_id)?.summary)
+}
+
+/// Inserts `placeholder` (already present in `dir`) at `index` among `existing`
+/// names and renumbers the folder. Returns the placeholder's final name.
+fn insert_and_renumber(
+    dir: &Path,
+    mut ordered: Vec<String>,
+    index: usize,
+    placeholder: &str,
+) -> Result<String> {
+    let index = index.min(ordered.len());
+    ordered.insert(index, placeholder.to_string());
+    Ok(renumber(dir, &ordered)?.swap_remove(index))
+}
+
+fn buch_json_bytes(meta: &Map<String, Value>) -> Result<Vec<u8>> {
+    let mut text = serde_json::to_string_pretty(meta)
+        .map_err(|e| ShelfError::Invalid(format!("buch.json: {e}")))?;
+    text.push('\n');
+    Ok(text.into_bytes())
+}
+
+fn clean_title(title: &str) -> String {
+    let t = title.trim();
+    if t.is_empty() { "Unbenannt".to_string() } else { t.to_string() }
+}
+
+pub fn create_book(root: &Path, title: &str) -> Result<BookSummary> {
+    let color = PALETTE[scan_shelf(root)?.len() % PALETTE.len()];
+    let folder = unique_name(root, &sanitize_name(title), "");
+    let dir = root.join(&folder);
+    fs::create_dir(&dir)?;
+
+    let mut meta = Map::new();
+    meta.insert("titel".into(), Value::String(clean_title(title)));
+    meta.insert("farbe".into(), Value::String(color.to_string()));
+    if let Err(e) = atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?) {
+        let _ = fs::remove_dir(&dir);
+        return Err(e);
+    }
+    summary(root, &folder)
+}
+
+pub fn update_book(
+    root: &Path,
+    book_id: &str,
+    title: Option<&str>,
+    color: Option<&str>,
+) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    if let Some(c) = color {
+        let hex = c.strip_prefix('#').unwrap_or("");
+        if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(invalid("color", c));
+        }
+    }
+    let current = summary(root, book_id)?;
+
+    // Keep unknown keys of an existing buch.json.
+    let mut meta: Map<String, Value> = fs::read_to_string(dir.join("buch.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    meta.insert("titel".into(), Value::String(title.map_or(current.title, clean_title)));
+    meta.insert("farbe".into(), Value::String(color.map_or(current.color, str::to_string)));
+
+    let mut new_id = book_id.to_string();
+    let mut new_dir = dir.clone();
+    if let Some(title) = title {
+        let base = sanitize_name(title);
+        if base != book_id {
+            new_id = if base.to_lowercase() == book_id.to_lowercase() {
+                base // case-only change of our own folder
+            } else {
+                unique_name(root, &base, "")
+            };
+            new_dir = root.join(&new_id);
+            fs::rename(&dir, &new_dir)?;
+        }
+    }
+    if let Err(e) = atomic_write(&new_dir.join("buch.json"), &buch_json_bytes(&meta)?) {
+        if new_dir != dir {
+            let _ = fs::rename(&new_dir, &dir);
+        }
+        return Err(e);
+    }
+    summary(root, &new_id)
+}
+
+pub fn set_cover(root: &Path, book_id: &str, src: &Path) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let target = format!("cover.{ext}");
+    if !COVER_NAMES.contains(&target.as_str()) || !src.is_file() {
+        return Err(invalid("cover image", &src.to_string_lossy()));
+    }
+    // Copy first, so a failing copy never costs the existing cover.
+    let tmp = dir.join(format!("{target}.buchapp-tmp"));
+    if let Err(e) = fs::copy(src, &tmp) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    for name in COVER_NAMES.iter().filter(|n| **n != target) {
+        let _ = fs::remove_file(dir.join(name));
+    }
+    if let Err(e) = fs::rename(&tmp, dir.join(&target)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    summary(root, book_id)
+}
+
+pub fn remove_cover(root: &Path, book_id: &str) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    for name in COVER_NAMES {
+        let path = dir.join(name);
+        if path.is_file() {
+            fs::remove_file(path)?;
+        }
+    }
+    summary(root, book_id)
+}
+
+pub fn create_chapter(root: &Path, book_id: &str, title: &str) -> Result<Chapter> {
+    let book_dir = existing_dir(root, book_id, 1)?;
+    let title = sanitize_name(title);
+    let names = chapter_names(&book_dir)?;
+    let placeholder = unique_name(&book_dir, &format!("{PLACEHOLDER_PREFIX}{title}"), "");
+    fs::create_dir(book_dir.join(&placeholder))?;
+    match insert_and_renumber(&book_dir, names, usize::MAX, &placeholder) {
+        Ok(name) => Ok(Chapter { id: format!("{book_id}/{name}"), title, pages: Vec::new() }),
+        Err(e) => {
+            let _ = fs::remove_dir(book_dir.join(&placeholder));
+            Err(e)
+        }
+    }
+}
+
+pub fn create_page(
+    root: &Path,
+    chapter_id: &str,
+    title: &str,
+    after: Option<&str>,
+    content: &str,
+) -> Result<Page> {
+    let dir = existing_dir(root, chapter_id, 2)?;
+    let title = sanitize_name(title);
+    let names = page_names(&dir)?;
+    let index = match after {
+        None => names.len(),
+        Some(after_id) => {
+            let name = after_id.rsplit_once('/').map(|(_, n)| n);
+            let position = name
+                .filter(|_| parent_id(after_id) == chapter_id)
+                .and_then(|n| names.iter().position(|x| x == n));
+            position.ok_or_else(|| ShelfError::NotFound(after_id.to_string()))? + 1
+        }
+    };
+    let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), "md");
+    let path = dir.join(&placeholder);
+    atomic_write(&path, content.as_bytes())?;
+    match insert_and_renumber(&dir, names, index, &placeholder) {
+        Ok(name) => Ok(Page {
+            id: format!("{chapter_id}/{name}"),
+            title,
+            kind: PageKind::Markdown,
+        }),
+        Err(e) => {
+            let _ = fs::remove_file(path);
+            Err(e)
+        }
+    }
+}
+
+/// Renames a chapter or page, keeping its order prefix and extension.
+/// Returns the new id.
+pub fn rename_entry(root: &Path, id: &str, title: &str) -> Result<String> {
+    let depth = id.split('/').count();
+    if !(2..=3).contains(&depth) {
+        return Err(invalid("only chapters and pages can be renamed", id));
+    }
+    let path = existing(root, id, depth)?;
+    let dir = path.parent().ok_or_else(|| invalid("id", id))?;
+    let old = file_name(&path);
+    let (_, rest) = split_prefix(&old);
+    let prefix = &old[..old.len() - rest.len()];
+    let ext = if depth == 3 { dotted_ext(&old) } else { String::new() };
+    let base = format!("{prefix}{}", sanitize_name(title));
+
+    let new = if format!("{base}{ext}").to_lowercase() == old.to_lowercase() {
+        format!("{base}{ext}") // same name, possibly different case
+    } else {
+        unique_name(dir, &base, &ext)
+    };
+    if new != old {
+        fs::rename(&path, dir.join(&new))?;
+    }
+    Ok(format!("{}/{new}", parent_id(id)))
+}
+
+pub fn reorder_chapters(root: &Path, book_id: &str, ordered: &[String]) -> Result<Book> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let names = chapter_names(&dir)?;
+    let wanted: Vec<String> = ordered
+        .iter()
+        .map(|id| {
+            id.strip_prefix(book_id)
+                .and_then(|r| r.strip_prefix('/'))
+                .map(str::to_string)
+                .ok_or_else(|| invalid("chapter id", id))
+        })
+        .collect::<Result<_>>()?;
+    let mut sorted_wanted = wanted.clone();
+    let mut sorted_names = names;
+    sorted_wanted.sort();
+    sorted_names.sort();
+    if sorted_wanted != sorted_names {
+        return Err(ShelfError::Invalid("chapter list does not match the book".into()));
+    }
+    renumber(&dir, &wanted)?;
+    load_book(root, book_id)
+}
+
+pub fn move_page(
+    root: &Path,
+    page_id: &str,
+    target_chapter_id: &str,
+    index: usize,
+) -> Result<Book> {
+    let page_path = existing(root, page_id, 3)?;
+    let target_dir = existing_dir(root, target_chapter_id, 2)?;
+    let book_id = page_id.split('/').next().unwrap_or_default();
+    if target_chapter_id.split('/').next() != Some(book_id) {
+        // Images are referenced relative to the book, so pages stay in their book.
+        return Err(invalid("target chapter is in another book", target_chapter_id));
+    }
+    let source_dir = page_path.parent().ok_or_else(|| invalid("id", page_id))?.to_path_buf();
+    let name = file_name(&page_path);
+
+    if source_dir == target_dir {
+        let mut ordered = page_names(&source_dir)?;
+        ordered.retain(|n| *n != name);
+        ordered.insert(index.min(ordered.len()), name);
+        renumber(&source_dir, &ordered)?;
+        return load_book(root, book_id);
+    }
+
+    let (_, rest) = split_prefix(&name);
+    let (stem, ext) = rest.rsplit_once('.').unwrap_or((rest, ""));
+    let placeholder = unique_name(&target_dir, &format!("{PLACEHOLDER_PREFIX}{stem}"), ext);
+    let moved = target_dir.join(&placeholder);
+    fs::rename(&page_path, &moved)?;
+
+    let target_names = page_names(&target_dir)?
+        .into_iter()
+        .filter(|n| *n != placeholder)
+        .collect();
+    if let Err(e) = insert_and_renumber(&target_dir, target_names, index, &placeholder) {
+        let _ = fs::rename(&moved, &page_path);
+        return Err(e);
+    }
+    // The page has arrived; a failure here leaves the source folder merely
+    // unrenumbered (gaps in the order), never lost files.
+    renumber(&source_dir, &page_names(&source_dir)?)?;
+    load_book(root, book_id)
+}
+
+/// Sends a book, chapter or page to the trash; chapters and pages leave the
+/// parent folder renumbered.
+pub fn delete_entry(root: &Path, id: &str) -> Result<()> {
+    let depth = id.split('/').count();
+    if !(1..=3).contains(&depth) {
+        return Err(invalid("id", id));
+    }
+    let path = existing(root, id, depth)?;
+    to_trash(&path)?;
+    if depth == 1 {
+        return Ok(());
+    }
+    let dir = path.parent().ok_or_else(|| invalid("id", id))?;
+    let remaining = if depth == 2 { chapter_names(dir)? } else { page_names(dir)? };
+    renumber(dir, &remaining)?;
+    Ok(())
+}
+
+pub fn read_page(root: &Path, page_id: &str) -> Result<String> {
+    Ok(fs::read_to_string(existing_markdown(root, page_id)?)?)
+}
+
+pub fn write_page(root: &Path, page_id: &str, content: &str) -> Result<()> {
+    atomic_write(&existing_markdown(root, page_id)?, content.as_bytes())
+}
+
+/// Stores an image in `<book>/bilder/` and returns the markdown link target
+/// (relative to a page): `../bilder/<unique name>`.
+pub fn save_image(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -> Result<String> {
+    let book_dir = existing_dir(root, book_id, 1)?;
+    let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
+    let (stem, ext) = match leaf.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem, ext),
+        _ => (leaf, ""),
+    };
+    let ext: String = ext.chars().filter(char::is_ascii_alphanumeric).take(10).collect();
+
+    let images = book_dir.join(IMAGES_DIR);
+    fs::create_dir_all(&images)?;
+    let name = unique_name(&images, &sanitize_name(stem), &ext);
+    atomic_write(&images.join(&name), bytes)?;
+    Ok(format!("../{IMAGES_DIR}/{name}"))
+}
+
+pub fn import_pdf(root: &Path, chapter_id: &str, src: &Path) -> Result<Page> {
+    let dir = existing_dir(root, chapter_id, 2)?;
+    let is_pdf = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if !is_pdf || !src.is_file() {
+        return Err(invalid("pdf file", &src.to_string_lossy()));
+    }
+    let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let title = sanitize_name(&stem);
+    let names = page_names(&dir)?;
+    let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), "pdf");
+    let path = dir.join(&placeholder);
+    if let Err(e) = fs::copy(src, &path) {
+        let _ = fs::remove_file(&path);
+        return Err(e.into());
+    }
+    match insert_and_renumber(&dir, names, usize::MAX, &placeholder) {
+        Ok(name) => Ok(Page {
+            id: format!("{chapter_id}/{name}"),
+            title,
+            kind: PageKind::Pdf,
+        }),
+        Err(e) => {
+            let _ = fs::remove_file(path);
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    fn write(root: &Path, rel: &str, content: &str) {
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, content).unwrap();
+    }
+
+    fn list(root: &Path, rel: &str) -> Vec<String> {
+        let mut v: Vec<String> = fs::read_dir(root.join(rel))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        v.sort();
+        v
+    }
+
+    fn titel(root: &Path, folder: &str) -> String {
+        let text = fs::read_to_string(root.join(folder).join("buch.json")).unwrap();
+        let v: Value = serde_json::from_str(&text).unwrap();
+        v["titel"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn create_book_keeps_title_and_makes_unique() {
+        let tmp = TempDir::new().unwrap();
+        let a = create_book(tmp.path(), "Kochen").unwrap();
+        let b = create_book(tmp.path(), "Kochen").unwrap();
+        assert_eq!((a.id.as_str(), b.id.as_str()), ("Kochen", "Kochen (2)"));
+        assert_eq!((a.title.as_str(), b.title.as_str()), ("Kochen", "Kochen"));
+        assert_eq!(a.color, PALETTE[0]);
+        assert_eq!(b.color, PALETTE[1]);
+        assert_eq!(list(tmp.path(), ""), ["Kochen", "Kochen (2)"]);
+    }
+
+    #[test]
+    fn create_book_with_colon_title() {
+        let tmp = TempDir::new().unwrap();
+        let b = create_book(tmp.path(), "Notizen: 2026").unwrap();
+        assert_eq!(b.id, "Notizen- 2026");
+        assert_eq!(titel(tmp.path(), "Notizen- 2026"), "Notizen: 2026");
+        assert_eq!(b.title, "Notizen: 2026");
+    }
+
+    #[test]
+    fn update_book_renames_folder_and_keeps_unknown_keys() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "Alt/buch.json", r##"{"titel":"Alt","farbe":"#111111","extra":1}"##);
+        write(tmp.path(), "Alt/01 K/01 p.md", "x");
+        let b = update_book(tmp.path(), "Alt", Some("Neu: Titel"), Some("#abcdef")).unwrap();
+        assert_eq!((b.id.as_str(), b.title.as_str(), b.color.as_str()), ("Neu- Titel", "Neu: Titel", "#abcdef"));
+        assert_eq!(list(tmp.path(), ""), ["Neu- Titel"]);
+        let text = fs::read_to_string(tmp.path().join("Neu- Titel/buch.json")).unwrap();
+        assert!(text.contains("\"extra\": 1"));
+        // color only: folder stays
+        let b = update_book(tmp.path(), "Neu- Titel", None, Some("#000000")).unwrap();
+        assert_eq!(b.id, "Neu- Titel");
+        assert!(update_book(tmp.path(), "Neu- Titel", None, Some("red")).is_err());
+        // same title: unchanged id
+        let b = update_book(tmp.path(), "Neu- Titel", Some("Neu- Titel"), None).unwrap();
+        assert_eq!(b.id, "Neu- Titel");
+    }
+
+    #[test]
+    fn create_page_after_renumbers() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K/01 a.md", "A");
+        write(tmp.path(), "B/01 K/02 b.md", "B");
+        let page = create_page(tmp.path(), "B/01 K", "x", Some("B/01 K/01 a.md"), "neu").unwrap();
+        assert_eq!(page.id, "B/01 K/02 x.md");
+        assert_eq!(page.title, "x");
+        assert_eq!(list(tmp.path(), "B/01 K"), ["01 a.md", "02 x.md", "03 b.md"]);
+        assert_eq!(read_page(tmp.path(), "B/01 K/02 x.md").unwrap(), "neu");
+        assert_eq!(read_page(tmp.path(), "B/01 K/03 b.md").unwrap(), "B");
+    }
+
+    #[test]
+    fn create_page_appends_with_digit_title_and_empty_content() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K/01 a.md", "A");
+        let page = create_page(tmp.path(), "B/01 K", "2026 Pläne", None, "").unwrap();
+        assert_eq!(page.id, "B/01 K/02 2026 Pläne.md");
+        assert_eq!(read_page(tmp.path(), &page.id).unwrap(), "");
+        let err = create_page(tmp.path(), "B/01 K", "y", Some("B/01 K/09 nope.md"), "").unwrap_err();
+        assert!(matches!(err, ShelfError::NotFound(_)));
+        assert_eq!(list(tmp.path(), "B/01 K"), ["01 a.md", "02 2026 Pläne.md"]);
+    }
+
+    #[test]
+    fn create_chapter_appends_and_renumbers() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 A/01 p.md", "");
+        write(tmp.path(), "B/Lose/01 p.md", "");
+        let ch = create_chapter(tmp.path(), "B", "Neu").unwrap();
+        assert_eq!(ch.id, "B/03 Neu");
+        assert_eq!(ch.title, "Neu");
+        assert_eq!(list(tmp.path(), "B"), ["01 A", "02 Lose", "03 Neu"]);
+    }
+
+    #[test]
+    fn reorder_chapters_swaps_without_collision() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 A/01 p.md", "in A");
+        write(tmp.path(), "B/02 B/01 p.md", "in B");
+        let book = reorder_chapters(tmp.path(), "B", &["B/02 B".into(), "B/01 A".into()]).unwrap();
+        assert_eq!(list(tmp.path(), "B"), ["01 B", "02 A"]);
+        assert_eq!(fs::read_to_string(tmp.path().join("B/01 B/01 p.md")).unwrap(), "in B");
+        assert_eq!(fs::read_to_string(tmp.path().join("B/02 A/01 p.md")).unwrap(), "in A");
+        assert_eq!(book.chapters[0].id, "B/01 B");
+        // a list that does not match the book is refused
+        assert!(reorder_chapters(tmp.path(), "B", &["B/01 B".into()]).is_err());
+        assert!(reorder_chapters(tmp.path(), "B", &["B/01 B".into(), "B/01 B".into()]).is_err());
+    }
+
+    #[test]
+    fn move_page_across_chapters_keeps_image_link() {
+        let tmp = TempDir::new().unwrap();
+        let body = "![x](../bilder/p.png)";
+        write(tmp.path(), "B/01 K1/01 a.md", "a");
+        write(tmp.path(), "B/01 K1/02 p.md", body);
+        write(tmp.path(), "B/02 K2/01 z.md", "z");
+        let book = move_page(tmp.path(), "B/01 K1/02 p.md", "B/02 K2", 0).unwrap();
+        assert_eq!(list(tmp.path(), "B/01 K1"), ["01 a.md"]);
+        assert_eq!(list(tmp.path(), "B/02 K2"), ["01 p.md", "02 z.md"]);
+        assert_eq!(read_page(tmp.path(), "B/02 K2/01 p.md").unwrap(), body);
+        assert_eq!(book.chapters[1].pages[0].id, "B/02 K2/01 p.md");
+        // other books are off limits
+        write(tmp.path(), "C/01 K/01 q.md", "");
+        assert!(move_page(tmp.path(), "B/02 K2/01 p.md", "C/01 K", 0).is_err());
+    }
+
+    #[test]
+    fn move_page_within_chapter_and_closes_gap() {
+        let tmp = TempDir::new().unwrap();
+        for (n, c) in [("01 a.md", "a"), ("02 b.md", "b"), ("03 c.md", "c")] {
+            write(tmp.path(), &format!("B/01 K/{n}"), c);
+        }
+        move_page(tmp.path(), "B/01 K/03 c.md", "B/01 K", 0).unwrap();
+        assert_eq!(read_page(tmp.path(), "B/01 K/01 c.md").unwrap(), "c");
+        assert_eq!(read_page(tmp.path(), "B/01 K/03 b.md").unwrap(), "b");
+        write(tmp.path(), "B/02 L/01 z.md", "z");
+        move_page(tmp.path(), "B/01 K/01 c.md", "B/02 L", 99).unwrap();
+        assert_eq!(list(tmp.path(), "B/01 K"), ["01 a.md", "02 b.md"]);
+        assert_eq!(list(tmp.path(), "B/02 L"), ["01 z.md", "02 c.md"]);
+    }
+
+    #[test]
+    fn rename_keeps_prefix_and_ext() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K/02 alt.md", "x");
+        write(tmp.path(), "B/01 K/Lose.pdf", "p");
+        let id = rename_entry(tmp.path(), "B/01 K/02 alt.md", "neu").unwrap();
+        assert_eq!(id, "B/01 K/02 neu.md");
+        let id = rename_entry(tmp.path(), "B/01 K/Lose.pdf", "a/b").unwrap();
+        assert_eq!(id, "B/01 K/a-b.pdf");
+        let id = rename_entry(tmp.path(), "B/01 K", "Kapitel").unwrap();
+        assert_eq!(id, "B/01 Kapitel");
+        assert!(tmp.path().join("B/01 Kapitel/02 neu.md").is_file());
+        // case-only change keeps the same file
+        let id = rename_entry(tmp.path(), "B/01 Kapitel/02 neu.md", "NEU").unwrap();
+        assert_eq!(id, "B/01 Kapitel/02 NEU.md");
+        // books are renamed via update_book
+        assert!(matches!(rename_entry(tmp.path(), "B", "X"), Err(ShelfError::Invalid(_))));
+    }
+
+    #[test]
+    fn untouched_folder_not_renumbered() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K1/01 a.md", "");
+        write(tmp.path(), "B/02 K2/Notizen.md", "");
+        create_page(tmp.path(), "B/01 K1", "x", None, "").unwrap();
+        assert_eq!(list(tmp.path(), "B/02 K2"), ["Notizen.md"]);
+    }
+
+    #[test]
+    fn save_image_unique() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/buch.json", "{}");
+        assert_eq!(save_image(tmp.path(), "B", "a.png", b"1").unwrap(), "../bilder/a.png");
+        assert_eq!(save_image(tmp.path(), "B", "a.png", b"2").unwrap(), "../bilder/a (2).png");
+        assert_eq!(save_image(tmp.path(), "B", "..\\x/b:c.jpg", b"3").unwrap(), "../bilder/b-c.jpg");
+        assert_eq!(fs::read(tmp.path().join("B/bilder/a (2).png")).unwrap(), b"2");
+        assert_eq!(list(tmp.path(), "B/bilder").len(), 3);
+    }
+
+    #[test]
+    fn set_cover_replaces_other_ext() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/cover.jpg", "old");
+        write(tmp.path(), "src/neu.PNG", "new");
+        let s = set_cover(tmp.path(), "B", &tmp.path().join("src/neu.PNG")).unwrap();
+        assert_eq!(list(tmp.path(), "B"), ["cover.png"]);
+        assert_eq!(fs::read_to_string(tmp.path().join("B/cover.png")).unwrap(), "new");
+        assert!(s.cover.unwrap().ends_with("cover.png"));
+        write(tmp.path(), "src/x.gif", "");
+        assert!(set_cover(tmp.path(), "B", &tmp.path().join("src/x.gif")).is_err());
+        let s = remove_cover(tmp.path(), "B").unwrap();
+        assert!(s.cover.is_none());
+        assert!(list(tmp.path(), "B").is_empty());
+    }
+
+    #[test]
+    fn import_pdf_appends_copy() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K/01 a.md", "");
+        write(tmp.path(), "src/Skript v2.pdf", "pdf");
+        let page = import_pdf(tmp.path(), "B/01 K", &tmp.path().join("src/Skript v2.pdf")).unwrap();
+        assert_eq!(page.id, "B/01 K/02 Skript v2.pdf");
+        assert_eq!(page.kind, PageKind::Pdf);
+        assert!(tmp.path().join("src/Skript v2.pdf").is_file());
+    }
+
+    #[test]
+    fn atomic_write_leaves_no_tmp() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "B/01 K/01 a.md", "alt");
+        write_page(tmp.path(), "B/01 K/01 a.md", "neu").unwrap();
+        assert_eq!(read_page(tmp.path(), "B/01 K/01 a.md").unwrap(), "neu");
+        assert!(list(tmp.path(), "B/01 K").iter().all(|n| !n.ends_with(".buchapp-tmp")));
+        assert!(matches!(
+            write_page(tmp.path(), "B/01 K/09 fehlt.md", "x"),
+            Err(ShelfError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn ids_outside_root_rejected() {
+        let tmp = TempDir::new().unwrap();
+        for bad in ["../x.md", "/etc/x.md", "B/../../x.md", "C:x.md"] {
+            assert!(matches!(read_page(tmp.path(), bad), Err(ShelfError::Invalid(_))), "{bad}");
+        }
+        assert!(matches!(delete_entry(tmp.path(), "../B"), Err(ShelfError::Invalid(_))));
+        assert!(matches!(load_book(tmp.path(), "a/b"), Err(ShelfError::Invalid(_))));
+    }
+
+    #[test]
+    #[ignore = "moves files to the real recycle bin"]
+    fn delete_page_renumbers_rest() {
+        let tmp = TempDir::new().unwrap();
+        for (n, c) in [("01 a.md", "a"), ("02 b.md", "b"), ("03 c.md", "c")] {
+            write(tmp.path(), &format!("B/01 K/{n}"), c);
+        }
+        delete_entry(tmp.path(), "B/01 K/02 b.md").unwrap();
+        assert_eq!(list(tmp.path(), "B/01 K"), ["01 a.md", "02 c.md"]);
+    }
+}

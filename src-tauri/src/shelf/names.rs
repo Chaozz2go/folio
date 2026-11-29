@@ -1,4 +1,8 @@
-//! Naming helpers: order prefixes and the book color palette.
+//! Naming helpers: order prefixes, safe names and the book color palette.
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::Path;
 
 /// Colors for books without an explicit `farbe`, in order.
 pub const PALETTE: [&str; 8] = [
@@ -34,9 +38,69 @@ pub fn color_for(name: &str) -> &'static str {
     PALETTE[(hash % PALETTE.len() as u32) as usize]
 }
 
+/// Makes a user title safe as a file or folder name on all platforms.
+/// Forbidden characters become "-", leading/trailing dots and spaces are
+/// dropped, reserved Windows device names get a "_" suffix.
+pub fn sanitize_name(title: &str) -> String {
+    let replaced: String = title
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '-' } else { c })
+        .collect();
+    let trimmed = replaced.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    if trimmed.is_empty() {
+        return "Unbenannt".to_string();
+    }
+    let device = trimmed.split('.').next().unwrap_or("").to_uppercase();
+    let numbered = |prefix: &str| {
+        device.strip_prefix(prefix).is_some_and(|d| matches!(d.as_bytes(), [b'1'..=b'9']))
+    };
+    let reserved = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || numbered("COM")
+        || numbered("LPT");
+    if reserved { format!("{trimmed}_") } else { trimmed.to_string() }
+}
+
+/// First free file name `base[ (n)][.ext]` in `dir`, compared case-insensitively.
+/// `ext` may be given with or without the leading dot; the result includes it.
+pub fn unique_name(dir: &Path, base: &str, ext: &str) -> String {
+    let ext = ext.trim_start_matches('.');
+    let suffix = if ext.is_empty() { String::new() } else { format!(".{ext}") };
+    let taken: HashSet<String> = fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect()
+        })
+        .unwrap_or_default();
+    (1u32..)
+        .map(|n| if n == 1 { format!("{base}{suffix}") } else { format!("{base} ({n}){suffix}") })
+        .find(|candidate| !taken.contains(&candidate.to_lowercase()))
+        .expect("unbounded range")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sanitize_examples() {
+        assert_eq!(sanitize_name("Notizen: 2026"), "Notizen- 2026");
+        assert_eq!(sanitize_name("CON"), "CON_");
+        assert_eq!(sanitize_name("com1"), "com1_");
+        assert_eq!(sanitize_name("Console"), "Console");
+        assert_eq!(sanitize_name("  ...  "), "Unbenannt");
+        assert_eq!(sanitize_name("a/b\\c"), "a-b-c");
+        assert_eq!(sanitize_name("Ende."), "Ende");
+    }
+
+    #[test]
+    fn unique_name_counts_up_case_insensitively() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        assert_eq!(unique_name(tmp.path(), "Kochen", ""), "Kochen");
+        fs::create_dir(tmp.path().join("kochen")).unwrap();
+        assert_eq!(unique_name(tmp.path(), "Kochen", ""), "Kochen (2)");
+        fs::write(tmp.path().join("a.png"), "").unwrap();
+        assert_eq!(unique_name(tmp.path(), "a", "png"), "a (2).png");
+        assert_eq!(unique_name(tmp.path(), "a", ".png"), "a (2).png");
+    }
 
     #[test]
     fn split_prefix_cases() {
