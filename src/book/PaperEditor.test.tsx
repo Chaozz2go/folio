@@ -68,6 +68,17 @@ describe("PaperEditor", () => {
     vi.useRealTimers();
   });
 
+  it("puts the cursor into an empty page, ready to type", async () => {
+    await renderEditor("");
+    await act(() => vi.advanceTimersByTimeAsync(50)); // TipTap focuses on the next frame
+    expect(document.activeElement).toBe(document.querySelector(".ProseMirror"));
+  });
+
+  it("does not grab focus for a page with content", async () => {
+    await renderEditor("# Hallo\n");
+    expect(document.activeElement).not.toBe(document.querySelector(".ProseMirror"));
+  });
+
   it("never saves a page that was only loaded", async () => {
     await renderEditor("---\ntitle: x\n---\n# Hallo\n\n<div>html</div>\n");
     expect(screen.getByText("Hallo")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ShelfView } from "./ShelfView";
 import * as shelfApi from "../api/shelf";
 import type { BookSummary } from "../api/types";
@@ -55,8 +55,9 @@ describe("ShelfView", () => {
     const input = screen.getByPlaceholderText("Titel");
     fireEvent.change(input, { target: { value: "Kochen" } });
     fireEvent.click(screen.getByText("Anlegen"));
-    expect(await screen.findByText("Kochen")).toBeInTheDocument();
     expect(api.createBook).toHaveBeenCalledWith("Kochen");
+    // The new book opens right away on its first (empty) page.
+    await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Kochen"));
   });
 
   it("disables submit for blank titles", async () => {

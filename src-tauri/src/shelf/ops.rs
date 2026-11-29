@@ -141,6 +141,11 @@ pub fn create_book(root: &Path, title: &str) -> Result<BookSummary> {
         let _ = fs::remove_dir(&dir);
         return Err(e);
     }
+    // Start with something to write on. If this fails the book still exists and
+    // works; the user can add a chapter by hand.
+    if let Ok(chapter) = create_chapter(root, &folder, "Kapitel 1") {
+        let _ = create_page(root, &chapter.id, "Seite 1", None, "");
+    }
     summary(root, &folder)
 }
 
@@ -513,6 +518,18 @@ mod tests {
         assert_eq!(a.color, PALETTE[0]);
         assert_eq!(b.color, PALETTE[1]);
         assert_eq!(list(tmp.path(), ""), ["Kochen", "Kochen (2)"]);
+    }
+
+    #[test]
+    fn create_book_starts_with_an_empty_first_page() {
+        let tmp = TempDir::new().unwrap();
+        let b = create_book(tmp.path(), "Kochen").unwrap();
+        assert_eq!((b.chapter_count, b.page_count), (1, 1));
+        let book = load_book(tmp.path(), "Kochen").unwrap();
+        assert_eq!(book.chapters[0].title, "Kapitel 1");
+        let page = &book.chapters[0].pages[0];
+        assert_eq!(page.title, "Seite 1");
+        assert_eq!(read_page(tmp.path(), &page.id).unwrap(), "");
     }
 
     #[test]

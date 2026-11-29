@@ -215,7 +215,11 @@ export function PaperEditor({
     loading.current = true;
     readPage(pageId)
       .then((raw) => {
-        if (!cancelled) applyContent(raw);
+        if (cancelled) return;
+        applyContent(raw);
+        // An empty page (e.g. the first page of a new book): ready to type right away.
+        const ed = editorRef.current;
+        if (ed && !ed.isDestroyed && ed.isEditable && ed.isEmpty) ed.commands.focus("end");
       })
       .catch((e) => {
         if (!cancelled) callbacks.current.onError(`Seite konnte nicht geladen werden: ${errText(e)}`);

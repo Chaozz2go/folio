@@ -163,6 +163,8 @@ export function ShelfView() {
             void run(async () => {
               const created = await createBook(title);
               setBooks((bs) => [...bs, created]);
+              // A new book comes with an empty first page: start writing right away.
+              openBook(created.id);
             });
           }}
         />
