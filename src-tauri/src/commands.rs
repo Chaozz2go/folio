@@ -477,6 +477,51 @@ pub async fn import_image(
     )
 }
 
+/// Marks both media folders of a book: which one a file lands in depends on its type.
+fn mark_media(state: &AppState, book_id: &str) {
+    mark_own(state, &images_prefix(book_id));
+    mark_own(state, &format!("{book_id}/dateien"));
+}
+
+/// Like `save_image`, for any file type (raw bytes, `x-book-id` / `x-file-name` headers).
+#[tauri::command]
+pub async fn save_file(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
+    let (bytes, [book_id, file_name]) =
+        raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
+    mark_media(&state, &book_id);
+    let result = s(shelf::ops::save_file(&root_of(&state)?, &book_id, &file_name, bytes));
+    mark_media(&state, &book_id);
+    result
+}
+
+/// Copies a file the user picked into the book; returns the page destination.
+#[tauri::command]
+pub async fn import_file(
+    state: State<'_, AppState>,
+    book_id: String,
+    src_path: String,
+) -> Result<String, String> {
+    mark_media(&state, &book_id);
+    let result = s(shelf::ops::import_file(&root_of(&state)?, &book_id, Path::new(&src_path)));
+    mark_media(&state, &book_id);
+    result
+}
+
+/// Opens a file of the book (`../dateien/x`, `../bilder/x`) with the default Windows program.
+#[tauri::command]
+pub async fn open_attachment(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    book_id: String,
+    dest: String,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = s(shelf::ops::attachment_path(&root_of(&state)?, &book_id, &dest))?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn import_pdf(
     app: AppHandle,

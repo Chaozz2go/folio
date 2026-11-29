@@ -9,6 +9,8 @@ vi.mock("../api/shelf", () => ({
   readPage: vi.fn(),
   writePage: vi.fn(),
   saveImage: vi.fn(),
+  saveFile: vi.fn(),
+  importFile: vi.fn(),
   importImage: vi.fn(),
   linkTargets: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
@@ -106,6 +108,30 @@ describe("PaperEditor", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await act(() => ref.current!.flush());
     expect(api.writePage).toHaveBeenLastCalledWith(PAGE, "Siehe [Shell](../../L/01%20K/01%20Shell.md)\n");
+  });
+
+  async function paste(ref: ReturnType<typeof createRef<PaperEditorHandle>>, file: File) {
+    const view = ref.current!.editor!.view;
+    await act(async () => {
+      view.someProp("handlePaste", (f) =>
+        f(view, { clipboardData: { files: [file] }, preventDefault() {} } as unknown as ClipboardEvent, null as never),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(() => ref.current!.flush());
+  }
+
+  it("pastes music as an embedded player and other files as a link", async () => {
+    api.saveFile.mockImplementation(async (_b, name) => `../dateien/${name}`);
+    const { ref } = await renderEditor("");
+    await paste(ref, new File(["a"], "lied.mp3", { type: "audio/mpeg" }));
+    expect(api.saveFile).toHaveBeenCalledWith("B", "lied.mp3", expect.any(Uint8Array));
+    expect(api.writePage).toHaveBeenLastCalledWith(PAGE, "![lied.mp3](../dateien/lied.mp3)\n");
+    await paste(ref, new File(["z"], "notes.zip", { type: "application/zip" }));
+    expect(api.writePage).toHaveBeenLastCalledWith(
+      PAGE,
+      expect.stringContaining("[📎 notes.zip](../dateien/notes.zip)"),
+    );
   });
 
   it("follows a link on Ctrl+click", async () => {

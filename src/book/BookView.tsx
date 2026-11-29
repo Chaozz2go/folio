@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { loadBook, resolveLink } from "../api/shelf";
+import { loadBook, openAttachment, resolveLink } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -117,6 +117,13 @@ export function BookView() {
   async function followLink(href: string) {
     if (/^(https?|mailto):/i.test(href)) {
       openUrl(href).catch((e) => setError(`Link konnte nicht geöffnet werden: ${errText(e)}`));
+      return;
+    }
+    if (/^<?\.\.\/(bilder|dateien)\//.test(href)) {
+      // A file of this book (music, video, document …): open it with its Windows program.
+      openAttachment(bookId, href).catch((e) =>
+        setError(`Datei konnte nicht geöffnet werden: ${errText(e)}`),
+      );
       return;
     }
     if (!page) return;

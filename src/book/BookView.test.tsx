@@ -18,7 +18,12 @@ const mocks = vi.hoisted(() => ({
   editorProps: null as null | { onFollowLink?(href: string): void },
 }));
 
-vi.mock("../api/shelf", () => ({ loadBook: vi.fn(), resolveLink: vi.fn(), backlinks: vi.fn() }));
+vi.mock("../api/shelf", () => ({
+  loadBook: vi.fn(),
+  resolveLink: vi.fn(),
+  backlinks: vi.fn(),
+  openAttachment: vi.fn(),
+}));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -207,6 +212,13 @@ describe("BookView references", () => {
     await follow("../../Weg/");
     expect(mocks.openBook).not.toHaveBeenCalledWith("Weg", expect.anything());
     expect(screen.getByRole("alert")).toHaveTextContent("Verweis-Ziel gibt es nicht mehr.");
+  });
+
+  it("opens files of the book with their default program", async () => {
+    api.openAttachment.mockResolvedValue(undefined);
+    await follow("../dateien/handbuch.zip");
+    expect(api.openAttachment).toHaveBeenCalledWith("B", "../dateien/handbuch.zip");
+    expect(api.resolveLink).not.toHaveBeenCalled();
   });
 
   it("opens web links in the browser", async () => {

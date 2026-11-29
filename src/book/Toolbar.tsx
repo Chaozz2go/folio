@@ -6,6 +6,8 @@ import { PromptDialog } from "../ui/PromptDialog";
 interface Props {
   editor: Editor;
   onInsertImage(): void;
+  /** Inserts any file (music, video, documents …) from a file dialog. */
+  onInsertFile(): void;
   /** Opens the picker for a reference to another book, chapter or page. */
   onInsertReference(): void;
   /** Disables every control (the page is locked, e.g. during a sidebar operation). */
@@ -15,7 +17,13 @@ interface Props {
 type Block = "p" | "h1" | "h2" | "h3";
 
 /** Word-like formatting bar; button states follow the current selection. */
-export function Toolbar({ editor, onInsertImage, onInsertReference, disabled = false }: Props) {
+export function Toolbar({
+  editor,
+  onInsertImage,
+  onInsertFile,
+  onInsertReference,
+  disabled = false,
+}: Props) {
   const [linkPrompt, setLinkPrompt] = useState<string | null>(null);
   const s = useEditorState({
     editor,
@@ -102,6 +110,7 @@ export function Toolbar({ editor, onInsertImage, onInsertReference, disabled = f
       {btn("❝", "Zitat", s.blockquote, () => chain().toggleBlockquote().run())}
       <span className="tb-sep" />
       {btn("🖼 Bild", "Bild einfügen", false, onInsertImage)}
+      {btn("📎 Datei", "Musik, Video oder andere Datei einfügen", false, onInsertFile)}
       {btn("▦ Tabelle", "Tabelle einfügen", false, () =>
         chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
       )}

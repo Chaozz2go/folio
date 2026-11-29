@@ -11,6 +11,7 @@ use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
 
 pub(super) const COVER_NAMES: [&str; 4] = ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp"];
 const IMAGES_DIR: &str = "bilder";
+const FILES_DIR: &str = "dateien";
 
 #[derive(Deserialize, Default)]
 struct BuchJson {
@@ -89,7 +90,7 @@ pub(super) fn chapter_names(book_dir: &Path) -> Result<Vec<String>> {
     for entry in fs::read_dir(book_dir)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_hidden(&name) || name == IMAGES_DIR || !entry.file_type()?.is_dir() {
+        if is_hidden(&name) || name == IMAGES_DIR || name == FILES_DIR || !entry.file_type()?.is_dir() {
             continue;
         }
         found.push(name);

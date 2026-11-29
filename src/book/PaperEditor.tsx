@@ -3,7 +3,16 @@ import type { Ref } from "react";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { bookAbsPath, fileUrl, importImage, readPage, saveImage, writePage } from "../api/shelf";
+import {
+  bookAbsPath,
+  fileUrl,
+  importFile,
+  importImage,
+  readPage,
+  saveFile,
+  writePage,
+} from "../api/shelf";
+import { mediaKind } from "../editor/media";
 import { createExtensions } from "../editor/extensions";
 import {
   hasLossyContent,
@@ -48,7 +57,7 @@ interface Props {
 }
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"];
-const IMAGES_PREFIX = "../bilder/";
+const MEDIA_FOLDERS = ["bilder", "dateien"];
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const isNotFound = (e: unknown) => /^not found:/i.test(errText(e));
@@ -56,18 +65,25 @@ const normalize = (raw: string) => raw.replace(/\r\n/g, "\n");
 
 /** Maps a stored src (`../bilder/<file>`) to a URL the webview can load. */
 export function resolveImageUrl(shelfPath: string | null, bookId: string, relSrc: string): string {
-  if (!shelfPath || !relSrc.startsWith(IMAGES_PREFIX)) return relSrc;
-  let file = relSrc.slice(IMAGES_PREFIX.length);
+  const folder = MEDIA_FOLDERS.find((f) => relSrc.startsWith(`../${f}/`));
+  if (!shelfPath || !folder) return relSrc;
+  let file = relSrc.slice(folder.length + 4);
   try {
     file = decodeURIComponent(file);
   } catch {
     // keep the raw name
   }
-  return fileUrl(`${bookAbsPath(shelfPath, bookId)}/bilder/${file}`);
+  return fileUrl(`${bookAbsPath(shelfPath, bookId)}/${folder}/${file}`);
 }
 
-const imageFiles = (list: FileList | null | undefined): File[] =>
-  Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
+const droppedFiles = (list: FileList | File[] | null | undefined): File[] => Array.from(list ?? []);
+
+/** What goes into the page for a stored file: images, music and videos embedded, the rest a link. */
+function fileContent(src: string, name: string) {
+  const embedded = /^\.\.\/bilder\//.test(src) || mediaKind(src) !== "image";
+  if (embedded) return { type: "image", attrs: { src, alt: mediaKind(src) === "image" ? "" : name } };
+  return { type: "text", text: `📎 ${name}`, marks: [{ type: "link", attrs: { href: src } }] };
+}
 
 /** A white sheet on a gray desk that edits one Markdown page and saves it automatically. */
 export function PaperEditor({
@@ -136,22 +152,24 @@ export function PaperEditor({
     onDirtyRef.current(dirty);
   }, [dirty]);
 
-  /** Stores image files in the book and inserts them (at `pos`, or at the cursor). */
+  /** Stores files in the book and inserts them (at `pos`, or at the cursor). */
   const insertImages = useCallback(
     async (files: File[], pos?: number) => {
       try {
         for (const file of files) {
           const ext = file.type.split("/")[1] || "png";
           const name = file.name || `bild.${ext}`;
-          const src = await saveImage(bookId, name, new Uint8Array(await file.arrayBuffer()));
+          const src = await saveFile(bookId, name, new Uint8Array(await file.arrayBuffer()));
           const ed = editorRef.current;
           if (!ed || ed.isDestroyed) return;
-          const node = { type: "image", attrs: { src } };
-          if (pos === undefined) ed.chain().focus().insertContent(node).run();
-          else ed.chain().focus().insertContentAt(pos, node).run();
+          const node = fileContent(src, name);
+          const chain = ed.chain().focus();
+          (pos === undefined ? chain.insertContent(node) : chain.insertContentAt(pos, node))
+            .unsetMark("link")
+            .run();
         }
       } catch (e) {
-        callbacks.current.onError(`Bild konnte nicht gespeichert werden: ${errText(e)}`);
+        callbacks.current.onError(`Datei konnte nicht gespeichert werden: ${errText(e)}`);
       }
     },
     [bookId],
@@ -171,7 +189,7 @@ export function PaperEditor({
       editorProps: {
         attributes: { class: "page-body paper-content" },
         handlePaste: (_view, event) => {
-          const files = imageFiles(event.clipboardData?.files);
+          const files = droppedFiles(event.clipboardData?.files);
           if (files.length === 0) return false;
           event.preventDefault();
           void insertImagesRef.current(files);
@@ -199,7 +217,7 @@ export function PaperEditor({
         },
         handleDrop: (view, event, _slice, moved) => {
           if (moved) return false;
-          const files = imageFiles(event.dataTransfer?.files);
+          const files = droppedFiles(event.dataTransfer?.files);
           if (files.length === 0) return false;
           event.preventDefault();
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -352,6 +370,18 @@ export function PaperEditor({
       .run();
   }
 
+  async function pickFile() {
+    try {
+      const chosen = await open({ title: "Datei einfügen" });
+      if (typeof chosen !== "string") return;
+      const src = await importFile(bookId, chosen);
+      const name = chosen.split(/[\\/]/).pop() ?? src;
+      editorRef.current?.chain().focus().insertContent(fileContent(src, name)).unsetMark("link").run();
+    } catch (e) {
+      callbacks.current.onError(`Datei konnte nicht eingefügt werden: ${errText(e)}`);
+    }
+  }
+
   async function pickImage() {
     try {
       const chosen = await open({ filters: [{ name: "Bilder", extensions: IMAGE_EXTENSIONS }] });
@@ -370,6 +400,7 @@ export function PaperEditor({
           editor={editor}
           disabled={effectiveReadOnly}
           onInsertImage={() => void pickImage()}
+          onInsertFile={() => void pickFile()}
           onInsertReference={() => {
             const { from, to } = editor.state.selection;
             setPicker({ from, to });

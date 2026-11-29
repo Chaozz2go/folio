@@ -61,6 +61,23 @@ describe("markdown round-trip", () => {
     expect(serializeMarkdown(parseMarkdown(md))).toBe(md);
   });
 
+  it("plays music and video in place but stores them like images", () => {
+    const md = "![Lied](../dateien/lied.mp3)\n\n![Film](../dateien/film.mp4)";
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (src) => `asset://${src.split("/").pop()}` }),
+      content: md + "\n",
+      contentType: "markdown",
+    });
+    try {
+      const html = editor.getHTML();
+      expect(html).toMatch(/<audio[^>]*src="asset:\/\/lied\.mp3"[^>]*controls/);
+      expect(html).toMatch(/<video[^>]*src="asset:\/\/film\.mp4"[^>]*controls/);
+      expect(editor.getMarkdown()).toBe(md);
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it("keeps relative image src", () => {
     const doc = parseMarkdown("![a](../bilder/a.png)\n");
     expect(JSON.stringify(doc)).toContain('"src":"../bilder/a.png"');

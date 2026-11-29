@@ -57,6 +57,15 @@ export const saveImage = (bookId: string, fileName: string, bytes: Uint8Array) =
 /** Copies an image file chosen by the user into the book's `bilder/`; returns the relative src. */
 export const importImage = (bookId: string, srcPath: string) =>
   invoke<string>("import_image", { bookId, srcPath });
+/** Stores any file in the book (images in `bilder/`, the rest in `dateien/`); returns its src. */
+export const saveFile = (bookId: string, fileName: string, bytes: Uint8Array) =>
+  upload<string>("save_file", bytes, { "x-book-id": bookId, "x-file-name": fileName });
+/** Copies a file chosen by the user into the book; returns the relative src. */
+export const importFile = (bookId: string, srcPath: string) =>
+  invoke<string>("import_file", { bookId, srcPath });
+/** Opens `../dateien/x` or `../bilder/x` of the book with the default program. */
+export const openAttachment = (bookId: string, dest: string) =>
+  invoke<void>("open_attachment", { bookId, dest });
 export const importPdf = (chapterId: string, src: string) =>
   invoke<Page>("import_pdf", { chapterId, src });
 /** Imports a PDF that has no filesystem path (e.g. dropped from the file manager). */

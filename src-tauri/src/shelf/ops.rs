@@ -12,6 +12,14 @@ use super::scan::{COVER_NAMES, chapter_names, load_book, page_names, scan_shelf}
 use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
 
 const IMAGES_DIR: &str = "bilder";
+/// Everything that is not an image (music, videos, archives, documents …).
+const FILES_DIR: &str = "dateien";
+const IMAGE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
+
+fn is_image_name(name: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(_, ext)| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+}
 const PLACEHOLDER_PREFIX: &str = "00 ";
 
 fn invalid(what: &str, id: &str) -> ShelfError {
@@ -474,6 +482,69 @@ pub fn import_image(root: &Path, book_id: &str, src: &Path) -> Result<String> {
     save_image(root, book_id, &name, &bytes)
 }
 
+/// A free, link-safe name for `file_name` in `<book>/<folder>/` (created if missing).
+fn free_slot(root: &Path, book_id: &str, folder: &str, file_name: &str) -> Result<(PathBuf, String)> {
+    let dir = existing_dir(root, book_id, 1)?.join(folder);
+    fs::create_dir_all(&dir)?;
+    let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
+    let (stem, ext) = match leaf.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem, ext),
+        _ => (leaf, ""),
+    };
+    let name = unique_image_name(&dir, stem, ext);
+    Ok((dir.join(&name), format!("../{folder}/{name}")))
+}
+
+/// Stores any file in the book: images in `bilder/`, everything else in
+/// `dateien/`. Returns the destination to write into a page.
+pub fn save_file(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -> Result<String> {
+    if is_image_name(file_name) {
+        return save_image(root, book_id, file_name, bytes);
+    }
+    let (path, dest) = free_slot(root, book_id, FILES_DIR, file_name)?;
+    atomic_write(&path, bytes)?;
+    Ok(dest)
+}
+
+/// Copies the file `src` into the book (see [`save_file`]) without loading it
+/// into memory, so large videos are fine. The original stays untouched.
+pub fn import_file(root: &Path, book_id: &str, src: &Path) -> Result<String> {
+    let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if is_image_name(&name) {
+        return import_image(root, book_id, src);
+    }
+    if !src.is_file() {
+        return Err(invalid("file", &src.to_string_lossy()));
+    }
+    let (path, dest) = free_slot(root, book_id, FILES_DIR, &name)?;
+    let tmp = path.with_file_name(format!("{}.buchapp-tmp", file_name(&path)));
+    if let Err(e) = fs::copy(src, &tmp).and_then(|_| fs::rename(&tmp, &path)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(dest)
+}
+
+/// The file a page destination like `../dateien/x.zip` refers to. Only files
+/// directly in the book's own `bilder/` or `dateien/` folder qualify.
+pub fn attachment_path(root: &Path, book_id: &str, dest: &str) -> Result<PathBuf> {
+    let bad = || invalid("attachment", dest);
+    let inner = dest.trim();
+    let inner = inner.strip_prefix('<').and_then(|r| r.strip_suffix('>')).unwrap_or(inner);
+    let decoded = super::links::decode(inner);
+    let rest = decoded.strip_prefix("../").ok_or_else(bad)?;
+    let (folder, name) = rest.split_once('/').ok_or_else(bad)?;
+    let plain = !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', ':']);
+    if !(folder == IMAGES_DIR || folder == FILES_DIR) || !plain {
+        return Err(bad());
+    }
+    let path = existing_dir(root, book_id, 1)?.join(folder).join(name);
+    if !path.is_file() {
+        return Err(ShelfError::NotFound(dest.to_string()));
+    }
+    Ok(path)
+}
+
 pub fn import_pdf(root: &Path, chapter_id: &str, src: &Path) -> Result<Page> {
     let is_pdf = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     if !is_pdf || !src.is_file() {
@@ -599,6 +670,42 @@ mod tests {
         assert_eq!(changed.len(), 2);
         let regale: Vec<Option<String>> = scan_shelf(tmp.path()).unwrap().into_iter().map(|b| b.regal).collect();
         assert_eq!(regale, [Some("Neu".into()), Some("Neu".into()), Some("Anders".into())]);
+    }
+
+    #[test]
+    fn save_file_puts_images_in_bilder_and_everything_else_in_dateien() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "B").unwrap();
+        assert_eq!(save_file(tmp.path(), "B", "Foto.PNG", b"i").unwrap(), "../bilder/Foto.png");
+        assert_eq!(save_file(tmp.path(), "B", "Mein Lied.mp3", b"a").unwrap(), "../dateien/Mein-Lied.mp3");
+        assert_eq!(save_file(tmp.path(), "B", "Mein Lied.mp3", b"b").unwrap(), "../dateien/Mein-Lied-2.mp3");
+        assert_eq!(fs::read(tmp.path().join("B/dateien/Mein-Lied.mp3")).unwrap(), b"a");
+        // The files folder is not a chapter.
+        assert_eq!(load_book(tmp.path(), "B").unwrap().chapters.len(), 1);
+    }
+
+    #[test]
+    fn import_file_copies_any_file_into_the_book() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "B").unwrap();
+        let src = tmp.path().join("handbuch.zip");
+        fs::write(&src, b"zip").unwrap();
+        assert_eq!(import_file(tmp.path(), "B", &src).unwrap(), "../dateien/handbuch.zip");
+        assert_eq!(fs::read(tmp.path().join("B/dateien/handbuch.zip")).unwrap(), b"zip");
+        assert!(src.exists(), "the original stays where it was");
+    }
+
+    #[test]
+    fn attachment_path_only_reaches_the_books_own_files() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "B").unwrap();
+        save_file(tmp.path(), "B", "a b.pdf", b"x").unwrap();
+        let ok = attachment_path(tmp.path(), "B", "../dateien/a-b.pdf").unwrap();
+        assert_eq!(ok, tmp.path().join("B").join("dateien").join("a-b.pdf"));
+        assert!(attachment_path(tmp.path(), "B", "<../dateien/a-b.pdf>").is_ok());
+        for bad in ["../dateien/../buch.json", "../../B/dateien/a-b.pdf", "../dateien/x/y", "../dateien/fehlt.pdf", "C:/Windows/notepad.exe", "../01 Kapitel 1/01 Seite 1.md"] {
+            assert!(attachment_path(tmp.path(), "B", bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

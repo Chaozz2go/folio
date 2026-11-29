@@ -487,3 +487,25 @@
 .paper-content a:hover {
   text-decoration-thickness: 2px;
 }
+
+/* Music and videos embedded in a page play in place. */
+.paper-content .page-media {
+  display: block;
+  max-width: 100%;
+  margin: 0.6rem 0;
+}
+
+.paper-content .page-audio {
+  width: min(100%, 480px);
+}
+
+.paper-content .page-video {
+  max-height: 60vh;
+  border-radius: 6px;
+  background: #000;
+}
+
+.paper-content .page-media.ProseMirror-selectednode {
+  outline: 2px solid #2563a8;
+  outline-offset: 2px;
+}

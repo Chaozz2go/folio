@@ -1,5 +1,6 @@
 import Image from "@tiptap/extension-image";
 import { mergeAttributes } from "@tiptap/core";
+import { mediaKind } from "./media";
 
 export interface BookImageOptions {
   /** Maps the relative `src` stored in the document to a URL the webview can load. */
@@ -38,6 +39,21 @@ export const BookImage = Image.extend<BookImageOptions & ReturnType<NonNullable<
 
   renderHTML({ node, HTMLAttributes }) {
     const src = typeof node.attrs.src === "string" ? node.attrs.src : "";
+    const kind = mediaKind(src);
+    if (kind !== "image") {
+      // Music and videos play right in the text; the Markdown stays `![…](src)`.
+      return [
+        kind,
+        {
+          src: this.options.resolveImage(src),
+          controls: "true",
+          preload: "metadata",
+          contenteditable: "false",
+          class: `page-media page-${kind}`,
+          title: typeof node.attrs.alt === "string" ? node.attrs.alt : "",
+        },
+      ];
+    }
     return [
       "img",
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
