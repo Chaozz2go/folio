@@ -18,6 +18,8 @@ pub struct BookSummary {
     pub cover: Option<String>,
     pub chapter_count: usize,
     pub page_count: usize,
+    /// The shelf ("Regal") the book stands on; `None` = unsorted.
+    pub regal: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

@@ -12,6 +12,7 @@ const book: BookSummary = {
   cover: null,
   chapterCount: 2,
   pageCount: 3,
+  regal: null,
 };
 
 describe("BookCover", () => {
@@ -24,7 +25,7 @@ describe("BookCover", () => {
   });
 
   it("uses singular forms", () => {
-    render(<BookCover book={{ ...book, chapterCount: 1, pageCount: 1 }} size="large" />);
+    render(<BookCover book={{ ...book, chapterCount: 1, pageCount: 1, regal: null }} size="large" />);
     expect(screen.getByText("1 Kapitel · 1 Seite")).toBeInTheDocument();
   });
 

@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   rerender: null as null | (() => void),
 }));
 const mk = (id: string): Book => ({
-  summary: { id, title: id, color: "#c0392b", cover: null, chapterCount: 1, pageCount: 1 },
+  summary: { id, title: id, color: "#c0392b", cover: null, chapterCount: 1, pageCount: 1, regal: null },
   chapters: [{ id: `${id}/01 K`, title: "K", pages: [{ id: `${id}/01 K/01 S.md`, title: "S", kind: "markdown" }] }],
 });
 vi.mock("../api/shelf", () => ({

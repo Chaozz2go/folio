@@ -16,6 +16,7 @@ interface Props {
   y: number;
   hasCover: boolean;
   onRename(): void;
+  onRegal(): void;
   onChangeCover(): void;
   onRemoveCover(): void;
   onColor(color: string): void;
@@ -50,6 +51,9 @@ export function BookMenu(p: Props) {
       <div className="book-menu" role="menu" style={{ left: p.x, top: p.y }}>
         <button type="button" role="menuitem" onClick={act(p.onRename)}>
           Umbenennen
+        </button>
+        <button type="button" role="menuitem" onClick={act(p.onRegal)}>
+          In Regal stellen…
         </button>
         <button type="button" role="menuitem" onClick={act(p.onChangeCover)}>
           Cover ändern…

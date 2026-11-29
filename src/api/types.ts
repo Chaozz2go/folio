@@ -8,6 +8,8 @@ export interface BookSummary {
   cover: string | null;
   chapterCount: number;
   pageCount: number;
+  /** The shelf ("Regal") the book stands on; null = unsorted. */
+  regal: string | null;
 }
 
 export interface Page {

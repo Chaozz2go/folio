@@ -190,9 +190,17 @@ pub async fn load_book(state: State<'_, AppState>, book_id: String) -> Result<Bo
 }
 
 #[tauri::command]
-pub async fn create_book(state: State<'_, AppState>, title: String) -> Result<BookSummary, String> {
-    let book = s(shelf::ops::create_book(&root_of(&state)?, &title))?;
+pub async fn create_book(
+    state: State<'_, AppState>,
+    title: String,
+    regal: Option<String>,
+) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let mut book = s(shelf::ops::create_book(&root, &title))?;
     mark_own(&state, &book.id);
+    if regal.is_some() {
+        book = s(shelf::ops::set_regal(&root, &book.id, regal.as_deref()))?;
+    }
     let id = book.id.clone();
     indexed(&state, &[&id], Ok(book))
 }
@@ -510,6 +518,30 @@ pub async fn import_pdf_bytes(
         )),
     );
     indexed(&state, &[book_of(&chapter_id)], result)
+}
+
+#[tauri::command]
+pub async fn set_regal(
+    state: State<'_, AppState>,
+    book_id: String,
+    regal: Option<String>,
+) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
+    marked(&state, &book_id, s(shelf::ops::set_regal(&root_of(&state)?, &book_id, regal.as_deref())))
+}
+
+#[tauri::command]
+pub async fn rename_regal(
+    state: State<'_, AppState>,
+    old: String,
+    new: String,
+) -> Result<Vec<BookSummary>, String> {
+    let root = root_of(&state)?;
+    // Mark every book first: the watcher must not report our own buch.json writes.
+    for b in s(shelf::scan::scan_shelf(&root))? {
+        mark_own(&state, &b.id);
+    }
+    s(shelf::ops::rename_regal(&root, &old, &new))
 }
 
 #[tauri::command]

@@ -3,7 +3,7 @@ import type { Book } from "../api/types";
 import { idAtPosition, layoutOf, moveInLayout, removeFromLayout, reorderLayout } from "./openPosition";
 
 const mkBook = (chapters: [string, string[]][]): Book => ({
-  summary: { id: "B", title: "B", color: "#c0392b", cover: null, chapterCount: 0, pageCount: 0 },
+  summary: { id: "B", title: "B", color: "#c0392b", cover: null, chapterCount: 0, pageCount: 0, regal: null },
   chapters: chapters.map(([ch, pages]) => ({
     id: `B/${ch}`,
     title: ch.slice(3),

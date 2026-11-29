@@ -7,7 +7,9 @@ import {
   createBook,
   deleteEntry,
   removeCover,
+  renameRegal,
   scanShelf,
+  setRegal,
   setCover,
   updateBook,
 } from "../api/shelf";
@@ -15,16 +17,40 @@ import type { BookSummary } from "../api/types";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
+import { RegalDialog } from "./RegalDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 import "./shelf.css";
 
 type Dialog =
-  | { kind: "new" }
+  | { kind: "new"; regal: string | null }
+  | { kind: "regal"; book: BookSummary }
+  | { kind: "renameRegal"; regal: string }
   | { kind: "rename"; book: BookSummary }
   | { kind: "delete"; book: BookSummary };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+const UNSORTED = "Unsortiert";
+
+interface Group {
+  regal: string | null;
+  books: BookSummary[];
+}
+
+/** Shelves in display order: alphabetical, books without a shelf last. */
+function groupByRegal(books: BookSummary[]): Group[] {
+  const named = [...new Set(books.flatMap((b) => (b.regal ? [b.regal] : [])))].sort((a, b) =>
+    a.localeCompare(b, "de", { sensitivity: "base" }),
+  );
+  const groups: Group[] = named.map((regal) => ({
+    regal,
+    books: books.filter((b) => b.regal === regal),
+  }));
+  const loose = books.filter((b) => !b.regal);
+  if (loose.length > 0 || groups.length === 0) groups.push({ regal: null, books: loose });
+  return groups;
+}
 
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath } = useApp();
@@ -33,6 +59,17 @@ export function ShelfView() {
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [coverStamp, setCoverStamp] = useState<number | undefined>(undefined);
+  /** Shelves folded away by the user (for this session). */
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  function toggleShelf(name: string) {
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -91,7 +128,7 @@ export function ShelfView() {
         </div>
       )}
       <header className="shelf-header">
-        <h1>Mein Regal</h1>
+        <h1>Meine Bibliothek</h1>
         <div className="shelf-header-actions">
           <button
             type="button"
@@ -105,30 +142,69 @@ export function ShelfView() {
           </button>
         </div>
       </header>
-      <div className="shelf-grid">
-        {books.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            className="shelf-book"
-            onClick={() => openBook(b.id)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setMenu({ book: b, x: e.clientX, y: e.clientY });
-            }}
+      {groupByRegal(books).map(({ regal, books: shelfBooks }, _i, groups) => {
+        const name = regal ?? UNSORTED;
+        const withHeadings = groups.some((g) => g.regal !== null);
+        const isCollapsed = collapsed.has(name);
+        return (
+          <section
+            key={name}
+            className="shelf-section"
+            aria-label={withHeadings ? name : undefined}
           >
-            <BookCover book={b} size="large" version={coverStamp} />
-          </button>
-        ))}
-        <button
-          type="button"
-          className="shelf-add"
-          aria-label="Neues Buch"
-          onClick={() => setDialog({ kind: "new" })}
-        >
-          +
-        </button>
-      </div>
+            {withHeadings && (
+              <div className="shelf-section-head">
+                <h2>
+                  <button type="button" aria-expanded={!isCollapsed} onClick={() => toggleShelf(name)}>
+                    <span className="shelf-section-arrow" aria-hidden="true">
+                      {isCollapsed ? "▸" : "▾"}
+                    </span>
+                    {name}
+                    <span className="shelf-section-count">{shelfBooks.length}</span>
+                  </button>
+                </h2>
+                {regal !== null && (
+                  <button
+                    type="button"
+                    className="shelf-section-rename"
+                    aria-label={`Regal ${regal} umbenennen`}
+                    title="Regal umbenennen"
+                    onClick={() => setDialog({ kind: "renameRegal", regal })}
+                  >
+                    ✎
+                  </button>
+                )}
+              </div>
+            )}
+            {!isCollapsed && (
+              <div className="shelf-grid">
+                {shelfBooks.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="shelf-book"
+                    onClick={() => openBook(b.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setMenu({ book: b, x: e.clientX, y: e.clientY });
+                    }}
+                  >
+                    <BookCover book={b} size="large" version={coverStamp} />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="shelf-add"
+                  aria-label={regal ? `Neues Buch in ${regal}` : "Neues Buch"}
+                  onClick={() => setDialog({ kind: "new", regal })}
+                >
+                  +
+                </button>
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       {menu && menuBook && (
         <BookMenu
@@ -137,6 +213,7 @@ export function ShelfView() {
           hasCover={!!menuBook.cover}
           onClose={() => setMenu(null)}
           onRename={() => setDialog({ kind: "rename", book: menuBook })}
+          onRegal={() => setDialog({ kind: "regal", book: menuBook })}
           onChangeCover={() => void changeCover(menuBook)}
           onRemoveCover={() =>
             void run(async () => replaceBook(menuBook.id, await removeCover(menuBook.id)))
@@ -161,7 +238,7 @@ export function ShelfView() {
           onSubmit={(title) => {
             setDialog(null);
             void run(async () => {
-              const created = await createBook(title);
+              const created = await createBook(title, dialog.regal);
               setBooks((bs) => [...bs, created]);
               // A new book comes with an empty first page: start writing right away.
               openBook(created.id);
@@ -182,6 +259,35 @@ export function ShelfView() {
               replaceBook(book.id, await updateBook(book.id, title, null));
               // A new folder name changes every page id, the key of the stored PDF text.
               void runBackgroundExtraction();
+            });
+          }}
+        />
+      )}
+      {dialog?.kind === "regal" && (
+        <RegalDialog
+          bookTitle={dialog.book.title}
+          current={dialog.book.regal}
+          regale={groupByRegal(books).flatMap((g) => (g.regal ? [g.regal] : []))}
+          onCancel={() => setDialog(null)}
+          onPick={(regal) => {
+            const book = dialog.book;
+            setDialog(null);
+            void run(async () => replaceBook(book.id, await setRegal(book.id, regal)));
+          }}
+        />
+      )}
+      {dialog?.kind === "renameRegal" && (
+        <NewBookDialog
+          heading="Regal umbenennen"
+          submitLabel="Umbenennen"
+          initialValue={dialog.regal}
+          onCancel={() => setDialog(null)}
+          onSubmit={(name) => {
+            const old = dialog.regal;
+            setDialog(null);
+            void run(async () => {
+              const changed = await renameRegal(old, name);
+              setBooks((bs) => bs.map((b) => changed.find((c) => c.id === b.id) ?? b));
             });
           }}
         />

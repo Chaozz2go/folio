@@ -149,6 +149,46 @@ pub fn create_book(root: &Path, title: &str) -> Result<BookSummary> {
     summary(root, &folder)
 }
 
+/// The keys of an existing buch.json (unknown ones included); never one we cannot read.
+fn read_meta(dir: &Path) -> Result<Map<String, Value>> {
+    let json_path = dir.join("buch.json");
+    if !json_path.exists() {
+        return Ok(Map::new());
+    }
+    fs::read_to_string(&json_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .ok_or_else(|| {
+            ShelfError::Invalid(
+                "buch.json ist beschädigt und wurde nicht verändert. Bitte die Datei reparieren oder löschen."
+                    .into(),
+            )
+        })
+}
+
+/// Puts the book on the shelf `regal` (blank or `None`: unsorted).
+pub fn set_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let mut meta = read_meta(&dir)?;
+    match regal.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(r) => meta.insert("regal".into(), Value::String(r.to_string())),
+        None => meta.remove("regal"),
+    };
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    summary(root, book_id)
+}
+
+/// Renames a shelf: every book on `old` moves to `new`. Returns the changed books.
+pub fn rename_regal(root: &Path, old: &str, new: &str) -> Result<Vec<BookSummary>> {
+    let mut changed = Vec::new();
+    for book in scan_shelf(root)? {
+        if book.regal.as_deref() == Some(old.trim()) {
+            changed.push(set_regal(root, &book.id, Some(new))?);
+        }
+    }
+    Ok(changed)
+}
+
 pub fn update_book(
     root: &Path,
     book_id: &str,
@@ -530,6 +570,35 @@ mod tests {
         let page = &book.chapters[0].pages[0];
         assert_eq!(page.title, "Seite 1");
         assert_eq!(read_page(tmp.path(), &page.id).unwrap(), "");
+    }
+
+    #[test]
+    fn regal_is_stored_in_buch_json_and_keeps_other_keys() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Rust").unwrap();
+        let b = set_regal(tmp.path(), "Rust", Some("  Programmieren ")).unwrap();
+        assert_eq!(b.regal.as_deref(), Some("Programmieren"));
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert_eq!(v["regal"], "Programmieren");
+        assert_eq!(v["titel"], "Rust");
+        assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert!(v.get("regal").is_none());
+    }
+
+    #[test]
+    fn renaming_a_regal_moves_all_its_books() {
+        let tmp = TempDir::new().unwrap();
+        for t in ["A", "B", "C"] {
+            create_book(tmp.path(), t).unwrap();
+        }
+        set_regal(tmp.path(), "A", Some("Alt")).unwrap();
+        set_regal(tmp.path(), "B", Some("Alt")).unwrap();
+        set_regal(tmp.path(), "C", Some("Anders")).unwrap();
+        let changed = rename_regal(tmp.path(), "Alt", "Neu").unwrap();
+        assert_eq!(changed.len(), 2);
+        let regale: Vec<Option<String>> = scan_shelf(tmp.path()).unwrap().into_iter().map(|b| b.regal).collect();
+        assert_eq!(regale, [Some("Neu".into()), Some("Neu".into()), Some("Anders".into())]);
     }
 
     #[test]

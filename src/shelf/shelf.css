@@ -246,3 +246,91 @@
   gap: 0.5rem;
   margin-top: 1rem;
 }
+
+/* Shelves ("Regale"): one titled section per shelf, stacked. */
+.shelf-section + .shelf-section {
+  border-top: 1px solid #e2ddd5;
+}
+
+.shelf-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.9rem 1.5rem 0;
+}
+
+.shelf-section-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.shelf-section-head h2 button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+
+.shelf-section-arrow {
+  width: 1em;
+  color: #8a8378;
+}
+
+.shelf-section-count {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #8a8378;
+  background: #efebe4;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+}
+
+.shelf-section-rename {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: #8a8378;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.shelf-section-head:hover .shelf-section-rename,
+.shelf-section-rename:focus-visible {
+  opacity: 1;
+}
+
+.regal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.regal-choice {
+  border: 1px solid #d6d0c6;
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.regal-choice.current {
+  background: #2563a8;
+  border-color: #2563a8;
+  color: #fff;
+}
+
+.regal-new {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.regal-new input {
+  flex: 1;
+}

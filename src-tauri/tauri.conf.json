@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Buch-App",
+  "productName": "Folio",
   "version": "0.1.0",
   "identifier": "de.buchapp.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Buch-App",
+        "title": "Folio",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
@@ -54,5 +54,6 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
-  }
+  },
+  "mainBinaryName": "Folio"
 }

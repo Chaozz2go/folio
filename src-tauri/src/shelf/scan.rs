@@ -16,6 +16,7 @@ const IMAGES_DIR: &str = "bilder";
 struct BuchJson {
     titel: Option<String>,
     farbe: Option<String>,
+    regal: Option<String>,
 }
 
 pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
@@ -63,6 +64,7 @@ fn read_book(dir: &Path, name: &str) -> Result<Book> {
         cover: find_cover(dir),
         chapter_count: chapters.len(),
         page_count: chapters.iter().map(|c| c.pages.len()).sum(),
+        regal: meta.regal.map(|r| r.trim().to_string()).filter(|r| !r.is_empty()),
     };
     Ok(Book { summary, chapters })
 }

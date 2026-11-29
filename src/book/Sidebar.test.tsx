@@ -36,6 +36,7 @@ const book: Book = {
     cover: null,
     chapterCount: 2,
     pageCount: 3,
+    regal: null,
   },
   chapters: [
     {

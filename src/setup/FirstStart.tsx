@@ -19,7 +19,7 @@ export default function FirstStart() {
 
   return (
     <main className="first-start">
-      <h1>Willkommen in der Buch-App</h1>
+      <h1>Willkommen bei Folio</h1>
       <p>Wähle den Ordner, in dem dein Bücherregal liegt.</p>
       <div className="first-start-actions">
         <button type="button" onClick={() => choose(undefined)}>

@@ -58,7 +58,7 @@ vi.mock("./PaperEditor", () => ({
 const api = vi.mocked(shelfApi);
 
 const book: Book = {
-  summary: { id: "B", title: "B", color: "#c0392b", cover: null, chapterCount: 1, pageCount: 1 },
+  summary: { id: "B", title: "B", color: "#c0392b", cover: null, chapterCount: 1, pageCount: 1, regal: null },
   chapters: [
     {
       id: "B/01 K",

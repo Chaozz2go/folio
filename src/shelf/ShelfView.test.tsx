@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ShelfView } from "./ShelfView";
 import * as shelfApi from "../api/shelf";
 import type { BookSummary } from "../api/types";
@@ -8,6 +8,8 @@ import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 vi.mock("../api/shelf", () => ({
   scanShelf: vi.fn(),
   createBook: vi.fn(),
+  setRegal: vi.fn(),
+  renameRegal: vi.fn(),
   updateBook: vi.fn(),
   setCover: vi.fn(),
   removeCover: vi.fn(),
@@ -37,6 +39,7 @@ const mk = (title: string, extra: Partial<BookSummary> = {}): BookSummary => ({
   cover: null,
   chapterCount: 0,
   pageCount: 0,
+  regal: null,
   ...extra,
 });
 
@@ -55,7 +58,7 @@ describe("ShelfView", () => {
     const input = screen.getByPlaceholderText("Titel");
     fireEvent.change(input, { target: { value: "Kochen" } });
     fireEvent.click(screen.getByText("Anlegen"));
-    expect(api.createBook).toHaveBeenCalledWith("Kochen");
+    expect(api.createBook).toHaveBeenCalledWith("Kochen", null);
     // The new book opens right away on its first (empty) page.
     await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Kochen"));
   });
@@ -107,5 +110,85 @@ describe("ShelfView", () => {
     expect(await screen.findByText("Rust 2")).toBeInTheDocument();
     // renaming a book changes all its page ids, so pdf text is extracted again
     expect(runBackgroundExtraction).toHaveBeenCalled();
+  });
+
+  describe("shelves (Regale)", () => {
+    const books = () => [
+      mk("Rust", { regal: "Programmieren" }),
+      mk("Notizen"),
+      mk("Backen", { regal: "Kochen" }),
+      mk("Git", { regal: "Programmieren" }),
+    ];
+
+    it("groups books under their shelf, alphabetically, unsorted last", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      render(<ShelfView />);
+      await screen.findByText("Rust");
+      const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/[▾▸]/g, ""));
+      expect(headings).toEqual(["Kochen1", "Programmieren2", "Unsortiert1"]);
+      const prog = screen.getByRole("region", { name: "Programmieren" });
+      expect(within(prog).getByText("Rust")).toBeInTheDocument();
+      expect(within(prog).getByText("Git")).toBeInTheDocument();
+      expect(within(prog).queryByText("Notizen")).not.toBeInTheDocument();
+    });
+
+    it("shows no shelf headings while no book has a shelf", async () => {
+      render(<ShelfView />);
+      await screen.findByText("Rust");
+      expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+    });
+
+    it("collapses a shelf by clicking its heading", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      render(<ShelfView />);
+      await screen.findByText("Rust");
+      fireEvent.click(screen.getByRole("button", { name: /^Programmieren/ }));
+      expect(screen.queryByText("Rust")).not.toBeInTheDocument();
+      expect(screen.getByText("Backen")).toBeInTheDocument();
+    });
+
+    it("creates a new book right in a shelf", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      api.createBook.mockResolvedValue(mk("Neu", { regal: "Kochen" }));
+      render(<ShelfView />);
+      await screen.findByText("Rust");
+      fireEvent.click(screen.getByLabelText("Neues Buch in Kochen"));
+      fireEvent.change(screen.getByPlaceholderText("Titel"), { target: { value: "Neu" } });
+      fireEvent.click(screen.getByText("Anlegen"));
+      await waitFor(() => expect(api.createBook).toHaveBeenCalledWith("Neu", "Kochen"));
+    });
+
+    it("puts a book on another, a new or no shelf from its menu", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      api.setRegal.mockImplementation(async (id, regal) => mk(id, { regal }));
+      render(<ShelfView />);
+      fireEvent.contextMenu(await screen.findByText("Notizen"));
+      fireEvent.click(screen.getByText("In Regal stellen…"));
+      fireEvent.click(screen.getByRole("button", { name: "Kochen" }));
+      await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Notizen", "Kochen"));
+
+      fireEvent.contextMenu(screen.getByText("Rust"));
+      fireEvent.click(screen.getByText("In Regal stellen…"));
+      fireEvent.change(screen.getByPlaceholderText("Neues Regal"), { target: { value: "Systeme" } });
+      fireEvent.click(screen.getByText("Hineinstellen"));
+      await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Rust", "Systeme"));
+
+      fireEvent.contextMenu(screen.getByText("Git"));
+      fireEvent.click(screen.getByText("In Regal stellen…"));
+      fireEvent.click(screen.getByRole("button", { name: "Kein Regal" }));
+      await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Git", null));
+    });
+
+    it("renames a shelf from its heading", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      api.renameRegal.mockResolvedValue([]);
+      render(<ShelfView />);
+      await screen.findByText("Rust");
+      fireEvent.click(screen.getByLabelText("Regal Programmieren umbenennen"));
+      const input = screen.getByDisplayValue("Programmieren");
+      fireEvent.change(input, { target: { value: "Code" } });
+      fireEvent.click(screen.getByText("Umbenennen"));
+      await waitFor(() => expect(api.renameRegal).toHaveBeenCalledWith("Programmieren", "Code"));
+    });
   });
 });

@@ -13,7 +13,12 @@ import type {
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
 
-export const createBook = (title: string) => invoke<BookSummary>("create_book", { title });
+export const createBook = (title: string, regal: string | null = null) =>
+  invoke<BookSummary>("create_book", { title, regal });
+export const setRegal = (bookId: string, regal: string | null) =>
+  invoke<BookSummary>("set_regal", { bookId, regal });
+export const renameRegal = (old: string, newName: string) =>
+  invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
 export const setCover = (bookId: string, src: string) =>

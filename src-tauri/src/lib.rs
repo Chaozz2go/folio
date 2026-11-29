@@ -59,6 +59,8 @@ pub fn run() {
             commands::import_pdf_bytes,
             commands::search,
             commands::link_targets,
+            commands::set_regal,
+            commands::rename_regal,
             commands::resolve_link,
             commands::backlinks,
             commands::store_pdf_text,
