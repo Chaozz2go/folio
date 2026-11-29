@@ -37,3 +37,29 @@ export interface SearchHit {
   /** Char offsets [start, end) into `snippet`. */
   ranges: [number, number][];
 }
+
+export type LinkKind = "book" | "chapter" | "page";
+
+/** Something a reference can point to (for the link picker). */
+export interface LinkTarget {
+  kind: LinkKind;
+  id: string;
+  /** "Buch › Kapitel › Seite". */
+  label: string;
+  /** Relative Markdown destination to write, e.g. `../../Buch/01%20K/02%20S.md`. */
+  href: string;
+}
+
+/** Where a reference leads; `pageId` is the page to open (first page for books/chapters). */
+export interface ResolvedLink {
+  kind: LinkKind;
+  bookId: string;
+  pageId: string | null;
+}
+
+/** A page that references the open page, its chapter or its book. */
+export interface Backlink {
+  pageId: string;
+  bookId: string;
+  label: string;
+}

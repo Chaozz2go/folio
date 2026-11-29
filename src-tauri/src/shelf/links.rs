@@ -6,8 +6,14 @@
 //! the referring page moves inside its book. When the app renames entries it
 //! rewrites the references to them (see [`IdMap`] and [`rewrite`]).
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use super::Book;
+use super::scan::{load_book, scan_shelf};
 
 /// Characters that would end or confuse a link destination; everything else
 /// (umlauts included) stays readable in the file.
@@ -341,6 +347,134 @@ pub fn after_renames(root: &Path, log: &[(PathBuf, PathBuf)]) -> Vec<String> {
     rewrite_shelf(root, &IdMap::from_renames(&ids))
 }
 
+/// Something a reference can point to, for the link picker.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkTarget {
+    /// "book", "chapter" or "page".
+    pub kind: &'static str,
+    pub id: String,
+    /// "Buch › Kapitel › Seite".
+    pub label: String,
+    pub href: String,
+}
+
+/// Where a reference leads.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedLink {
+    pub kind: &'static str,
+    pub book_id: String,
+    /// The page to open: the target page, or the first page of a book or chapter.
+    pub page_id: Option<String>,
+}
+
+/// A page that references another one.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Backlink {
+    pub page_id: String,
+    pub book_id: String,
+    pub label: String,
+}
+
+fn label(parts: &[&str]) -> String {
+    parts.join(" › ")
+}
+
+fn books(root: &Path) -> Vec<Book> {
+    scan_shelf(root)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|b| load_book(root, &b.id).ok())
+        .collect()
+}
+
+/// Every book, chapter and page of the shelf, in shelf order.
+pub fn link_targets(root: &Path) -> Vec<LinkTarget> {
+    let mut out = Vec::new();
+    for book in books(root) {
+        let bt = book.summary.title.as_str();
+        out.push(LinkTarget {
+            kind: "book",
+            id: book.summary.id.clone(),
+            label: bt.to_string(),
+            href: href_for(&book.summary.id, true),
+        });
+        for ch in &book.chapters {
+            out.push(LinkTarget {
+                kind: "chapter",
+                id: ch.id.clone(),
+                label: label(&[bt, &ch.title]),
+                href: href_for(&ch.id, true),
+            });
+            for p in &ch.pages {
+                out.push(LinkTarget {
+                    kind: "page",
+                    id: p.id.clone(),
+                    label: label(&[bt, &ch.title, &p.title]),
+                    href: href_for(&p.id, false),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// What the reference `href` on `page_id` leads to, if it still exists.
+pub fn resolve_link(root: &Path, page_id: &str, href: &str) -> Option<ResolvedLink> {
+    let target = resolve(page_id, href)?;
+    let book_id = target.split('/').next()?.to_string();
+    let book = load_book(root, &book_id).ok()?;
+    let first = |pages: &[super::Page]| pages.first().map(|p| p.id.clone());
+    let (kind, page_id) = match target.split('/').count() {
+        1 => ("book", book.chapters.iter().find_map(|c| first(&c.pages))),
+        2 => ("chapter", first(&book.chapters.iter().find(|c| c.id == target)?.pages)),
+        3 => {
+            let page = book.chapters.iter().flat_map(|c| &c.pages).find(|p| p.id == target)?;
+            ("page", Some(page.id.clone()))
+        }
+        _ => return None,
+    };
+    Some(ResolvedLink { kind, book_id, page_id })
+}
+
+/// Pages that reference `page_id`, its chapter or its book (never itself).
+pub fn backlinks(root: &Path, page_id: &str) -> Vec<Backlink> {
+    let mut wanted = vec![page_id.to_string()];
+    let mut parent = page_id;
+    while let Some((up, _)) = parent.rsplit_once('/') {
+        wanted.push(up.to_string());
+        parent = up;
+    }
+    let mut labels: HashMap<String, (String, String)> = HashMap::new();
+    for book in books(root) {
+        for ch in &book.chapters {
+            for p in &ch.pages {
+                let l = label(&[&book.summary.title, &ch.title, &p.title]);
+                labels.insert(p.id.clone(), (book.summary.id.clone(), l));
+            }
+        }
+    }
+    let mut out: Vec<Backlink> = markdown_pages(root)
+        .into_iter()
+        .filter(|(id, _)| id != page_id)
+        .filter(|(id, path)| {
+            let Ok(md) = std::fs::read_to_string(path) else { return false };
+            find_links(&md)
+                .into_iter()
+                .filter_map(|r| resolve(id, &md[r]))
+                .any(|t| wanted.contains(&t))
+        })
+        .filter_map(|(id, _)| {
+            let (book_id, label) = labels.get(&id)?.clone();
+            Some(Backlink { page_id: id, book_id, label })
+        })
+        .collect();
+    out.sort_by(|a, b| a.label.cmp(&b.label).then_with(|| a.page_id.cmp(&b.page_id)));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -490,6 +624,63 @@ mod tests {
             let renamed = res.unwrap();
             after_renames(root, &log);
             assert_eq!(link_target(root, &src), first_page(root, &renamed.id));
+        }
+
+        #[test]
+        fn targets_list_books_chapters_and_pages_with_hrefs() {
+            let tmp = TempDir::new().unwrap();
+            let root = tmp.path();
+            ops::create_book(root, "Ziel").unwrap();
+            let page = first_page(root, "Ziel");
+            let t = link_targets(root);
+            let labels: Vec<(&str, &str)> = t.iter().map(|x| (x.kind, x.label.as_str())).collect();
+            assert_eq!(
+                labels,
+                [("book", "Ziel"), ("chapter", "Ziel › Kapitel 1"), ("page", "Ziel › Kapitel 1 › Seite 1")]
+            );
+            assert_eq!(t[2].href, href_for(&page, false));
+            assert!(t[0].href.ends_with('/'));
+        }
+
+        #[test]
+        fn resolving_opens_the_first_page_of_books_and_chapters() {
+            let tmp = TempDir::new().unwrap();
+            let root = tmp.path();
+            ops::create_book(root, "Ziel").unwrap();
+            let page = first_page(root, "Ziel");
+            let from = "X/01 K/01 S.md";
+            let book = resolve_link(root, from, "../../Ziel/").unwrap();
+            assert_eq!((book.kind, book.book_id.as_str(), book.page_id.as_deref()), ("book", "Ziel", Some(page.as_str())));
+            let chapter = page.rsplit_once('/').unwrap().0;
+            let c = resolve_link(root, from, &href_for(chapter, true)).unwrap();
+            assert_eq!((c.kind, c.page_id.as_deref()), ("chapter", Some(page.as_str())));
+            let p = resolve_link(root, from, &href_for(&page, false)).unwrap();
+            assert_eq!((p.kind, p.page_id.as_deref()), ("page", Some(page.as_str())));
+            assert!(resolve_link(root, from, "../../Ziel/99%20Weg.md").is_none());
+            assert!(resolve_link(root, from, "../../Gibtsnicht/").is_none());
+        }
+
+        #[test]
+        fn backlinks_cover_page_chapter_and_book_but_not_the_page_itself() {
+            let tmp = TempDir::new().unwrap();
+            let root = tmp.path();
+            ops::create_book(root, "Ziel").unwrap();
+            let page = first_page(root, "Ziel");
+            let chapter = page.rsplit_once('/').unwrap().0.to_string();
+            fs::write(root.join(&page), format!("[ich]({})
+", href_for(&page, false))).unwrap();
+            let a = referrer(root, &page);
+            let b = ops::create_book(root, "Zweite").unwrap();
+            let bp = first_page(root, &b.id);
+            fs::write(root.join(&bp), format!("[k]({}) [b](../../Ziel/)
+", href_for(&chapter, true))).unwrap();
+            ops::create_book(root, "Fremd").unwrap();
+            let got: Vec<(String, String)> =
+                backlinks(root, &page).into_iter().map(|b| (b.page_id, b.label)).collect();
+            assert_eq!(
+                got,
+                [(a, "Quelle › Kapitel 1 › Seite 1".to_string()), (bp, "Zweite › Kapitel 1 › Seite 1".to_string())]
+            );
         }
 
         #[test]

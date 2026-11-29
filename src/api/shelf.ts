@@ -1,5 +1,14 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import type { Book, BookSummary, Chapter, Page, SearchHit } from "./types";
+import type {
+  Backlink,
+  Book,
+  BookSummary,
+  Chapter,
+  LinkTarget,
+  Page,
+  ResolvedLink,
+  SearchHit,
+} from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
@@ -50,6 +59,10 @@ export const importPdfBytes = (chapterId: string, fileName: string, bytes: Uint8
   upload<Page>("import_pdf_bytes", bytes, { "x-chapter-id": chapterId, "x-file-name": fileName });
 
 export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
+export const linkTargets = () => invoke<LinkTarget[]>("link_targets");
+export const resolveLink = (pageId: string, href: string) =>
+  invoke<ResolvedLink | null>("resolve_link", { pageId, href });
+export const backlinks = (pageId: string) => invoke<Backlink[]>("backlinks", { pageId });
 export const storePdfText = (pageId: string, text: string) =>
   invoke<void>("store_pdf_text", { pageId, text });
 export const pdfsMissingText = () => invoke<string[]>("pdfs_missing_text");

@@ -58,6 +58,9 @@ pub fn run() {
             commands::import_pdf,
             commands::import_pdf_bytes,
             commands::search,
+            commands::link_targets,
+            commands::resolve_link,
+            commands::backlinks,
             commands::store_pdf_text,
             commands::pdfs_missing_text,
         ])

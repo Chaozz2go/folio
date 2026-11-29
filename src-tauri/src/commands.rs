@@ -513,6 +513,28 @@ pub async fn import_pdf_bytes(
 }
 
 #[tauri::command]
+pub async fn link_targets(state: State<'_, AppState>) -> Result<Vec<shelf::links::LinkTarget>, String> {
+    Ok(shelf::links::link_targets(&root_of(&state)?))
+}
+
+#[tauri::command]
+pub async fn resolve_link(
+    state: State<'_, AppState>,
+    page_id: String,
+    href: String,
+) -> Result<Option<shelf::links::ResolvedLink>, String> {
+    Ok(shelf::links::resolve_link(&root_of(&state)?, &page_id, &href))
+}
+
+#[tauri::command]
+pub async fn backlinks(
+    state: State<'_, AppState>,
+    page_id: String,
+) -> Result<Vec<shelf::links::Backlink>, String> {
+    Ok(shelf::links::backlinks(&root_of(&state)?, &page_id))
+}
+
+#[tauri::command]
 pub async fn search(
     state: State<'_, AppState>,
     q: String,
