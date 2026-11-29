@@ -7,7 +7,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 vi.mock("./api/shelf", () => ({
   getShelfPath: vi.fn(),
   setShelfPath: vi.fn(),
+  scanShelf: vi.fn(),
+  bookAbsPath: vi.fn(),
 }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 
@@ -17,6 +20,7 @@ const dialog = vi.mocked(open);
 describe("App", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    api.scanShelf.mockResolvedValue([]);
   });
   afterEach(cleanup);
 

@@ -1,0 +1,248 @@
+.shelf {
+  padding-bottom: 2rem;
+}
+
+.shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+}
+
+.shelf-header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.shelf-header-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.shelf-search {
+  width: 220px;
+  text-align: left;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  color: #999;
+  border-color: #ddd;
+}
+
+.shelf-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.5rem 1.5rem 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  background: #fdecea;
+  color: #c0392b;
+  font-size: 0.85rem;
+}
+
+.shelf-error button {
+  border: none;
+  background: transparent;
+  padding: 0 0.4rem;
+  color: inherit;
+}
+
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 26px 22px;
+  padding: 1rem 1.5rem;
+}
+
+.shelf-book {
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 2px 6px 6px 2px;
+  text-align: left;
+  display: block;
+}
+
+.shelf-book:hover {
+  background: transparent;
+}
+
+.book-cover {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  border-radius: 2px 6px 6px 2px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.15),
+    0 6px 14px rgba(0, 0, 0, 0.18),
+    inset 5px 0 0 rgba(0, 0, 0, 0.18),
+    inset 6px 0 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.15s;
+}
+
+.book-cover-large {
+  aspect-ratio: 2 / 2.9;
+  padding: 10px 10px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.shelf-book:hover .book-cover-large {
+  transform: translateY(-4px);
+}
+
+.book-cover-large .book-cover-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  z-index: 2;
+}
+
+.book-cover small {
+  font-weight: 400;
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.book-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.book-cover-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  z-index: 1;
+}
+
+.book-cover-mini {
+  width: 28px;
+  aspect-ratio: 2 / 2.9;
+  border-radius: 1px 3px 3px 1px;
+  box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.18);
+}
+
+.book-cover-mini .book-cover-text {
+  display: none;
+}
+
+.shelf-add {
+  aspect-ratio: 2 / 2.9;
+  border: 2px dashed #ccc;
+  border-radius: 6px;
+  background: transparent;
+  color: #aaa;
+  font: 300 34px system-ui;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.shelf-add:hover {
+  background: transparent;
+  border-color: #999;
+  color: #777;
+}
+
+.book-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.book-menu {
+  position: fixed;
+  z-index: 51;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.book-menu > button {
+  border: none;
+  text-align: left;
+  padding: 0.4rem 0.7rem;
+  border-radius: 4px;
+}
+
+.book-menu .danger,
+.shelf-dialog .danger {
+  color: #c0392b;
+}
+
+.book-menu-label {
+  padding: 0.35rem 0.7rem 0;
+  font-size: 0.7rem;
+  color: #999;
+}
+
+.book-menu-swatches {
+  display: flex;
+  gap: 6px;
+  padding: 0.35rem 0.7rem 0.5rem;
+}
+
+.book-menu-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.shelf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shelf-dialog {
+  min-width: 300px;
+  padding: 1.25rem;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.shelf-dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.shelf-dialog input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.shelf-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
