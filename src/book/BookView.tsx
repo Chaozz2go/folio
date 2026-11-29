@@ -4,6 +4,7 @@ import { loadBook } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
+import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
 import { Sidebar } from "./Sidebar";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -33,18 +34,23 @@ export function BookView() {
     await editorRef.current?.flush();
   }, []);
 
+  const bookIdRef = useRef(bookId);
+  bookIdRef.current = bookId;
   const reload = useCallback(async (): Promise<Book | null> => {
     try {
       const fresh = await loadBook(bookId);
+      // A load started for the previous book must not replace the current one.
+      if (fresh.summary.id !== bookIdRef.current) return null;
       setBook(fresh);
       return fresh;
     } catch (e) {
-      setError(errText(e));
+      if (bookId === bookIdRef.current) setError(errText(e));
       return null;
     }
   }, [bookId]);
 
   useEffect(() => {
+    setError(null);
     void reload();
   }, [reload]);
 
@@ -86,6 +92,8 @@ export function BookView() {
         try {
           await flushAll();
         } catch (err) {
+          // The editor's conflict dialog is open: the user decides first, nothing is written.
+          if (err instanceof UnresolvedConflictError) return;
           // Never lose edits silently: let the user decide (fix the cause or close anyway).
           setCloseError(errText(err));
           return;
@@ -109,7 +117,9 @@ export function BookView() {
       await flushAll();
       next();
     } catch (e) {
-      setError(`Speichern fehlgeschlagen: ${errText(e)}`);
+      setError(
+        e instanceof UnresolvedConflictError ? e.message : `Speichern fehlgeschlagen: ${errText(e)}`,
+      );
     }
   }
 
