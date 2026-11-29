@@ -159,11 +159,22 @@ pub fn update_book(
     }
     let current = summary(root, book_id)?;
 
-    // Keep unknown keys of an existing buch.json.
-    let mut meta: Map<String, Value> = fs::read_to_string(dir.join("buch.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    // Keep unknown keys of an existing buch.json; never overwrite one we cannot read.
+    let json_path = dir.join("buch.json");
+    let mut meta: Map<String, Value> = if json_path.exists() {
+        fs::read_to_string(&json_path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .ok_or_else(|| {
+                ShelfError::Invalid(
+                    "buch.json ist beschädigt und wurde nicht verändert. \
+                     Bitte die Datei reparieren oder löschen."
+                        .into(),
+                )
+            })?
+    } else {
+        Map::new()
+    };
     meta.insert("titel".into(), Value::String(title.map_or(current.title, clean_title)));
     meta.insert("farbe".into(), Value::String(color.map_or(current.color, str::to_string)));
 
@@ -530,6 +541,20 @@ mod tests {
         // same title: unchanged id
         let b = update_book(tmp.path(), "Neu- Titel", Some("Neu- Titel"), None).unwrap();
         assert_eq!(b.id, "Neu- Titel");
+    }
+
+    #[test]
+    fn update_book_refuses_to_overwrite_broken_buch_json() {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), "Alt/buch.json", "{ kaputt");
+        let err = update_book(tmp.path(), "Alt", Some("Neu"), Some("#abcdef")).unwrap_err();
+        assert!(matches!(&err, ShelfError::Invalid(m) if m.contains("buch.json ist beschädigt")), "{err}");
+        assert_eq!(list(tmp.path(), ""), ["Alt"]);
+        assert_eq!(fs::read_to_string(tmp.path().join("Alt/buch.json")).unwrap(), "{ kaputt");
+        // a missing buch.json is created
+        write(tmp.path(), "Ohne/01 K/01 p.md", "");
+        let b = update_book(tmp.path(), "Ohne", None, Some("#123456")).unwrap();
+        assert_eq!(b.color, "#123456");
     }
 
     #[test]
