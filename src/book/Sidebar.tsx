@@ -46,6 +46,8 @@ interface Props {
   /** The open page has unsaved edits. */
   activeDirty: boolean;
   onBack(): void;
+  /** Opens the export dialog (PDF / Word). */
+  onExport?(): void;
   onOpenPage(pageId: string): void;
   /** Runs before every structural change (flushes the editor); a rejection aborts the change. */
   onBeforeChange(): Promise<void>;
@@ -453,6 +455,11 @@ export function Sidebar(props: Props) {
         <BookCover book={book.summary} size="mini" />
         <b>{book.summary.title}</b>
       </div>
+      {props.onExport && (
+        <button type="button" className="sb-export" onClick={props.onExport}>
+          ⤓ Exportieren…
+        </button>
+      )}
       <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
         <SortableContext
           items={book.chapters.map((c) => c.id)}

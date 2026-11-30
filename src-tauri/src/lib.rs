@@ -75,6 +75,7 @@ pub fn run() {
             commands::list_versions,
             commands::read_version,
             commands::restore_version,
+            commands::save_export,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

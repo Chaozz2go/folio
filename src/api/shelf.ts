@@ -65,6 +65,9 @@ export const importImage = (bookId: string, srcPath: string) =>
 /** Stores any file in the book (images in `bilder/`, the rest in `dateien/`); returns its src. */
 export const saveFile = (bookId: string, fileName: string, bytes: Uint8Array) =>
   upload<string>("save_file", bytes, { "x-book-id": bookId, "x-file-name": fileName });
+/** Writes an exported Word file to `path` (chosen in the save dialog; must end in .docx). */
+export const saveExport = (path: string, bytes: Uint8Array) =>
+  upload<void>("save_export", bytes, { "x-path": path });
 /** Copies a file chosen by the user into the book; returns the relative src. */
 export const importFile = (bookId: string, srcPath: string) =>
   invoke<string>("import_file", { bookId, srcPath });

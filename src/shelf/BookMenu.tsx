@@ -21,6 +21,7 @@ interface Props {
   onRemoveCover(): void;
   onColor(color: string): void;
   onReveal(): void;
+  onExport(): void;
   onDelete(): void;
   onClose(): void;
 }
@@ -76,6 +77,9 @@ export function BookMenu(p: Props) {
             />
           ))}
         </div>
+        <button type="button" role="menuitem" onClick={act(p.onExport)}>
+          Exportieren (PDF / Word)…
+        </button>
         <button type="button" role="menuitem" onClick={act(p.onReveal)}>
           Im Explorer zeigen
         </button>

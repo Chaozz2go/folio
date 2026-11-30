@@ -14,6 +14,7 @@ vi.mock("../api/shelf", () => ({
   setCover: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
+  loadBook: vi.fn(),
   backupNow: vi.fn(),
   openBackups: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,

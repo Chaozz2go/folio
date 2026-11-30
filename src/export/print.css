@@ -1,0 +1,87 @@
+#print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 2cm 2cm 2.2cm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body > *:not(#print-root) {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block;
+    color: #222;
+    font-size: 11pt;
+  }
+
+  .ex-title-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 24cm;
+    font-size: 30pt;
+    font-weight: 600;
+    text-align: center;
+    break-after: page;
+  }
+
+  .ex-chapter {
+    margin: 0 0 0.8em;
+    font-size: 22pt;
+    break-before: page;
+    break-after: avoid;
+  }
+
+  .ex-chapter:first-child {
+    break-before: auto;
+  }
+
+  .ex-page-title {
+    margin: 1.4em 0 0.6em;
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid #ccc;
+    color: #555;
+    font-size: 14pt;
+    break-after: avoid;
+  }
+
+  .ex-content {
+    font-size: 11pt;
+    line-height: 1.5;
+  }
+
+  .ex-content h1,
+  .ex-content h2,
+  .ex-content h3 {
+    break-after: avoid;
+  }
+
+  .ex-content img,
+  .ex-content table,
+  .ex-content pre,
+  .ex-content blockquote {
+    break-inside: avoid;
+  }
+
+  .ex-content img {
+    max-width: 100%;
+  }
+
+  .ex-pdf-page {
+    display: block;
+    width: 100%;
+    margin: 0 0 0.5cm;
+    break-inside: avoid;
+  }
+}

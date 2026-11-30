@@ -601,3 +601,19 @@
     display: none;
   }
 }
+
+.sb-export {
+  display: block;
+  margin: -4px 0 12px;
+  padding: 3px 6px;
+  border: 1px solid #ddd8cf;
+  border-radius: 5px;
+  background: transparent;
+  color: #666;
+  font-size: 12px;
+}
+
+.sb-export:hover {
+  background: #ebe7df;
+  color: #333;
+}

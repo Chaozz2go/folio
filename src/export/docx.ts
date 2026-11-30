@@ -1,0 +1,279 @@
+import type { JSONContent } from "@tiptap/core";
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  ExternalHyperlink,
+  HeadingLevel,
+  ImageRun,
+  LevelFormat,
+  Packer,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+  type ParagraphChild,
+} from "docx";
+import type { ExportDoc } from "./collect";
+
+/** An image ready for Word. */
+export interface ImageData {
+  data: Uint8Array;
+  type: "png" | "jpg" | "gif";
+  width: number;
+  height: number;
+}
+
+export type LoadImage = (src: string) => Promise<ImageData | null>;
+
+/** Widest an image may be on an A4 page with normal margins (pixels at 96 dpi). */
+const MAX_WIDTH = 600;
+const HEADINGS = [
+  HeadingLevel.HEADING_1,
+  HeadingLevel.HEADING_2,
+  HeadingLevel.HEADING_3,
+  HeadingLevel.HEADING_4,
+  HeadingLevel.HEADING_5,
+  HeadingLevel.HEADING_6,
+];
+
+const fit = (w: number, h: number) =>
+  w > MAX_WIDTH ? { width: MAX_WIDTH, height: Math.round((h * MAX_WIDTH) / w) } : { width: w, height: h };
+
+const dataUrlBytes = (src: string) => {
+  const b64 = src.slice(src.indexOf(",") + 1);
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+};
+
+interface Ctx {
+  load: LoadImage;
+  /** Levels the page's own headings move down (below chapter and page titles). */
+  shift: number;
+  /** Numbering instance counter: every ordered list restarts at 1. */
+  lists: number;
+}
+
+type Block = Paragraph | Table;
+
+interface Style {
+  bold?: boolean;
+  italics?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
+}
+
+function textRun(text: string, s: Style): TextRun {
+  return new TextRun({
+    text,
+    bold: s.bold,
+    italics: s.italics,
+    underline: s.underline ? {} : undefined,
+    strike: s.strike,
+    font: s.code ? "Consolas" : undefined,
+  });
+}
+
+async function imageRun(src: string, ctx: Ctx): Promise<ParagraphChild> {
+  const img = await ctx.load(src);
+  if (!img) {
+    const name = decodeURIComponent(src.split("/").pop() ?? src);
+    return new TextRun({ text: `[Bild fehlt: ${name}]`, italics: true, color: "888888" });
+  }
+  return new ImageRun({ type: img.type, data: img.data, transformation: fit(img.width, img.height) });
+}
+
+async function inline(nodes: JSONContent[] | undefined, ctx: Ctx, base: Style = {}): Promise<ParagraphChild[]> {
+  const out: ParagraphChild[] = [];
+  for (const n of nodes ?? []) {
+    if (n.type === "hardBreak") out.push(new TextRun({ text: "", break: 1 }));
+    else if (n.type === "image") out.push(await imageRun(String(n.attrs?.src ?? ""), ctx));
+    else if (n.type === "text" && n.text) {
+      const s: Style = { ...base };
+      let href: string | null = null;
+      for (const m of n.marks ?? []) {
+        if (m.type === "bold") s.bold = true;
+        else if (m.type === "italic") s.italics = true;
+        else if (m.type === "underline") s.underline = true;
+        else if (m.type === "strike") s.strike = true;
+        else if (m.type === "code") s.code = true;
+        else if (m.type === "link") href = String(m.attrs?.href ?? "");
+      }
+      // Only web links work outside Folio; references to pages stay plain text.
+      if (href && /^(https?|mailto):/i.test(href)) {
+        out.push(
+          new ExternalHyperlink({
+            link: href,
+            children: [new TextRun({ text: n.text, style: "Hyperlink", bold: s.bold, italics: s.italics })],
+          }),
+        );
+      } else out.push(textRun(n.text, s));
+    }
+  }
+  return out;
+}
+
+const QUOTE = {
+  border: { left: { style: BorderStyle.SINGLE, size: 12, color: "BBBBBB", space: 8 } },
+  indent: { left: 360 },
+};
+
+interface Where {
+  /** Inside a quote. */
+  quote?: boolean;
+  /** List numbering for the first paragraph of a list item. */
+  numbering?: { reference: string; level: number; instance?: number };
+  /** Prefix for a task item ("☐ " / "☑ "). */
+  prefix?: string;
+  /** Left indent for list content after the first paragraph, and task items. */
+  indent?: number;
+}
+
+async function blocks(nodes: JSONContent[] | undefined, ctx: Ctx, where: Where = {}): Promise<Block[]> {
+  const out: Block[] = [];
+  let first = true;
+  for (const n of nodes ?? []) {
+    const w: Where = first ? where : { quote: where.quote, indent: where.indent };
+    first = false;
+    out.push(...(await block(n, ctx, w)));
+  }
+  return out;
+}
+
+async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
+  const para = (children: ParagraphChild[], extra: Record<string, unknown> = {}) =>
+    new Paragraph({
+      children: w.prefix ? [new TextRun(w.prefix), ...children] : children,
+      numbering: w.numbering,
+      ...(w.quote ? QUOTE : {}),
+      ...(w.indent && !w.numbering ? { indent: { left: w.indent } } : {}),
+      ...extra,
+    });
+
+  switch (n.type) {
+    case "paragraph":
+      return [para(await inline(n.content, ctx, w.quote ? { italics: true } : {}))];
+    case "heading": {
+      const level = Math.min(Number(n.attrs?.level ?? 1) + ctx.shift, 6);
+      return [para(await inline(n.content, ctx), { heading: HEADINGS[level - 1] })];
+    }
+    case "image":
+      return [para([await imageRun(String(n.attrs?.src ?? ""), ctx)])];
+    case "blockquote":
+      return blocks(n.content, ctx, { ...w, quote: true });
+    case "codeBlock": {
+      const lines = (n.content ?? []).map((t) => t.text ?? "").join("").split("\n");
+      return [
+        para(
+          lines.map((l, i) => new TextRun({ text: l, font: "Consolas", size: 19, break: i > 0 ? 1 : 0 })),
+          { shading: { type: ShadingType.CLEAR, fill: "F3F3F3", color: "auto" } },
+        ),
+      ];
+    }
+    case "horizontalRule":
+      return [
+        new Paragraph({
+          children: [],
+          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC", space: 1 } },
+        }),
+      ];
+    case "bulletList":
+    case "orderedList":
+    case "taskList": {
+      const level = (w.numbering?.level ?? -1) + 1;
+      const instance = n.type === "orderedList" ? ++ctx.lists : undefined;
+      const out: Block[] = [];
+      for (const item of n.content ?? []) {
+        const task = item.type === "taskItem";
+        out.push(
+          ...(await blocks(item.content, ctx, {
+            quote: w.quote,
+            numbering: task
+              ? undefined
+              : { reference: n.type === "orderedList" ? "numbers" : "bullets", level, instance },
+            prefix: task ? (item.attrs?.checked ? "☑ " : "☐ ") : undefined,
+            indent: 360 * (level + 1),
+          })),
+        );
+      }
+      return out;
+    }
+    case "table": {
+      const rows: TableRow[] = [];
+      for (const row of n.content ?? []) {
+        const cells: TableCell[] = [];
+        for (const cell of row.content ?? []) {
+          const header = cell.type === "tableHeader";
+          const content = (await blocks(cell.content, ctx)).filter((b): b is Paragraph => b instanceof Paragraph);
+          cells.push(
+            new TableCell({
+              children: content.length ? content : [new Paragraph("")],
+              shading: header ? { type: ShadingType.CLEAR, fill: "F0EDE8", color: "auto" } : undefined,
+            }),
+          );
+        }
+        rows.push(new TableRow({ children: cells }));
+      }
+      return [new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } }), new Paragraph("")];
+    }
+    default:
+      // Unknown blocks: keep their text rather than dropping it.
+      return n.content ? blocks(n.content, ctx, w) : [];
+  }
+}
+
+const listLevels = (format: (typeof LevelFormat)[keyof typeof LevelFormat], text: (i: number) => string) =>
+  Array.from({ length: 6 }, (_, i) => ({
+    level: i,
+    format,
+    text: text(i),
+    alignment: AlignmentType.LEFT,
+    style: { paragraph: { indent: { left: 360 * (i + 1), hanging: 260 } } },
+  }));
+
+/** The export as a Word document (.docx bytes). */
+export async function buildDocx(doc: ExportDoc, load: LoadImage): Promise<Uint8Array> {
+  const multi = doc.blocks.some((b) => b.kind === "chapter");
+  const ctx: Ctx = { load, shift: multi ? 2 : 0, lists: 0 };
+  const children: Block[] = [];
+  if (doc.titlePage) {
+    children.push(
+      new Paragraph({ text: doc.title, heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: { before: 4000 } }),
+    );
+  }
+  for (const b of doc.blocks) {
+    if (b.kind === "chapter") {
+      children.push(
+        new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_1, pageBreakBefore: children.length > 0 }),
+      );
+    } else if (b.kind === "page") {
+      children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_2 }));
+    } else if (b.kind === "doc") {
+      children.push(...(await blocks(b.doc.content, ctx)));
+    } else {
+      for (const img of b.images) {
+        children.push(
+          new Paragraph({
+            children: [new ImageRun({ type: img.src.startsWith("data:image/png") ? "png" : "jpg", data: dataUrlBytes(img.src), transformation: fit(img.width * 1.33, img.height * 1.33) })],
+          }),
+        );
+      }
+    }
+  }
+  const document = new Document({
+    title: doc.title,
+    creator: "Folio",
+    styles: { default: { document: { run: { font: "Calibri", size: 22 } } } },
+    numbering: {
+      config: [
+        { reference: "bullets", levels: listLevels(LevelFormat.BULLET, (i) => ["•", "◦", "▪"][i % 3]) },
+        { reference: "numbers", levels: listLevels(LevelFormat.DECIMAL, (i) => `%${i + 1}.`) },
+      ],
+    },
+    sections: [{ children }],
+  });
+  return new Uint8Array(await (await Packer.toBlob(document)).arrayBuffer());
+}

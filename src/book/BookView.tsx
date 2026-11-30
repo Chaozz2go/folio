@@ -9,6 +9,7 @@ import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
 import { Sidebar } from "./Sidebar";
+import { ExportDialog } from "../export/ExportDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "./book.css";
 
@@ -31,6 +32,7 @@ export function BookView() {
   /** Set when saving failed while the window was closing. */
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
+  const [showExport, setShowExport] = useState(false);
 
   const flushAll = useCallback(async () => {
     await editorRef.current?.flush();
@@ -156,6 +158,8 @@ export function BookView() {
           activePageId={page?.id ?? null}
           activeDirty={dirty}
           onBack={() => void leave(openShelf)}
+          // Save first, so the export has the latest text.
+          onExport={() => void leave(() => setShowExport(true))}
           onOpenPage={(id) => {
             if (id !== pageId) void leave(() => openBook(bookId, id));
           }}
@@ -224,6 +228,17 @@ export function BookView() {
           <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
         )}
       </main>
+      {showExport && book && (
+        <ExportDialog
+          book={book}
+          current={
+            page
+              ? { chapterId: book.chapters.find((c) => c.pages.some((p) => p.id === page.id))!.id, pageId: page.id }
+              : undefined
+          }
+          onClose={() => setShowExport(false)}
+        />
+      )}
       {closeError !== null && (
         <ConfirmDialog
           label="Schließen"

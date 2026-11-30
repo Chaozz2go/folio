@@ -560,6 +560,22 @@ pub async fn save_file(state: State<'_, AppState>, request: Request<'_>) -> Resu
     result
 }
 
+/// Writes an exported Word file to the path the user picked in the save dialog
+/// (raw bytes, `x-path` header). Only `.docx` files: this is not a general file writer.
+#[tauri::command]
+pub async fn save_export(request: Request<'_>) -> Result<(), String> {
+    let (bytes, [path]) = raw_upload(request.body(), request.headers(), ["x-path"])?;
+    write_export(Path::new(&path), bytes)
+}
+
+fn write_export(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let is_docx = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+    if !is_docx || !path.is_absolute() {
+        return Err(format!("Kein gültiger Speicherort für Word: {}", path.display()));
+    }
+    s(shelf::fsutil::atomic_write(path, bytes))
+}
+
 /// Copies a file the user picked into the book; returns the page destination.
 #[tauri::command]
 pub async fn import_file(
@@ -737,6 +753,17 @@ mod tests {
             }
         }
         false
+    }
+
+    #[test]
+    fn export_writes_only_docx_files() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let ok = tmp.path().join("Buch.docx");
+        write_export(&ok, b"PK").unwrap();
+        assert_eq!(std::fs::read(&ok).unwrap(), b"PK");
+        assert!(write_export(&tmp.path().join("x.exe"), b"MZ").is_err());
+        assert!(write_export(Path::new("relativ.docx"), b"PK").is_err());
+        assert!(!tmp.path().join("x.exe").exists());
     }
 
     #[test]

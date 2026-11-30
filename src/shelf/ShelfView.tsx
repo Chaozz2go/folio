@@ -8,6 +8,7 @@ import {
   createBook,
   openBackups,
   deleteEntry,
+  loadBook,
   removeCover,
   renameRegal,
   scanShelf,
@@ -15,7 +16,8 @@ import {
   setCover,
   updateBook,
 } from "../api/shelf";
-import type { BookSummary } from "../api/types";
+import type { Book, BookSummary } from "../api/types";
+import { ExportDialog } from "../export/ExportDialog";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
@@ -29,7 +31,8 @@ type Dialog =
   | { kind: "regal"; book: BookSummary }
   | { kind: "renameRegal"; regal: string }
   | { kind: "rename"; book: BookSummary }
-  | { kind: "delete"; book: BookSummary };
+  | { kind: "delete"; book: BookSummary }
+  | { kind: "export"; book: Book };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -261,9 +264,15 @@ export function ShelfView() {
             })
           }
           onDelete={() => setDialog({ kind: "delete", book: menuBook })}
+          onExport={() =>
+            void run(async () => setDialog({ kind: "export", book: await loadBook(menuBook.id) }))
+          }
         />
       )}
 
+      {dialog?.kind === "export" && (
+        <ExportDialog book={dialog.book} onClose={() => setDialog(null)} />
+      )}
       {dialog?.kind === "new" && (
         <NewBookDialog
           heading="Neues Buch"
