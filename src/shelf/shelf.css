@@ -334,3 +334,22 @@
 .regal-new input {
   flex: 1;
 }
+
+.shelf-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.5rem 1.5rem 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  background: #e8f5e9;
+  color: #2e7d32;
+  font-size: 0.85rem;
+}
+
+.shelf-notice button {
+  border: none;
+  background: transparent;
+  padding: 0 0.4rem;
+  color: inherit;
+}

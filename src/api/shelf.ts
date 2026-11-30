@@ -11,6 +11,10 @@ import type {
 } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
+/** Zips the shelf now; returns the zip's path. */
+export const backupNow = () => invoke<string>("backup_now");
+/** Opens the backup folder in the file manager. */
+export const openBackups = () => invoke<void>("open_backups");
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
 
 export const createBook = (title: string, regal: string | null = null) =>

@@ -176,7 +176,37 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
         *root = Some(path.clone());
     }
     rebuild_index(state, &path);
+    // Today's backup, in the background so the app opens right away.
+    let shelf = path.clone();
+    std::thread::spawn(move || {
+        if let Err(e) = crate::backup::daily(&shelf, &now_stamp()) {
+            eprintln!("Sicherung von {} fehlgeschlagen: {e}", shelf.display());
+        }
+    });
     restart_watcher(app, path);
+}
+
+/// Local time as `YYYY-MM-DD HH-MM-SS` (for backup names).
+fn now_stamp() -> String {
+    chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string()
+}
+
+/// Backs the shelf up now; returns the zip's path.
+#[tauri::command]
+pub async fn backup_now(state: State<'_, AppState>) -> Result<String, String> {
+    let zip = crate::backup::create(&root_of(&state)?, &now_stamp()).map_err(|e| e.to_string())?;
+    Ok(zip.to_string_lossy().into_owned())
+}
+
+/// Opens the backup folder in the file manager.
+#[tauri::command]
+pub async fn open_backups(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = crate::backup::backup_dir(&root_of(&state)?).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -14,6 +14,8 @@ vi.mock("../api/shelf", () => ({
   setCover: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
+  backupNow: vi.fn(),
+  openBackups: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
@@ -49,6 +51,26 @@ describe("ShelfView", () => {
     api.scanShelf.mockResolvedValue([mk("Rust")]);
   });
   afterEach(cleanup);
+
+  it("backs up on request and says where the zip went", async () => {
+    api.backupNow.mockResolvedValue("C:/Regal Sicherungen/Sicherung 2026-11-30 21-44-05.zip");
+    render(<ShelfView />);
+    await screen.findByText("Rust");
+    fireEvent.click(screen.getByRole("button", { name: /Jetzt sichern/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Gesichert: Sicherung 2026-11-30 21-44-05.zip",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Sicherungen öffnen/ }));
+    expect(api.openBackups).toHaveBeenCalled();
+  });
+
+  it("shows a failing backup as an error", async () => {
+    api.backupNow.mockRejectedValue("Platte voll");
+    render(<ShelfView />);
+    await screen.findByText("Rust");
+    fireEvent.click(screen.getByRole("button", { name: /Jetzt sichern/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sicherung fehlgeschlagen: Platte voll");
+  });
 
   it("creates a book through the + tile", async () => {
     api.createBook.mockResolvedValue(mk("Kochen", { color: "#2980b9" }));

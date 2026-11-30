@@ -3,8 +3,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useApp, useShelfChanged } from "../state/AppState";
 import {
+  backupNow,
   bookAbsPath,
   createBook,
+  openBackups,
   deleteEntry,
   removeCover,
   renameRegal,
@@ -59,6 +61,8 @@ export function ShelfView() {
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [coverStamp, setCoverStamp] = useState<number | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
   /** Shelves folded away by the user (for this session). */
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
@@ -115,6 +119,18 @@ export function ShelfView() {
     });
   }
 
+  async function backup() {
+    setBackingUp(true);
+    try {
+      const zip = await backupNow();
+      setNotice(`Gesichert: ${zip.split(/[\\/]/).pop()}`);
+    } catch (e) {
+      setError(`Sicherung fehlgeschlagen: ${errText(e)}`);
+    } finally {
+      setBackingUp(false);
+    }
+  }
+
   const menuBook = menu?.book;
 
   return (
@@ -137,11 +153,29 @@ export function ShelfView() {
           >
             🔍 Alles durchsuchen…
           </button>
+          <button type="button" onClick={() => void backup()} disabled={backingUp}>
+            {backingUp ? "Sichere…" : "💾 Jetzt sichern"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void run(() => openBackups())}
+            title="Ordner mit den Sicherungen öffnen"
+          >
+            Sicherungen öffnen
+          </button>
           <button type="button" onClick={changeFolder}>
             Regal-Ordner ändern…
           </button>
         </div>
       </header>
+      {notice && (
+        <div className="shelf-notice" role="status">
+          <span>{notice}</span>
+          <button type="button" aria-label="Hinweis schließen" onClick={() => setNotice(null)}>
+            ×
+          </button>
+        </div>
+      )}
       {groupByRegal(books).map(({ regal, books: shelfBooks }, _i, groups) => {
         const name = regal ?? UNSORTED;
         const withHeadings = groups.some((g) => g.regal !== null);

@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod commands;
 pub mod search;
 pub mod settings;
@@ -68,6 +69,8 @@ pub fn run() {
             commands::backlinks,
             commands::store_pdf_text,
             commands::pdfs_missing_text,
+            commands::backup_now,
+            commands::open_backups,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
