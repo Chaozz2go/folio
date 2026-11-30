@@ -81,7 +81,7 @@ function Palette({ onClose }: { onClose(): void }) {
   }, [trimmed]);
 
   useEffect(() => {
-    const el = listRef.current?.children[selected];
+    const el = listRef.current?.querySelectorAll('[role="option"]')[selected];
     if (el instanceof HTMLElement) el.scrollIntoView?.({ block: "nearest" });
   }, [selected, hits]);
 
@@ -92,7 +92,8 @@ function Palette({ onClose }: { onClose(): void }) {
       return;
     }
     onClose();
-    requestJump(hit.pageId, trimmed);
+    // The words as they are on the page (a typo in the query is not there).
+    requestJump(hit.pageId, hit.words.length > 0 ? hit.words.join(" ") : trimmed);
     openBook(hit.bookId, hit.pageId);
   }
 
@@ -139,7 +140,12 @@ function Palette({ onClose }: { onClose(): void }) {
         )}
         {hits.length > 0 && (
           <ul className="search-results" role="listbox" ref={listRef}>
-            {hits.map((hit, i) => (
+            {hits.map((hit, i) => [
+              !hit.exact && (i === 0 || hits[i - 1].exact) && (
+                <li key="similar" className="search-group" role="presentation">
+                  Ähnliche Treffer
+                </li>
+              ),
               <li
                 key={hit.pageId}
                 className="search-hit"
@@ -152,8 +158,8 @@ function Palette({ onClose }: { onClose(): void }) {
                   {hit.bookTitle} › {hit.chapterTitle} › {hit.pageTitle}
                 </div>
                 <div className="search-hit-snippet">{highlight(hit.snippet, hit.ranges)}</div>
-              </li>
-            ))}
+              </li>,
+            ])}
           </ul>
         )}
       </div>

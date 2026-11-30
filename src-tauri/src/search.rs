@@ -27,6 +27,11 @@ pub struct SearchHit {
     pub snippet: String,
     /// Char offsets (start, end) into `snippet`.
     pub ranges: Vec<(usize, usize)>,
+    /// Every word was found as typed (false: some only similar, or missing).
+    pub exact: bool,
+    /// The query's words as found on the page, in query order: as typed, or the
+    /// similar word that stands for it; words not found are left out.
+    pub words: Vec<String>,
 }
 
 struct Entry {
@@ -41,6 +46,8 @@ struct Entry {
     book_title_f: String,
     chapter_title_f: String,
     body_f: String,
+    /// Distinct folded words of titles and body (for typo-tolerant matching).
+    vocab: Vec<Vec<char>>,
 }
 
 #[derive(Default)]
@@ -87,71 +94,215 @@ impl SearchIndex {
             return Vec::new();
         }
         let term_chars: Vec<Vec<char>> = terms.iter().map(|t| t.chars().collect()).collect();
-        // Pages containing the words as one run (the typed sentence) come first.
-        let mut scored: Vec<((bool, u8, usize), &Entry)> = self
+        let mut scored: Vec<(Rank, &Entry)> = self
             .entries
             .iter()
-            .filter_map(|e| {
-                let (tier, count) = score(e, &terms)?;
-                let phrase = terms.len() > 1
-                    && phrase_at(&e.body_f.chars().collect::<Vec<_>>(), &term_chars).is_some();
-                Some(((phrase, tier, count), e))
-            })
+            .filter_map(|e| rank(e, &terms, &term_chars).map(|r| (r, e)))
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.page_id.cmp(&b.1.page_id)));
         scored
             .into_iter()
             .take(limit)
-            .map(|(_, e)| hit(e, &terms))
+            .map(|(r, e)| hit(e, &terms, &term_chars, r.all_exact))
             .collect()
     }
 }
 
-/// `(tier, hit count)` when every term occurs somewhere in the entry.
-fn score(e: &Entry, terms: &[&str]) -> Option<(u8, usize)> {
-    let mut count = 0;
-    let (mut in_page_title, mut in_book_title) = (false, false);
-    for term in terms {
-        let counts = [
-            e.page_title_f.matches(term).count(),
-            e.book_title_f.matches(term).count(),
-            e.chapter_title_f.matches(term).count(),
-            e.body_f.matches(term).count(),
-        ];
-        let total: usize = counts.iter().sum();
-        if total == 0 {
-            return None;
-        }
-        in_page_title |= counts[0] > 0;
-        in_book_title |= counts[1] > 0;
-        count += total;
-    }
-    let tier = if in_page_title {
-        2
-    } else {
-        u8::from(in_book_title)
-    };
-    Some((tier, count))
+/// Sort key of a hit, best first (field order matters).
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Rank {
+    /// Every word found as typed: these come before the merely similar hits.
+    all_exact: bool,
+    /// The words as one run (the typed sentence).
+    phrase: bool,
+    /// Most different words found close together (a sentence with a wrong word).
+    cluster: usize,
+    /// Words found (as typed or similar).
+    matched: usize,
+    /// Words found as typed.
+    exact: usize,
+    /// 2: in the page title, 1: in the book title, 0: elsewhere.
+    tier: u8,
+    count: usize,
 }
 
-fn hit(e: &Entry, terms: &[&str]) -> SearchHit {
+/// How many of `n` words must be found: all of one or two, about 60% of a sentence.
+fn needed(n: usize) -> usize {
+    if n <= 2 { n } else { (3 * n).div_ceil(5) }
+}
+
+/// Typos allowed in a word: none in short words (they would match too much).
+fn max_typos(len: usize) -> usize {
+    match len {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    }
+}
+
+/// Whether the edit distance of `a` and `b` is at most `max` (stops early).
+fn within(a: &[char], b: &[char], max: usize) -> bool {
+    if a.len().abs_diff(b.len()) > max {
+        return false;
+    }
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut cur = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            cur[j] = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost);
+        }
+        if cur.iter().min().is_some_and(|&m| m > max) {
+            return false;
+        }
+        prev = cur;
+    }
+    prev[b.len()] <= max
+}
+
+/// Words of the entry close to `term` (a typo or another word form).
+fn similar<'a>(e: &'a Entry, term: &[char]) -> Vec<&'a [char]> {
+    let max = max_typos(term.len());
+    if max == 0 {
+        return Vec::new();
+    }
+    e.vocab
+        .iter()
+        .filter(|w| within(w, term, max))
+        .map(Vec::as_slice)
+        .collect()
+}
+
+/// For each query word, what stands for it on the page: the word itself if it
+/// occurs (as typed), else the similar words; empty when it is missing.
+/// The flag says whether it was found as typed.
+fn needles(e: &Entry, terms: &[&str], term_chars: &[Vec<char>]) -> Vec<(bool, Vec<Vec<char>>)> {
+    terms
+        .iter()
+        .zip(term_chars)
+        .map(|(term, chars)| {
+            let in_text = [&e.page_title_f, &e.book_title_f, &e.chapter_title_f, &e.body_f]
+                .iter()
+                .any(|t| t.contains(term));
+            if in_text {
+                (true, vec![chars.clone()])
+            } else {
+                (false, similar(e, chars).into_iter().map(<[char]>::to_vec).collect())
+            }
+        })
+        .collect()
+}
+
+fn rank(e: &Entry, terms: &[&str], term_chars: &[Vec<char>]) -> Option<Rank> {
+    let found = needles(e, terms, term_chars);
+    let matched = found.iter().filter(|(_, n)| !n.is_empty()).count();
+    if matched < needed(terms.len()) {
+        return None;
+    }
+    let exact = found.iter().filter(|(x, _)| *x).count();
+    let (mut count, mut in_page_title, mut in_book_title) = (0, false, false);
+    for (term, (is_exact, n)) in terms.iter().zip(&found) {
+        if *is_exact {
+            let counts = [
+                e.page_title_f.matches(term).count(),
+                e.book_title_f.matches(term).count(),
+                e.chapter_title_f.matches(term).count(),
+                e.body_f.matches(term).count(),
+            ];
+            count += counts.iter().sum::<usize>();
+            in_page_title |= counts[0] > 0;
+            in_book_title |= counts[1] > 0;
+        } else if !n.is_empty() {
+            count += 1;
+        }
+    }
+    let (phrase, cluster) = if terms.len() > 1 {
+        let folded: Vec<char> = e.body_f.chars().collect();
+        let phrase = phrase_at(&folded, term_chars).is_some();
+        let cluster = if phrase { terms.len() } else { best_cluster(&folded, &found).map_or(0, |c| c.0) };
+        (phrase, cluster)
+    } else {
+        (false, 0)
+    };
+    let tier = if in_page_title { 2 } else { u8::from(in_book_title) };
+    Some(Rank { all_exact: exact == terms.len(), phrase, cluster, matched, exact, tier, count })
+}
+
+/// Word spans (char offsets) of folded text.
+fn word_spans(folded: &[char]) -> Vec<(usize, usize)> {
+    let mut words = Vec::new();
+    let mut i = 0;
+    while i < folded.len() {
+        if folded[i].is_alphanumeric() {
+            let s = i;
+            while i < folded.len() && folded[i].is_alphanumeric() {
+                i += 1;
+            }
+            words.push((s, i));
+        } else {
+            i += 1;
+        }
+    }
+    words
+}
+
+/// The stretch of the text where the most different query words stand close
+/// together: `(how many, start offset of its first matching word)`.
+fn best_cluster(folded: &[char], found: &[(bool, Vec<Vec<char>>)]) -> Option<(usize, usize)> {
+    let words = word_spans(folded);
+    // Which query words (bit per word, at most 64) each text word stands for.
+    let masks: Vec<u64> = words
+        .iter()
+        .map(|&(a, b)| {
+            let word = &folded[a..b];
+            found.iter().take(64).enumerate().fold(0u64, |m, (j, (_, ns))| {
+                let hit = ns.iter().any(|n| word.windows(n.len()).any(|w| w == n.as_slice()));
+                if hit { m | (1 << j) } else { m }
+            })
+        })
+        .collect();
+    let span = found.len() + 4;
+    let mut best: Option<(usize, usize)> = None;
+    for i in 0..masks.len() {
+        if masks[i] == 0 {
+            continue;
+        }
+        let mask = masks[i..(i + span).min(masks.len())].iter().fold(0, |m, x| m | x);
+        let n = mask.count_ones() as usize;
+        if best.is_none_or(|(b, _)| n > b) {
+            best = Some((n, words[i].0));
+        }
+    }
+    best
+}
+
+fn hit(e: &Entry, terms: &[&str], term_chars: &[Vec<char>], exact: bool) -> SearchHit {
     let body: Vec<char> = e.body.chars().collect();
     let folded: Vec<char> = e.body_f.chars().collect();
-    let term_chars: Vec<Vec<char>> = terms.iter().map(|t| t.chars().collect()).collect();
+    // What to look for in the text: each word as typed, or the similar words for it.
+    let found = needles(e, terms, term_chars);
+    let needles: Vec<Vec<char>> = found.iter().flat_map(|(_, n)| n.iter().cloned()).collect();
+    let words: Vec<String> = found
+        .iter()
+        .filter_map(|(_, n)| n.first().map(|w| w.iter().collect()))
+        .collect();
 
-    // Show the typed sentence if the page has it, otherwise the first word found.
-    let first = phrase_at(&folded, &term_chars).or_else(|| {
-        term_chars
-            .iter()
-            .filter_map(|t| find_from(&folded, t, 0))
-            .min()
-    });
+    // Show the typed sentence if the page has it, else where most of its words
+    // stand together, else the first word found.
+    let first = phrase_at(&folded, term_chars)
+        .or_else(|| (terms.len() > 1).then(|| best_cluster(&folded, &found)).flatten().map(|c| c.1))
+        .or_else(|| {
+            needles
+                .iter()
+                .filter_map(|t| find_from(&folded, t, 0))
+                .min()
+        });
     let start = first.map_or(0, |p| p.saturating_sub(SNIPPET_LEAD));
     let end = (start + SNIPPET_LEN).min(body.len());
 
     let window = &folded[start..end];
     let mut ranges: Vec<(usize, usize)> = Vec::new();
-    for t in &term_chars {
+    for t in &needles {
         let mut from = 0;
         while let Some(p) = find_from(window, t, from) {
             ranges.push((p, p + t.len()));
@@ -167,7 +318,6 @@ fn hit(e: &Entry, terms: &[&str]) -> SearchHit {
             _ => merged.push((a, b)),
         }
     }
-    let ranges = merged;
 
     SearchHit {
         page_id: e.page_id.clone(),
@@ -176,7 +326,9 @@ fn hit(e: &Entry, terms: &[&str]) -> SearchHit {
         chapter_title: e.chapter_title.clone(),
         page_title: e.page_title.clone(),
         snippet: body[start..end].iter().collect(),
-        ranges,
+        ranges: merged,
+        exact,
+        words,
     }
 }
 
@@ -256,7 +408,9 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
             }
             .unwrap_or_default();
             let title = &book.summary.title;
+            let vocab = vocabulary(&[&page.title, title, &chapter.title, &body]);
             out.push(Entry {
+                vocab,
                 page_id: page.id.clone(),
                 book_id: book.summary.id.clone(),
                 book_title: title.clone(),
@@ -271,6 +425,19 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
         }
     }
     out
+}
+
+/// Distinct folded words (letters and digits) of `texts`.
+fn vocabulary(texts: &[&str]) -> Vec<Vec<char>> {
+    let mut words: Vec<Vec<char>> = texts
+        .iter()
+        .flat_map(|t| t.split(|c: char| !c.is_alphanumeric()))
+        .filter(|w| !w.is_empty())
+        .map(|w| fold(w).chars().collect())
+        .collect();
+    words.sort_unstable();
+    words.dedup();
+    words
 }
 
 /// Plain text of markdown: block and inline syntax removed, lines joined by spaces.
@@ -473,6 +640,80 @@ mod tests {
         let (a, b) = hits[0].ranges[0];
         assert_eq!(chars[a..b].iter().collect::<String>(), "Körperverletzung");
         assert!(idx.query("?!. „“", 50).is_empty());
+    }
+
+    fn marked(h: &SearchHit) -> Vec<String> {
+        let chars: Vec<char> = h.snippet.chars().collect();
+        h.ranges.iter().map(|&(a, b)| chars[a..b].iter().collect()).collect()
+    }
+
+    #[test]
+    fn tolerates_typos_and_word_forms() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 a.md", "Jedes Tattoo ist eine Körperverletzung. Kein Gewerbe nötig.");
+        let idx = index(tmp.path());
+        for q in ["Körperverletzng", "Koerperverletzung", "Gewerbes", "Tatoo"] {
+            let hits = idx.query(q, 50);
+            assert_eq!(ids(&hits), ["B/01 K/01 a.md"], "query {q}");
+            assert!(!hits[0].exact, "query {q}");
+        }
+        let h = &idx.query("Körperverletzng", 50)[0];
+        assert_eq!(marked(h), ["Körperverletzung"]);
+        assert!(idx.query("Körperverletzung", 50)[0].exact);
+    }
+
+    #[test]
+    fn short_words_need_an_exact_match() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 a.md", "ob das geht");
+        assert!(index(tmp.path()).query("ab", 50).is_empty());
+        assert!(index(tmp.path()).query("dass", 50).len() == 1); // "dass" -> "das" (4 letters: one typo allowed)
+    }
+
+    #[test]
+    fn a_sentence_with_one_wrong_word_still_finds_the_page() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 a.md", "Wenn sie gleich bleiben, ermüden sie.");
+        put(tmp.path(), "B/01 K/02 b.md", "Wenn sie gleich bleiben, langweilen sie.");
+        put(tmp.path(), "B/01 K/03 c.md", "Ganz anderer Text ohne die Wörter.");
+        let hits = index(tmp.path()).query("Wenn sie gleich bleiben, langweilen sie", 50);
+        assert_eq!(ids(&hits), ["B/01 K/02 b.md", "B/01 K/01 a.md"]);
+        assert!(hits[0].exact);
+        assert!(!hits[1].exact);
+    }
+
+    #[test]
+    fn a_nearly_matching_sentence_is_shown_and_ranked_first() {
+        let tmp = TempDir::new().unwrap();
+        let body = format!(
+            "Ob sie wenn kommt. {} Wenn sie gleich bleiben, ermüden sie. Ende.",
+            "Fülltext ohne Treffer. ".repeat(30)
+        );
+        put(tmp.path(), "B/01 K/01 a.md", &body);
+        put(tmp.path(), "B/01 K/02 b.md", "sie gleich. Viel später: wenn. Noch später: bleiben sie.");
+        let hits = index(tmp.path()).query("Wenn sie gleich bleiben, langweilen sie", 50);
+        assert_eq!(ids(&hits), ["B/01 K/01 a.md", "B/01 K/02 b.md"]);
+        assert!(hits[0].snippet.contains("Wenn sie gleich bleiben, ermüden sie"), "{}", hits[0].snippet);
+        assert_eq!(hits[0].words, ["wenn", "sie", "gleich", "bleiben", "sie"]);
+    }
+
+    #[test]
+    fn words_name_the_similar_word_found() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 a.md", "Das Kurzfazit steht oben.");
+        let h = &index(tmp.path()).query("Kurzfazt oben", 50)[0];
+        assert_eq!(h.words, ["kurzfazit", "oben"]);
+    }
+
+    #[test]
+    fn exact_hits_come_before_similar_ones() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 a.md", "Ein Hund bellt.");
+        put(tmp.path(), "B/01 K/02 b.md", "Ein Hand winkt.");
+        let hits = index(tmp.path()).query("Hund", 50);
+        assert_eq!(ids(&hits), ["B/01 K/01 a.md", "B/01 K/02 b.md"]);
+        assert_eq!([hits[0].exact, hits[1].exact], [true, false]);
+        assert!(index(tmp.path()).query("Hand Katze", 50).is_empty()); // two words: both needed
     }
 
     #[test]

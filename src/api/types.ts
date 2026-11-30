@@ -38,6 +38,10 @@ export interface SearchHit {
   snippet: string;
   /** Char offsets [start, end) into `snippet`. */
   ranges: [number, number][];
+  /** Every word was found as typed (false: some only similar, or missing). */
+  exact: boolean;
+  /** The query's words as found on the page (typed or similar), in query order. */
+  words: string[];
 }
 
 export type LinkKind = "book" | "chapter" | "page";

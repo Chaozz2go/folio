@@ -7,6 +7,8 @@ import type { SearchHit } from "../api/types";
 const openBook = vi.fn();
 vi.mock("../api/shelf", () => ({ search: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => ({ openBook }) }));
+const jump = vi.hoisted(() => vi.fn());
+vi.mock("./jump", () => ({ requestJump: jump }));
 
 const api = vi.mocked(shelfApi);
 
@@ -18,6 +20,8 @@ const hit = (n: number, snippet = `Treffer ${n}`): SearchHit => ({
   pageTitle: "Seite",
   snippet,
   ranges: [[0, 3]],
+  exact: true,
+  words: ["treffer"],
 });
 
 async function openPalette() {
@@ -37,6 +41,29 @@ describe("SearchPalette", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.useFakeTimers();
+  });
+
+  it("lists similar hits under their own heading and jumps to the marked words", async () => {
+    api.search.mockResolvedValue([
+      hit(1),
+      { ...hit(2, "eine Körperverletzung ist"), exact: false, ranges: [[5, 21]], words: ["körperverletzung"] },
+    ]);
+    const input = await openPalette();
+    await type(input, "Körperverletzng");
+    const heading = screen.getByText("Ähnliche Treffer");
+    const options = screen.getAllByRole("option");
+    expect(heading.compareDocumentPosition(options[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(options[0].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(options[1]);
+    expect(jump).toHaveBeenCalledWith("B2/01 K/01 S.md", "körperverletzung");
+    expect(openBook).toHaveBeenCalledWith("B2", "B2/01 K/01 S.md");
+  });
+
+  it("shows no heading when every hit is exact", async () => {
+    api.search.mockResolvedValue([hit(1)]);
+    const input = await openPalette();
+    await type(input, "Tre");
+    expect(screen.queryByText("Ähnliche Treffer")).toBeNull();
   });
   afterEach(() => {
     cleanup();

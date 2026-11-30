@@ -39,7 +39,7 @@ export function findInDoc(doc: PMNode, terms: string[]): { from: number; to: num
     }
   });
 
-  const m = phraseIn(text, terms) ?? firstWordIn(text, terms);
+  const m = phraseIn(text, terms) ?? clusterIn(text, terms) ?? firstWordIn(text, terms);
   return m ? { from: pos[m.start], to: pos[m.end - 1] + 1 } : null;
 }
 
@@ -86,6 +86,58 @@ function phraseIn(text: string, terms: string[]): Span | null {
     if (fits) return { start: words[w][1] - terms[0].length, end: words[w + n - 1][0] + terms[n - 1].length };
   }
   return null;
+}
+
+/**
+ * Where most of the different words stand close together (a sentence with a
+ * word missing): from the first to the last of them. Only for several words.
+ */
+function clusterIn(text: string, terms: string[]): Span | null {
+  // Two words are just "both somewhere": the first word found says enough.
+  if (terms.length < 3) return null;
+  const words = wordSpans(text);
+  const masks = words.map(([a, b]) => {
+    const word = text.slice(a, b);
+    return terms.reduce((m, t, j) => (word.includes(t) ? m | (1 << j) : m), 0);
+  });
+  const span = terms.length + 4;
+  let best: { n: number; width: number; start: number; end: number } | null = null;
+  for (let i = 0; i < masks.length; i++) {
+    if (!masks[i]) continue;
+    let mask = 0;
+    let lastNew = i;
+    let lastAny = i;
+    for (let k = i; k < Math.min(i + span, masks.length); k++) {
+      if (!masks[k]) continue;
+      if (masks[k] & ~mask) lastNew = k;
+      lastAny = k;
+      mask |= masks[k];
+    }
+    const n = bitCount(mask);
+    const width = lastNew - i;
+    // Most words; among equals, the tightest group (the sentence, not words strewn about).
+    if (n >= 2 && (!best || n > best.n || (n === best.n && width < best.width)))
+      best = { n, width, start: words[i][0], end: words[lastAny][1] };
+  }
+  return best && { start: best.start, end: best.end };
+}
+
+const bitCount = (m: number) => {
+  let n = 0;
+  for (; m; m &= m - 1) n++;
+  return n;
+};
+
+function wordSpans(text: string): [number, number][] {
+  const words: [number, number][] = [];
+  for (let i = 0; i < text.length; ) {
+    if (isWordChar(text[i])) {
+      const s = i;
+      while (i < text.length && isWordChar(text[i])) i++;
+      words.push([s, i]);
+    } else i++;
+  }
+  return words;
 }
 
 /** The earliest occurrence of any word in folded `text`. */

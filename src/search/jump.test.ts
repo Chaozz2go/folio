@@ -43,6 +43,13 @@ describe("findInDoc", () => {
     ed.destroy();
   });
 
+  it("finds a sentence with a word missing where most words stand together", () => {
+    const ed = docOf("Ob sie wenn kommt.\n\nWenn sie gleich bleiben, ermüden sie. Ende.\n");
+    const r = findInDoc(ed.state.doc, queryTerms("wenn sie gleich bleiben sie"))!;
+    expect(ed.state.doc.textBetween(r.from, r.to)).toBe("Wenn sie gleich bleiben, ermüden sie");
+    ed.destroy();
+  });
+
   it("falls back to the first word found, and null when nothing is there", () => {
     const ed = docOf("Alpha beta.\n\nGamma delta.\n");
     const r = findInDoc(ed.state.doc, queryTerms("delta alpha"))!;
