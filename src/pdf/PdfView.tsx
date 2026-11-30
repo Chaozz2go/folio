@@ -5,6 +5,7 @@ import { fetchPdfBytes } from "./backgroundExtract";
 import { extractText } from "./extractText";
 import { pdfjs } from "./pdfjs";
 import { pdfToMarkdown } from "./pdfToMarkdown";
+import { findPage, takeJump } from "../search/jump";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
@@ -123,6 +124,32 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
     };
   }, [pageId]);
 
+  // Opened from the search: scroll to the PDF page with the match.
+  const pagesBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!doc) return;
+    let cancelled = false;
+    const jump = async () => {
+      const terms = takeJump(pageId);
+      if (!terms) return;
+      const texts: string[] = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const content = await (await doc.getPage(n)).getTextContent();
+        texts.push(content.items.map((it) => ("str" in it ? it.str : "")).join(" "));
+      }
+      const i = findPage(texts, terms);
+      if (cancelled || i === null) return;
+      pagesBox.current?.children[i]?.scrollIntoView?.({ block: "start" });
+    };
+    const run = () => void jump().catch(() => {});
+    run();
+    window.addEventListener("buchapp:jump", run);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("buchapp:jump", run);
+    };
+  }, [doc, pageId]);
+
   async function convert() {
     setConverting(true);
     try {
@@ -177,7 +204,7 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
           <div className="pdf-error">PDF konnte nicht angezeigt werden.</div>
         ) : (
           doc && (
-            <div className="pdf-pages">
+            <div className="pdf-pages" ref={pagesBox}>
               {Array.from({ length: doc.numPages }, (_, i) => (
                 <PdfPage key={i} doc={doc} num={i + 1} zoom={zoom} />
               ))}

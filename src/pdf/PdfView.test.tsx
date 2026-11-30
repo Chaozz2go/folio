@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PdfView } from "./PdfView";
 import * as shelfApi from "../api/shelf";
+import { requestJump } from "../search/jump";
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -66,6 +67,27 @@ describe("PdfView", () => {
     const inn = screen.getByRole("button", { name: "Vergrößern" });
     for (let i = 0; i < 10; i++) fireEvent.click(inn);
     expect(inn).toBeDisabled(); // 0.5 -> 3
+  });
+
+  it("scrolls to the pdf page with the search match", async () => {
+    const texts = ["Inhalt", "Rechtlich ist jedes Tattoo", "eine Körperverletzung."];
+    const page = (n: number) => ({
+      getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
+      render: () => ({ cancel() {}, promise: Promise.resolve() }),
+      getTextContent: async () => ({ items: [{ str: texts[n - 1], hasEOL: false }] }),
+    });
+    mocks.getDocument.mockReturnValue({
+      promise: Promise.resolve({ numPages: 3, getPage: async (n: number) => page(n) }),
+      destroy: vi.fn(),
+    });
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    requestJump(ID, "eine Körperverletzung");
+    render(<PdfView pageId={ID} title="Skript" onConverted={() => {}} onError={() => {}} />);
+    const slots = await screen.findAllByTestId("pdf-page");
+    await waitFor(() => expect(scrolled).toEqual([slots[2]]));
   });
 
   it("converts to a text page right after the pdf and reports it", async () => {

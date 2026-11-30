@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Editor } from "@tiptap/core";
+import { createExtensions } from "../editor/extensions";
+import { parseMarkdown } from "../editor/markdown";
+import { findInDoc, findPage, queryTerms, requestJump, takeJump } from "./jump";
+
+function docOf(md: string) {
+  const editor = new Editor({
+    extensions: createExtensions({ resolveImage: (s) => s }),
+    content: parseMarkdown(md),
+  });
+  return editor;
+}
+
+describe("queryTerms", () => {
+  it("keeps only the words, lowercased", () => {
+    expect(queryTerms("Wenn sie gleich bleiben, ermüden „sie“!")).toEqual([
+      "wenn",
+      "sie",
+      "gleich",
+      "bleiben",
+      "ermüden",
+      "sie",
+    ]);
+    expect(queryTerms(" ?! ")).toEqual([]);
+  });
+});
+
+describe("findInDoc", () => {
+  it("finds the typed sentence, not the first lone word", () => {
+    const ed = docOf(
+      "Damit du sie in Word findest.\n\nAnderes. Wenn sie **gleich** bleiben, ermüden sie. Danach.\n",
+    );
+    const r = findInDoc(ed.state.doc, queryTerms("Wenn sie gleich bleiben, ermüden sie"))!;
+    expect(ed.state.doc.textBetween(r.from, r.to)).toBe("Wenn sie gleich bleiben, ermüden sie");
+    ed.destroy();
+  });
+
+  it("matches across a line break inside a paragraph and is case-insensitive", () => {
+    const ed = docOf("Erst\n\nDas ist ein TEST\nmit Umbruch.\n");
+    const r = findInDoc(ed.state.doc, queryTerms("test mit umbruch"))!;
+    expect(ed.state.doc.textBetween(r.from, r.to).replace(/\s+/g, " ")).toBe("TEST mit Umbruch");
+    ed.destroy();
+  });
+
+  it("falls back to the first word found, and null when nothing is there", () => {
+    const ed = docOf("Alpha beta.\n\nGamma delta.\n");
+    const r = findInDoc(ed.state.doc, queryTerms("delta alpha"))!;
+    expect(ed.state.doc.textBetween(r.from, r.to)).toBe("alpha".replace("a", "A"));
+    expect(findInDoc(ed.state.doc, queryTerms("zebra"))).toBeNull();
+    ed.destroy();
+  });
+});
+
+describe("findPage", () => {
+  it("prefers the page with the sentence, then all words, then any word", () => {
+    const pages = ["nur Tattoo hier", "Körperverletzung und Tattoo getrennt", "jedes Tattoo eine\nKörperverletzung."];
+    expect(findPage(pages, queryTerms("jedes Tattoo eine Körperverletzung"))).toBe(2);
+    expect(findPage(pages, queryTerms("Körperverletzung Tattoo"))).toBe(1);
+    expect(findPage(pages, queryTerms("hier zebra"))).toBe(0);
+    expect(findPage(pages, queryTerms("zebra"))).toBeNull();
+  });
+});
+
+describe("requestJump / takeJump", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("hands the words to that page once", () => {
+    requestJump("B/p.md", "Hallo Welt");
+    expect(takeJump("B/other.md")).toBeNull();
+    expect(takeJump("B/p.md")).toEqual(["hallo", "welt"]);
+    expect(takeJump("B/p.md")).toBeNull();
+  });
+
+  it("forgets an old request", () => {
+    vi.useFakeTimers();
+    requestJump("B/p.md", "Hallo");
+    vi.advanceTimersByTime(20_000);
+    expect(takeJump("B/p.md")).toBeNull();
+  });
+});

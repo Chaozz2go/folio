@@ -13,6 +13,7 @@ import {
   writePage,
 } from "../api/shelf";
 import { mediaKind } from "../editor/media";
+import { findInDoc, takeJump } from "../search/jump";
 import { createExtensions } from "../editor/extensions";
 import {
   hasLossyContent,
@@ -257,6 +258,28 @@ export function PaperEditor({
     [],
   );
 
+  /** Opened from the search: select the match and scroll it to the middle. */
+  const jumpToMatch = useCallback(() => {
+    const ed = editorRef.current;
+    if (!ed || ed.isDestroyed || loading.current) return;
+    const terms = takeJump(pageId);
+    const match = terms && findInDoc(ed.state.doc, terms);
+    if (!match) return;
+    // We scroll ourselves (to the middle); TipTap's scroll would only nudge it to the edge.
+    ed.chain().setTextSelection(match).focus(null, { scrollIntoView: false }).run();
+    setTimeout(() => {
+      if (ed.isDestroyed) return;
+      const { node } = ed.view.domAtPos(match.from);
+      const el = node instanceof Element ? node : node.parentElement;
+      el?.scrollIntoView?.({ block: "center" });
+    }, 0);
+  }, [pageId]);
+
+  useEffect(() => {
+    window.addEventListener("buchapp:jump", jumpToMatch);
+    return () => window.removeEventListener("buchapp:jump", jumpToMatch);
+  }, [jumpToMatch]);
+
   useEffect(() => {
     if (!editor) return;
     let cancelled = false;
@@ -268,6 +291,7 @@ export function PaperEditor({
         // An empty page (e.g. the first page of a new book): ready to type right away.
         const ed = editorRef.current;
         if (ed && !ed.isDestroyed && ed.isEditable && ed.isEmpty) ed.commands.focus("end");
+        jumpToMatch();
       })
       .catch((e) => {
         if (!cancelled) callbacks.current.onError(`Seite konnte nicht geladen werden: ${errText(e)}`);
@@ -275,7 +299,7 @@ export function PaperEditor({
     return () => {
       cancelled = true;
     };
-  }, [editor, pageId, applyContent]);
+  }, [editor, pageId, applyContent, jumpToMatch]);
 
   useEffect(() => {
     if (editor && !editor.isDestroyed && !loading.current) {

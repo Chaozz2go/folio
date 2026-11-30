@@ -4,6 +4,7 @@ import { createRef } from "react";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
 import { UnresolvedConflictError } from "./ConflictDialog";
+import { requestJump } from "../search/jump";
 
 vi.mock("../api/shelf", () => ({
   readPage: vi.fn(),
@@ -77,6 +78,26 @@ describe("PaperEditor", () => {
     await renderEditor("");
     await act(() => vi.advanceTimersByTimeAsync(50)); // TipTap focuses on the next frame
     expect(document.activeElement).toBe(document.querySelector(".ProseMirror"));
+  });
+
+  it("jumps to the search match when opened from the search", async () => {
+    requestJump(PAGE, "gleich bleiben, ermüden");
+    const { ref } = await renderEditor("Oben gleich.\n\nWenn sie gleich bleiben, ermüden sie.\n");
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    const ed = ref.current!.editor!;
+    const { from, to } = ed.state.selection;
+    expect(ed.state.doc.textBetween(from, to)).toBe("gleich bleiben, ermüden");
+  });
+
+  it("jumps within the page that is already open", async () => {
+    const { ref } = await renderEditor("Eins.\n\nZwei drei.\n");
+    await act(async () => {
+      requestJump(PAGE, "drei");
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    const ed = ref.current!.editor!;
+    const { from, to } = ed.state.selection;
+    expect(ed.state.doc.textBetween(from, to)).toBe("drei");
   });
 
   it("does not grab focus for a page with content", async () => {

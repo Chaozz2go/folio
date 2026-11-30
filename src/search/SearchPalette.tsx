@@ -5,6 +5,7 @@ import type { SearchHit } from "../api/types";
 import { useApp } from "../state/AppState";
 import { conflictOpen, UnresolvedConflictError } from "../book/ConflictDialog";
 import { highlight } from "./highlight";
+import { requestJump } from "./jump";
 import "./search.css";
 
 const DEBOUNCE_MS = 150;
@@ -91,6 +92,7 @@ function Palette({ onClose }: { onClose(): void }) {
       return;
     }
     onClose();
+    requestJump(hit.pageId, trimmed);
     openBook(hit.bookId, hit.pageId);
   }
 
