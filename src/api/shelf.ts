@@ -8,6 +8,7 @@ import type {
   Page,
   ResolvedLink,
   SearchHit,
+  Version,
 } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
@@ -94,3 +95,11 @@ export const fileUrl = (absPath: string): string => convertFileSrc(absPath);
 const join = (root: string, rel: string) => `${root.replace(/[\\/]+$/, "")}/${rel}`;
 export const pageAbsPath = (root: string, id: string): string => join(root, id);
 export const bookAbsPath = (root: string, bookId: string): string => join(root, bookId);
+
+/** Earlier versions of a page, newest first. */
+export const listVersions = (pageId: string) => invoke<Version[]>("list_versions", { pageId });
+export const readVersion = (pageId: string, versionId: string) =>
+  invoke<string>("read_version", { pageId, versionId });
+/** Puts a version back (the current text is kept as a version) and returns its text. */
+export const restoreVersion = (pageId: string, versionId: string) =>
+  invoke<string>("restore_version", { pageId, versionId });

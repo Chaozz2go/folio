@@ -10,6 +10,8 @@ interface Props {
   onInsertFile(): void;
   /** Opens the picker for a reference to another book, chapter or page. */
   onInsertReference(): void;
+  /** Opens the earlier versions of the page. */
+  onShowHistory(): void;
   /** Disables every control (the page is locked, e.g. during a sidebar operation). */
   disabled?: boolean;
 }
@@ -22,6 +24,7 @@ export function Toolbar({
   onInsertImage,
   onInsertFile,
   onInsertReference,
+  onShowHistory,
   disabled = false,
 }: Props) {
   const [linkPrompt, setLinkPrompt] = useState<string | null>(null);
@@ -119,6 +122,11 @@ export function Toolbar({
       {btn("🔗", "Link", s.link, () =>
         setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""),
       )}
+      <span className="tb-sep" />
+      {/* Also on locked pages: looking back never changes the page by itself. */}
+      <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={onShowHistory}>
+        🕘 Verlauf
+      </button>
       {linkPrompt !== null && (
         <PromptDialog
           heading="Link"

@@ -14,6 +14,9 @@ vi.mock("../api/shelf", () => ({
   importFile: vi.fn(),
   importImage: vi.fn(),
   linkTargets: vi.fn(),
+  listVersions: vi.fn(),
+  readVersion: vi.fn(),
+  restoreVersion: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
@@ -98,6 +101,22 @@ describe("PaperEditor", () => {
     const ed = ref.current!.editor!;
     const { from, to } = ed.state.selection;
     expect(ed.state.doc.textBetween(from, to)).toBe("drei");
+  });
+
+  it("restores an earlier version from the history and shows it without saving", async () => {
+    api.listVersions.mockResolvedValue([{ id: "1000", time: 1000 }]);
+    api.readVersion.mockResolvedValue("Alte Fassung\n");
+    api.restoreVersion.mockResolvedValue("Alte Fassung\n");
+    const { ref } = await renderEditor("Neue Fassung\n");
+    fireEvent.click(screen.getByRole("button", { name: "Verlauf" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole("button", { name: "Diese Fassung wiederherstellen" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(api.restoreVersion).toHaveBeenCalledWith(PAGE, "1000");
+    expect(ref.current!.editor!.getText()).toBe("Alte Fassung");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
   });
 
   it("does not grab focus for a page with content", async () => {

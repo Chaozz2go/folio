@@ -9,6 +9,7 @@ import {
   importFile,
   importImage,
   readPage,
+  restoreVersion,
   saveFile,
   writePage,
 } from "../api/shelf";
@@ -26,6 +27,7 @@ import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
 import { LinkPicker } from "./LinkPicker";
+import { HistoryDialog } from "./HistoryDialog";
 import type { LinkTarget } from "../api/types";
 
 export interface PaperEditorHandle {
@@ -107,6 +109,7 @@ export function PaperEditor({
   };
   /** Where the picked reference goes: replaces `from..to` (a selection becomes the link text). */
   const [picker, setPicker] = useState<{ from: number; to: number } | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const openPickerRef = useRef(setPicker);
   openPickerRef.current = setPicker;
 
@@ -417,6 +420,14 @@ export function PaperEditor({
     }
   }
 
+  /** Saves pending edits, puts the version back and shows it like a fresh load. */
+  async function restoreVersionNow(versionId: string) {
+    await guardedFlush();
+    const text = await restoreVersion(pageId, versionId);
+    applyContent(text);
+    setShowHistory(false);
+  }
+
   return (
     <div className="paper-editor">
       {editor && (
@@ -429,6 +440,14 @@ export function PaperEditor({
             const { from, to } = editor.state.selection;
             setPicker({ from, to });
           }}
+          onShowHistory={() => setShowHistory(true)}
+        />
+      )}
+      {showHistory && (
+        <HistoryDialog
+          pageId={pageId}
+          onRestore={restoreVersionNow}
+          onClose={() => setShowHistory(false)}
         />
       )}
       {locked && (

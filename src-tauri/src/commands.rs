@@ -72,6 +72,7 @@ fn with_links<T>(
 ) -> Result<T, String> {
     let root = root_of(state)?;
     let (result, log) = shelf::fsutil::track_renames(|| op(&root));
+    crate::history::after_renames(&root, &log);
     let rewritten = shelf::links::after_renames(&root, &log);
     if !rewritten.is_empty() {
         reindex(state, &rewritten);
@@ -424,8 +425,43 @@ pub async fn write_page(
 /// path and time, so it would also swallow an external edit made right after an
 /// autosave. The editor recognizes the echo of its own save by content instead.
 fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), String> {
-    let result = s(shelf::ops::write_page(&root_of(state)?, page_id, content));
+    let root = root_of(state)?;
+    // The history is a safety net: a failure there must not block saving.
+    if let Err(e) = crate::history::before_write(&root, page_id, content, crate::history::now_ms()) {
+        eprintln!("Version von {page_id} nicht gesichert: {e}");
+    }
+    let result = s(shelf::ops::write_page(&root, page_id, content));
     indexed(state, &[page_id], result)
+}
+
+/// Earlier versions of a page, newest first.
+#[tauri::command]
+pub async fn list_versions(
+    state: State<'_, AppState>,
+    page_id: String,
+) -> Result<Vec<crate::history::Version>, String> {
+    s(crate::history::list(&root_of(&state)?, &page_id))
+}
+
+#[tauri::command]
+pub async fn read_version(
+    state: State<'_, AppState>,
+    page_id: String,
+    version_id: String,
+) -> Result<String, String> {
+    s(crate::history::read(&root_of(&state)?, &page_id, &version_id))
+}
+
+/// Puts a version back (keeping the current text as a version) and returns its text.
+#[tauri::command]
+pub async fn restore_version(
+    state: State<'_, AppState>,
+    page_id: String,
+    version_id: String,
+) -> Result<String, String> {
+    let root = root_of(&state)?;
+    let result = s(crate::history::restore(&root, &page_id, &version_id, crate::history::now_ms()));
+    indexed(&state, &[&page_id], result)
 }
 
 /// Decodes a `%XX`-encoded header value (the frontend uses `encodeURIComponent`).
@@ -701,6 +737,20 @@ mod tests {
             }
         }
         false
+    }
+
+    #[test]
+    fn saving_keeps_the_previous_text_as_a_version() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let page = "B/01 K/01 p.md";
+        std::fs::create_dir_all(tmp.path().join("B/01 K")).unwrap();
+        std::fs::write(tmp.path().join(page), "alt").unwrap();
+        let state = AppState::default();
+        *state.root.lock().unwrap() = Some(tmp.path().to_path_buf());
+        write_page_in(&state, page, "neu").unwrap();
+        let versions = crate::history::list(tmp.path(), page).unwrap();
+        assert_eq!(versions.len(), 1);
+        assert_eq!(crate::history::read(tmp.path(), page, &versions[0].id).unwrap(), "alt");
     }
 
     /// Page saves are not suppressed: an external edit right after an autosave

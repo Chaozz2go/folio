@@ -65,3 +65,10 @@ export interface Backlink {
   bookId: string;
   label: string;
 }
+
+/** An earlier version of a page. */
+export interface Version {
+  id: string;
+  /** Unix time in milliseconds. */
+  time: number;
+}
