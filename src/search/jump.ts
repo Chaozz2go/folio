@@ -8,7 +8,7 @@ export function queryTerms(q: string): string[] {
 }
 
 /** Lowercases char by char, so offsets stay aligned with the original text. */
-function fold(s: string): string {
+export function fold(s: string): string {
   let out = "";
   for (const c of s) {
     const l = c.toLowerCase();
@@ -63,6 +63,11 @@ export function findPage(pages: string[], terms: string[]): number | null {
 }
 
 type Span = { start: number; end: number };
+
+/** The typed sentence (or most of it, close together) in folded `text`. */
+export function sentenceIn(text: string, terms: string[]): Span | null {
+  return phraseIn(text, terms) ?? clusterIn(text, terms);
+}
 
 /** The words as consecutive words of folded `text` (first may end a word, last may start one). */
 function phraseIn(text: string, terms: string[]): Span | null {

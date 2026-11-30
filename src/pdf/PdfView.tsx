@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { createPage } from "../api/shelf";
 import { fetchPdfBytes } from "./backgroundExtract";
@@ -6,6 +6,7 @@ import { extractText } from "./extractText";
 import { pdfjs } from "./pdfjs";
 import { pdfToMarkdown } from "./pdfToMarkdown";
 import { findPage, takeJump } from "../search/jump";
+import { clearMarks, markTerms } from "./textMarks";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
@@ -22,9 +23,22 @@ interface Props {
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function PdfPage({ doc, num, zoom }: { doc: PDFDocumentProxy; num: number; zoom: number }) {
+interface PageProps {
+  doc: PDFDocumentProxy;
+  num: number;
+  zoom: number;
+  /** Search words to mark on this page (from a search jump). */
+  marks: string[] | null;
+}
+
+function PdfPage({ doc, num, zoom, marks }: PageProps) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const textBox = useRef<HTMLDivElement>(null);
+  // Counts finished text layer renders, so the marks are set again after a zoom.
+  const [textReady, setTextReady] = useState(0);
+  // The marks already scrolled to: zooming marks again but does not scroll back.
+  const scrolledFor = useRef<string[] | null>(null);
   const [visible, setVisible] = useState(false);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
@@ -81,14 +95,56 @@ function PdfPage({ doc, num, zoom }: { doc: PDFDocumentProxy; num: number; zoom:
     };
   }, [doc, num, zoom, visible]);
 
+  // Invisible but selectable text over the picture, so text can be marked and copied.
+  useEffect(() => {
+    const box = textBox.current;
+    if (!visible || !box) return;
+    let cancelled = false;
+    let layer: { cancel(): void } | null = null;
+    void (async () => {
+      try {
+        const page = await doc.getPage(num);
+        const content = await page.getTextContent();
+        if (cancelled) return;
+        box.replaceChildren();
+        const tl = new pdfjs.TextLayer({
+          textContentSource: content,
+          container: box,
+          viewport: page.getViewport({ scale: zoom }),
+        });
+        layer = tl;
+        await tl.render();
+        if (!cancelled) setTextReady((n) => n + 1);
+      } catch {
+        // without text the page is still shown as a picture
+      }
+    })();
+    return () => {
+      cancelled = true;
+      layer?.cancel();
+    };
+  }, [doc, num, zoom, visible]);
+
+  useEffect(() => {
+    const box = textBox.current;
+    if (!box || !textReady) return;
+    clearMarks(box);
+    if (!marks) return;
+    const found = markTerms(box, marks);
+    if (scrolledFor.current === marks) return;
+    scrolledFor.current = marks;
+    found[0]?.scrollIntoView?.({ block: "center" });
+  }, [marks, textReady]);
+
+  const style = {
+    ...(size ? { width: size.w, height: size.h } : { width: 400, height: 560 }),
+    "--total-scale-factor": zoom,
+  } as CSSProperties;
+
   return (
-    <div
-      ref={holder}
-      className="pdf-page"
-      data-testid="pdf-page"
-      style={size ? { width: size.w, height: size.h } : { width: 400, height: 560 }}
-    >
+    <div ref={holder} className="pdf-page" data-testid="pdf-page" style={style}>
       {visible && <canvas ref={canvas} />}
+      {visible && <div ref={textBox} className="textLayer" />}
     </div>
   );
 }
@@ -124,9 +180,11 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
     };
   }, [pageId]);
 
-  // Opened from the search: scroll to the PDF page with the match.
+  // Opened from the search: scroll to the PDF page with the match and mark the words there.
   const pagesBox = useRef<HTMLDivElement>(null);
+  const [marked, setMarked] = useState<{ page: number; terms: string[] } | null>(null);
   useEffect(() => {
+    setMarked(null);
     if (!doc) return;
     let cancelled = false;
     const jump = async () => {
@@ -139,6 +197,7 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
       }
       const i = findPage(texts, terms);
       if (cancelled || i === null) return;
+      setMarked({ page: i, terms });
       pagesBox.current?.children[i]?.scrollIntoView?.({ block: "start" });
     };
     const run = () => void jump().catch(() => {});
@@ -206,7 +265,13 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
           doc && (
             <div className="pdf-pages" ref={pagesBox}>
               {Array.from({ length: doc.numPages }, (_, i) => (
-                <PdfPage key={i} doc={doc} num={i + 1} zoom={zoom} />
+                <PdfPage
+                  key={i}
+                  doc={doc}
+                  num={i + 1}
+                  zoom={zoom}
+                  marks={marked?.page === i ? marked.terms : null}
+                />
               ))}
             </div>
           )

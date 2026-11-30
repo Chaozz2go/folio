@@ -8,10 +8,21 @@ const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
   fetchPdfBytes: vi.fn(),
   extractText: vi.fn(),
+  TextLayer: class {
+    constructor(public o: { textContentSource: { items: { str: string }[] }; container: HTMLElement }) {}
+    async render() {
+      for (const it of this.o.textContentSource.items) {
+        const s = document.createElement("span");
+        s.textContent = it.str;
+        this.o.container.append(s);
+      }
+    }
+    cancel() {}
+  },
 }));
 
 vi.mock("../api/shelf", () => ({ createPage: vi.fn() }));
-vi.mock("./pdfjs", () => ({ pdfjs: { getDocument: mocks.getDocument } }));
+vi.mock("./pdfjs", () => ({ pdfjs: { getDocument: mocks.getDocument, TextLayer: mocks.TextLayer } }));
 vi.mock("./backgroundExtract", () => ({ fetchPdfBytes: mocks.fetchPdfBytes }));
 vi.mock("./extractText", () => ({ extractText: mocks.extractText }));
 
@@ -45,6 +56,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
+
+/** Pages become visible at once (as if scrolled to). */
+function seeAll() {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.cb([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    },
+  );
+}
+
+function docWith(texts: string[]) {
+  const page = (n: number) => ({
+    getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
+    render: () => ({ cancel() {}, promise: Promise.resolve() }),
+    getTextContent: async () => ({ items: [{ str: texts[n - 1], hasEOL: false }] }),
+  });
+  return { promise: Promise.resolve({ numPages: texts.length, getPage: async (n: number) => page(n) }), destroy: vi.fn() };
+}
 
 describe("PdfView", () => {
   it("reserves one slot per page", async () => {
@@ -88,6 +122,37 @@ describe("PdfView", () => {
     render(<PdfView pageId={ID} title="Skript" onConverted={() => {}} onError={() => {}} />);
     const slots = await screen.findAllByTestId("pdf-page");
     await waitFor(() => expect(scrolled).toEqual([slots[2]]));
+  });
+
+  it("lays selectable text over each visible page", async () => {
+    seeAll();
+    mocks.getDocument.mockReturnValue(docWith(["Erste Seite", "Zweite Seite"]));
+    const { container } = render(<PdfView pageId={ID} title="Skript" onConverted={() => {}} onError={() => {}} />);
+    await waitFor(() =>
+      expect([...container.querySelectorAll(".pdf-page .textLayer")].map((l) => l.textContent)).toEqual([
+        "Erste Seite",
+        "Zweite Seite",
+      ]),
+    );
+  });
+
+  it("marks the search words on the page it jumps to and centers the first mark", async () => {
+    seeAll();
+    mocks.getDocument.mockReturnValue(docWith(["Inhalt eine", "Rechtlich ist jedes Tattoo", "eine Körperverletzung."]));
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    requestJump(ID, "eine Körperverletzung");
+    const { container } = render(<PdfView pageId={ID} title="Skript" onConverted={() => {}} onError={() => {}} />);
+    await waitFor(() =>
+      expect([...container.querySelectorAll(".pdf-mark")].map((m) => m.textContent)).toEqual([
+        "eine Körperverletzung",
+      ]),
+    );
+    // only on the page with the match
+    expect(container.querySelectorAll(".pdf-page")[0].querySelector(".pdf-mark")).toBeNull();
+    await waitFor(() => expect(scrolled[scrolled.length - 1]).toBe(container.querySelector(".pdf-mark")));
   });
 
   it("converts to a text page right after the pdf and reports it", async () => {
