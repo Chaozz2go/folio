@@ -1,7 +1,155 @@
-# Tauri + React + Typescript
+# Folio
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+**Folio ist ein digitales Bücherregal für deine eigenen Texte, Bilder, PDFs und Medien.**
+Du legst Bücher an, teilst sie in Kapitel und Seiten und schreibst darin wie auf Papier.
+Alles bleibt als ganz normale Dateien auf deinem Rechner. Es gibt keine Cloud, kein Konto und keine Datenbank.
 
-## Recommended IDE Setup
+Folio läuft unter **Windows** und **Linux**.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+➡️ **[Zum Download (neueste Version)](../../releases/latest)**
+
+---
+
+## Was Folio kann
+
+- **Bücherregal:** Bücher mit Farbe oder eigenem Titelbild, gruppiert in mehrere Regale.
+- **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren.
+- **Schreiben wie auf Papier:**
+  - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
+  - Bilder einfügen, Audio und Video abspielen, Dateien anhängen.
+- **Verweise zwischen Seiten:** Mit `[[` auf eine andere Seite verlinken. Jede Seite zeigt, wo sie erwähnt wird.
+- **Gliederung:** Eine Leiste mit den Überschriften der Seite zum schnellen Springen.
+- **PDFs:**
+  - Direkt im Buch lesen, Text markieren und kopieren.
+  - Auf Wunsch als bearbeitbare Textseite übernehmen.
+- **Volltextsuche über alle Bücher:**
+  - Findet auch ganze Sätze.
+  - Toleriert Tippfehler und andere Wortformen.
+  - Ein Klick springt genau zur Fundstelle, auch in PDFs.
+- **Export:** Ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.
+- **Sicherheit:**
+  - Tägliche automatische Sicherung als ZIP, die letzten 14 bleiben.
+  - „Verlauf“ pro Seite: frühere Fassungen ansehen und wiederherstellen.
+- **Seitenvorlagen:** Eine Seite als Vorlage speichern und neue Seiten daraus anlegen.
+- **Heller und dunkler Modus:** Wahlweise automatisch wie das Betriebssystem.
+- **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
+
+### Deine Daten gehören dir
+
+Ein Buch ist ein Ordner, ein Kapitel ein Unterordner und eine Seite eine Markdown-Datei (`.md`).
+Bilder, PDFs und Anhänge liegen daneben. Du kannst alles jederzeit mit dem Explorer,
+einem Texteditor oder einem anderen Programm öffnen. Folio sperrt nichts ein.
+
+```
+Bücherregal/
+└── Mein Buch/
+    ├── buch.json
+    ├── 01 Erstes Kapitel/
+    │   ├── 01 Einleitung.md
+    │   └── 02 Skript.pdf
+    ├── bilder/
+    └── dateien/
+```
+
+---
+
+## Download: Welche Datei brauche ich?
+
+Alle Dateien findest du unter **[Releases](../../releases/latest)**.
+
+| System | Datei | Wofür |
+|---|---|---|
+| Windows | `Folio_x.y.z_x64-setup.exe` | **Empfohlen.** Normaler Installer mit Startmenü-Eintrag. |
+| Windows | `Folio_x.y.z_x64_en-US.msi` | Installer für Firmen-PCs und automatische Verteilung. |
+| Windows | `Folio_x.y.z_portable.zip` | Ohne Installation, alles in einem Ordner (USB-Stick). |
+| Linux | `Folio_x.y.z_amd64.AppImage` | Läuft auf fast jedem Linux, ohne Installation. |
+| Linux | `Folio_x.y.z_amd64.deb` | Installation auf Ubuntu, Debian, Linux Mint usw. |
+
+---
+
+## Installation
+
+### Windows: Installer (empfohlen)
+
+1. `Folio_x.y.z_x64-setup.exe` herunterladen und doppelklicken.
+2. Den Schritten folgen. Danach steht Folio im Startmenü.
+3. Beim ersten Start wählst du, wo dein Bücherregal liegen soll.
+
+> **„Der Computer wurde durch Windows geschützt“?**
+> Folio ist nicht mit einem kostenpflichtigen Zertifikat signiert. Deshalb warnt Windows bei neuen Programmen.
+> Klicke auf **„Weitere Informationen“** und dann auf **„Trotzdem ausführen“**.
+
+Die `.msi`-Datei funktioniert genauso. Sie ist vor allem für Administratoren gedacht.
+
+### Windows: Portabel (ohne Installation)
+
+1. `Folio_x.y.z_portable.zip` herunterladen.
+2. Rechtsklick → **„Alle extrahieren…“** und einen Ordner wählen, z. B. auf einem USB-Stick.
+3. `Folio.exe` im entpackten Ordner starten.
+
+Im Ordner liegt eine leere Datei `portable.txt`. Solange sie da ist, speichert Folio alles
+direkt in diesem Ordner: das `Bücherregal`, die Einstellungen und die Sicherungen.
+Du kannst den ganzen Ordner verschieben oder auf einen anderen PC mitnehmen.
+
+**Aktualisieren:** Folio schließen und nur die `Folio.exe` durch die neue ersetzen. Deine Bücher bleiben erhalten.
+
+### Linux: AppImage
+
+1. `Folio_x.y.z_amd64.AppImage` herunterladen.
+2. Ausführbar machen, entweder im Dateimanager per Rechtsklick → Eigenschaften → „Als Programm ausführen“ oder im Terminal:
+   ```bash
+   chmod +x Folio_*_amd64.AppImage
+   ```
+3. Doppelklick auf die Datei, oder im Terminal `./Folio_*_amd64.AppImage`.
+
+**Portabel:** Lege eine leere Datei `portable.txt` in denselben Ordner wie die AppImage.
+Dann landen Bücherregal, Einstellungen und Sicherungen direkt neben der AppImage-Datei.
+
+> Startet die AppImage nicht, fehlt manchen Systemen FUSE. Unter Ubuntu installierst du es mit
+> `sudo apt install libfuse2`. Alternativ startest du die AppImage so:
+> `APPIMAGE_EXTRACT_AND_RUN=1 ./Folio_*_amd64.AppImage`
+
+### Linux: .deb-Paket (Ubuntu, Debian, Mint …)
+
+```bash
+sudo apt install ./Folio_*_amd64.deb
+```
+
+Danach steht Folio im Anwendungsmenü. Zum Entfernen: `sudo apt remove folio`.
+
+> Siehst du Kästchen statt Symbolen (🔍 💾), fehlt eine Emoji-Schrift:
+> `sudo apt install fonts-noto-color-emoji`
+
+### macOS
+
+Eine Mac-Version gibt es derzeit nicht.
+
+---
+
+## Tipps
+
+- **Suche:** `Strg + K` oder oben auf „Alles durchsuchen…“ klicken.
+- **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich mit `Strg + Klick`.
+- **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal.
+  Im Regal holst du sie über „Jetzt sichern“ und „Sicherungen öffnen“.
+- **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
+
+---
+
+## Selbst bauen (für Entwickler)
+
+Folio ist mit [Tauri 2](https://tauri.app) (Rust) und React + TypeScript gebaut.
+
+Voraussetzungen: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) und die
+[Tauri-Voraussetzungen](https://tauri.app/start/prerequisites/) für dein System.
+
+```bash
+npm ci
+npm run tauri dev      # Entwicklungsmodus
+npm test               # Tests der Oberfläche
+cd src-tauri && cargo test --lib   # Tests des Rust-Teils
+npx tauri build        # Installer und Programm bauen
+```
+
+Die Linux-Pakete lassen sich unter Windows über WSL (Ubuntu) bauen: `wsl -e bash scripts/build-linux.sh`.
+Welche Pakete dafür nötig sind, steht oben im Skript.
