@@ -19,12 +19,16 @@ import {
   createChapter,
   createPage,
   deleteEntry,
+  deleteTemplate,
   importPdf,
   importPdfBytes,
+  listTemplates,
   loadBook,
   movePage,
+  readPage,
   renameEntry,
   reorderChapters,
+  saveTemplate,
 } from "../api/shelf";
 import type { Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
@@ -38,6 +42,9 @@ import {
   reorderLayout,
 } from "./openPosition";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { PromptDialog } from "../ui/PromptDialog";
+import { splitFrontMatter } from "../editor/markdown";
+import { TemplatePicker } from "./TemplatePicker";
 import { ThemeButton } from "../ui/theme";
 import "../shelf/shelf.css";
 
@@ -177,6 +184,8 @@ interface ChapterBlockProps {
   onRename(entry: Entry, title: string): void;
   onCreatePage(chapterId: string, title: string): void;
   onImportPdf(chapterId: string): void;
+  /** Offered only when there are templates. */
+  onFromTemplate?(chapterId: string): void;
   onDropFiles(chapterId: string, files: File[]): void;
   onMenu(entry: Entry, x: number, y: number): void;
 }
@@ -275,6 +284,16 @@ function ChapterBlock(p: ChapterBlockProps) {
           >
             PDF importieren…
           </button>
+          {p.onFromTemplate && (
+            <button
+              type="button"
+              className="sb-add"
+              title="Neue Seite aus einer Vorlage"
+              onClick={() => p.onFromTemplate!(c.id)}
+            >
+              Aus Vorlage…
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -288,6 +307,41 @@ export function Sidebar(props: Props) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
+  // Page templates (`.buchapp/vorlagen`): saving a page as one, and new pages from one.
+  const [templates, setTemplates] = useState<string[]>([]);
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const [nameFor, setNameFor] = useState<Entry | null>(null);
+  const [replace, setReplace] = useState<{ name: string; content: string } | null>(null);
+  const refreshTemplates = () =>
+    listTemplates()
+      .then((t) => setTemplates(t ?? []))
+      .catch(() => setTemplates([]));
+  useEffect(() => {
+    void refreshTemplates();
+  }, []);
+
+  async function storeTemplate(name: string, content: string) {
+    try {
+      await saveTemplate(name, content);
+    } catch (e) {
+      props.onError(`Vorlage konnte nicht gespeichert werden: ${errText(e)}`);
+    }
+    await refreshTemplates();
+  }
+
+  async function saveAsTemplate(entry: Entry, name: string) {
+    let content: string;
+    try {
+      await props.onBeforeChange(); // the page's latest text is on disk
+      content = splitFrontMatter(await readPage(entry.id)).body;
+    } catch (e) {
+      props.onError(`Vorlage konnte nicht gespeichert werden: ${errText(e)}`);
+      return;
+    }
+    if (templates.includes(name)) setReplace({ name, content });
+    else await storeTemplate(name, content);
+  }
+
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   useEffect(() => {
@@ -339,11 +393,11 @@ export function Sidebar(props: Props) {
     );
   }
 
-  function addPage(chapterId: string, title: string) {
+  function addPage(chapterId: string, title: string, content = "") {
     let created: Page | null = null;
     void change(
       async () => {
-        created = await createPage(chapterId, title, null, "");
+        created = await createPage(chapterId, title, null, content);
         return loadBook(bookId);
       },
       () => created!.id,
@@ -480,7 +534,8 @@ export function Sidebar(props: Props) {
               setEditing={setEditing}
               onOpenPage={props.onOpenPage}
               onRename={rename}
-              onCreatePage={addPage}
+              onCreatePage={(chapterId, title) => addPage(chapterId, title)}
+              onFromTemplate={templates.length ? setPickFor : undefined}
               onImportPdf={(id) => void pickPdf(id)}
               onDropFiles={dropFiles}
               onMenu={(entry, x, y) => setMenu({ entry, x, y })}
@@ -530,6 +585,18 @@ export function Sidebar(props: Props) {
             >
               Umbenennen
             </button>
+            {menu.entry.id.toLowerCase().endsWith(".md") && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setNameFor(menu.entry);
+                  setMenu(null);
+                }}
+              >
+                Als Vorlage speichern…
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -543,6 +610,48 @@ export function Sidebar(props: Props) {
             </button>
           </div>
         </>
+      )}
+      {nameFor && (
+        <PromptDialog
+          heading="Als Vorlage speichern"
+          initialValue={nameFor.title}
+          placeholder="Name der Vorlage"
+          submitLabel="Speichern"
+          onCancel={() => setNameFor(null)}
+          onSubmit={(name) => {
+            const entry = nameFor;
+            setNameFor(null);
+            void saveAsTemplate(entry, name);
+          }}
+        />
+      )}
+      {replace && (
+        <ConfirmDialog
+          label="Vorlage ersetzen"
+          message={`Die Vorlage „${replace.name}“ gibt es schon. Ersetzen?`}
+          confirmLabel="Ersetzen"
+          onCancel={() => setReplace(null)}
+          onConfirm={() => {
+            const r = replace;
+            setReplace(null);
+            void storeTemplate(r.name, r.content);
+          }}
+        />
+      )}
+      {pickFor && templates.length > 0 && (
+        <TemplatePicker
+          templates={templates}
+          onClose={() => setPickFor(null)}
+          onCreate={(title, content) => {
+            const chapterId = pickFor;
+            setPickFor(null);
+            addPage(chapterId, title, content);
+          }}
+          onDelete={async (name) => {
+            await deleteTemplate(name);
+            await refreshTemplates();
+          }}
+        />
       )}
       {confirmDelete && (
         <ConfirmDialog

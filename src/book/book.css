@@ -397,8 +397,15 @@
 
 .sb-add-row {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  column-gap: 0;
   align-items: baseline;
+  padding-left: 8px;
+}
+
+.sb-add-row .sb-add {
+  padding: 3px 6px;
+  white-space: nowrap;
 }
 
 /* ---------- PDF view ---------- */

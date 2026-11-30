@@ -4,6 +4,7 @@ pub mod history;
 pub mod search;
 pub mod settings;
 pub mod shelf;
+pub mod templates;
 pub mod watcher;
 
 use commands::AppState;
@@ -72,6 +73,10 @@ pub fn run() {
             commands::pdfs_missing_text,
             commands::backup_now,
             commands::open_backups,
+            commands::list_templates,
+            commands::read_template,
+            commands::save_template,
+            commands::delete_template,
             commands::list_versions,
             commands::read_version,
             commands::restore_version,

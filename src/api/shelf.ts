@@ -106,3 +106,9 @@ export const readVersion = (pageId: string, versionId: string) =>
 /** Puts a version back (the current text is kept as a version) and returns its text. */
 export const restoreVersion = (pageId: string, versionId: string) =>
   invoke<string>("restore_version", { pageId, versionId });
+
+export const listTemplates = () => invoke<string[]>("list_templates");
+export const readTemplate = (name: string) => invoke<string>("read_template", { name });
+export const saveTemplate = (name: string, content: string) =>
+  invoke<void>("save_template", { name, content });
+export const deleteTemplate = (name: string) => invoke<void>("delete_template", { name });

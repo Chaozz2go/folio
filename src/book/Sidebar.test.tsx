@@ -16,6 +16,11 @@ vi.mock("../api/shelf", () => ({
   loadBook: vi.fn(),
   importPdf: vi.fn(),
   importPdfBytes: vi.fn(),
+  readPage: vi.fn(),
+  listTemplates: vi.fn(),
+  readTemplate: vi.fn(),
+  saveTemplate: vi.fn(),
+  deleteTemplate: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
 }));
 
@@ -74,6 +79,7 @@ function renderSidebar(extra: Partial<ComponentProps<typeof Sidebar>> = {}) {
 describe("Sidebar", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    api.listTemplates.mockResolvedValue([]);
   });
   afterEach(cleanup);
 
@@ -190,6 +196,93 @@ describe("Sidebar", () => {
     });
     expect(p.onError).toHaveBeenCalledWith("boom");
     expect(p.onBookChanged).not.toHaveBeenCalled();
+  });
+
+  it("saves a page as template without its front matter", async () => {
+    api.readPage.mockResolvedValue("---\ngesperrt: true\n---\n# Tag\n\n- [ ] Punkt\n");
+    api.saveTemplate.mockResolvedValue(undefined);
+    const p = renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByText("Als Vorlage speichern…"));
+    const input = screen.getByDisplayValue("Erstes Programm");
+    fireEvent.change(input, { target: { value: "Tagesplan" } });
+    api.listTemplates.mockResolvedValue(["Tagesplan"]);
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(p.onBeforeChange).toHaveBeenCalled();
+    expect(api.readPage).toHaveBeenCalledWith("B/01 Einstieg/02 Erstes Programm.md");
+    expect(api.saveTemplate).toHaveBeenCalledWith("Tagesplan", "# Tag\n\n- [ ] Punkt\n");
+    // now offered for new pages
+    expect(screen.getAllByText("Aus Vorlage…").length).toBeGreaterThan(0);
+  });
+
+  it("asks before replacing a template with the same name", async () => {
+    api.listTemplates.mockResolvedValue(["Tagesplan"]);
+    api.readPage.mockResolvedValue("neu\n");
+    api.saveTemplate.mockResolvedValue(undefined);
+    renderSidebar();
+    await act(async () => {});
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByText("Als Vorlage speichern…"));
+    const input = screen.getByDisplayValue("Erstes Programm");
+    fireEvent.change(input, { target: { value: "Tagesplan" } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(api.saveTemplate).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Ersetzen"));
+    });
+    expect(api.saveTemplate).toHaveBeenCalledWith("Tagesplan", "neu\n");
+  });
+
+  it("does not offer PDFs as templates", () => {
+    renderSidebar();
+    fireEvent.contextMenu(screen.getByText(/Spickzettel/));
+    expect(screen.queryByText("Als Vorlage speichern…")).toBeNull();
+  });
+
+  it("creates a page from a template", async () => {
+    api.listTemplates.mockResolvedValue(["Tagesplan", "Rezept"]);
+    api.readTemplate.mockResolvedValue("# Zutaten\n");
+    const created = { id: "B/02 Variablen/02 Rezept.md", title: "Rezept", kind: "markdown" as const };
+    api.createPage.mockResolvedValue(created);
+    api.loadBook.mockResolvedValue(book);
+    const p = renderSidebar();
+    const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
+    fireEvent.click(await within(chapter).findByText("Aus Vorlage…"));
+    const dialog = screen.getByRole("dialog", { name: "Neue Seite aus Vorlage" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Rezept"));
+    });
+    expect(within(dialog).getByText("# Zutaten")).toBeInTheDocument(); // preview
+    expect(within(dialog).getByLabelText("Titel der Seite")).toHaveValue("Rezept");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Seite anlegen"));
+    });
+    expect(api.createPage).toHaveBeenCalledWith("B/02 Variablen", "Rezept", null, "# Zutaten\n");
+    expect(p.onBookChanged).toHaveBeenCalledWith(book, created.id);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("deletes a template from the picker", async () => {
+    api.listTemplates.mockResolvedValue(["Tagesplan"]);
+    api.readTemplate.mockResolvedValue("x");
+    api.deleteTemplate.mockResolvedValue(undefined);
+    renderSidebar();
+    const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
+    fireEvent.click(await within(chapter).findByText("Aus Vorlage…"));
+    const dialog = screen.getByRole("dialog", { name: "Neue Seite aus Vorlage" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Tagesplan"));
+    });
+    api.listTemplates.mockResolvedValue([]);
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Vorlage löschen"));
+    });
+    expect(api.deleteTemplate).toHaveBeenCalledWith("Tagesplan");
+    expect(screen.queryByText("Aus Vorlage…")).toBeNull();
   });
 
   it("deletes a page after confirming", async () => {

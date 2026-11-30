@@ -434,6 +434,31 @@ fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), S
     indexed(state, &[page_id], result)
 }
 
+/// Names of the page templates.
+#[tauri::command]
+pub async fn list_templates(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    s(crate::templates::list(&root_of(&state)?))
+}
+
+#[tauri::command]
+pub async fn read_template(state: State<'_, AppState>, name: String) -> Result<String, String> {
+    s(crate::templates::read(&root_of(&state)?, &name))
+}
+
+#[tauri::command]
+pub async fn save_template(
+    state: State<'_, AppState>,
+    name: String,
+    content: String,
+) -> Result<(), String> {
+    s(crate::templates::save(&root_of(&state)?, &name, &content))
+}
+
+#[tauri::command]
+pub async fn delete_template(state: State<'_, AppState>, name: String) -> Result<(), String> {
+    s(crate::templates::delete(&root_of(&state)?, &name))
+}
+
 /// Earlier versions of a page, newest first.
 #[tauri::command]
 pub async fn list_versions(
