@@ -47,6 +47,15 @@ pub struct Location {
     pub portable: bool,
 }
 
+/// The file the user started: on Linux an AppImage runs from a temporary mount,
+/// so the AppImage file itself (`$APPIMAGE`) is what sits in the user's folder.
+pub fn program_file(exe: PathBuf, appimage: Option<std::ffi::OsString>) -> PathBuf {
+    match appimage.map(PathBuf::from) {
+        Some(p) if p.is_absolute() && p.is_file() => p,
+        _ => exe,
+    }
+}
+
 /// The exe's folder when it carries the portable marker.
 pub fn portable_dir(exe: &Path) -> Option<PathBuf> {
     let dir = exe.parent()?;
@@ -75,6 +84,21 @@ mod tests {
 
     fn portable(dir: &Path) -> Location {
         Location { dir: dir.to_path_buf(), portable: true }
+    }
+
+    #[test]
+    fn an_appimage_counts_as_the_program_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = PathBuf::from("/tmp/.mount_Folio/usr/bin/Folio");
+        let image = tmp.path().join("Folio.AppImage");
+        assert_eq!(program_file(exe.clone(), None), exe);
+        // not there (or relative): ignored
+        assert_eq!(program_file(exe.clone(), Some(image.clone().into())), exe);
+        assert_eq!(program_file(exe.clone(), Some("Folio.AppImage".into())), exe);
+        fs::write(&image, "").unwrap();
+        assert_eq!(program_file(exe.clone(), Some(image.clone().into())), image);
+        fs::write(tmp.path().join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_dir(&image), Some(tmp.path().to_path_buf()));
     }
 
     #[test]

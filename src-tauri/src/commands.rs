@@ -163,7 +163,10 @@ pub async fn set_shelf_path(
 
 /// Where the settings live: next to the exe in portable mode, else the app config folder.
 pub fn settings_location(app: &AppHandle) -> Result<settings::Location, String> {
-    if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(settings::portable_dir) {
+    let program = std::env::current_exe()
+        .ok()
+        .map(|exe| settings::program_file(exe, std::env::var_os("APPIMAGE")));
+    if let Some(dir) = program.as_deref().and_then(settings::portable_dir) {
         return Ok(settings::Location { dir, portable: true });
     }
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
