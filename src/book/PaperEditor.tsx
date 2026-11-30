@@ -28,6 +28,7 @@ import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
 import { LinkPicker } from "./LinkPicker";
 import { HistoryDialog } from "./HistoryDialog";
+import { Outline } from "./Outline";
 import type { LinkTarget } from "../api/types";
 
 export interface PaperEditorHandle {
@@ -461,16 +462,19 @@ export function PaperEditor({
           </button>
         </div>
       )}
-      <div className="paper-bg">
-        <div
-          className="paper"
-          onClick={(e) => {
-            // Clicking the empty part of the sheet puts the cursor at the end.
-            if (e.target === e.currentTarget) editor?.commands.focus("end");
-          }}
-        >
-          <EditorContent editor={editor} />
+      <div className="paper-area">
+        <div className="paper-bg">
+          <div
+            className="paper"
+            onClick={(e) => {
+              // Clicking the empty part of the sheet puts the cursor at the end.
+              if (e.target === e.currentTarget) editor?.commands.focus("end");
+            }}
+          >
+            <EditorContent editor={editor} />
+          </div>
         </div>
+        {editor && <Outline editor={editor} />}
       </div>
       {picker && (
         <LinkPicker

@@ -120,7 +120,7 @@ export function HistoryDialog({ pageId, onRestore, onClose }: Props) {
           )}
         </div>
         {versions && versions.length > 0 && (
-          <p className="dialog-detail">Die jetzige Fassung wird vorher selbst gesichert.</p>
+          <p className="history-hint">Die jetzige Fassung wird vorher selbst gesichert.</p>
         )}
       </div>
     </div>

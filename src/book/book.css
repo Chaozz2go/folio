@@ -249,8 +249,15 @@
 
 /* ---------- Paper ---------- */
 
+.paper-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
 .paper-bg {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
   padding: 24px;
   background: #e9e7e3;
@@ -508,4 +515,89 @@
 .paper-content .page-media.ProseMirror-selectednode {
   outline: 2px solid #2563a8;
   outline-offset: 2px;
+}
+
+/* ---------- Outline ---------- */
+
+.page-outline {
+  flex: 0 0 230px;
+  overflow-y: auto;
+  padding: 10px 8px 24px;
+  border-left: 1px solid #ddd8cf;
+  background: #f4f2ee;
+  font-size: 13px;
+}
+
+.page-outline.collapsed {
+  flex-basis: 34px;
+  padding: 8px 4px;
+}
+
+.outline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 6px 8px;
+  color: #8a8172;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.outline-toggle {
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #8a8172;
+}
+
+.outline-toggle:hover {
+  border-color: #ddd;
+}
+
+.page-outline ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-outline li button {
+  display: block;
+  width: 100%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-right: 6px;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #444;
+  text-align: left;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-outline li button[data-level="1"] {
+  font-weight: 600;
+}
+
+.page-outline li button:hover {
+  background: #ebe7df;
+}
+
+.page-outline li button.on {
+  border-left-color: #b5651d;
+  background: #ebe4d8;
+  color: #222;
+}
+
+/* Narrow windows: the page needs the room. */
+@media (max-width: 1050px) {
+  .page-outline {
+    display: none;
+  }
 }
