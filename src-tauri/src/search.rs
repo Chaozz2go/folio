@@ -77,7 +77,12 @@ impl SearchIndex {
 
     pub fn query(&self, q: &str, limit: usize) -> Vec<SearchHit> {
         let folded = fold(q);
-        let terms: Vec<&str> = folded.split_whitespace().collect();
+        // Only words count: punctuation and quotes typed with a sentence
+        // ("Ton.", „laut“) must not have to match the page's punctuation.
+        let terms: Vec<&str> = folded
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|t| !t.is_empty())
+            .collect();
         if terms.is_empty() {
             return Vec::new();
         }
@@ -382,6 +387,30 @@ mod tests {
         put(tmp.path(), "B/01 K/03 c.md", "install only");
         let hits = index(tmp.path()).query("rust install", 50);
         assert_eq!(ids(&hits), ["B/01 K/01 a.md"]);
+    }
+
+    #[test]
+    fn sentence_with_punctuation_finds_page() {
+        let tmp = TempDir::new().unwrap();
+        put(
+            tmp.path(),
+            "B/01 K/01 a.md",
+            "Rechtlich ist jedes Tattoo eine Körperverletzung, die nur durch\nEinwilligung erlaubt ist. Der Kiosk sagt „Fein schlägt laut“.",
+        );
+        let idx = index(tmp.path());
+        for q in [
+            "Rechtlich ist jedes Tattoo eine Körperverletzung.",
+            "Einwilligung erlaubt ist!",
+            "\"Fein schlägt laut\"",
+            "Kiosk: Fein, schlägt laut?",
+        ] {
+            assert_eq!(ids(&idx.query(q, 50)), ["B/01 K/01 a.md"], "query {q}");
+        }
+        let hits = idx.query("Körperverletzung.", 50);
+        let chars: Vec<char> = hits[0].snippet.chars().collect();
+        let (a, b) = hits[0].ranges[0];
+        assert_eq!(chars[a..b].iter().collect::<String>(), "Körperverletzung");
+        assert!(idx.query("?!. „“", 50).is_empty());
     }
 
     #[test]
