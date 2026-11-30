@@ -38,6 +38,7 @@ import {
   reorderLayout,
 } from "./openPosition";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { ThemeButton } from "../ui/theme";
 import "../shelf/shelf.css";
 
 interface Props {
@@ -455,11 +456,14 @@ export function Sidebar(props: Props) {
         <BookCover book={book.summary} size="mini" />
         <b>{book.summary.title}</b>
       </div>
-      {props.onExport && (
-        <button type="button" className="sb-export" onClick={props.onExport}>
-          ⤓ Exportieren…
-        </button>
-      )}
+      <div className="sb-tools">
+        {props.onExport && (
+          <button type="button" className="sb-export" onClick={props.onExport}>
+            ⤓ Exportieren…
+          </button>
+        )}
+        <ThemeButton className="sb-export" />
+      </div>
       <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
         <SortableContext
           items={book.chapters.map((c) => c.id)}

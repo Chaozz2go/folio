@@ -14,7 +14,7 @@
   max-height: 70vh;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--c-surface, #fff);
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
   overflow: hidden;
@@ -26,7 +26,7 @@
   font: inherit;
   font-size: 1.05rem;
   border: 0;
-  border-bottom: 1px solid #e3e3e3;
+  border-bottom: 1px solid var(--c-border, #e3e3e3);
   outline: none;
 }
 
@@ -44,12 +44,12 @@
 }
 
 .search-hit[aria-selected="true"] {
-  background: #eef3fb;
+  background: var(--c-select, #eef3fb);
 }
 
 .search-hit-path {
   font-size: 0.8rem;
-  color: #666;
+  color: var(--c-text-3, #666);
 }
 
 .search-hit-snippet {
@@ -59,7 +59,7 @@
 }
 
 .search-hit-snippet mark {
-  background: #ffe58a;
+  background: var(--c-mark-bg, #ffe58a);
   color: inherit;
   border-radius: 2px;
 }
@@ -69,16 +69,16 @@
   margin: 0;
   padding: 0.85rem 1rem;
   font-size: 0.9rem;
-  color: #666;
+  color: var(--c-text-3, #666);
 }
 
 .search-error {
-  color: #c0392b;
+  color: var(--c-danger, #c0392b);
 }
 
 .search-group {
   padding: 0.6rem 0.75rem 0.25rem;
-  color: #999;
+  color: var(--c-muted, #999);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.05em;

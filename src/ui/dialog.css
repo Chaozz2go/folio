@@ -12,7 +12,7 @@
   min-width: 300px;
   max-width: 420px;
   padding: 1.25rem;
-  background: #fff;
+  background: var(--c-surface, #fff);
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
 }
@@ -30,7 +30,7 @@
   width: 100%;
   padding: 0.45rem 0.6rem;
   font: inherit;
-  border: 1px solid #ccc;
+  border: 1px solid var(--c-border, #ccc);
   border-radius: 6px;
 }
 
@@ -42,12 +42,12 @@
 }
 
 .dialog .danger {
-  color: #c0392b;
+  color: var(--c-danger, #c0392b);
 }
 
 .dialog .dialog-detail {
   margin-top: 0.5rem;
-  color: #c0392b;
+  color: var(--c-danger, #c0392b);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
@@ -69,7 +69,7 @@
   padding: 0;
   list-style: none;
   overflow-y: auto;
-  border-right: 1px solid #eee;
+  border-right: 1px solid var(--c-border, #eee);
 }
 
 .history-list li {
@@ -80,11 +80,11 @@
 }
 
 .history-list li:hover {
-  background: #f3f3f3;
+  background: var(--c-hover, #f3f3f3);
 }
 
 .history-list li.on {
-  background: #e8eefb;
+  background: var(--c-select, #e8eefb);
   font-weight: 600;
 }
 
@@ -96,18 +96,18 @@
   white-space: pre-wrap;
   font-family: inherit;
   font-size: 0.85rem;
-  background: #fafafa;
+  background: var(--c-code-bg, #fafafa);
   border-radius: 6px;
 }
 
 .history-error {
-  color: #c0392b;
+  color: var(--c-danger, #c0392b);
   margin-bottom: 0.5rem !important;
 }
 
 .history-hint {
   margin-top: 0.5rem !important;
-  color: #888;
+  color: var(--c-muted, #888);
   font-size: 0.8rem;
   text-align: right;
 }
@@ -123,13 +123,13 @@
   gap: 0.4rem;
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem 0.7rem;
-  border: 1px solid #e3e3e3;
+  border: 1px solid var(--c-border, #e3e3e3);
   border-radius: 8px;
 }
 
 .export-scope legend {
   padding: 0 0.3rem;
-  color: #888;
+  color: var(--c-muted, #888);
   font-size: 0.8rem;
 }
 
@@ -145,13 +145,13 @@
 
 .export-hint {
   margin-top: 0.25rem !important;
-  color: #888;
+  color: var(--c-muted, #888);
   font-size: 0.8rem;
 }
 
 .export-saved {
   margin-top: 0.75rem !important;
-  color: #2e7d32;
+  color: var(--c-ok-text, #2e7d32);
   font-size: 0.85rem;
 }
 

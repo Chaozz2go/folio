@@ -5,6 +5,43 @@
   --page-font: Georgia, "Times New Roman", serif;
 }
 
+/* Dark look. In the light look the --c-* colors are unset, so every rule falls back
+   to its own light color. Only on screen: printing and PDF export stay light. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --text: #e6e4df;
+    --c-surface: #26262a;
+    --c-sidebar: #202023;
+    --c-desk: #141416;
+    --c-panel: #1f1f22;
+    --c-hover: #303035;
+    --c-active: #3e3a32;
+    --c-select: #263449;
+    --c-code-bg: #2f2f34;
+    --c-error-bg: #4a2522;
+    --c-warn-bg: #3d3218;
+    --c-ok-bg: #1e3a22;
+    --c-mark-bg: #7a6510;
+    --c-text: #e6e4df;
+    --c-text-2: #cbc8c1;
+    --c-text-3: #a9a59d;
+    --c-muted: #8a867f;
+    --c-danger: #ff7a6b;
+    --c-warn-text: #f0c060;
+    --c-ok-text: #7bd88a;
+    --c-link: #6aa8ef;
+    --c-border: #3a3a40;
+    --c-border-strong: #56565d;
+  }
+
+  /* PDF pages stay paper-white, just a little dimmed. */
+  :root[data-theme="dark"] .pdf-page canvas {
+    filter: brightness(0.92);
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -30,14 +67,14 @@ body {
 button {
   font: inherit;
   padding: 0.5rem 1rem;
-  border: 1px solid #ccc;
+  border: 1px solid var(--c-border, #ccc);
   border-radius: 6px;
-  background: #fff;
+  background: var(--c-surface, #fff);
   cursor: pointer;
 }
 
 button:hover {
-  background: #f0f0ec;
+  background: var(--c-hover, #f0f0ec);
 }
 
 .first-start {
@@ -55,7 +92,7 @@ button:hover {
 }
 
 .error {
-  color: #c0392b;
+  color: var(--c-danger, #c0392b);
 }
 
 .shelf-header {

@@ -24,6 +24,7 @@ import { NewBookDialog } from "./NewBookDialog";
 import { RegalDialog } from "./RegalDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
+import { ThemeButton } from "../ui/theme";
 import "./shelf.css";
 
 type Dialog =
@@ -169,6 +170,7 @@ export function ShelfView() {
           <button type="button" onClick={changeFolder}>
             Regal-Ordner ändern…
           </button>
+          <ThemeButton />
         </div>
       </header>
       {notice && (

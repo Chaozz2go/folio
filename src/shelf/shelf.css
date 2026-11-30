@@ -27,8 +27,8 @@
   text-align: left;
   padding: 0.35rem 0.7rem;
   font-size: 0.8rem;
-  color: #999;
-  border-color: #ddd;
+  color: var(--c-muted, #999);
+  border-color: var(--c-border, #ddd);
 }
 
 .shelf-error {
@@ -38,8 +38,8 @@
   margin: 0.5rem 1.5rem 0;
   padding: 0.4rem 0.75rem;
   border-radius: 6px;
-  background: #fdecea;
-  color: #c0392b;
+  background: var(--c-error-bg, #fdecea);
+  color: var(--c-danger, #c0392b);
   font-size: 0.85rem;
 }
 
@@ -141,10 +141,10 @@
 
 .shelf-add {
   aspect-ratio: 2 / 2.9;
-  border: 2px dashed #ccc;
+  border: 2px dashed var(--c-border, #ccc);
   border-radius: 6px;
   background: transparent;
-  color: #aaa;
+  color: var(--c-muted, #aaa);
   font: 300 34px system-ui;
   display: flex;
   align-items: center;
@@ -154,8 +154,8 @@
 
 .shelf-add:hover {
   background: transparent;
-  border-color: #999;
-  color: #777;
+  border-color: var(--c-border-strong, #999);
+  color: var(--c-text-3, #777);
 }
 
 .book-menu-backdrop {
@@ -171,8 +171,8 @@
   display: flex;
   flex-direction: column;
   padding: 4px;
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--c-surface, #fff);
+  border: 1px solid var(--c-border, #ddd);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
@@ -186,13 +186,13 @@
 
 .book-menu .danger,
 .shelf-dialog .danger {
-  color: #c0392b;
+  color: var(--c-danger, #c0392b);
 }
 
 .book-menu-label {
   padding: 0.35rem 0.7rem 0;
   font-size: 0.7rem;
-  color: #999;
+  color: var(--c-muted, #999);
 }
 
 .book-menu-swatches {
@@ -222,7 +222,7 @@
 .shelf-dialog {
   min-width: 300px;
   padding: 1.25rem;
-  background: #fff;
+  background: var(--c-surface, #fff);
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
 }
@@ -236,7 +236,7 @@
   width: 100%;
   padding: 0.45rem 0.6rem;
   font: inherit;
-  border: 1px solid #ccc;
+  border: 1px solid var(--c-border, #ccc);
   border-radius: 6px;
 }
 
@@ -249,7 +249,7 @@
 
 /* Shelves ("Regale"): one titled section per shelf, stacked. */
 .shelf-section + .shelf-section {
-  border-top: 1px solid #e2ddd5;
+  border-top: 1px solid var(--c-border, #e2ddd5);
 }
 
 .shelf-section-head {
@@ -278,14 +278,14 @@
 
 .shelf-section-arrow {
   width: 1em;
-  color: #8a8378;
+  color: var(--c-muted, #8a8378);
 }
 
 .shelf-section-count {
   font-size: 0.8rem;
   font-weight: 400;
-  color: #8a8378;
-  background: #efebe4;
+  color: var(--c-muted, #8a8378);
+  background: var(--c-hover, #efebe4);
   border-radius: 999px;
   padding: 0 0.5rem;
 }
@@ -294,7 +294,7 @@
   border: 0;
   background: none;
   cursor: pointer;
-  color: #8a8378;
+  color: var(--c-muted, #8a8378);
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -312,8 +312,8 @@
 }
 
 .regal-choice {
-  border: 1px solid #d6d0c6;
-  background: #fff;
+  border: 1px solid var(--c-border, #d6d0c6);
+  background: var(--c-surface, #fff);
   border-radius: 999px;
   padding: 0.25rem 0.75rem;
   cursor: pointer;
@@ -342,8 +342,8 @@
   margin: 0.5rem 1.5rem 0;
   padding: 0.4rem 0.75rem;
   border-radius: 6px;
-  background: #e8f5e9;
-  color: #2e7d32;
+  background: var(--c-ok-bg, #e8f5e9);
+  color: var(--c-ok-text, #2e7d32);
   font-size: 0.85rem;
 }
 
