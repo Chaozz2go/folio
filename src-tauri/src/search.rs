@@ -86,10 +86,17 @@ impl SearchIndex {
         if terms.is_empty() {
             return Vec::new();
         }
-        let mut scored: Vec<((u8, usize), &Entry)> = self
+        let term_chars: Vec<Vec<char>> = terms.iter().map(|t| t.chars().collect()).collect();
+        // Pages containing the words as one run (the typed sentence) come first.
+        let mut scored: Vec<((bool, u8, usize), &Entry)> = self
             .entries
             .iter()
-            .filter_map(|e| score(e, &terms).map(|s| (s, e)))
+            .filter_map(|e| {
+                let (tier, count) = score(e, &terms)?;
+                let phrase = terms.len() > 1
+                    && phrase_at(&e.body_f.chars().collect::<Vec<_>>(), &term_chars).is_some();
+                Some(((phrase, tier, count), e))
+            })
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.page_id.cmp(&b.1.page_id)));
         scored
@@ -132,15 +139,18 @@ fn hit(e: &Entry, terms: &[&str]) -> SearchHit {
     let folded: Vec<char> = e.body_f.chars().collect();
     let term_chars: Vec<Vec<char>> = terms.iter().map(|t| t.chars().collect()).collect();
 
-    let first = term_chars
-        .iter()
-        .filter_map(|t| find_from(&folded, t, 0))
-        .min();
+    // Show the typed sentence if the page has it, otherwise the first word found.
+    let first = phrase_at(&folded, &term_chars).or_else(|| {
+        term_chars
+            .iter()
+            .filter_map(|t| find_from(&folded, t, 0))
+            .min()
+    });
     let start = first.map_or(0, |p| p.saturating_sub(SNIPPET_LEAD));
     let end = (start + SNIPPET_LEN).min(body.len());
 
     let window = &folded[start..end];
-    let mut ranges = Vec::new();
+    let mut ranges: Vec<(usize, usize)> = Vec::new();
     for t in &term_chars {
         let mut from = 0;
         while let Some(p) = find_from(window, t, from) {
@@ -149,6 +159,15 @@ fn hit(e: &Entry, terms: &[&str]) -> SearchHit {
         }
     }
     ranges.sort_unstable();
+    // Repeated or nested words must not mark the same text twice.
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in ranges {
+        match merged.last_mut() {
+            Some(last) if a <= last.1 => last.1 = last.1.max(b),
+            _ => merged.push((a, b)),
+        }
+    }
+    let ranges = merged;
 
     SearchHit {
         page_id: e.page_id.clone(),
@@ -159,6 +178,49 @@ fn hit(e: &Entry, terms: &[&str]) -> SearchHit {
         snippet: body[start..end].iter().collect(),
         ranges,
     }
+}
+
+/// Char offset where `terms` occur as consecutive words of `folded`, with only
+/// punctuation or spaces between them (the first may end a word, the last may
+/// start one). `None` for fewer than two terms.
+fn phrase_at(folded: &[char], terms: &[Vec<char>]) -> Option<usize> {
+    let n = terms.len();
+    if n < 2 {
+        return None;
+    }
+    let mut words: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < folded.len() {
+        if folded[i].is_alphanumeric() {
+            let s = i;
+            while i < folded.len() && folded[i].is_alphanumeric() {
+                i += 1;
+            }
+            words.push((s, i));
+        } else {
+            i += 1;
+        }
+    }
+    if words.len() < n {
+        return None;
+    }
+    (0..=words.len() - n).find_map(|w| {
+        let fits = terms.iter().enumerate().all(|(j, t)| {
+            let (a, b) = words[w + j];
+            let word = &folded[a..b];
+            if j == 0 {
+                word.ends_with(t)
+            } else if j == n - 1 {
+                word.starts_with(t)
+            } else {
+                word == t.as_slice()
+            }
+        });
+        fits.then(|| {
+            let (a, b) = words[w];
+            b - terms[0].len().min(b - a)
+        })
+    })
 }
 
 fn find_from(hay: &[char], needle: &[char], from: usize) -> Option<usize> {
@@ -411,6 +473,35 @@ mod tests {
         let (a, b) = hits[0].ranges[0];
         assert_eq!(chars[a..b].iter().collect::<String>(), "Körperverletzung");
         assert!(idx.query("?!. „“", 50).is_empty());
+    }
+
+    #[test]
+    fn snippet_shows_the_sentence() {
+        let tmp = TempDir::new().unwrap();
+        let body = format!(
+            "Damit du sie in Word findest. {} Wenn sie gleich bleiben, ermüden sie. Danach mehr.",
+            "Fülltext ohne Treffer. ".repeat(30)
+        );
+        put(tmp.path(), "B/01 K/01 a.md", &body);
+        let hits = index(tmp.path()).query("Wenn sie gleich bleiben, ermüden sie", 50);
+        let h = &hits[0];
+        assert!(h.snippet.contains("Wenn sie gleich bleiben, ermüden sie"), "{}", h.snippet);
+        let chars: Vec<char> = h.snippet.chars().collect();
+        let marked: Vec<String> = h
+            .ranges
+            .iter()
+            .map(|&(a, b)| chars[a..b].iter().collect())
+            .collect();
+        assert!(marked.contains(&"ermüden".to_string()), "{marked:?}");
+    }
+
+    #[test]
+    fn page_with_the_sentence_ranks_first() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 a.md", "gleich und bleiben sie ermüden wenn sie wenn wenn");
+        put(tmp.path(), "B/01 K/02 b.md", "Wenn sie gleich bleiben, ermüden sie.");
+        let hits = index(tmp.path()).query("wenn sie gleich bleiben ermüden sie", 50);
+        assert_eq!(ids(&hits), ["B/01 K/02 b.md", "B/01 K/01 a.md"]);
     }
 
     #[test]
