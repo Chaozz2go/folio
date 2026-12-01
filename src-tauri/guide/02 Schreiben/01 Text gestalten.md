@@ -30,7 +30,7 @@ So sieht die kleinste Überschrift aus.
 - [ ] Erstes eigenes Buch anlegen
 - [ ] Eine Hinweisbox ausprobieren
 
-Beim Bearbeiten hakst du die Kästchen einfach an.
+Beim Bearbeiten hakst du die Kästchen einfach an. Nennt eine Aufgabe jemanden mit `@Name` oder `— Name bis 15.12.2026`, erscheint sie bei dieser Person unter [Meine Aufgaben](../03%20Finden%20und%20Ordnen/04%20Meine%20Aufgaben.md).
 
 ## Tabellen
 

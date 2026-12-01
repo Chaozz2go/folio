@@ -15,6 +15,8 @@ Bücherregal/
     └── dateien/                   ← Musik, Videos und andere Dateien
 ```
 
+Daneben liegt der versteckte Ordner `.buchapp`. Darin merkt sich Folio, was nicht in die Seiten selbst gehört: frühere Fassungen (`verlauf`), Seitenvorlagen (`vorlagen`), Kommentare (`kommentare`) und im Team-Ordner die Sperren (`sperren`) und wer was geändert hat (`aenderungen`). Auch das sind normale Textdateien.
+
 Du kannst jederzeit alles mit dem Explorer, einem Texteditor oder einem anderen Programm öffnen. Änderungen außerhalb von Folio erkennt die App sofort.
 
 ## Portabel
@@ -26,4 +28,4 @@ Folio läuft auf Wunsch komplett aus einem Ordner, zum Beispiel von einem USB-St
 Unter **Einstellungen** → **Regal-Ordner ändern…** wählst du einen anderen Ordner, zum Beispiel einen, der mit OneDrive oder Nextcloud abgeglichen wird.
 
 > [!WARNING]
-> Öffne dasselbe Bücherregal nicht gleichzeitig auf zwei Rechnern und bearbeite dort dieselbe Seite. Folio merkt zwar Änderungen von außen und fragt nach, aber gleichzeitiges Schreiben kann trotzdem zu doppelten Fassungen führen.
+> Teile nicht deinen eigenen Regal-Ordner mit anderen (etwa über ein Netzlaufwerk). Für gemeinsame Bücher gibt es den [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Dort sperrt Folio Seiten beim Bearbeiten, damit sich niemand gegenseitig überschreibt.
