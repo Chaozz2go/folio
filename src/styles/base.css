@@ -178,3 +178,29 @@ button:hover {
  .shelf-dialog input {background:var(--c-surface);color:inherit}
  @media(max-width:900px) {.shelf.folio-library {grid-template-columns:180px minmax(0,1fr)}.shelf.folio-nav-hidden {grid-template-columns:minmax(0,1fr)}.book-view .folio-details {width:210px}.book-view .sidebar {width:180px}}
 }
+
+@media screen {
+ :root {--page-font:var(--ui-font)}
+ .book-view .sidebar .sb-back,.book-view .sb-export,.book-view .sb-add-chapter {display:flex;align-items:center;gap:8px;font-size:12px}
+ .book-view .sb-book {padding:12px 4px;gap:10px}
+ .book-view .sb-chapter-head {display:flex;align-items:center;gap:7px;padding:6px 4px;font-size:13px;font-weight:600}
+ .sb-chapter-head>svg {flex-shrink:0;color:var(--accent)}
+ .sb-disclosure {display:grid;place-items:center;padding:2px;border:0;background:transparent;color:var(--c-muted)}
+ .sb-disclosure.expanded svg {transform:rotate(90deg)}
+ .sb-chapter-pages {margin-left:10px;border-left:1px solid var(--c-border)}
+ .book-view .sb-page {margin-left:4px;padding:7px 8px;min-height:32px;font-size:12px}
+ .sb-page [data-testid="page-title"] {display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+ .sb-page [data-testid="page-title"]>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .sb-page svg {flex-shrink:0;color:var(--c-muted)}
+ .sb-page.active svg {color:var(--accent)}
+ .sb-pdf-tag {font-size:9px;color:var(--c-muted);border:1px solid var(--c-border);border-radius:3px;padding:1px 3px}
+ .book-view .sb-add-row {padding:3px 4px 8px 10px;gap:4px;flex-wrap:wrap}
+ .book-view .sb-add-row button {font-size:10px;padding:4px 6px}
+ .folio-inspector-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .folio-inspector-tabs button {padding:8px 4px}
+ .folio-details [hidden],.sb-chapter-pages[hidden] {display:none!important}
+ .folio-details .backlinks {width:100%;border:0;padding:0;background:transparent}
+ .folio-details button {font-size:12px}
+ .folio-book-header button {display:inline-flex;align-items:center;gap:6px;font-size:12px}
+ .folio-book-header .folio-save-state {font-size:11px;color:var(--c-muted)}
+}
