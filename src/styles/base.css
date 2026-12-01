@@ -163,3 +163,22 @@ button:hover {
     .folio-library .shelf-grid { grid-template-columns: repeat(auto-fill,minmax(125px,1fr)); }
   }
 }
+
+@media screen {
+ .shelf.folio-nav-hidden {grid-template-columns:minmax(0,1fr)}
+ .folio-nav-hidden .folio-nav {display:none}
+ .folio-list .shelf-grid {grid-template-columns:minmax(0,1fr);gap:8px}
+ .folio-list .shelf-book {display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;align-items:center;padding:10px 14px;border:1px solid var(--c-border);border-radius:8px;background:var(--c-surface)}
+ .folio-list .book-cover-large {grid-row:span 2;width:52px;padding:4px;font-size:0}
+ .folio-list .book-cover-large small {display:none}
+ .folio-list .folio-book-caption {margin:0;align-self:end}
+ .folio-list .folio-book-meta {align-self:start;margin-top:4px}
+ .folio-list .shelf-add {aspect-ratio:auto;min-height:44px;font-size:24px}
+ .shelf-header-actions button[aria-pressed=true] {background:var(--c-active);border-color:var(--accent)}
+ .search-palette {border:1px solid var(--c-border);border-radius:14px;box-shadow:0 20px 70px #0005}
+ .search-palette input {font-size:16px;padding:16px}
+ .search-hit[aria-selected=true] {background:var(--c-active)}
+ .shelf-dialog {border:1px solid var(--c-border);border-radius:14px}
+ .shelf-dialog input {background:var(--c-surface);color:inherit}
+ .book-cover-large:not(:has(.book-cover-img))::after {content:"";position:absolute;inset:45% -25% -35% 12%;border-radius:50%;border:1px solid #ffffff35;background:repeating-radial-gradient(ellipse at bottom right,#ffffff16 0 15px,transparent 16px 36px);transform:rotate(-25deg);pointer-events:none}
+}
