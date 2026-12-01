@@ -3,6 +3,9 @@ import type {
   Area,
   Incident,
   LockInfo,
+  MyTask,
+  Comment,
+  TeamChange,
   TeamInfo,
   Backlink,
   Book,
@@ -173,3 +176,23 @@ export const appendTimeline = (pageId: string, text: string, kind: string | null
 /** The tasks (`- [ ] …`) of the checklist for `priority` in the book's "Vorgaben". */
 export const incidentChecklist = (bookId: string, priority: string) =>
   invoke<string[]>("incident_checklist", { bookId, priority });
+
+/** The bytes of a Word file the user picked (`.docx` only). */
+export const readWordFile = (path: string) => invoke<ArrayBuffer>("read_word_file", { path });
+
+// --- Meine Aufgaben ---
+export const myTasks = () => invoke<MyTask[]>("my_tasks");
+export const completeTask = (t: Pick<MyTask, "area" | "pageId" | "line" | "text">) =>
+  invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text });
+/** Pages the others changed in the team's shelf within the last `days` days. */
+export const teamChanges = (days = 7) => invoke<TeamChange[]>("team_changes", { days });
+
+// --- Kommentare ---
+export const listComments = (pageId: string) => invoke<Comment[]>("list_comments", { pageId });
+export const addComment = (pageId: string, quote: string, text: string, parent: string | null = null) =>
+  invoke<Comment>("add_comment", { pageId, quote, text, parent });
+export const resolveComment = (pageId: string, id: string, resolved: boolean) =>
+  invoke<Comment>("resolve_comment", { pageId, id, resolved });
+export const deleteComment = (pageId: string, id: string) => invoke<void>("delete_comment", { pageId, id });
+/** Open comments per page of a book: [pageId, count]. */
+export const commentCounts = (bookId: string) => invoke<[string, number][]>("comment_counts", { bookId });

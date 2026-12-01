@@ -38,7 +38,7 @@ const diagram = vi.mocked(await import("../editor/diagram"));
 const api = vi.mocked(shelfApi);
 const PAGE = "B/01 K/01 Seite.md";
 
-async function renderEditor(md: string) {
+async function renderEditor(md: string, extra: { warnSecrets?: boolean } = {}) {
   api.readPage.mockResolvedValue(md);
   const ref = createRef<PaperEditorHandle>();
   const onDirtyChange = vi.fn();
@@ -56,6 +56,7 @@ async function renderEditor(md: string) {
       onError={onError}
       onPageGone={onPageGone}
       onFollowLink={onFollowLink}
+      warnSecrets={extra.warnSecrets}
     />
   );
   const view = render(ui);
@@ -87,6 +88,26 @@ describe("PaperEditor", () => {
     await renderEditor("");
     await act(() => vi.advanceTimersByTimeAsync(50)); // TipTap focuses on the next frame
     expect(document.activeElement).toBe(document.querySelector(".ProseMirror"));
+  });
+
+  it("warns about a password typed into a shared page, until dismissed", async () => {
+    const { ref } = await renderEditor("Router\n", { warnSecrets: true });
+    act(() => {
+      ref.current!.editor!.commands.insertContentAt(ref.current!.editor!.state.doc.content.size, {
+        type: "paragraph",
+        content: [{ type: "text", text: "Passwort: Geheim123" }],
+      });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Passwort: Ge");
+    expect(alert).not.toHaveTextContent("Geheim123");
+    fireEvent.click(screen.getByText("Ist kein Geheimnis"));
+    act(() => {
+      ref.current!.editor!.commands.insertContent(" ok");
+    });
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(screen.queryByText("Ist kein Geheimnis")).toBeNull();
   });
 
   it("checks spelling in German unless switched off in the settings", async () => {

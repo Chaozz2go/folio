@@ -1,9 +1,12 @@
 pub mod backup;
+pub mod changes;
+pub mod comments;
 pub mod commands;
 pub mod history;
 pub mod locks;
 pub mod search;
 pub mod settings;
+pub mod tasks;
 pub mod shelf;
 pub mod templates;
 pub mod watcher;
@@ -60,6 +63,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::team_info,
+            commands::list_comments,
+            commands::add_comment,
+            commands::resolve_comment,
+            commands::delete_comment,
+            commands::comment_counts,
+            commands::team_changes,
+            commands::my_tasks,
+            commands::complete_task,
             commands::create_incident_book,
             commands::create_incident,
             commands::list_incidents,
@@ -126,6 +137,7 @@ pub fn run() {
             commands::read_version,
             commands::restore_version,
             commands::save_export,
+            commands::read_word_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

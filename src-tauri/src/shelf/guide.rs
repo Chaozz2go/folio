@@ -29,11 +29,13 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("03 Finden und Ordnen", "01 Suche.md", include_str!("../../guide/03 Finden und Ordnen/01 Suche.md")),
     ("03 Finden und Ordnen", "02 Favoriten, Lesezeichen und Regale.md", include_str!("../../guide/03 Finden und Ordnen/02 Favoriten, Lesezeichen und Regale.md")),
     ("03 Finden und Ordnen", "03 Vorlagen.md", include_str!("../../guide/03 Finden und Ordnen/03 Vorlagen.md")),
+    ("03 Finden und Ordnen", "04 Meine Aufgaben.md", include_str!("../../guide/03 Finden und Ordnen/04 Meine Aufgaben.md")),
     ("04 Sicherheit und Export", "01 Verlauf und Backups.md", include_str!("../../guide/04 Sicherheit und Export/01 Verlauf und Backups.md")),
     ("04 Sicherheit und Export", "02 Export als PDF und Word.md", include_str!("../../guide/04 Sicherheit und Export/02 Export als PDF und Word.md")),
     ("04 Sicherheit und Export", "03 Deine Daten.md", include_str!("../../guide/04 Sicherheit und Export/03 Deine Daten.md")),
     ("05 Zusammenarbeit", "01 Team-Ordner.md", include_str!("../../guide/05 Zusammenarbeit/01 Team-Ordner.md")),
     ("05 Zusammenarbeit", "02 Incident-Buch.md", include_str!("../../guide/05 Zusammenarbeit/02 Incident-Buch.md")),
+    ("05 Zusammenarbeit", "03 Kommentare und Neuigkeiten.md", include_str!("../../guide/05 Zusammenarbeit/03 Kommentare und Neuigkeiten.md")),
 ];
 
 /// Writes the guide as a new book (a new folder if the name is taken) and

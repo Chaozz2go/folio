@@ -1,0 +1,145 @@
+/* Comments in the margin */
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comment-new,
+.comment {
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 9px;
+  background: var(--c-surface);
+}
+
+.comment.active {
+  border-color: #e0a030;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #e0a030 25%, transparent);
+}
+
+.comment.done {
+  opacity: 0.7;
+}
+
+.comments textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--c-border);
+  border-radius: 7px;
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: 13px/1.45 var(--ui-font);
+  resize: vertical;
+}
+
+.comment-hint {
+  margin: 0 0 8px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.comment-quote {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 3px 0 3px 8px;
+  border: 0;
+  border-left: 3px solid #e0a030;
+  border-radius: 0;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  font-style: italic;
+  text-align: left;
+}
+
+.comment-quote.new {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.comment-quote.new span {
+  flex: 1;
+}
+
+.comment-quote.new button {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text-3);
+}
+
+.comment-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.comment-head span {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+}
+
+.comment-icon {
+  margin-left: auto;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text-3);
+}
+
+.comment-body p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.comment-body.answer {
+  margin: 8px 0 0 10px;
+  padding-left: 9px;
+  border-left: 2px solid var(--c-border);
+}
+
+.comment-resolved {
+  margin: 6px 0 0;
+  color: var(--c-ok-text);
+  font-size: 12px;
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.comment-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.comment-toggle {
+  align-self: center;
+  height: 26px;
+  font-size: 12px;
+}
+
+/* The passage in the text */
+.paper-content .comment-mark {
+  border-bottom: 2px solid #e0a030;
+  background: color-mix(in srgb, #e0a030 14%, transparent);
+  cursor: pointer;
+}
+
+.paper-content .comment-mark.active {
+  background: color-mix(in srgb, #e0a030 32%, transparent);
+}

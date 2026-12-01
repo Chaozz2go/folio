@@ -24,6 +24,48 @@ export interface BookSummary {
   openIncidents?: number | null;
 }
 
+/** A remark on a passage of a page (or an answer to one). */
+export interface Comment {
+  id: string;
+  parent?: string | null;
+  /** The passage it is about; empty: the whole page. */
+  quote: string;
+  text: string;
+  user: string;
+  /** ms since 1970 */
+  at: number;
+  resolved: boolean;
+  resolvedBy?: string | null;
+}
+
+/** A page someone else changed in the team's shelf. */
+export interface TeamChange {
+  pageId: string;
+  bookId: string;
+  pageTitle: string;
+  user: string;
+  /** ms since 1970 */
+  at: number;
+  /** "neu" or "geändert" */
+  kind: string;
+}
+
+/** An open task of "Meine Aufgaben". */
+export interface MyTask {
+  area: Area;
+  pageId: string;
+  bookId: string;
+  bookTitle: string;
+  pageTitle: string;
+  /** Line of the checkbox in the file. */
+  line: number;
+  text: string;
+  /** `DD.MM.YYYY`, or empty. */
+  due: string;
+  /** The task names the user (else: a dated task in the own books). */
+  mine: boolean;
+}
+
 /** The own shelf or the team's shared one. */
 export type Area = "privat" | "team";
 

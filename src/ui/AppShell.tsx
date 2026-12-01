@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   BookOpen,
@@ -14,6 +14,7 @@ import {
   Search,
   Settings,
   Square,
+  ListChecks,
   User,
   Users,
   WifiOff,
@@ -23,7 +24,8 @@ import {
   Archive,
   X,
 } from "lucide-react";
-import { quickNote, scanShelf } from "../api/shelf";
+import { myTasks, quickNote, scanShelf } from "../api/shelf";
+import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { ThemeIconButton } from "./theme";
@@ -36,6 +38,7 @@ import "../search/search.css";
 
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "shelf", label: "Bücherregal", Icon: BookOpen },
+  { section: "tasks", label: "Meine Aufgaben", Icon: ListChecks },
   { section: "recent", label: "Zuletzt bearbeitet", Icon: Clock },
   { section: "favorites", label: "Favoriten", Icon: Star },
   { section: "templates", label: "Vorlagen", Icon: Layers },
@@ -46,6 +49,39 @@ const NAV_ADMIN: typeof NAV = [
 ];
 
 const NAV_KEY = "folio.navCollapsed";
+
+/** How many tasks "Meine Aufgaben" has, and how many are due today or late. */
+function useTaskCount(shelfPath: string | null, user: string | undefined) {
+  const [count, setCount] = useState({ total: 0, urgent: 0 });
+  const load = useCallback(() => {
+    try {
+      myTasks().then(
+        (tasks) => {
+          const urgent = tasks.filter((t) => ["late", "today"].includes(groupOf(t))).length;
+          setCount({ total: tasks.length, urgent });
+        },
+        () => {},
+      );
+    } catch {
+      // no backend (tests, preview)
+    }
+  }, []);
+  useEffect(load, [load, shelfPath, user]);
+  // Pages change all the time while typing: count again a moment after the last change.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useShelfChanged(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(load, 2000);
+  });
+  useEffect(() => {
+    window.addEventListener(TASKS_CHANGED, load);
+    return () => {
+      window.removeEventListener(TASKS_CHANGED, load);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [load]);
+  return count;
+}
 
 /** Number of books and pages for the footer of the navigation. */
 function useLibraryStats(shelfPath: string | null) {
@@ -122,6 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
   const stats = useLibraryStats(shelfPath);
+  const taskCount = useTaskCount(shelfPath, team?.userName);
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
@@ -169,6 +206,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     >
       <Icon size={18} strokeWidth={1.6} />
       <span>{label}</span>
+      {section === "tasks" && taskCount.total > 0 && (
+        <span className={`nav-count${taskCount.urgent ? " urgent" : ""}`} title={taskCount.urgent ? `${taskCount.urgent} fällig oder überfällig` : undefined}>
+          {taskCount.total}
+        </span>
+      )}
     </button>
   );
 

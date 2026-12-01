@@ -28,6 +28,7 @@ Mehrere Bücher lassen sich zu einem **Regal** zusammenfassen, zum Beispiel „A
 - **Umbenennen:** Doppelklick auf eine Seite oder ein Kapitel.
 - **Ordnen:** Seiten und Kapitel einfach mit der Maus an eine andere Stelle ziehen.
 - **In ein anderes Buch:** Rechtsklick auf eine Seite → **In anderes Buch verschieben…**, dann Buch und Kapitel wählen. Bilder und Dateien der Seite kommen mit.
+- **Word-Datei übernehmen:** Beim Bearbeiten unter einem Kapitel auf **Word importieren…**, oder eine .docx-Datei auf das Kapitel ziehen. Überschriften, Listen, Tabellen und Bilder kommen mit. Hat das Dokument mehrere Überschriften 1, fragt Folio, ob jede eine eigene Seite werden soll.
 - **PDF als Seite:** Beim Bearbeiten unter einem Kapitel auf **PDF importieren…**. PDFs lassen sich direkt im Buch lesen und durchsuchen.
 
 > [!NOTE]

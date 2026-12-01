@@ -5,7 +5,7 @@ import { getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, te
 import type { Area, TeamInfo } from "../api/types";
 
 /** The areas of the library in the navigation. */
-export type ShelfSection = "shelf" | "recent" | "favorites" | "templates" | "backups" | "settings";
+export type ShelfSection = "shelf" | "tasks" | "recent" | "favorites" | "templates" | "backups" | "settings";
 
 export type View =
   | { kind: "shelf"; section?: ShelfSection }

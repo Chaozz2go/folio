@@ -6,7 +6,7 @@ const headlessExtensions = () => createExtensions({ resolveImage: (src) => src }
 
 function withHeadlessEditor<T>(
   content: JSONContent | string,
-  contentType: "json" | "markdown",
+  contentType: "json" | "markdown" | "html",
   fn: (editor: Editor) => T,
 ): T {
   const editor = new Editor({ extensions: headlessExtensions(), content, contentType });
@@ -20,6 +20,11 @@ function withHeadlessEditor<T>(
 /** Parses GFM Markdown into a TipTap document. */
 export function parseMarkdown(md: string): JSONContent {
   return withHeadlessEditor(md, "markdown", (editor) => editor.getJSON());
+}
+
+/** Converts HTML (e.g. from a Word file) into GFM Markdown the editor understands. */
+export function htmlToMarkdown(html: string): string {
+  return finish(withHeadlessEditor(html, "html", (editor) => editor.getMarkdown()));
 }
 
 // Files end with exactly one newline; an empty document stays empty.

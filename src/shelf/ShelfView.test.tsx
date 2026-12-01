@@ -9,6 +9,7 @@ vi.mock("../api/shelf", () => ({
   scanShelf: vi.fn(),
   createBook: vi.fn(),
   createIncidentBook: vi.fn(),
+  teamChanges: vi.fn(),
   moveBookToArea: vi.fn(),
   setRegal: vi.fn(),
   renameRegal: vi.fn(),
@@ -34,11 +35,13 @@ vi.mock("../state/AppState", () => ({
     openBook: mockOpenBook,
     setShelfPath: vi.fn(),
     view: mockView,
+    team: mockTeam,
   }),
   useShelfChanged: () => {},
 }));
 
 const mockOpenBook = vi.fn();
+let mockTeam: { area: string; userName: string } | null = null;
 /** The area of the library the navigation has open. */
 let mockView: { kind: "shelf"; section?: string } = { kind: "shelf" };
 const api = vi.mocked(shelfApi);
@@ -61,6 +64,7 @@ describe("ShelfView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockView = { kind: "shelf" };
+    mockTeam = null;
     api.scanShelf.mockResolvedValue([mk("Rust")]);
   });
   afterEach(cleanup);
@@ -387,6 +391,38 @@ describe("ShelfView", () => {
       render(<ShelfView />);
       await screen.findByText("Rust", CAPTION);
       expect(screen.queryByRole("region", { name: "Weiterlesen" })).toBeNull();
+    });
+  });
+
+  describe("Was ist neu?", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("shows what the others changed in the team and marks books with news", async () => {
+      mockTeam = { area: "team", userName: "Chris" };
+      api.scanShelf.mockResolvedValue([mk("Netz"), mk("Mail")]);
+      const now = Date.now();
+      api.teamChanges.mockResolvedValue([
+        { pageId: "Netz/01 K/01 Router.md", bookId: "Netz", pageTitle: "Router", user: "Anna", at: now - 5 * 60_000, kind: "geändert" },
+        { pageId: "Mail/01 K/02 Neu.md", bookId: "Mail", pageTitle: "Neu", user: "Tom", at: now - 3 * 3_600_000, kind: "neu" },
+      ]);
+      // "Mail" was opened after Tom's change
+      localStorage.setItem("folio.visited.C:/Regal.Mail", String(now - 60_000));
+      render(<ShelfView />);
+      const news = await screen.findByRole("region", { name: "Neu im Team" });
+      expect(news).toHaveTextContent("Anna hat sie geändert · Netz · vor 5 Min.");
+      expect(news).toHaveTextContent("Tom hat sie angelegt · Mail · vor 3 Std.");
+      const caption = (title: string) => screen.getByText(title, CAPTION);
+      expect(within(caption("Netz")).getByRole("img", { name: "Neu seit deinem letzten Besuch" })).toBeInTheDocument();
+      expect(within(caption("Mail")).queryByRole("img")).toBeNull();
+      fireEvent.click(within(news).getByText("Router"));
+      expect(mockOpenBook).toHaveBeenCalledWith("Netz", "Netz/01 K/01 Router.md");
+    });
+
+    it("stays away in the own books", async () => {
+      render(<ShelfView />);
+      await screen.findByText("Rust", CAPTION);
+      expect(api.teamChanges).not.toHaveBeenCalled();
+      expect(screen.queryByRole("region", { name: "Neu im Team" })).toBeNull();
     });
   });
 });

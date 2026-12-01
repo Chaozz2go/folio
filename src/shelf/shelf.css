@@ -1098,3 +1098,129 @@
   background: var(--c-ok-bg);
   color: var(--c-ok-text);
 }
+
+/* Meine Aufgaben */
+.task-group {
+  margin-bottom: 22px;
+}
+
+.task-group h2 {
+  margin: 0 0 8px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.task-late h2 {
+  color: var(--c-danger);
+}
+
+.task-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.task-group li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+.task-group li + li {
+  border-top: 1px solid var(--c-border);
+}
+
+.task-group input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-fill);
+}
+
+.task-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.task-text small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+
+.task-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--c-hover);
+}
+
+.task-due {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.task-late .task-due {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+.lib-empty {
+  color: var(--c-text-3);
+}
+
+/* Was ist neu? */
+.news-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  vertical-align: 2px;
+}
+
+.news-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.team-news .continue-card.unseen .news-avatar {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+}
+
+.team-news .continue-card.unseen .continue-title::after {
+  content: " •";
+  color: var(--accent-fill);
+}

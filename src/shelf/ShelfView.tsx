@@ -7,6 +7,7 @@ import {
   bookAbsPath,
   createBook,
   createIncidentBook,
+  teamChanges,
   moveBookToArea,
   openBackups,
   deleteEntry,
@@ -45,13 +46,16 @@ import {
   Star,
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
-import { relativeDay } from "../ui/time";
+import { relativeDay, relativeTime } from "../ui/time";
 import { recentPages } from "../ui/recent";
+import { lastVisit } from "../team/visits";
+import type { TeamChange } from "../api/types";
 import { readFlag, writeFlag } from "../ui/prefs";
 import { useOfferUndo } from "../ui/Undo";
 
 export { relativeDay };
 import { BackupsPage, LibraryHeader, SettingsPage, TemplatesPage } from "./LibraryPages";
+import { TasksPage } from "./TasksPage";
 import "./shelf.css";
 
 type Dialog =
@@ -283,7 +287,17 @@ export function ShelfView() {
           </span>
           {layout === "grid" && <span className="shelf-plank" aria-hidden="true" />}
           <span className="shelf-book-text">
-            <span className="folio-book-caption">{b.title}</span>
+            <span className="folio-book-caption">
+              {b.title}
+              {newsFor(b.id).length > 0 && (
+                <span
+                  className="news-dot"
+                  role="img"
+                  aria-label="Neu seit deinem letzten Besuch"
+                  title={`Neu seit deinem letzten Besuch: ${[...new Set(newsFor(b.id).map((c) => c.pageTitle))].join(", ")}`}
+                />
+              )}
+            </span>
             {layout === "list" && b.subtitle && <span className="shelf-book-sub">{b.subtitle}</span>}
             <span className="folio-book-meta">
               {b.kind === "incident" && b.openIncidents != null ? (
@@ -327,6 +341,21 @@ export function ShelfView() {
       </div>
     );
   };
+
+  // "Was ist neu?" in the team's shelf: pages the others changed lately.
+  const [changes, setChanges] = useState<TeamChange[]>([]);
+  const loadChanges = useCallback(() => {
+    if (team?.area !== "team") {
+      setChanges([]);
+      return;
+    }
+    teamChanges(7).then(setChanges, () => setChanges([]));
+  }, [team?.area]);
+  useEffect(loadChanges, [loadChanges, shelfPath]);
+  useShelfChanged(() => loadChanges());
+  const unseen = (c: TeamChange) => c.at > lastVisit(shelfPath, c.bookId);
+  const newsFor = (bookId: string) => changes.filter((c) => c.bookId === bookId && unseen(c));
+  const bookTitle = (id: string) => books.find((b) => b.id === id)?.title ?? id;
 
   // The last pages opened on this computer, of books that are still there.
   const continueWith = recentPages(shelfPath)
@@ -387,6 +416,26 @@ export function ShelfView() {
           </button>
         </div>
       </div>
+      {sec === "shelf" && changes.length > 0 && (
+        <section className="continue team-news" aria-label="Neu im Team">
+          <h2>Neu im Team</h2>
+          <div className="continue-row">
+            {changes.slice(0, 6).map((c) => (
+              <button key={`${c.pageId}-${c.user}`} type="button" className={`continue-card${unseen(c) ? " unseen" : ""}`} onClick={() => openBook(c.bookId, c.pageId)}>
+                <span className="news-avatar" aria-hidden="true">
+                  {c.user.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="continue-text">
+                  <span className="continue-title">{c.pageTitle}</span>
+                  <span className="continue-meta">
+                    {c.user} hat {c.kind === "neu" ? "sie angelegt" : c.kind === "kommentiert" ? "sie kommentiert" : "sie geändert"} · {bookTitle(c.bookId)} · {relativeTime(c.at)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {sec === "shelf" && continueWith.length > 0 && (
         <section className="continue" aria-label="Weiterlesen">
           <h2>Weiterlesen</h2>
@@ -482,7 +531,9 @@ export function ShelfView() {
             </button>
           </div>
         )}
-        {section === "templates" ? (
+        {section === "tasks" ? (
+          <TasksPage onError={setError} />
+        ) : section === "templates" ? (
           <TemplatesPage onError={setError} />
         ) : section === "backups" ? (
           <BackupsPage backingUp={backingUp} onBackup={() => void backup()} onOpenBackups={() => void run(() => openBackups())} />

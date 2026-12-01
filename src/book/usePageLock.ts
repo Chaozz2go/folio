@@ -148,3 +148,6 @@ export function lockMessage(by: LockInfo): string {
 
 /** The pages other people edit, for the chapter tree. */
 export const OtherLocksContext = createContext<Map<string, LockInfo>>(new Map());
+
+/** Open comments per page, for the chapter tree. */
+export const CommentCountsContext = createContext<Map<string, number>>(new Map());

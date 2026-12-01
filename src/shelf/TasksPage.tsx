@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ListChecks, Users } from "lucide-react";
+import { completeTask, myTasks } from "../api/shelf";
+import type { MyTask } from "../api/types";
+import { useApp, useShelfChanged } from "../state/AppState";
+import { LibraryHeader } from "./LibraryPages";
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** "15.12.2026" → Date (start of day). */
+export function parseDue(s: string): Date | null {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+}
+
+type Group = "late" | "today" | "week" | "later" | "none";
+const GROUPS: { id: Group; title: string }[] = [
+  { id: "late", title: "Überfällig" },
+  { id: "today", title: "Heute" },
+  { id: "week", title: "Nächste 7 Tage" },
+  { id: "later", title: "Später" },
+  { id: "none", title: "Ohne Datum" },
+];
+
+export function groupOf(task: MyTask, today = new Date()): Group {
+  const due = parseDue(task.due);
+  if (!due) return "none";
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((due.getTime() - start.getTime()) / 86_400_000);
+  if (days < 0) return "late";
+  if (days === 0) return "today";
+  if (days <= 7) return "week";
+  return "later";
+}
+
+/** Tells the navigation that the tasks changed (its counter). */
+export const TASKS_CHANGED = "folio:tasks-changed";
+
+/** All open tasks that name the user, from the own books and the team's. */
+export function TasksPage({ onError }: { onError(message: string): void }) {
+  const { openBook, team, switchArea, requestLeave } = useApp();
+  const [tasks, setTasks] = useState<MyTask[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    myTasks().then(setTasks, (e) => onError(errText(e)));
+  }, [onError]);
+  useEffect(load, [load]);
+  useShelfChanged(() => load());
+
+  const grouped = useMemo(() => {
+    const map = new Map<Group, MyTask[]>();
+    for (const t of tasks ?? []) {
+      const g = groupOf(t);
+      map.set(g, [...(map.get(g) ?? []), t]);
+    }
+    for (const list of map.values())
+      list.sort((a, b) => (parseDue(a.due)?.getTime() ?? 0) - (parseDue(b.due)?.getTime() ?? 0) || a.bookTitle.localeCompare(b.bookTitle));
+    return map;
+  }, [tasks]);
+
+  const key = (t: MyTask) => `${t.area}:${t.pageId}:${t.line}`;
+
+  const tick = async (t: MyTask) => {
+    setBusy(key(t));
+    try {
+      await completeTask(t);
+      setTasks((old) => (old ?? []).filter((x) => key(x) !== key(t)));
+      window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
+    } catch (e) {
+      onError(`Aufgabe nicht abgehakt: ${errText(e)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const open = (t: MyTask) =>
+    requestLeave(() => {
+      const here = team?.area ?? "privat";
+      if (t.area !== here && switchArea) {
+        switchArea(t.area).then(
+          () => openBook(t.bookId, t.pageId),
+          (e) => onError(errText(e)),
+        );
+      } else openBook(t.bookId, t.pageId);
+    });
+
+  return (
+    <div className="lib-page">
+      <LibraryHeader
+        icon={<ListChecks size={30} strokeWidth={1.4} />}
+        title="Meine Aufgaben"
+        subtitle="Offene Aufgaben, die dich nennen (@Name oder „— Name“), und Aufgaben mit Datum aus deinen eigenen Büchern."
+      />
+      {tasks !== null && tasks.length === 0 && (
+        <p className="lib-empty">
+          Nichts offen. Eine Aufgabe erscheint hier, wenn sie dich nennt, z. B. <code>- [ ] Router tauschen — {team?.userName ?? "Name"} bis 15.12.2026</code>.
+        </p>
+      )}
+      {GROUPS.filter((g) => grouped.get(g.id)?.length).map((g) => (
+        <section key={g.id} className={`task-group task-${g.id}`} aria-label={g.title}>
+          <h2>
+            {g.title} <small>{grouped.get(g.id)!.length}</small>
+          </h2>
+          <ul>
+            {grouped.get(g.id)!.map((t) => (
+              <li key={key(t)}>
+                <input
+                  type="checkbox"
+                  aria-label={`„${t.text}“ erledigt`}
+                  disabled={busy === key(t)}
+                  onChange={() => void tick(t)}
+                />
+                <button type="button" className="task-text" onClick={() => open(t)} title="Seite öffnen">
+                  <span>{t.text}</span>
+                  <small>
+                    {t.area === "team" && (
+                      <span className="task-team">
+                        <Users size={12} /> Team
+                      </span>
+                    )}
+                    {t.bookTitle} · {t.pageTitle}
+                  </small>
+                </button>
+                {t.due && <span className="task-due">{t.due}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

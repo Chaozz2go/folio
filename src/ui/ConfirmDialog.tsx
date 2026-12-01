@@ -11,6 +11,9 @@ interface Props {
   danger?: boolean;
   onConfirm(): void;
   onCancel(): void;
+  /** A second way to go on (shown between cancel and confirm). */
+  alternativeLabel?: string;
+  onAlternative?(): void;
 }
 
 /** Modal yes/no question; Escape or a click outside cancels. */
@@ -22,6 +25,8 @@ export function ConfirmDialog({
   danger,
   onConfirm,
   onCancel,
+  alternativeLabel,
+  onAlternative,
 }: Props) {
   return (
     <div className="dialog-overlay" onClick={onCancel}>
@@ -38,6 +43,11 @@ export function ConfirmDialog({
           <button type="button" autoFocus onClick={onCancel}>
             Abbrechen
           </button>
+          {alternativeLabel && onAlternative && (
+            <button type="button" onClick={onAlternative}>
+              {alternativeLabel}
+            </button>
+          )}
           <button type="button" className={danger ? "danger" : undefined} onClick={onConfirm}>
             {confirmLabel}
           </button>
