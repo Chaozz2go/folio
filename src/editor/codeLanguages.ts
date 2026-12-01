@@ -34,6 +34,7 @@ export const CODE_LANGUAGES: CodeLanguage[] = [
   { id: "lua", label: "Lua" },
   { id: "makefile", label: "Makefile" },
   { id: "markdown", label: "Markdown" },
+  { id: "mermaid", label: "Mermaid (Diagramm)" },
   { id: "objectivec", label: "Objective-C" },
   { id: "perl", label: "Perl" },
   { id: "php", label: "PHP" },

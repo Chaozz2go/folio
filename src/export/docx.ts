@@ -19,6 +19,8 @@ import {
 } from "docx";
 import type { ExportDoc } from "./collect";
 import { highlightSegments, tokenColor } from "../editor/codeLanguages";
+import { CALLOUTS } from "../editor/Callout";
+import { isDiagram, renderDiagram, svgToPng } from "../editor/diagram";
 
 /** An image ready for Word. */
 export interface ImageData {
@@ -122,9 +124,29 @@ const QUOTE = {
   indent: { left: 360 },
 };
 
+/** Notice boxes: a colored bar and a light tint, like on screen. */
+const CALLOUT_COLORS: Record<string, { bar: string; fill: string }> = {
+  note: { bar: "2F6FB3", fill: "EEF4FB" },
+  tip: { bar: "2F7D4A", fill: "EDF7F0" },
+  important: { bar: "7A4FB0", fill: "F4EFFA" },
+  warning: { bar: "B7791F", fill: "FDF6E7" },
+  caution: { bar: "B3261E", fill: "FCEEEE" },
+};
+
+const calloutStyle = (type: string) => {
+  const c = CALLOUT_COLORS[type] ?? CALLOUT_COLORS.note;
+  return {
+    border: { left: { style: BorderStyle.SINGLE, size: 24, color: c.bar, space: 8 } },
+    shading: { type: ShadingType.CLEAR, fill: c.fill, color: "auto" },
+    indent: { left: 240, right: 120 },
+  };
+};
+
 interface Where {
   /** Inside a quote. */
   quote?: boolean;
+  /** Inside a notice box of this type (note, tip, …). */
+  callout?: string;
   /** List numbering for the first paragraph of a list item. */
   numbering?: { reference: string; level: number; instance?: number };
   /** Prefix for a task item ("☐ " / "☑ "). */
@@ -137,7 +159,7 @@ async function blocks(nodes: JSONContent[] | undefined, ctx: Ctx, where: Where =
   const out: Block[] = [];
   let first = true;
   for (const n of nodes ?? []) {
-    const w: Where = first ? where : { quote: where.quote, indent: where.indent };
+    const w: Where = first ? where : { quote: where.quote, callout: where.callout, indent: where.indent };
     first = false;
     out.push(...(await block(n, ctx, w)));
   }
@@ -149,7 +171,7 @@ async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
     new Paragraph({
       children: w.prefix ? [new TextRun(w.prefix), ...children] : children,
       numbering: w.numbering,
-      ...(w.quote ? QUOTE : {}),
+      ...(w.callout ? calloutStyle(w.callout) : w.quote ? QUOTE : {}),
       ...(w.indent && !w.numbering ? { indent: { left: w.indent } } : {}),
       ...extra,
     });
@@ -163,10 +185,29 @@ async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
     }
     case "image":
       return [para([await imageRun(String(n.attrs?.src ?? ""), ctx)])];
-    case "blockquote":
-      return blocks(n.content, ctx, { ...w, quote: true });
+    case "blockquote": {
+      const type = n.attrs?.callout as string | null | undefined;
+      if (!type) return blocks(n.content, ctx, { ...w, quote: true });
+      const label = CALLOUTS.find((c) => c.id === type)?.label ?? type;
+      const inner = { ...w, quote: false, callout: type };
+      return [
+        new Paragraph({
+          children: [new TextRun({ text: label, bold: true, color: CALLOUT_COLORS[type]?.bar })],
+          ...calloutStyle(type),
+        }),
+        ...(await blocks(n.content, ctx, inner)),
+      ];
+    }
     case "codeBlock": {
       const code = (n.content ?? []).map((t) => t.text ?? "").join("");
+      if (isDiagram(n.attrs?.language as string | undefined)) {
+        try {
+          const png = await svgToPng(await renderDiagram(code, "light"));
+          return [para([new ImageRun({ type: "png", data: png.data, transformation: fit(png.width, png.height) })])];
+        } catch {
+          // Without a drawable diagram the code goes in, like any code block.
+        }
+      }
       // One run per token, colored like in the editor; a line break starts a new run.
       const runs: TextRun[] = [];
       for (const seg of highlightSegments(code, n.attrs?.language as string | undefined)) {

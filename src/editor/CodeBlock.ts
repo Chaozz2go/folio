@@ -1,6 +1,7 @@
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import type { NodeViewRendererProps } from "@tiptap/core";
 import { CODE_LANGUAGES, canonicalLanguage, isHighlightable, lowlight } from "./codeLanguages";
+import { isDiagram, renderDiagram } from "./diagram";
 
 const svg = (paths: string) =>
   `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -61,7 +62,54 @@ export const CodeBlock = CodeBlockLowlight.extend({
       const code = document.createElement("code");
       pre.append(code);
       body.append(gutter, pre);
-      dom.append(head, body);
+      // Mermaid blocks: the drawn diagram under the code.
+      const preview = document.createElement("div");
+      preview.className = "code-diagram";
+      preview.contentEditable = "false";
+      preview.hidden = true;
+      dom.append(head, body, preview);
+
+      let drawn: string | null = null;
+      let drawTimer: ReturnType<typeof setTimeout> | undefined;
+      const drawDiagram = () => {
+        const raw = String(node.attrs.language ?? "");
+        if (!isDiagram(raw)) {
+          preview.hidden = true;
+          preview.replaceChildren();
+          drawn = null;
+          return;
+        }
+        preview.hidden = false;
+        const source = node.textContent;
+        if (source === drawn) return;
+        drawn = source;
+        clearTimeout(drawTimer);
+        drawTimer = setTimeout(() => {
+          if (!source.trim()) {
+            preview.className = "code-diagram empty";
+            preview.textContent = "Leeres Diagramm";
+            return;
+          }
+          renderDiagram(source).then(
+            (svg) => {
+              if (drawn !== source) return;
+              preview.className = "code-diagram";
+              preview.innerHTML = svg;
+            },
+            (e: Error) => {
+              if (drawn !== source) return;
+              preview.className = "code-diagram error";
+              preview.textContent = `Diagramm-Fehler: ${e.message.split("\n")[0]}`;
+            },
+          );
+        }, 250);
+      };
+      // Dark or light look: draw again in the new colors.
+      const onTheme = () => {
+        drawn = null;
+        drawDiagram();
+      };
+      window.addEventListener("folio:theme", onTheme);
 
       let lines = 0;
       const numberLines = () => {
@@ -99,8 +147,9 @@ export const CodeBlock = CodeBlockLowlight.extend({
           select.value = raw;
         }
         select.disabled = !editor.isEditable;
-        dom.dataset.language = isHighlightable(raw) ? canonicalLanguage(raw) : "";
+        dom.dataset.language = isHighlightable(raw) ? canonicalLanguage(raw) : isDiagram(raw) ? "mermaid" : "";
         numberLines();
+        drawDiagram();
       };
       sync();
 
@@ -135,9 +184,15 @@ export const CodeBlock = CodeBlockLowlight.extend({
         },
         stopEvent: (event) => head.contains(event.target as Node),
         ignoreMutation: (m) =>
-          head.contains(m.target as Node) || gutter.contains(m.target as Node) || m.target === dom || m.target === body,
+          head.contains(m.target as Node) ||
+          gutter.contains(m.target as Node) ||
+          preview.contains(m.target as Node) ||
+          m.target === dom ||
+          m.target === body,
         destroy() {
           clearTimeout(copiedTimer);
+          clearTimeout(drawTimer);
+          window.removeEventListener("folio:theme", onTheme);
           editor.off("update", onEditable);
           editor.off("transaction", onEditable);
         },

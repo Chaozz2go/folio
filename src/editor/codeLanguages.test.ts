@@ -12,7 +12,8 @@ import { parseMarkdown, serializeMarkdown } from "./markdown";
 
 describe("code languages", () => {
   it("can highlight every listed language", () => {
-    for (const l of CODE_LANGUAGES.filter((l) => l.id)) expect(lowlight.registered(l.id), l.id).toBe(true);
+    // Mermaid is drawn as a diagram, not colored.
+    for (const l of CODE_LANGUAGES.filter((l) => l.id && l.id !== "mermaid")) expect(lowlight.registered(l.id), l.id).toBe(true);
   });
 
   it("maps common fence names to the listed language", () => {

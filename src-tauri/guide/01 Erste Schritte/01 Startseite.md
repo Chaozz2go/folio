@@ -1,0 +1,46 @@
+# Willkommen bei Folio
+
+Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, Bilder und PDFs. Dieses Buch zeigt dir alles, was Folio kann, und zwar direkt zum Ausprobieren: Jede Seite benutzt die Funktion, die sie erklärt.
+
+> [!TIP]
+> Du bist gerade im **Lesemodus**. Klicke oben rechts auf **Bearbeiten** (oder drücke `Strg + E`), um diese Seite zu ändern. Keine Sorge, du kannst nichts kaputt machen: Unter **Verlauf** findest du jede frühere Fassung.
+
+## Erste Schritte
+
+- [Lesen und Bearbeiten](../01%20Erste%20Schritte/02%20Lesen%20und%20Bearbeiten.md): Lesemodus, automatisches Speichern, Schriftgröße, Fokusmodus
+- [Bücher, Kapitel und Seiten](../01%20Erste%20Schritte/03%20Bücher,%20Kapitel%20und%20Seiten.md): Bücher anlegen, Einband gestalten, Regale, Kapitel und Seiten ordnen
+
+## Schreiben
+
+- [Text gestalten](../02%20Schreiben/01%20Text%20gestalten.md): Überschriften, Listen, Checklisten, Tabellen und das Schrägstrich-Menü `/`
+- [Hinweisboxen](../02%20Schreiben/02%20Hinweisboxen.md): Hinweis, Tipp, Wichtig, Warnung und Achtung
+- [Code](../02%20Schreiben/03%20Code.md): Codeblöcke mit farbiger Hervorhebung, Zeilennummern und Kopieren
+- [Diagramme](../02%20Schreiben/04%20Diagramme.md): Abläufe, Netzwerkpläne und mehr, aus einfachem Text gezeichnet
+- [Verweise und Backlinks](../02%20Schreiben/05%20Verweise%20und%20Backlinks.md): Seiten miteinander verbinden
+- [Bilder, Musik und Dateien](../02%20Schreiben/06%20Bilder,%20Musik%20und%20Dateien.md): Medien direkt in der Seite
+
+## Finden und Ordnen
+
+- [Suche](../03%20Finden%20und%20Ordnen/01%20Suche.md): Volltextsuche über alle Bücher, auch in PDFs
+- [Favoriten, Lesezeichen und Regale](../03%20Finden%20und%20Ordnen/02%20Favoriten,%20Lesezeichen%20und%20Regale.md): Wichtiges schnell wiederfinden
+- [Vorlagen](../03%20Finden%20und%20Ordnen/03%20Vorlagen.md): Seiten, die du oft brauchst, mit einem Klick anlegen
+
+## Sicherheit und Export
+
+- [Verlauf und Backups](../04%20Sicherheit%20und%20Export/01%20Verlauf%20und%20Backups.md): Frühere Fassungen und tägliche Sicherungen
+- [Export als PDF und Word](../04%20Sicherheit%20und%20Export/02%20Export%20als%20PDF%20und%20Word.md): Bücher, Kapitel oder Seiten weitergeben
+- [Deine Daten](../04%20Sicherheit%20und%20Export/03%20Deine%20Daten.md): Alles bleibt als normale Dateien auf deinem Rechner
+
+## Tastenkürzel
+
+| Kürzel           | Wirkung                                         |
+| ---------------- | ----------------------------------------------- |
+| `Strg + K`       | In allen Büchern suchen                         |
+| `Strg + E`       | Seite bearbeiten / fertig                       |
+| `/`              | Menü zum Einfügen von Blöcken (beim Bearbeiten) |
+| `[[`             | Verweis auf eine andere Seite einfügen          |
+| `Strg + Mausrad` | Schrift größer oder kleiner                     |
+| `Strg + 0`       | Schriftgröße zurücksetzen                       |
+
+> [!NOTE]
+> Dieses Buch kannst du behalten, umschreiben oder löschen. Unter **Einstellungen → Einführungsbuch anlegen** holst du es jederzeit neu.

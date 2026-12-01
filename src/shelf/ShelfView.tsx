@@ -13,6 +13,7 @@ import {
   renameRegal,
   scanShelf,
   setRegal,
+  createGuideBook,
   setBookStyle,
   setCover,
   setFavorite,
@@ -43,6 +44,7 @@ import {
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay } from "../ui/time";
+import { readFlag, writeFlag } from "../ui/prefs";
 
 export { relativeDay };
 import { BackupsPage, LibraryHeader, SettingsPage, TemplatesPage } from "./LibraryPages";
@@ -79,6 +81,8 @@ function groupByRegal(books: BookSummary[]): Group[] {
   if (loose.length > 0 || groups.length === 0) groups.push({ regal: null, books: loose });
   return groups;
 }
+
+const GUIDE_KEY = "folio.guideCreated.";
 
 function readPref(key: string): string | null {
   try {
@@ -171,7 +175,13 @@ export function ShelfView() {
 
   const refresh = useCallback(async () => {
     try {
-      setBooks(await migrateFavorites(shelfPath, await scanShelf()));
+      let found = await scanShelf();
+      // A new, empty shelf starts with the introduction book (once per shelf).
+      if (found.length === 0 && shelfPath && !readFlag(GUIDE_KEY + shelfPath)) {
+        writeFlag(GUIDE_KEY + shelfPath, true);
+        found = [await createGuideBook()];
+      }
+      setBooks(await migrateFavorites(shelfPath, found));
     } catch (e) {
       setError(errText(e));
     }
@@ -438,7 +448,17 @@ export function ShelfView() {
         ) : section === "backups" ? (
           <BackupsPage backingUp={backingUp} onBackup={() => void backup()} onOpenBackups={() => void run(() => openBackups())} />
         ) : section === "settings" ? (
-          <SettingsPage shelfPath={shelfPath} onChangeFolder={() => void changeFolder()} />
+          <SettingsPage
+            shelfPath={shelfPath}
+            onChangeFolder={() => void changeFolder()}
+            onCreateGuide={() =>
+              void run(async () => {
+                const guide = await createGuideBook();
+                setBooks((bs) => [...bs, guide]);
+                openBook(guide.id);
+              })
+            }
+          />
         ) : (
           library(section)
         )}

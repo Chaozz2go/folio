@@ -24,6 +24,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { PromptDialog } from "../ui/PromptDialog";
+import { CALLOUTS } from "../editor/Callout";
 
 interface Props {
   editor: Editor;
@@ -67,7 +68,8 @@ export function Toolbar({
       bulletList: e.isActive("bulletList"),
       orderedList: e.isActive("orderedList"),
       taskList: e.isActive("taskList"),
-      blockquote: e.isActive("blockquote"),
+      blockquote: e.isActive("blockquote", { callout: null }),
+      callout: (e.getAttributes("blockquote").callout as string | null) ?? null,
       codeBlock: e.isActive("codeBlock"),
       link: e.isActive("link"),
       canUndo: e.can().undo(),
@@ -153,6 +155,12 @@ export function Toolbar({
         disabled={disabled}
         items={[
           { icon: <Quote size={16} />, label: "Zitat", active: s.blockquote, run: () => chain().toggleBlockquote().run() },
+          ...CALLOUTS.map((c) => ({
+            icon: <span className={`tb-callout-dot callout-${c.id}`} />,
+            label: `Hinweisbox: ${c.label}`,
+            active: s.callout === c.id,
+            run: () => (s.callout === c.id ? chain().unsetCallout().run() : chain().setCallout(c.id).run()),
+          })),
           { icon: <Minus size={16} />, label: "Trennlinie", run: () => chain().setHorizontalRule().run() },
           { icon: <BookMarked size={16} />, label: "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", run: onInsertReference },
           { icon: <Paperclip size={16} />, label: "Musik, Video oder andere Datei einfügen", run: onInsertFile },

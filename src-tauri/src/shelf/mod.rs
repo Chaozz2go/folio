@@ -1,6 +1,7 @@
 //! Shelf model: bookshelf -> books -> chapters -> pages, all plain files.
 
 pub mod fsutil;
+pub mod guide;
 pub mod links;
 pub mod names;
 pub mod ops;

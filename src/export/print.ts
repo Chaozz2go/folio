@@ -1,6 +1,7 @@
 import { generateHTML } from "@tiptap/core";
 import { createExtensions } from "../editor/extensions";
 import { highlightHtml } from "../editor/codeLanguages";
+import { isDiagram, renderDiagram } from "../editor/diagram";
 import type { ExportDoc } from "./collect";
 import "./print.css";
 
@@ -17,6 +18,23 @@ function highlightCode(html: string): string {
     if (lang) code.innerHTML = highlightHtml(code.textContent ?? "", lang);
   }
   return t.innerHTML;
+}
+
+/** Replaces Mermaid code blocks with their drawn diagram (light colors for paper). */
+export async function drawDiagrams(root: HTMLElement) {
+  for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
+    const lang = [...code.classList].find((c) => c.startsWith("language-"))?.slice("language-".length);
+    if (!isDiagram(lang)) continue;
+    try {
+      const svg = await renderDiagram(code.textContent ?? "", "light");
+      const box = document.createElement("div");
+      box.className = "ex-diagram";
+      box.innerHTML = svg;
+      code.parentElement!.replaceWith(box);
+    } catch {
+      // A broken diagram prints as its code.
+    }
+  }
 }
 
 /** The export as one HTML document body (for printing / saving as PDF). */
@@ -46,6 +64,7 @@ export async function printExport(doc: ExportDoc, resolveImage: (src: string) =>
   root.id = "print-root";
   root.innerHTML = renderHtml(doc, resolveImage);
   document.body.appendChild(root);
+  await drawDiagrams(root);
   // Images must be loaded, or they print as empty boxes.
   await Promise.all(
     [...root.querySelectorAll("img")].map((img) =>
