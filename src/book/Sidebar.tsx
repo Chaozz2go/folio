@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useFitMenu } from "../ui/useFitMenu";
 import {
   DndContext,
   PointerSensor,
@@ -671,7 +672,7 @@ export function Sidebar(props: Props) {
       {bookMenu && (
         <>
           <div className="sb-menu-backdrop" onMouseDown={() => setBookMenu(null)} />
-          <div className="sb-menu" role="menu" style={{ left: bookMenu.x, top: bookMenu.y }} onClick={() => setBookMenu(null)}>
+          <FitMenu x={bookMenu.x} y={bookMenu.y} onClick={() => setBookMenu(null)}>
             <button type="button" role="menuitem" onClick={props.onBack}>
               Zurück zum Bücherregal
             </button>
@@ -683,7 +684,7 @@ export function Sidebar(props: Props) {
             <button type="button" role="menuitem" onClick={() => setEditing({ kind: "newChapter" })}>
               Neues Kapitel
             </button>
-          </div>
+          </FitMenu>
         </>
       )}
       <div className="sb-tree">
@@ -773,7 +774,7 @@ export function Sidebar(props: Props) {
               setMenu(null);
             }}
           />
-          <div className="sb-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+          <FitMenu x={menu.x} y={menu.y}>
             <button
               type="button"
               role="menuitem"
@@ -819,7 +820,7 @@ export function Sidebar(props: Props) {
             >
               Löschen
             </button>
-          </div>
+          </FitMenu>
         </>
       )}
       {nameFor && (
@@ -905,5 +906,15 @@ export function Sidebar(props: Props) {
         />
       )}
     </aside>
+  );
+}
+
+/** The chapter tree's context menus, kept inside the window. */
+function FitMenu({ x, y, onClick, children }: { x: number; y: number; onClick?(): void; children: ReactNode }) {
+  const fit = useFitMenu<HTMLDivElement>(x, y);
+  return (
+    <div className="sb-menu" role="menu" ref={fit.ref} style={fit.style} onClick={onClick}>
+      {children}
+    </div>
   );
 }

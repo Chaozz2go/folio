@@ -99,6 +99,9 @@ export function filterSlashItems(all: SlashItem[], query: string): SlashItem[] {
 export const slashPluginKey = new PluginKey("slashCommands");
 
 interface Options {
+  /** The character that opens the menu ("/" for blocks, "@" for people). */
+  char: string;
+  pluginKey: PluginKey;
   items(query: string): SlashItem[];
   /** The menu opened, changed or closed (null). */
   onState(state: SlashMenuState | null): void;
@@ -113,7 +116,7 @@ export const SlashCommands = Extension.create<Options>({
   name: "slashCommands",
 
   addOptions() {
-    return { items: () => [], onState: () => {}, onKey: () => false };
+    return { char: "/", pluginKey: slashPluginKey, items: () => [], onState: () => {}, onKey: () => false };
   },
 
   addProseMirrorPlugins() {
@@ -126,8 +129,8 @@ export const SlashCommands = Extension.create<Options>({
     return [
       Suggestion<SlashItem, SlashItem>({
         editor: this.editor,
-        pluginKey: slashPluginKey,
-        char: "/",
+        pluginKey: opts.pluginKey,
+        char: opts.char,
         allow: ({ editor }) => editor.isEditable && !inCode(editor),
         items: ({ query }) => opts.items(query),
         command: ({ editor, range, props }) => props.run(editor, range),
@@ -141,3 +144,21 @@ export const SlashCommands = Extension.create<Options>({
     ];
   },
 });
+
+export const mentionPluginKey = new PluginKey("mentions");
+
+/** Typing "@" suggests the people of the team; picking one writes "@Name ". */
+export const Mentions = SlashCommands.extend({ name: "mentions" });
+
+/** The people matching `query`, as menu entries that insert "@Name ". */
+export function mentionItems(people: string[], query: string): SlashItem[] {
+  const q = norm(query.trim());
+  const starts = people.filter((p) => norm(p).startsWith(q) || norm(p).split(/\s+/).some((w) => w.startsWith(q)));
+  const contains = people.filter((p) => !starts.includes(p) && norm(p).includes(q));
+  return [...starts, ...contains].slice(0, 8).map((name) => ({
+    id: `person-${name}`,
+    label: name,
+    icon: "user",
+    run: (e: Editor, r: Range) => e.chain().focus().deleteRange(r).insertContent(`@${name} `).run(),
+  }));
+}

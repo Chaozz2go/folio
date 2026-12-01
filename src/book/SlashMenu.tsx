@@ -14,6 +14,7 @@ import {
   Pilcrow,
   Quote,
   Table,
+  User,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import type { SlashItem, SlashMenuState } from "../editor/SlashCommands";
 
 const ICONS: Record<string, LucideIcon> = {
   text: Pilcrow,
+  user: User,
   h1: Heading1,
   h2: Heading2,
   h3: Heading3,

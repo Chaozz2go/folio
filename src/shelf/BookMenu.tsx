@@ -1,3 +1,4 @@
+import { useFitMenu } from "../ui/useFitMenu";
 import { useEffect } from "react";
 
 /** Muted book colors, the same as new books get (see names.rs). */
@@ -37,6 +38,7 @@ interface Props {
 
 export function BookMenu(p: Props) {
   const { onClose } = p;
+  const fit = useFitMenu<HTMLDivElement>(p.x, p.y);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -58,7 +60,7 @@ export function BookMenu(p: Props) {
           onClose();
         }}
       />
-      <div className="book-menu" role="menu" style={{ left: p.x, top: p.y }}>
+      <div className="book-menu" role="menu" ref={fit.ref} style={fit.style}>
         <button type="button" role="menuitem" onClick={act(p.onRename)}>
           Umbenennen
         </button>

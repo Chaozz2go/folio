@@ -42,6 +42,8 @@ interface Props {
   readOnly?: boolean;
   /** The systems of the book's "Vorgaben" (for choosing and runbooks). */
   systems?: SystemEntry[];
+  /** Names to suggest for the roles. */
+  people?: string[];
   onOpenRunbook?(href: string): void;
   onError(message: string): void;
 }
@@ -64,7 +66,7 @@ const ROLES = [
 ] as const;
 
 /** Phase, priority, roles and systems of an incident, and the quick timeline entry. */
-export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, readOnly = false, systems = [], onOpenRunbook, onError }: Props) {
+export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, readOnly = false, systems = [], people = [], onOpenRunbook, onError }: Props) {
   const f = readFields(ctx.frontMatter);
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [systemsText, setSystemsText] = useState(f.systeme ?? "");
@@ -216,6 +218,7 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
           <label key={r.key} className="incident-field" title={r.hint}>
             <span>{r.label}</span>
             <input
+              list={`people-${bookId}`}
               value={roles[r.key] ?? ""}
               disabled={!canChange}
               placeholder="–"
@@ -225,6 +228,11 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
             />
           </label>
         ))}
+        <datalist id={`people-${bookId}`}>
+          {people.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
         {canChange && f.leitung !== userName && (
           <button type="button" className="incident-btn" onClick={() => change({ leitung: userName }, "Leitung übernommen")}>
             <UserCheck size={15} />

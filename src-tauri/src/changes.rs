@@ -127,6 +127,50 @@ pub fn others(root: &Path, me: &str, since: u64) -> Vec<ShownChange> {
     out
 }
 
+/// Everyone who opened the team's shelf leaves their name here, for suggestions
+/// (`@Name`, roles). One file per name, written only by that person.
+pub const PEOPLE_DIR: &str = ".buchapp/personen";
+
+#[derive(Serialize, Deserialize)]
+struct Person {
+    name: String,
+    /// last seen (ms since 1970)
+    zuletzt: u64,
+}
+
+/// Notes `user` as a member of the team (at most once a day).
+pub fn register_person(root: &Path, user: &str, now: u64) -> std::io::Result<()> {
+    let user = user.trim();
+    if user.is_empty() {
+        return Ok(());
+    }
+    let path = root.join(PEOPLE_DIR).join(format!("{}.json", sanitize_name(user)));
+    let fresh = fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Person>(&t).ok())
+        .is_some_and(|p| p.name == user && now.saturating_sub(p.zuletzt) < 24 * 60 * 60 * 1000);
+    if fresh {
+        return Ok(());
+    }
+    fs::create_dir_all(path.parent().unwrap_or(root))?;
+    let json = serde_json::to_vec_pretty(&Person { name: user.to_string(), zuletzt: now }).map_err(std::io::Error::other)?;
+    crate::shelf::fsutil::atomic_write(&path, &json).map_err(|e| std::io::Error::other(e.to_string()))
+}
+
+/// The names of everybody who used the team's shelf, sorted.
+pub fn people(root: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(root.join(PEOPLE_DIR)) else { return vec![] };
+    let mut names: Vec<String> = entries
+        .filter_map(|e| e.ok())
+        .filter_map(|e| serde_json::from_str::<Person>(&fs::read_to_string(e.path()).ok()?).ok())
+        .map(|p| p.name.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    names
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,5 +204,19 @@ mod tests {
         prune(root, "Anna", "PC1", KEEP_MS + 1_500);
         let left = fs::read_to_string(own_file(root, "Anna", "PC1")).unwrap();
         assert_eq!(left.lines().count(), 1);
+    }
+
+    #[test]
+    fn people_register_once_a_day_and_are_listed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        register_person(root, "Tom", 1_000).unwrap();
+        register_person(root, " Anna Müller ", 1_000).unwrap();
+        register_person(root, "", 1_000).unwrap();
+        let file = root.join(PEOPLE_DIR).join("Tom.json");
+        let before = fs::read_to_string(&file).unwrap();
+        register_person(root, "Tom", 2_000).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), before, "not rewritten within a day");
+        assert_eq!(people(root), ["Anna Müller", "Tom"]);
     }
 }

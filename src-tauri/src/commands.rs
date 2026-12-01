@@ -112,6 +112,12 @@ fn note_change(state: &AppState, page_id: &str, kind: &str) {
     }
 }
 
+/// Names of everybody who uses the team folder (for `@` and roles); empty without one.
+#[tauri::command]
+pub async fn team_members(app: AppHandle) -> Result<Vec<String>, String> {
+    Ok(area_path(&app, Area::Team).map(|root| crate::changes::people(&root)).unwrap_or_default())
+}
+
 /// Changes of the others in the team's shelf within the last `days` days.
 #[tauri::command]
 pub async fn team_changes(state: State<'_, AppState>, days: u64) -> Result<Vec<crate::changes::ShownChange>, String> {
@@ -374,6 +380,9 @@ pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<Tea
     let (read_only, newer_version) = match (area, root_of(&state)) {
         (Area::Team, Ok(root)) if root.is_dir() => {
             let writable = locks::writable(&root, &me);
+            if writable {
+                let _ = crate::changes::register_person(&root, &me.user, locks::now_ms());
+            }
             let ours = app.package_info().version.to_string();
             (!writable, if writable { locks::check_version(&root, &ours, &me.user) } else { None })
         }
@@ -397,6 +406,9 @@ pub async fn set_user_name(app: AppHandle, state: State<'_, AppState>, name: Str
     settings::update(&loc.dir, |s| s.user_name = (!name.is_empty()).then(|| name.clone())).map_err(|e| e.to_string())?;
     let shown = settings::user_name(&loc.dir);
     state.me.lock().map_err(|e| e.to_string())?.user = shown.clone();
+    if let Some(team) = settings::load_team(&loc).filter(|p| p.is_dir()) {
+        let _ = crate::changes::register_person(&team, &shown, locks::now_ms());
+    }
     Ok(shown)
 }
 
@@ -408,6 +420,9 @@ pub async fn set_team_path(app: AppHandle, state: State<'_, AppState>, path: Opt
     let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).map(PathBuf::from);
     if let Some(p) = path.as_ref().filter(|p| !p.is_dir()) {
         return Err(format!("Der Ordner {} ist nicht erreichbar.", p.display()));
+    }
+    if let Some(p) = &path {
+        let _ = crate::changes::register_person(p, &me_of(&state).user, locks::now_ms());
     }
     let was_team = area_of(&state) == Area::Team;
     settings::update(&loc.dir, |s| {

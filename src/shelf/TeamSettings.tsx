@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, Unplug, Users } from "lucide-react";
 import { setTeamPath, setUserName } from "../api/shelf";
 import { useApp } from "../state/AppState";
+import { usePeople } from "../team/people";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -13,6 +14,7 @@ export function TeamSettings() {
   const [folder, setFolder] = useState(team?.teamPath ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const people = usePeople(team?.teamReachable ? team.teamPath : null, team?.userName);
 
   useEffect(() => {
     if (team) {
@@ -96,6 +98,11 @@ export function TeamSettings() {
             </button>
           )}
         </div>
+        {team.teamPath && team.teamReachable && people.length > 0 && (
+          <p className="lib-people">
+            Im Team bekannt: {people.join(", ")}. Diese Namen schlägt Folio bei <code>@</code> und bei den Rollen von Incidents vor.
+          </p>
+        )}
         {team.teamPath && !team.teamReachable && (
           <p className="lib-warn">Der Team-Ordner ist gerade nicht erreichbar (Netzwerk oder VPN?). Deine eigenen Bücher funktionieren weiter.</p>
         )}
