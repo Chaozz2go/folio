@@ -44,19 +44,19 @@ describe("App", () => {
     api.getShelfPath.mockReturnValue(new Promise(() => {}));
     render(<App />);
     expect(screen.queryByText("Bestehenden Ordner wählen")).toBeNull();
-    expect(screen.queryByText("Meine Bibliothek")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Bücherregal" })).toBeNull();
   });
 
   it("shows the shelf when a path is set", async () => {
     api.getShelfPath.mockResolvedValue("C:/Regal");
     render(<App />);
-    expect(await screen.findByText("Meine Bibliothek")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
   });
 
   it("extracts pdf text again for every external change batch except pure page edits", async () => {
     api.getShelfPath.mockResolvedValue("C:/Regal");
     render(<App />);
-    expect(await screen.findByText("Meine Bibliothek")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
     const runs = vi.mocked(runBackgroundExtraction);
     await vi.waitFor(() => expect(runs).toHaveBeenCalledTimes(1));
     const emit = (ids: string[]) =>
@@ -75,7 +75,7 @@ describe("App", () => {
     dialog.mockResolvedValue("C:/Dokumente");
     render(<App />);
     fireEvent.click(await screen.findByText("Neuen Regal-Ordner anlegen"));
-    expect(await screen.findByText("Meine Bibliothek")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
     expect(api.setShelfPath).toHaveBeenCalledWith("C:/Dokumente/Bücherregal");
   });
 
@@ -85,7 +85,7 @@ describe("App", () => {
     dialog.mockResolvedValue("C:/Alt");
     render(<App />);
     fireEvent.click(await screen.findByText("Bestehenden Ordner wählen"));
-    expect(await screen.findByText("Meine Bibliothek")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
     expect(api.setShelfPath).toHaveBeenCalledWith("C:/Alt");
   });
 
@@ -115,6 +115,6 @@ describe("App", () => {
     render(<App />);
     fireEvent.click(await screen.findByText("Regal-Ordner ändern…"));
     await vi.waitFor(() => expect(api.setShelfPath).toHaveBeenCalledWith("C:/Neu"));
-    expect(await screen.findByText("Meine Bibliothek")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
   });
 });
