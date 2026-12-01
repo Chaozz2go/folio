@@ -912,3 +912,12 @@
  .folio-focus .page-outline, .folio-focus .backlinks { display:none; }
  @media(max-width:850px) { .folio-save-state { display:none; } }
 }
+
+@media screen {
+ .folio-tabs {display:flex;gap:4px;padding:6px 12px 0;overflow-x:auto;background:var(--c-panel);border-bottom:1px solid var(--c-border);flex-shrink:0}
+ .folio-tab {display:flex;align-items:center;min-width:0;max-width:230px;flex-shrink:0;border:1px solid transparent;border-radius:7px 7px 0 0;color:var(--c-text-3,#626b63)}
+ .folio-tab.active {background:var(--c-surface);border-color:var(--c-border);border-bottom:2px solid var(--accent);color:var(--text)}
+ .folio-tab button {background:transparent;border:0;padding:7px 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .folio-tab button:last-child {flex-shrink:0;padding:5px 8px}
+ .folio-tab button:disabled {opacity:.3;cursor:default}
+}
