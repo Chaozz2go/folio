@@ -26,6 +26,11 @@ export const renameRegal = (old: string, newName: string) =>
   invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
+/** A new, empty note in the book "Eingang" (created on first use); returns the page id. */
+export const quickNote = (title: string) => invoke<string>("quick_note", { title });
+/** Moves a page to the end of a chapter in another book (pictures are copied); returns the new id. */
+export const movePageToBook = (pageId: string, targetChapterId: string) =>
+  invoke<string>("move_page_to_book", { pageId, targetChapterId });
 /** Puts the introduction book "Willkommen bei Folio" on the shelf (a new copy each time). */
 export const createGuideBook = () => invoke<BookSummary>("create_guide_book");
 export const setFavorite = (bookId: string, on: boolean) =>

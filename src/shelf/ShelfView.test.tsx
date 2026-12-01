@@ -346,4 +346,31 @@ describe("ShelfView", () => {
       await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Willkommen bei Folio"));
     });
   });
+
+  describe("Weiterlesen", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("offers the last opened pages of books that still exist", async () => {
+      api.scanShelf.mockResolvedValue([mk("Rust")]);
+      localStorage.setItem(
+        "folio.recentPages.C:/Regal",
+        JSON.stringify([
+          { pageId: "Rust/01 K/01 Ownership.md", bookId: "Rust", title: "Ownership", bookTitle: "Rust", at: Date.now() },
+          { pageId: "Weg/01 K/01 X.md", bookId: "Weg", title: "Verschwunden", bookTitle: "Weg", at: Date.now() },
+        ]),
+      );
+      render(<ShelfView />);
+      const strip = await screen.findByRole("region", { name: "Weiterlesen" });
+      expect(strip).toHaveTextContent("Ownership");
+      expect(strip).not.toHaveTextContent("Verschwunden");
+      fireEvent.click(screen.getByText("Ownership"));
+      expect(mockOpenBook).toHaveBeenCalledWith("Rust", "Rust/01 K/01 Ownership.md");
+    });
+
+    it("stays away without history and outside the shelf", async () => {
+      render(<ShelfView />);
+      await screen.findByText("Rust", CAPTION);
+      expect(screen.queryByRole("region", { name: "Weiterlesen" })).toBeNull();
+    });
+  });
 });

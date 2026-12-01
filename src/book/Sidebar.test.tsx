@@ -13,6 +13,8 @@ vi.mock("../api/shelf", () => ({
   deleteEntry: vi.fn(),
   reorderChapters: vi.fn(),
   movePage: vi.fn(),
+  movePageToBook: vi.fn(),
+  scanShelf: vi.fn(),
   loadBook: vi.fn(),
   importPdf: vi.fn(),
   importPdfBytes: vi.fn(),
@@ -217,6 +219,40 @@ describe("Sidebar", () => {
     expect(api.saveTemplate).toHaveBeenCalledWith("Tagesplan", "# Tag\n\n- [ ] Punkt\n");
     // now offered for new pages
     expect(screen.getAllByText("Aus Vorlage…").length).toBeGreaterThan(0);
+  });
+
+  it("moves a page into a chapter of another book and follows it there", async () => {
+    const other: Book = {
+      summary: { ...book.summary, id: "C", title: "Kochbuch" },
+      chapters: [
+        { id: "C/01 Suppen", title: "Suppen", pages: [] },
+        { id: "C/02 Kuchen", title: "Kuchen", pages: [] },
+      ],
+    };
+    api.scanShelf.mockResolvedValue([book.summary, other.summary]);
+    api.loadBook.mockImplementation(async (id) => (id === "C" ? other : book));
+    api.movePageToBook.mockResolvedValue("C/02 Kuchen/01 Installation.md");
+    const onMovedAway = vi.fn();
+    const p = renderSidebar({ onMovedAway });
+    fireEvent.contextMenu(screen.getByText("Installation"));
+    fireEvent.click(screen.getByText("In anderes Buch verschieben…"));
+    const dialog = await screen.findByRole("dialog", { name: "In anderes Buch verschieben" });
+    // the own book is not offered
+    expect(within(dialog).queryByRole("option", { name: "Rust Grundlagen" })).toBeNull();
+    await within(dialog).findByRole("option", { name: "2. Kuchen" });
+    fireEvent.change(within(dialog).getByLabelText("Kapitel"), { target: { value: "C/02 Kuchen" } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Verschieben"));
+    });
+    expect(p.onBeforeChange).toHaveBeenCalled();
+    expect(api.movePageToBook).toHaveBeenCalledWith("B/01 Einstieg/01 Installation.md", "C/02 Kuchen");
+    expect(onMovedAway).toHaveBeenCalledWith("C", "C/02 Kuchen/01 Installation.md");
+  });
+
+  it("offers moving to another book only for pages", () => {
+    renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Einstieg"));
+    expect(screen.queryByText("In anderes Buch verschieben…")).toBeNull();
   });
 
   it("asks before replacing a template with the same name", async () => {

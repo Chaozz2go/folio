@@ -15,10 +15,14 @@ Folio läuft unter **Windows** und **Linux**.
 > Beim ersten Start liegt das Buch **„Willkommen bei Folio“** im Regal: eine Startseite mit allen Funktionen und je einer Seite zum Ausprobieren. Unter **Einstellungen → Einführungsbuch anlegen** holst du es jederzeit neu.
 
 - **Bücherregal:** Bücher stehen als Einbände auf einem Regalbrett, mit Symbol, Untertitel und einem Motiv passend zur Farbe („Einband gestalten…“) oder eigenem Titelbild. Gruppiert in mehrere Regale, dazu „Zuletzt bearbeitet“ und „Favoriten“.
-- **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren.
+- **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren. Seiten lassen sich samt Bildern in ein anderes Buch verschieben. Gelöschtes holt „Rückgängig“ ein paar Sekunden lang zurück.
+- **Weiterlesen:** Das Bücherregal zeigt die zuletzt geöffneten Seiten.
+- **Schnellnotiz:** Knopf „Notiz“ oder `Strg + Alt + N` legt eine Seite im Buch „Eingang“ an, zum späteren Einsortieren.
 - **Lesemodus:** Bücher öffnen sich zum Lesen. Erst „✏️ Bearbeiten“ (oder `Strg + E`) erlaubt Änderungen, „✓ Fertig“ beendet sie.
 - **Schriftgröße nach Wunsch:** mit `Strg + Mausrad` oder `Strg + +/−`.
-- **Seitenleiste:** Gliederung, Backlinks und frühere Versionen der Seite auf einen Blick.
+- **Seitenleiste:** Gliederung mit Wortzahl und Lesezeit, Backlinks und frühere Versionen der Seite auf einen Blick.
+- **Suchen und Ersetzen** in der offenen Seite mit `Strg + F` / `Strg + H`; Rechtschreibprüfung (abschaltbar).
+- **Tabellen bearbeiten:** Zeilen, Spalten und Kopfzeile direkt über die Werkzeugleiste. Bilder lassen sich mit der Maus verkleinern.
 - **Schreiben wie auf Papier:**
   - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
   - Codeblöcke mit Sprachauswahl, farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr), Zeilennummern und Kopieren-Knopf.
@@ -138,7 +142,7 @@ Eine Mac-Version gibt es derzeit nicht.
 
 ## Tipps
 
-- **Suche:** `Strg + K` oder oben auf „Alles durchsuchen…“ klicken.
+- **Suche:** `Strg + K` oder oben auf „In allen Büchern suchen …“ klicken; `Strg + F` sucht nur in der offenen Seite.
 - **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich beim Lesen mit einem Klick, beim Bearbeiten mit `Strg + Klick`.
 - **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal.
   Im Regal holst du sie über „Jetzt sichern“ und „Sicherungen öffnen“.

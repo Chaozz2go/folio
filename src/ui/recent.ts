@@ -1,0 +1,38 @@
+/** The pages opened last on this computer, for "Weiterlesen" on the shelf. */
+export interface RecentPage {
+  pageId: string;
+  bookId: string;
+  title: string;
+  bookTitle: string;
+  /** When it was opened (ms). */
+  at: number;
+}
+
+const KEY = (shelf: string | null) => `folio.recentPages.${shelf}`;
+const MAX = 12;
+
+export function recentPages(shelf: string | null): RecentPage[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(KEY(shelf)) ?? "[]");
+    return Array.isArray(v) ? v.filter((p): p is RecentPage => !!p && typeof p.pageId === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Notes that `page` was opened (it moves to the front). */
+export function rememberPage(shelf: string | null, page: Omit<RecentPage, "at">) {
+  const list = [{ ...page, at: Date.now() }, ...recentPages(shelf).filter((p) => p.pageId !== page.pageId)].slice(0, MAX);
+  try {
+    localStorage.setItem(KEY(shelf), JSON.stringify(list));
+  } catch {
+    // only a convenience
+  }
+}
+
+/** "Notiz 01.12.2026 15.20" – the title of a quick note. */
+export function noteTitle(now = new Date()): string {
+  const d = now.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const t = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }).replace(":", ".");
+  return `Notiz ${d} ${t}`;
+}

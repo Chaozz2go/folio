@@ -50,6 +50,8 @@ pub fn run() {
             commands::set_favorite,
             commands::create_guide_book,
             commands::restore_deleted,
+            commands::quick_note,
+            commands::move_page_to_book,
             commands::finish_deleted,
             commands::set_bookmark,
             commands::set_cover,

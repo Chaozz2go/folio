@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef, useState } from "react";
+import { setSpellcheck } from "../ui/prefs";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
 import { UnresolvedConflictError } from "./ConflictDialog";
@@ -86,6 +87,27 @@ describe("PaperEditor", () => {
     await renderEditor("");
     await act(() => vi.advanceTimersByTimeAsync(50)); // TipTap focuses on the next frame
     expect(document.activeElement).toBe(document.querySelector(".ProseMirror"));
+  });
+
+  it("checks spelling in German unless switched off in the settings", async () => {
+    await renderEditor("Hallo\n");
+    const body = document.querySelector(".ProseMirror")!;
+    expect(body).toHaveAttribute("spellcheck", "true");
+    expect(body).toHaveAttribute("lang", "de");
+    act(() => setSpellcheck(false));
+    expect(body).toHaveAttribute("spellcheck", "false");
+    act(() => setSpellcheck(true));
+  });
+
+  it("opens find and replace with Ctrl+F and highlights the matches", async () => {
+    await renderEditor("eins zwei eins\n");
+    act(() => {
+      fireEvent.keyDown(document.querySelector(".ProseMirror")!, { key: "f", ctrlKey: true });
+    });
+    const input = screen.getByRole("textbox", { name: "Suchen" });
+    act(() => fireEvent.change(input, { target: { value: "eins" } }));
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+    expect(document.querySelectorAll(".find-match")).toHaveLength(2);
   });
 
   it("jumps to the search match when opened from the search", async () => {

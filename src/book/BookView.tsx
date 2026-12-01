@@ -9,6 +9,7 @@ import { BookOpen, ChevronRight, PanelLeftOpen } from "lucide-react";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
+import { rememberPage } from "../ui/recent";
 
 const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
@@ -147,7 +148,10 @@ export function BookView() {
   const [detailsOpen, setDetailsOpen] = useState(true);
   const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
   useEffect(() => {
-    if (page) { try { localStorage.setItem(positionKey, page.id); } catch {} }
+    if (!page || !book) return;
+    try { localStorage.setItem(positionKey, page.id); } catch {}
+    rememberPage(shelfPath, { pageId: page.id, bookId, title: page.title, bookTitle: book.summary.title });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page?.id, positionKey]);
 
   // No (or a vanished) page selected: open the first page of the book.
@@ -312,6 +316,7 @@ export function BookView() {
           <Sidebar
             book={book}
             onHide={() => setTreeHidden(true)}
+            onMovedAway={(b, p) => openBook(b, p)}
             activePageId={page?.id ?? null}
             activeDirty={dirty}
             onBack={() => void leave(() => openShelf())}

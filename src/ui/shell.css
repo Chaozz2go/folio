@@ -327,3 +327,25 @@
     transform: translate(-50%, 8px);
   }
 }
+
+.titlebar-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+}
+
+.titlebar-note:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.app-error {
+  margin: 10px 16px 0;
+}

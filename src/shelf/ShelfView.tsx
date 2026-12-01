@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay } from "../ui/time";
+import { recentPages } from "../ui/recent";
 import { readFlag, writeFlag } from "../ui/prefs";
 import { useOfferUndo } from "../ui/Undo";
 
@@ -317,6 +318,11 @@ export function ShelfView() {
     );
   };
 
+  // The last pages opened on this computer, of books that are still there.
+  const continueWith = recentPages(shelfPath)
+    .filter((p) => books.some((b) => b.id === p.bookId))
+    .slice(0, 4);
+
   const headerFor = {
     shelf: ["Bücherregal", "Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort."],
     recent: ["Zuletzt bearbeitet", "Die Bücher, in denen zuletzt etwas geändert wurde."],
@@ -368,6 +374,24 @@ export function ShelfView() {
           </button>
         </div>
       </div>
+      {sec === "shelf" && continueWith.length > 0 && (
+        <section className="continue" aria-label="Weiterlesen">
+          <h2>Weiterlesen</h2>
+          <div className="continue-row">
+            {continueWith.map((p) => (
+              <button key={p.pageId} type="button" className="continue-card" onClick={() => openBook(p.bookId, p.pageId)}>
+                <FileText size={18} strokeWidth={1.6} />
+                <span className="continue-text">
+                  <span className="continue-title">{p.title}</span>
+                  <span className="continue-meta">
+                    {p.bookTitle} · {relativeDay(p.at)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {visibleBooks.length === 0 && (
         <div className="lib-empty">
           {sec === "favorites" ? <Star size={28} strokeWidth={1.3} /> : <BookOpen size={28} strokeWidth={1.3} />}

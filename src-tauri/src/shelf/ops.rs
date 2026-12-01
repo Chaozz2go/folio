@@ -545,6 +545,118 @@ pub fn move_page(
     load_book(root, book_id)
 }
 
+/// Title of the book quick notes go into.
+pub const INBOX: &str = "Eingang";
+
+/// A new, empty note page in the book "Eingang" (created on first use, with a
+/// chapter "Notizen"). Returns the page id.
+pub fn quick_note(root: &Path, title: &str) -> Result<String> {
+    let inbox = scan_shelf(root)?.into_iter().find(|b| b.title == INBOX);
+    let book_id = match inbox {
+        Some(b) => b.id,
+        None => {
+            // A new book comes with "Kapitel 1" and an empty "Seite 1": that page is the first note.
+            let book = create_book(root, INBOX)?;
+            let _ = set_book_style(root, &book.id, Some("Schnelle Notizen, später einsortieren"), Some("inbox"));
+            let fresh = load_book(root, &book.id)?;
+            if let Some(chapter) = fresh.chapters.first() {
+                let chapter_id = rename_entry(root, &chapter.id, "Notizen")?;
+                if let Some(page) = load_book(root, &book.id)?.chapters[0].pages.first() {
+                    return rename_entry(root, &page.id, title);
+                }
+                return Ok(create_page(root, &chapter_id, title, None, "")?.id);
+            }
+            book.id
+        }
+    };
+    let book = load_book(root, &book_id)?;
+    let chapter_id = match book.chapters.first() {
+        Some(c) => c.id.clone(),
+        None => create_chapter(root, &book_id, "Notizen")?.id,
+    };
+    Ok(create_page(root, &chapter_id, title, None, "")?.id)
+}
+
+/// Moves a page into a chapter of another book (at its end). Pictures and files it
+/// uses are copied into the other book, so both books keep working. Returns the new id.
+pub fn move_page_to_book(root: &Path, page_id: &str, target_chapter_id: &str) -> Result<String> {
+    let page_path = existing(root, page_id, 3)?;
+    let target_dir = existing_dir(root, target_chapter_id, 2)?;
+    let from_book = page_id.split('/').next().unwrap_or_default();
+    let to_book = target_chapter_id.split('/').next().unwrap_or_default();
+    if from_book == to_book {
+        let book = move_page(root, page_id, target_chapter_id, usize::MAX)?;
+        let name = file_name(&page_path);
+        let (_, title) = split_prefix(&name);
+        return book
+            .chapters
+            .iter()
+            .find(|c| c.id == target_chapter_id)
+            .and_then(|c| c.pages.iter().rev().find(|p| p.id.ends_with(title)).map(|p| p.id.clone()))
+            .ok_or_else(|| ShelfError::NotFound(page_id.to_string()));
+    }
+    let name = file_name(&page_path);
+    // Markdown pages: copy the pictures and files they use, and point to the copies.
+    if name.to_lowercase().ends_with(".md") {
+        let md = fs::read_to_string(&page_path)?;
+        let copied = copy_media(&root.join(from_book), &root.join(to_book), &md)?;
+        if copied != md {
+            atomic_write(&page_path, copied.as_bytes())?;
+        }
+    }
+    let source_dir = page_path.parent().ok_or_else(|| invalid("id", page_id))?.to_path_buf();
+    let (stem, ext) = name.rsplit_once('.').map_or((name.clone(), String::new()), |(s, e)| (s.to_string(), e.to_string()));
+    let title = split_prefix(&stem).1.to_string();
+    let placeholder = unique_name(&target_dir, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
+    // A tracked rename: references to the page and inside it are rewritten afterwards.
+    fsutil::rename(&page_path, &target_dir.join(&placeholder))?;
+    let remaining = page_names(&source_dir)?;
+    renumber(&source_dir, &remaining)?;
+    let names: Vec<String> = page_names(&target_dir)?.into_iter().filter(|n| *n != placeholder).collect();
+    let final_name = insert_and_renumber(&target_dir, names, usize::MAX, &placeholder)?;
+    Ok(format!("{target_chapter_id}/{final_name}"))
+}
+
+/// Copies `../bilder/…` and `../dateien/…` files used in `md` from one book to another
+/// (under a free name) and returns the text pointing to the copies.
+fn copy_media(from_book: &Path, to_book: &Path, md: &str) -> Result<String> {
+    let mut out = String::with_capacity(md.len());
+    let mut last = 0;
+    for range in super::links::find_links(md) {
+        let raw = &md[range.clone()];
+        let inner = raw.strip_prefix('<').and_then(|r| r.strip_suffix('>')).unwrap_or(raw);
+        let decoded = super::links::decode(inner);
+        let Some((folder, file)) = ["bilder", "dateien"]
+            .iter()
+            .find_map(|f| decoded.strip_prefix(&format!("../{f}/")).map(|rest| (*f, rest.to_string())))
+        else {
+            continue;
+        };
+        if file.contains('/') || file.contains('\\') || file.starts_with('.') {
+            continue;
+        }
+        let src = from_book.join(folder).join(&file);
+        if !src.is_file() {
+            continue;
+        }
+        let dest_dir = to_book.join(folder);
+        fs::create_dir_all(&dest_dir)?;
+        let (stem, ext) = file.rsplit_once('.').unwrap_or((file.as_str(), ""));
+        let new_name = unique_name(&dest_dir, stem, ext);
+        fs::copy(&src, dest_dir.join(&new_name))?;
+        let dest = format!("../{folder}/{new_name}");
+        out.push_str(&md[last..range.start]);
+        if new_name.contains([' ', '(', ')', '<', '>']) {
+            out.push_str(&format!("<{dest}>"));
+        } else {
+            out.push_str(&dest);
+        }
+        last = range.end;
+    }
+    out.push_str(&md[last..]);
+    Ok(out)
+}
+
 /// Where deleted entries wait a few seconds for "Rückgängig" (hidden, inside the shelf).
 const HELD_DIR: &str = ".buchapp/geloescht";
 
@@ -886,6 +998,47 @@ mod tests {
         assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("regal").is_none());
+    }
+
+    #[test]
+    fn quick_notes_go_into_the_inbox() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        let first = quick_note(root, "Notiz 1").unwrap();
+        assert_eq!(first, "Eingang/01 Notizen/01 Notiz 1.md");
+        let inbox = load_book(root, "Eingang").unwrap();
+        assert_eq!(inbox.summary.icon.as_deref(), Some("inbox"));
+        assert_eq!(inbox.chapters[0].pages.len(), 1);
+        let second = quick_note(root, "Notiz 2").unwrap();
+        assert_eq!(second, "Eingang/01 Notizen/02 Notiz 2.md");
+        assert_eq!(fs::read_to_string(root.join(&second)).unwrap(), "");
+    }
+
+    #[test]
+    fn a_page_moves_to_another_book_with_its_pictures() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "A").unwrap();
+        create_book(root, "B").unwrap();
+        fs::create_dir_all(root.join("A/bilder")).unwrap();
+        fs::write(root.join("A/bilder/foto.png"), b"png").unwrap();
+        fs::create_dir_all(root.join("B/bilder")).unwrap();
+        fs::write(root.join("B/bilder/foto.png"), b"other").unwrap();
+        let page = create_page(root, "A/01 Kapitel 1", "Mit Bild", None, "Text ![x](../bilder/foto.png) und ![y](https://example.com/a.png)\n").unwrap();
+        let ((), log) = {
+            let (r, log) = fsutil::track_renames(|| move_page_to_book(root, &page.id, "B/01 Kapitel 1"));
+            let id = r.unwrap();
+            assert_eq!(id, "B/01 Kapitel 1/02 Mit Bild.md");
+            ((), log)
+        };
+        assert!(!log.is_empty());
+        let md = fs::read_to_string(root.join("B/01 Kapitel 1/02 Mit Bild.md")).unwrap();
+        assert_eq!(md, "Text ![x](<../bilder/foto (2).png>) und ![y](https://example.com/a.png)\n");
+        assert_eq!(fs::read(root.join("B/bilder/foto (2).png")).unwrap(), b"png");
+        // The original picture stays for the pages left in A.
+        assert!(root.join("A/bilder/foto.png").is_file());
+        assert_eq!(page_names(&root.join("A/01 Kapitel 1")).unwrap(), ["01 Seite 1.md"]);
     }
 
     #[test]

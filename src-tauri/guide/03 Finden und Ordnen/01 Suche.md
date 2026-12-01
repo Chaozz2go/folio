@@ -10,6 +10,12 @@ Die **Volltextsuche** durchsucht alle Bücher auf einmal: Seiten, Überschriften
 
 Folio springt genau zur Fundstelle und markiert sie, auch in PDFs.
 
+## Auf der Seite suchen
+
+`Strg + F` sucht nur in der offenen Seite und markiert alle Treffer. Mit Enter oder den Pfeilen springst du von Treffer zu Treffer, **Aa** achtet auf Groß- und Kleinschreibung.
+
+Beim Bearbeiten öffnet `Strg + H` zusätzlich das **Ersetzen**: einen Treffer nach dem anderen oder **Alle** auf einmal.
+
 ## Was die Suche kann
 
 - **Ganze Sätze** finden, nicht nur einzelne Wörter.

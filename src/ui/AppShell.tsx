@@ -14,12 +14,14 @@ import {
   Search,
   Settings,
   Square,
+  SquarePen,
   Star,
   Sun,
   Archive,
   X,
 } from "lucide-react";
-import { scanShelf } from "../api/shelf";
+import { quickNote, scanShelf } from "../api/shelf";
+import { noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
@@ -108,12 +110,34 @@ export function WindowButtons() {
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { view, shelfPath, openShelf, requestLeave } = useApp();
+  const { view, shelfPath, openShelf, openBook, requestLeave } = useApp();
   const stats = useLibraryStats(shelfPath);
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
   const go = (section: ShelfSection) => requestLeave(() => openShelf(section));
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const newNote = useCallback(
+    () =>
+      requestLeave(() => {
+        quickNote(noteTitle()).then(
+          (pageId) => openBook(pageId.split("/")[0], pageId),
+          (e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }),
+    [requestLeave, openBook],
+  );
+  // Ctrl+Alt+N: a quick note from anywhere in the app.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        newNote();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [newNote]);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
   const toggleNav = () =>
     setCollapsed((c) => {
@@ -178,12 +202,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             <kbd>Strg + K</kbd>
           </button>
           <div className="titlebar-actions" data-tauri-drag-region>
+            <button type="button" className="titlebar-note" title="Schnellnotiz im Buch „Eingang“ (Strg+Alt+N)" onClick={newNote}>
+              <SquarePen size={15} />
+              <span>Notiz</span>
+            </button>
             <ThemeIconButton className="icon-btn">
               {(t) => (t === "dark" ? <Moon size={17} /> : t === "light" ? <Sun size={17} /> : <Monitor size={17} />)}
             </ThemeIconButton>
             <WindowButtons />
           </div>
         </header>
+        {noteError && (
+          <div className="shelf-error app-error" role="alert">
+            <span>{noteError}</span>
+            <button type="button" aria-label="Meldung schließen" onClick={() => setNoteError(null)}>
+              ×
+            </button>
+          </div>
+        )}
         <div className="app-content">
           <UndoProvider>{children}</UndoProvider>
         </div>

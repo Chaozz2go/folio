@@ -199,3 +199,12 @@ describe("hasLossyContent", () => {
     expect(hasLossyContent(md)).toBe(false);
   });
 });
+
+describe("image width", () => {
+  const rt = (md: string) => serializeMarkdown(parseMarkdown(md));
+  it("keeps a chosen width in the alt text and leaves plain images alone", () => {
+    expect(rt("![Katze|320](../bilder/katze.png)\n")).toBe("![Katze|320](../bilder/katze.png)\n");
+    expect(rt("![Katze](../bilder/katze.png)\n")).toBe("![Katze](../bilder/katze.png)\n");
+    expect(JSON.stringify(parseMarkdown("![Katze|320](../bilder/katze.png)\n"))).toContain('"width":320');
+  });
+});
