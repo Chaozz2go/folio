@@ -18,6 +18,11 @@ interface Props {
   trailing?: ReactNode;
 }
 
+const iconPaths = {"image":"M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M15 7h.01","clip":"M8 13l7-7a4 4 0 0 1 6 6L10 23a6 6 0 0 1-8-8L13 4 M6 17l9-9","link":"M10 13l4-4 M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0 M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0","clock":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2","table":"M3 4h18v16H3z M3 10h18 M9 4v16 M15 4v16","ref":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5"};
+function ToolIcon({ name }: { name: keyof typeof iconPaths }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[name]} /></svg>;
+}
+
 type Block = "p" | "h1" | "h2" | "h3";
 
 /** Word-like formatting bar; button states follow the current selection. */
@@ -115,20 +120,20 @@ export function Toolbar({
       {btn("☑", "Aufgabenliste", s.taskList, () => chain().toggleTaskList().run())}
       {btn("❝", "Zitat", s.blockquote, () => chain().toggleBlockquote().run())}
       <span className="tb-sep" />
-      {btn("🖼 Bild", "Bild einfügen", false, onInsertImage)}
-      {btn("📎 Datei", "Musik, Video oder andere Datei einfügen", false, onInsertFile)}
-      {btn("▦ Tabelle", "Tabelle einfügen", false, () =>
+      {btn(<ToolIcon name="image" />, "Bild einfügen", false, onInsertImage)}
+      {btn(<ToolIcon name="clip" />, "Musik, Video oder andere Datei einfügen", false, onInsertFile)}
+      {btn(<ToolIcon name="table" />, "Tabelle einfügen", false, () =>
         chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
       )}
       {btn("</> Code", "Codeblock", s.codeBlock, () => chain().toggleCodeBlock().run())}
-      {btn("📑 Verweis", "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", false, onInsertReference)}
-      {btn("🔗", "Link", s.link, () =>
+      {btn(<ToolIcon name="ref" />, "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", false, onInsertReference)}
+      {btn(<ToolIcon name="link" />, "Link", s.link, () =>
         setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""),
       )}
       <span className="tb-sep" />
       {/* Also on locked pages: looking back never changes the page by itself. */}
       <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={onShowHistory}>
-        🕘 Verlauf
+        <ToolIcon name="clock" /> Verlauf
       </button>
       {trailing && <span className="tb-trailing">{trailing}</span>}
       {linkPrompt !== null && (

@@ -58,8 +58,35 @@ function groupByRegal(books: BookSummary[]): Group[] {
   return groups;
 }
 
+function readIds(key: string): string[] {
+  try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
+}
+
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath } = useApp();
+  const [filter, setFilter] = useState<string>("");
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [navHidden, setNavHidden] = useState(false);
+  const preferenceKey = "folio.library." + shelfPath;
+  const [favorites, setFavorites] = useState<string[]>(() => readIds(preferenceKey + ".favorites"));
+  const [recent, setRecent] = useState<string[]>(() => readIds(preferenceKey + ".recent"));
+  const [collection, setCollection] = useState<"all" | "favorites" | "recent">("all");
+  useEffect(() => {
+    setFavorites(readIds(preferenceKey + ".favorites"));
+    setRecent(readIds(preferenceKey + ".recent"));
+    setCollection("all");
+  }, [preferenceKey]);
+  function toggleFavorite(id: string) {
+    const next = favorites.includes(id) ? favorites.filter(v => v !== id) : [...favorites, id];
+    setFavorites(next);
+    try { localStorage.setItem(preferenceKey + ".favorites", JSON.stringify(next)); } catch {}
+  }
+  function visitBook(id: string) {
+    const next = [id, ...recent.filter(v => v !== id)].slice(0, 30);
+    setRecent(next);
+    try { localStorage.setItem(preferenceKey + ".recent", JSON.stringify(next)); } catch {}
+    openBook(id);
+  }
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
@@ -107,7 +134,7 @@ export function ShelfView() {
   async function changeFolder() {
     await run(async () => {
       const chosen = await open({ directory: true });
-      if (typeof chosen === "string") await setShelfPath(chosen);
+      if (typeof chosen === "string") { setFilter(""); await setShelfPath(chosen); }
     });
   }
 
@@ -136,9 +163,24 @@ export function ShelfView() {
   }
 
   const menuBook = menu?.book;
+  const visibleBooks = collection === "favorites" ? books.filter(b => favorites.includes(b.id)) : collection === "recent" ? recent.flatMap(id => books.filter(b => b.id === id)) : books;
 
   return (
-    <div className="shelf">
+    <div className={`shelf folio-library${navHidden ? " folio-nav-hidden" : ""}${layout === "list" ? " folio-list" : ""}`}>
+      <aside className="folio-nav" aria-label="Bibliothek">
+        <div className="folio-brand"><span aria-hidden="true">▤</span> Folio</div>
+        <button className={!filter && collection === "all" ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(""); }}>Bücherregal</button>
+        <button className={collection === "favorites" ? "folio-nav-active" : ""} onClick={() => { setCollection("favorites"); setFilter(""); }}>Favoriten</button>
+        <button className={collection === "recent" ? "folio-nav-active" : ""} onClick={() => { setCollection("recent"); setFilter(""); }}>Zuletzt geöffnet</button>
+        <div className="folio-nav-label">REGALE</div>
+        {groupByRegal(books).map(g => <button key={g.regal ?? ""} className={filter === (g.regal ?? "__loose") ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(g.regal ?? "__loose"); }}>{g.regal ?? UNSORTED}</button>)}
+        <div className="folio-nav-label">VERWALTUNG</div>
+        <button onClick={() => void backup()} disabled={backingUp}>{backingUp ? "Sichere…" : "Jetzt sichern"}</button>
+        <button onClick={() => void run(() => openBackups())}>Sicherungen öffnen</button>
+        <button onClick={changeFolder}>Regal-Ordner ändern…</button>
+        <div className="folio-nav-footer">Lokale Bibliothek<br />{books.length} Bücher · {books.reduce((n,b) => n+b.pageCount,0)} Seiten</div>
+      </aside>
+      <div className="folio-library-main">
       {error && (
         <div className="shelf-error" role="alert">
           <span>{error}</span>
@@ -148,28 +190,19 @@ export function ShelfView() {
         </div>
       )}
       <header className="shelf-header">
-        <h1>Meine Bibliothek</h1>
+        <div><h1>Bücherregal</h1><p>Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort.</p></div>
         <div className="shelf-header-actions">
+          <button type="button" aria-expanded={!navHidden} onClick={() => setNavHidden(v => !v)}>Navigation</button>
+          <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Raster</button>
+          <button type="button" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Liste</button>
           <button
             type="button"
             className="shelf-search"
             onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}
           >
-            🔍 Alles durchsuchen…
+            Alles durchsuchen…  ·  Strg + K
           </button>
-          <button type="button" onClick={() => void backup()} disabled={backingUp}>
-            {backingUp ? "Sichere…" : "💾 Jetzt sichern"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void run(() => openBackups())}
-            title="Ordner mit den Sicherungen öffnen"
-          >
-            Sicherungen öffnen
-          </button>
-          <button type="button" onClick={changeFolder}>
-            Regal-Ordner ändern…
-          </button>
+          <button className="folio-primary" type="button" onClick={() => setDialog({ kind: "new", regal: filter && filter !== "__loose" ? filter : null })}>+ Neues Buch</button>
           <ThemeButton />
         </div>
       </header>
@@ -181,7 +214,7 @@ export function ShelfView() {
           </button>
         </div>
       )}
-      {groupByRegal(books).map(({ regal, books: shelfBooks }, _i, groups) => {
+      {groupByRegal(visibleBooks).filter(g => !filter || (g.regal ?? "__loose") === filter).map(({ regal, books: shelfBooks }, _i, groups) => {
         const name = regal ?? UNSORTED;
         const withHeadings = groups.some((g) => g.regal !== null);
         const isCollapsed = collapsed.has(name);
@@ -218,18 +251,23 @@ export function ShelfView() {
             {!isCollapsed && (
               <div className="shelf-grid">
                 {shelfBooks.map((b) => (
+                  <div className="folio-book-tile" key={b.id}>
                   <button
                     key={b.id}
                     type="button"
                     className="shelf-book"
-                    onClick={() => openBook(b.id)}
+                    onClick={() => visitBook(b.id)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setMenu({ book: b, x: e.clientX, y: e.clientY });
                     }}
                   >
                     <BookCover book={b} size="large" version={coverStamp} />
+                    <span className="folio-book-caption">{b.title}</span>
+                    <small className="folio-book-meta">{b.pageCount} Seiten · {b.chapterCount} Kapitel</small>
                   </button>
+                  <button type="button" className="folio-favorite" aria-label={favorites.includes(b.id) ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"} aria-pressed={favorites.includes(b.id)} onClick={() => toggleFavorite(b.id)}>{favorites.includes(b.id) ? "★" : "☆"}</button>
+                  </div>
                 ))}
                 <button
                   type="button"
@@ -245,6 +283,7 @@ export function ShelfView() {
         );
       })}
 
+      </div>
       {menu && menuBook && (
         <BookMenu
           x={menu.x}
@@ -329,6 +368,7 @@ export function ShelfView() {
           onCancel={() => setDialog(null)}
           onSubmit={(name) => {
             const old = dialog.regal;
+            setFilter("");
             setDialog(null);
             void run(async () => {
               const changed = await renameRegal(old, name);

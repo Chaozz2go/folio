@@ -19,7 +19,7 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf } = useApp();
+  const { view, openBook, openShelf, shelfPath } = useApp();
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
   const [loadedBook, setBook] = useState<Book | null>(null);
@@ -42,6 +42,8 @@ export function BookView() {
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
   const [showExport, setShowExport] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [tabs, setTabs] = useState<string[]>([]);
 
   const flushAll = useCallback(async () => {
     await editorRef.current?.flush();
@@ -86,13 +88,37 @@ export function BookView() {
 
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
 
+  useEffect(() => { setTabs([]); }, [bookId]);
+  useEffect(() => {
+    if (page) setTabs(old => old.includes(page.id) ? old : [...old, page.id]);
+  }, [page?.id, bookId]);
+  const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
+
+  const bookmarkKey = "folio.bookmarks." + JSON.stringify([shelfPath, bookId]);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  useEffect(() => {
+    try { const v: unknown = JSON.parse(localStorage.getItem(bookmarkKey) ?? "[]"); setBookmarks(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []); } catch { setBookmarks([]); }
+  }, [bookmarkKey]);
+  function toggleBookmark(id: string) {
+    const next = bookmarks.includes(id) ? bookmarks.filter(x => x !== id) : [...bookmarks, id];
+    setBookmarks(next);
+    try { localStorage.setItem(bookmarkKey, JSON.stringify(next)); } catch {}
+  }
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
+  useEffect(() => {
+    if (page) { try { localStorage.setItem(positionKey, page.id); } catch {} }
+  }, [page?.id, positionKey]);
+
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
     if (!book || page) return;
-    const first = allPages(book)[0];
+    let remembered: string | null = null;
+    try { remembered = localStorage.getItem(positionKey); } catch {}
+    const first = allPages(book).find(p => p.id === remembered) ?? allPages(book)[0];
     if (first) openBook(bookId, first.id);
     else if (pageId !== null) openBook(bookId, null);
-  }, [book, page, pageId, bookId, openBook]);
+  }, [book, page, pageId, bookId, openBook, positionKey]);
 
   // Write pending edits before the window closes.
   useEffect(() => {
@@ -160,7 +186,7 @@ export function BookView() {
   }
 
   return (
-    <div className="book-view">
+    <div className={`book-view${focusMode ? " folio-focus" : ""}`}>
       {book && (
         <Sidebar
           book={book}
@@ -188,6 +214,28 @@ export function BookView() {
         />
       )}
       <main className="book-main">
+        <header className="folio-book-header">
+          <button type="button" onClick={() => void leave(openShelf)} title="Zur Bibliothek">Folio</button>
+          <span className="folio-breadcrumb">{book?.summary.title}{page ? ` › ${page.title}` : ""}</span>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}>Suche · Strg + K</button>
+          <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)}>{focusMode ? "Fokus beenden" : "Fokus"}</button>
+          <button type="button" aria-expanded={detailsOpen && !focusMode} onClick={() => setDetailsOpen(v => !v)} disabled={focusMode}>Details</button>
+          <span className="folio-save-state" role="status">{dirty ? "Ungespeicherte Änderungen" : "Lokal"}</span>
+        </header>
+        {!focusMode && openTabs.length > 0 && (
+          <nav className="folio-tabs" aria-label="Geöffnete Seiten">
+            {openTabs.map(tab => (
+              <div key={tab.id} className={tab.id === pageId ? "folio-tab active" : "folio-tab"}>
+                <button type="button" aria-current={tab.id === pageId ? "page" : undefined} onClick={() => { if (tab.id !== pageId) void leave(() => openBook(bookId, tab.id)); }}>{tab.title}</button>
+                <button type="button" aria-label={`Tab ${tab.title} schließen`} disabled={tab.id === pageId && openTabs.length === 1} onClick={() => {
+                  const next = openTabs.filter(p => p.id !== tab.id);
+                  if (tab.id === pageId) void leave(() => { setTabs(old => old.filter(id => id !== tab.id)); openBook(bookId, next[next.length - 1].id); });
+                  else setTabs(old => old.filter(id => id !== tab.id));
+                }}>×</button>
+              </div>
+            ))}
+          </nav>
+        )}
         {error && (
           <div className="book-error" role="alert">
             <span>{error}</span>
@@ -226,19 +274,22 @@ export function BookView() {
             }}
           />
         )}
-        {page && (
-          <Backlinks
-            // Own key space: the editor next to it is keyed by the page id already, and
-            // duplicate sibling keys make React leave stale editors behind.
-            key={`backlinks:${page.id}`}
-            pageId={page.id}
-            onOpen={(b, p) => void leave(() => openBook(b, p))}
-          />
-        )}
         {book && !page && allPages(book).length === 0 && (
           <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
         )}
       </main>
+      {book && page && detailsOpen && !focusMode && (
+        <aside className="folio-details" aria-label="Seitendetails">
+          <h2>Seitendetails</h2>
+          <p>{page.title}</p>
+          <small>{page.kind === "pdf" ? "PDF-Dokument" : "Markdown"} · {editing ? "Bearbeiten" : "Lesen"}</small>
+          <button type="button" aria-pressed={bookmarks.includes(page.id)} onClick={() => toggleBookmark(page.id)}>{bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}</button>
+          <h3>Lesezeichen</h3>
+          {allPages(book).filter(p => bookmarks.includes(p.id)).map(p => <button key={p.id} type="button" onClick={() => void leave(() => openBook(bookId, p.id))}>{p.title}</button>)}
+          {!allPages(book).some(p => bookmarks.includes(p.id)) && <small>Keine Lesezeichen</small>}
+          <Backlinks key={page.id} pageId={page.id} onOpen={(b,p) => void leave(() => openBook(b,p))} />
+        </aside>
+      )}
       {showExport && book && (
         <ExportDialog
           book={book}

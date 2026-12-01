@@ -902,3 +902,39 @@
   background: var(--c-hover, #ebe7df);
   color: var(--c-text, #333);
 }
+
+@media screen {
+ .folio-book-header { display:flex; align-items:center; gap:10px; padding:9px 14px; border-bottom:1px solid var(--c-border); background:var(--c-panel); font-size:12px; }
+ .folio-book-header button { padding:5px 9px; white-space:nowrap; }
+ .folio-breadcrumb { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+ .folio-save-state { color:var(--c-muted,#687268); white-space:nowrap; }
+ .folio-focus > .sidebar { display:none; }
+ .folio-focus .page-outline, .folio-focus .backlinks { display:none; }
+ @media(max-width:850px) { .folio-save-state { display:none; } }
+}
+
+@media screen {
+ .folio-tabs {display:flex;gap:4px;padding:6px 12px 0;overflow-x:auto;background:var(--c-panel);border-bottom:1px solid var(--c-border);flex-shrink:0}
+ .folio-tab {display:flex;align-items:center;min-width:0;max-width:230px;flex-shrink:0;border:1px solid transparent;border-radius:7px 7px 0 0;color:var(--c-text-3,#626b63)}
+ .folio-tab.active {background:var(--c-surface);border-color:var(--c-border);border-bottom:2px solid var(--accent);color:var(--text)}
+ .folio-tab button {background:transparent;border:0;padding:7px 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .folio-tab button:last-child {flex-shrink:0;padding:5px 8px}
+ .folio-tab button:disabled {opacity:.3;cursor:default}
+}
+
+@media screen {
+ .folio-details {width:220px;flex-shrink:0;overflow:auto;padding:20px 14px;background:var(--c-panel);border-left:1px solid var(--c-border);display:flex;flex-direction:column;gap:8px;font-size:13px}
+ .folio-details h2 {font-size:14px;margin:0 0 8px}
+ .folio-details h3 {font-size:12px;margin:20px 0 4px;color:var(--c-muted)}
+ .folio-details p {margin:0;overflow-wrap:anywhere;font-weight:600}
+ .folio-details small {color:var(--c-muted)}
+ .folio-details button {text-align:left;overflow-wrap:anywhere;padding:8px}
+ .folio-details button[aria-pressed=true] {background:var(--c-active)}
+ .folio-details .backlinks {display:flex;flex-direction:column;align-items:stretch;padding:12px 0;border-top:1px solid var(--c-border);gap:6px;margin-top:12px}
+ .folio-details .backlinks button {white-space:normal}
+ .folio-book-header {flex-wrap:wrap}
+ .paper-editor.reading .reading-bar {background:var(--c-surface)}
+ .paper-editor.reading .paper-grip {opacity:0}
+ .paper-editor.reading .paper:hover .paper-grip {opacity:1}
+ @media(max-width:1000px) {.folio-details {width:170px}}
+}
