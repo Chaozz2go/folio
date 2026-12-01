@@ -52,7 +52,9 @@ Beim Bearbeiten erscheinen neben jedem Eintrag zwei kleine Knöpfe: ★ markiert
 
 Unter **Folgeaufgaben** stehen Aufgaben für danach, mit Person und Datum:
 
+```markdown
 - [ ] Firewall-Änderungen nur nach Vier-Augen-Prinzip — Anna bis 15.12.2026
+```
 
 So erscheinen sie in der Übersicht. Abhaken erledigt sie.
 

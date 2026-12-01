@@ -1,0 +1,21 @@
+# Meine Aufgaben
+
+Unter **Meine Aufgaben** in der Navigation sammelt Folio alle offenen Checkboxen, die für dich gedacht sind, aus allen Büchern, privat und im Team. Die Zahl daneben wird rot, wenn etwas heute fällig oder überfällig ist.
+
+## Eine Aufgabe für jemanden
+
+Nenne die Person mit `@` oder mit einem langen Strich am Ende:
+
+```markdown
+- [ ] Router im Keller tauschen @Chris
+- [ ] Firewall-Regeln prüfen — Anna bis 15.12.2026
+```
+
+Steht ein Datum dabei (`bis 15.12.2026` oder `bis 15.12.`), sortiert Folio danach: **Überfällig**, **Heute**, **Nächste 7 Tage**, **Später** und **Ohne Datum**. In deinen privaten Büchern erscheinen auch Aufgaben mit Datum, die niemanden nennen.
+
+## Abhaken
+
+Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klick auf den Text öffnet die Seite, auch wenn sie im anderen Bereich liegt.
+
+> [!TIP]
+> Die Folgeaufgaben eines Incidents (`— Anna bis 15.12.2026`) landen so automatisch bei der genannten Person.

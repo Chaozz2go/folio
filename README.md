@@ -59,6 +59,8 @@ Folio läuft unter **Windows** und **Linux**.
   - Tägliche automatische Sicherung als ZIP, die letzten 14 bleiben.
   - „Verlauf“ pro Seite: frühere Fassungen ansehen und wiederherstellen.
 - **Seitenvorlagen:** Eine Seite als Vorlage speichern und neue Seiten daraus anlegen.
+- **Meine Aufgaben:** Alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar.
+- **Word-Import:** .docx-Dateien mit Überschriften, Listen, Tabellen und Bildern als Seite übernehmen, auf Wunsch eine Seite pro Überschrift 1.
 - **Heller und dunkler Modus:** Wahlweise automatisch wie das Betriebssystem.
 - **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
 - **Im Team arbeiten:**
@@ -67,6 +69,9 @@ Folio läuft unter **Windows** und **Linux**.
   - Wer eine Team-Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Nach 15 Minuten ohne Eingabe endet das Bearbeiten von selbst, abgestürzte Rechner geben ihre Sperren nach zwei Minuten frei, und im Notfall lässt sich eine Sperre aufheben.
   - Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
   - Schnellnotizen landen immer in den privaten Büchern.
+  - **Neu im Team:** was die anderen zuletzt angelegt, geändert oder kommentiert haben; ein Punkt am Buch zeigt Neues seit dem letzten Besuch.
+  - **Kommentare am Rand:** Textstelle markieren, kommentieren, antworten, erledigen – ohne die Seite zu sperren.
+  - **Warnung bei Passwörtern:** Sieht etwas im Team-Bereich nach einem Passwort oder Schlüssel aus, weist Folio darauf hin.
   - Dein Name und der Team-Ordner stehen unter **Einstellungen**.
 - **Incident-Buch:**
   - Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Behoben → Beobachten → Nachbereitung → Abgeschlossen.

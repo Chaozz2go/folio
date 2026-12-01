@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { Bookmark, History } from "lucide-react";
+import { Bookmark, History, MessageSquare } from "lucide-react";
+import { CommentsPanel } from "../comments/CommentsPanel";
 import { listVersions } from "../api/shelf";
 import type { Page, Version } from "../api/types";
 import { useShelfChanged } from "../state/AppState";
@@ -9,7 +10,7 @@ import { Backlinks } from "./Backlinks";
 import { Outline } from "./Outline";
 import { dayAndTime } from "../ui/time";
 
-export type PanelTab = "outline" | "backlinks" | "versions";
+export type PanelTab = "outline" | "backlinks" | "versions" | "comments";
 
 interface Props {
   pageId: string;
@@ -23,6 +24,12 @@ interface Props {
   /** Pages of this book with a bookmark. */
   bookmarks?: Page[];
   onOpenBookmark?(pageId: string): void;
+  /** For comments: who writes them, which one to show, and what happened. */
+  userName?: string;
+  activeComment?: string | null;
+  openComments?: number;
+  onCommentsChanged?(): void;
+  onError?(message: string): void;
 }
 
 function Versions({ pageId, onShow }: { pageId: string; onShow(id: string): void }) {
@@ -83,7 +90,21 @@ function WordCount({ editor }: { editor: Editor }) {
 }
 
 /** Right side of the page: outline, backlinks and earlier versions. */
-export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, bookmarks = [], onOpenBookmark }: Props) {
+export function PagePanel({
+  pageId,
+  editor,
+  tab,
+  onTab,
+  onOpen,
+  onShowVersion,
+  bookmarks = [],
+  onOpenBookmark,
+  userName = "",
+  activeComment = null,
+  openComments = 0,
+  onCommentsChanged,
+  onError = () => {},
+}: Props) {
   const tabs: [PanelTab, string][] = [
     ["outline", "Gliederung"],
     ["backlinks", "Backlinks"],
@@ -97,6 +118,18 @@ export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, b
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          role="tab"
+          className="panel-tab-comments"
+          aria-label="Kommentare"
+          title="Kommentare"
+          aria-selected={tab === "comments"}
+          onClick={() => onTab("comments")}
+        >
+          <MessageSquare size={15} strokeWidth={1.7} />
+          {openComments > 0 && <span>{openComments}</span>}
+        </button>
       </div>
       <div className="panel-body" role="tabpanel">
         {tab === "outline" && (
@@ -123,6 +156,16 @@ export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, b
         )}
         {tab === "backlinks" && <Backlinks pageId={pageId} onOpen={onOpen} bare />}
         {tab === "versions" && <Versions pageId={pageId} onShow={onShowVersion} />}
+        {tab === "comments" && (
+          <CommentsPanel
+            pageId={pageId}
+            editor={editor ?? null}
+            userName={userName}
+            active={activeComment}
+            onChanged={onCommentsChanged}
+            onError={onError}
+          />
+        )}
       </div>
     </aside>
   );

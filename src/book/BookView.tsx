@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { loadBook, openAttachment, readPage, resolveLink, setBookmark } from "../api/shelf";
+import { commentCounts as fetchCommentCounts, loadBook, openAttachment, readPage, resolveLink, setBookmark } from "../api/shelf";
+import { COMMENT_CLICKED } from "../comments/CommentMarks";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -9,11 +10,12 @@ import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
-import { IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
+import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
 import { rememberPage } from "../ui/recent";
+import { markVisited } from "../team/visits";
 
 const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
@@ -102,6 +104,12 @@ export function BookView() {
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
 
   useEffect(() => { setTabs([]); }, [bookId]);
+  // "Was ist neu?": what the others changed counts as seen once the book was open.
+  useEffect(() => {
+    if (!bookId) return;
+    markVisited(shelfPath, bookId);
+    return () => markVisited(shelfPath, bookId);
+  }, [bookId, shelfPath]);
   useEffect(() => {
     if (page) setTabs(old => old.includes(page.id) ? old : [...old, page.id]);
   }, [page?.id, bookId]);
@@ -312,6 +320,33 @@ export function BookView() {
     setFocusMode(false);
     setPanelTab("versions");
   };
+  // Comments: counts for the tree, and a click on a marked passage opens its comment.
+  const [commentCounts, setCommentCounts] = useState<Map<string, number>>(new Map());
+  const loadCommentCounts = useCallback(() => {
+    if (!bookId) return;
+    try {
+      fetchCommentCounts(bookId).then(
+        (list) => setCommentCounts(new Map(list)),
+        () => {},
+      );
+    } catch {
+      // no backend (tests)
+    }
+  }, [bookId]);
+  useEffect(loadCommentCounts, [loadCommentCounts, book]);
+  const [activeComment, setActiveComment] = useState<string | null>(null);
+  useEffect(() => setActiveComment(null), [page?.id]);
+  useEffect(() => {
+    const onClick = (e: Event) => {
+      setActiveComment((e as CustomEvent<string>).detail);
+      setDetailsOpen(true);
+      setFocusMode(false);
+      setPanelTab("comments");
+    };
+    window.addEventListener(COMMENT_CLICKED, onClick);
+    return () => window.removeEventListener(COMMENT_CLICKED, onClick);
+  }, []);
+
   const panelFor = (editor: Editor | null) =>
     book && page && detailsOpen && !focusMode ? (
       <PagePanel
@@ -324,6 +359,11 @@ export function BookView() {
         onShowVersion={(id) => editorRef.current?.showHistory(id)}
         bookmarks={allPages(book).filter((p) => bookmarks.includes(p.id))}
         onOpenBookmark={(id) => void leave(() => openBook(bookId, id))}
+        userName={team?.userName ?? ""}
+        activeComment={activeComment}
+        openComments={commentCounts.get(page.id) ?? 0}
+        onCommentsChanged={loadCommentCounts}
+        onError={setError}
       />
     ) : null;
 
@@ -376,6 +416,7 @@ export function BookView() {
       </nav>
       <div className="book-body">
         {book && !focusMode && !treeHidden && (
+          <CommentCountsContext.Provider value={commentCounts}>
           <OtherLocksContext.Provider value={otherLocks}>
           <Sidebar
             book={book}
@@ -404,6 +445,7 @@ export function BookView() {
             }}
           />
           </OtherLocksContext.Provider>
+          </CommentCountsContext.Provider>
         )}
         <main className="book-main">
           <TabBar
@@ -495,6 +537,7 @@ export function BookView() {
               }}
               readOnly={busy}
               editing={canEdit}
+              warnSecrets={shared}
               onEditingChange={setEditing}
               onFollowLink={(href) => void followLink(href)}
               panel={panelFor}

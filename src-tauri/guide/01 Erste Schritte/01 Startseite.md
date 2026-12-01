@@ -27,6 +27,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 - [Suche](../03%20Finden%20und%20Ordnen/01%20Suche.md): Volltextsuche über alle Bücher, auch in PDFs
 - [Favoriten, Lesezeichen und Regale](../03%20Finden%20und%20Ordnen/02%20Favoriten,%20Lesezeichen%20und%20Regale.md): Wichtiges schnell wiederfinden
 - [Vorlagen](../03%20Finden%20und%20Ordnen/03%20Vorlagen.md): Seiten, die du oft brauchst, mit einem Klick anlegen
+- [Meine Aufgaben](../03%20Finden%20und%20Ordnen/04%20Meine%20Aufgaben.md): Alle Aufgaben für dich, aus allen Büchern
 
 ## Sicherheit und Export
 
@@ -38,6 +39,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 
 - [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Private und gemeinsame Bücher, Sperren beim Bearbeiten
 - [Incident-Buch](../05%20Zusammenarbeit/02%20Incident-Buch.md): Störungen mit Phasen, Rollen, Checklisten und Zeitlinie
+- [Kommentare und Neuigkeiten](../05%20Zusammenarbeit/03%20Kommentare%20und%20Neuigkeiten.md): Anmerkungen am Rand, was die anderen geändert haben
 
 ## Tastenkürzel
 

@@ -14,6 +14,8 @@ vi.mock("../api/shelf", () => ({
   reorderChapters: vi.fn(),
   movePage: vi.fn(),
   movePageToBook: vi.fn(),
+  readWordFile: vi.fn(),
+  saveFile: vi.fn(),
   scanShelf: vi.fn(),
   loadBook: vi.fn(),
   importPdf: vi.fn(),
@@ -32,6 +34,7 @@ vi.mock("../pdf/backgroundExtract", () => ({
   runBackgroundExtraction: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
 const api = vi.mocked(shelfApi);
 
@@ -253,6 +256,42 @@ describe("Sidebar", () => {
     renderSidebar();
     fireEvent.contextMenu(screen.getByText("Einstieg"));
     expect(screen.queryByText("In anderes Buch verschieben…")).toBeNull();
+  });
+
+  it("imports a Word file, one page per heading 1 if wanted", async () => {
+    // a tiny document: the conversion itself is tested in word.test.ts
+    const { Document, HeadingLevel, Packer, Paragraph } = await import("docx");
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({ text: "Netz", heading: HeadingLevel.HEADING_1 }),
+            new Paragraph("a"),
+            new Paragraph({ text: "Server", heading: HeadingLevel.HEADING_1 }),
+            new Paragraph("b"),
+          ],
+        },
+      ],
+    });
+    const bytes = await (await Packer.toBlob(doc)).arrayBuffer();
+    vi.mocked(openDialog).mockResolvedValue("C:\\Ablage\\IT Doku.docx");
+    api.readWordFile.mockResolvedValue(bytes);
+    api.createPage.mockImplementation(async (chapterId, title) => ({ id: `${chapterId}/0 ${title}.md`, title, kind: "markdown" }));
+    api.loadBook.mockResolvedValue(book);
+    const p = renderSidebar();
+    await act(async () => {
+      fireEvent.click(screen.getAllByText("Word importieren…")[0]);
+    });
+    expect(api.readWordFile).toHaveBeenCalledWith("C:\\Ablage\\IT Doku.docx");
+    const dialog = await screen.findByRole("dialog", { name: "Word importieren" });
+    expect(dialog).toHaveTextContent("„IT Doku“ hat 2 Abschnitte");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("2 Seiten"));
+    });
+    expect(api.createPage).toHaveBeenCalledTimes(2);
+    expect(api.createPage).toHaveBeenNthCalledWith(1, "B/01 Einstieg", "Netz", null, "# Netz\n\na\n");
+    expect(api.createPage).toHaveBeenNthCalledWith(2, "B/01 Einstieg", "Server", null, "# Server\n\nb\n");
+    expect(p.onBookChanged).toHaveBeenCalledWith(book, "B/01 Einstieg/0 Netz.md");
   });
 
   it("asks before replacing a template with the same name", async () => {

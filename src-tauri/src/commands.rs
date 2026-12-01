@@ -20,6 +20,8 @@ pub struct AppState {
     pub area: Mutex<Area>,
     /// This program start (for edit locks).
     pub me: Mutex<Me>,
+    /// When this program last noted a change per page ("Was ist neu?").
+    pub noted: Mutex<std::collections::HashMap<String, u64>>,
 }
 
 impl Default for AppState {
@@ -29,6 +31,7 @@ impl Default for AppState {
             watcher: Mutex::default(),
             index: Mutex::default(),
             area: Mutex::new(Area::Privat),
+            noted: Mutex::default(),
             me: Mutex::new(Me {
                 session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
                 user: settings::login_name(),
@@ -95,6 +98,70 @@ fn guard_after(state: &AppState, page_id: &str) -> Result<(), String> {
         )),
         None => Ok(()),
     }
+}
+
+/// Notes for "Was ist neu?" that this user changed a page of the team's shelf.
+fn note_change(state: &AppState, page_id: &str, kind: &str) {
+    if area_of(state) != Area::Team {
+        return;
+    }
+    let Ok(root) = root_of(state) else { return };
+    let user = me_of(state).user;
+    if let Ok(mut noted) = state.noted.lock() {
+        let _ = crate::changes::record(&root, &user, &crate::changes::computer_name(), page_id, kind, locks::now_ms(), &mut noted);
+    }
+}
+
+/// Changes of the others in the team's shelf within the last `days` days.
+#[tauri::command]
+pub async fn team_changes(state: State<'_, AppState>, days: u64) -> Result<Vec<crate::changes::ShownChange>, String> {
+    if area_of(&state) != Area::Team {
+        return Ok(vec![]);
+    }
+    let since = locks::now_ms().saturating_sub(days * 24 * 60 * 60 * 1000);
+    Ok(crate::changes::others(&root_of(&state)?, &me_of(&state).user, since))
+}
+
+#[tauri::command]
+pub async fn list_comments(state: State<'_, AppState>, page_id: String) -> Result<Vec<crate::comments::Comment>, String> {
+    s(crate::comments::list(&root_of(&state)?, &page_id))
+}
+
+/// Adds a comment on `quote` (or an answer to `parent`); does not touch the page.
+#[tauri::command]
+pub async fn add_comment(
+    state: State<'_, AppState>,
+    page_id: String,
+    quote: String,
+    text: String,
+    parent: Option<String>,
+) -> Result<crate::comments::Comment, String> {
+    let me = me_of(&state);
+    let token = shelf::fsutil::temp_token();
+    let c = s(crate::comments::add(&root_of(&state)?, &page_id, &quote, &text, parent.as_deref(), &me.user, locks::now_ms(), &token))?;
+    note_change(&state, &page_id, "kommentiert");
+    Ok(c)
+}
+
+#[tauri::command]
+pub async fn resolve_comment(
+    state: State<'_, AppState>,
+    page_id: String,
+    id: String,
+    resolved: bool,
+) -> Result<crate::comments::Comment, String> {
+    s(crate::comments::resolve_comment(&root_of(&state)?, &page_id, &id, resolved, &me_of(&state).user))
+}
+
+#[tauri::command]
+pub async fn delete_comment(state: State<'_, AppState>, page_id: String, id: String) -> Result<(), String> {
+    s(crate::comments::delete(&root_of(&state)?, &page_id, &id, &me_of(&state).user))
+}
+
+/// Open comments per page of a book (for the chapter tree).
+#[tauri::command]
+pub async fn comment_counts(state: State<'_, AppState>, book_id: String) -> Result<Vec<(String, usize)>, String> {
+    Ok(crate::comments::open_counts(&root_of(&state)?, &book_id))
 }
 
 /// Refuses a change while someone else edits a page inside `prefixes`: the change
@@ -168,6 +235,7 @@ fn with_links<T>(
     let root = root_of(state)?;
     let (result, log) = shelf::fsutil::track_renames(|| op(&root));
     crate::history::after_renames(&root, &log);
+    crate::comments::after_renames(&root, &log);
     shelf::ops::bookmarks_after_renames(&root, &log);
     let rewritten = shelf::links::after_renames(&root, &log);
     if !rewritten.is_empty() {
@@ -377,6 +445,9 @@ fn open_area(app: &AppHandle, state: &AppState, area: Area) -> Result<PathBuf, S
     let path = area_path(app, area)?;
     leave_shelf(state);
     *state.area.lock().map_err(|e| e.to_string())? = area;
+    if area == Area::Team {
+        crate::changes::prune(&path, &me_of(state).user, &crate::changes::computer_name(), locks::now_ms());
+    }
     let loc = settings_location(app)?;
     let _ = settings::update(&loc.dir, |s| s.area = (area == Area::Team).then(|| "team".to_string()));
     open_shelf(app, state, path.clone());
@@ -523,6 +594,9 @@ pub async fn create_incident(
         &book_id,
         &shelf::incident::NewIncident { title: &title, priority: &priority, systems: &systems, owner: &user, now: &now, opened_line: &opened },
     ));
+    if let Ok(id) = &result {
+        note_change(&state, id, "neu");
+    }
     indexed(&state, &[&book_id], marked(&state, &book_id, result))
 }
 
@@ -556,7 +630,59 @@ pub async fn append_timeline(
     let new = shelf::incident::add_timeline_line(&old, &line);
     let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms());
     let result = s(shelf::ops::write_page(&root, &page_id, &new));
+    if result.is_ok() {
+        note_change(&state, &page_id, "geändert");
+    }
     indexed(&state, &[&page_id], result)
+}
+
+/// A task of "Meine Aufgaben" and the area it is in.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AreaTask {
+    area: Area,
+    #[serde(flatten)]
+    task: crate::tasks::Task,
+}
+
+/// Open tasks naming the user, from the own books and the team's; in the own books
+/// also those with a date.
+#[tauri::command]
+pub async fn my_tasks(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<AreaTask>, String> {
+    let user = me_of(&state).user;
+    let year: i32 = chrono::Local::now().format("%Y").to_string().parse().unwrap_or(2026);
+    let mut out = Vec::new();
+    for area in [Area::Privat, Area::Team] {
+        let Ok(root) = area_path(&app, area) else { continue };
+        let tasks = s(crate::tasks::find(&root, &user, area == Area::Privat, year))?;
+        out.extend(tasks.into_iter().map(|task| AreaTask { area, task }));
+    }
+    Ok(out)
+}
+
+/// Ticks a task of "Meine Aufgaben" off (in whichever area it is).
+#[tauri::command]
+pub async fn complete_task(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    area: Area,
+    page_id: String,
+    line: usize,
+    text: String,
+) -> Result<(), String> {
+    let root = area_path(&app, area)?;
+    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
+        return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
+    }
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let new = s(crate::tasks::complete(&old, line, &text))?;
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms());
+    s(shelf::ops::write_page(&root, &page_id, &new))?;
+    if area == area_of(&state) {
+        note_change(&state, &page_id, "geändert");
+        reindex(&state, &[page_id]);
+    }
+    Ok(())
 }
 
 /// Makes `path` the current shelf: asset access, search index and watcher.
@@ -734,6 +860,9 @@ pub async fn create_page(
             &content,
         )),
     );
+    if let Ok(page) = &result {
+        note_change(&state, &page.id, "neu");
+    }
     indexed(&state, &[book_of(&chapter_id)], result)
 }
 
@@ -908,6 +1037,9 @@ fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), S
         eprintln!("Version von {page_id} nicht gesichert: {e}");
     }
     let result = s(shelf::ops::write_page(&root, page_id, content));
+    if result.is_ok() {
+        note_change(state, page_id, "geändert");
+    }
     indexed(state, &[page_id], result)
 }
 
@@ -1076,6 +1208,19 @@ fn write_export(path: &Path, bytes: &[u8]) -> Result<(), String> {
         return Err(format!("Kein gültiger Speicherort für Word: {}", path.display()));
     }
     s(shelf::fsutil::atomic_write(path, bytes))
+}
+
+/// Reads a Word file the user picked for importing. Only `.docx`: this is not a
+/// general file reader.
+#[tauri::command]
+pub async fn read_word_file(path: String) -> Result<tauri::ipc::Response, String> {
+    let path = PathBuf::from(path);
+    let is_docx = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+    if !is_docx || !path.is_absolute() {
+        return Err(format!("Keine Word-Datei: {}", path.display()));
+    }
+    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Copies a file the user picked into the book; returns the page destination.

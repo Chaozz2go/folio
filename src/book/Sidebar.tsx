@@ -27,6 +27,8 @@ import {
   movePage,
   movePageToBook,
   movePageToArea,
+  readWordFile,
+  saveFile,
   readPage,
   renameEntry,
   reorderChapters,
@@ -34,7 +36,7 @@ import {
 } from "../api/shelf";
 import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MoreVertical, PanelLeftClose, PencilLine, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -49,7 +51,8 @@ import { splitFrontMatter } from "../editor/markdown";
 import { TemplatePicker } from "./TemplatePicker";
 import { useOfferUndo } from "../ui/Undo";
 import { MoveToBookDialog } from "./MoveToBookDialog";
-import { OtherLocksContext } from "./usePageLock";
+import { splitAtHeading1, titleFromFileName, wordToPages, type WordPage } from "../import/word";
+import { CommentCountsContext, OtherLocksContext } from "./usePageLock";
 import "../shelf/shelf.css";
 
 interface Props {
@@ -148,6 +151,7 @@ function PageRow(p: PageRowProps) {
     data: { type: "page", chapterId: p.chapterId } satisfies DragData,
   });
   const lockedBy = useContext(OtherLocksContext).get(p.page.id);
+  const comments = useContext(CommentCountsContext).get(p.page.id) ?? 0;
   return (
     <div
       ref={setNodeRef}
@@ -178,6 +182,12 @@ function PageRow(p: PageRowProps) {
           <span data-testid="page-title">{p.page.title}</span>
         </>
       )}
+      {comments > 0 && (
+        <span className="sb-comments" title={`${comments} offene Kommentare`} aria-label={`${comments} offene Kommentare`}>
+          <MessageSquare size={12} strokeWidth={1.8} />
+          {comments}
+        </span>
+      )}
       {lockedBy && (
         <span className="sb-locked" title={`${lockedBy.user} bearbeitet diese Seite gerade`} aria-label={`${lockedBy.user} bearbeitet`}>
           <PencilLine size={13} strokeWidth={1.8} />
@@ -205,6 +215,7 @@ interface ChapterBlockProps {
   onRename(entry: Entry, title: string): void;
   onCreatePage(chapterId: string, title: string): void;
   onImportPdf(chapterId: string): void;
+  onImportWord(chapterId: string): void;
   /** Offered only when there are templates. */
   onFromTemplate?(chapterId: string): void;
   onDropFiles(chapterId: string, files: File[]): void;
@@ -315,6 +326,14 @@ function ChapterBlock(p: ChapterBlockProps) {
           >
             <FileUp size={13} /> PDF importieren…
           </button>
+          <button
+            type="button"
+            className="sb-add"
+            title="Word-Datei (.docx) als Seite übernehmen"
+            onClick={() => p.onImportWord(c.id)}
+          >
+            <FileText size={13} /> Word importieren…
+          </button>
           {p.onFromTemplate && (
             <button
               type="button"
@@ -342,6 +361,8 @@ export function Sidebar(props: Props) {
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
   const [moveFor, setMoveFor] = useState<Entry | null>(null);
+  /** A Word file with several "Überschrift 1": one page or one per heading? */
+  const [wordSplit, setWordSplit] = useState<{ chapterId: string; title: string; whole: WordPage; parts: WordPage[] } | null>(null);
   // Page templates (`.buchapp/vorlagen`): saving a page as one, and new pages from one.
   const [templates, setTemplates] = useState<string[]>([]);
   const [pickFor, setPickFor] = useState<string | null>(null);
@@ -473,7 +494,50 @@ export function Sidebar(props: Props) {
     if (path) importPdfs(async () => [await importPdf(chapterId, path)]);
   }
 
+  async function pickWord(chapterId: string) {
+    let path: string | null = null;
+    try {
+      const chosen = await open({ multiple: false, filters: [{ name: "Word", extensions: ["docx"] }] });
+      path = typeof chosen === "string" ? chosen : null;
+    } catch (e) {
+      props.onError(errText(e));
+      return;
+    }
+    if (!path) return;
+    const file = path;
+    void convertWord(chapterId, titleFromFileName(file), () => readWordFile(file));
+  }
+
+  /** Converts a Word file; with several "Überschrift 1" it asks whether each becomes a page. */
+  async function convertWord(chapterId: string, title: string, read: () => Promise<ArrayBuffer>) {
+    try {
+      const { pages } = await wordToPages(await read(), title, (name, bytes) => saveFile(bookId, name, bytes));
+      const parts = splitAtHeading1(pages[0].markdown, title);
+      if (parts.length > 1) setWordSplit({ chapterId, title, whole: pages[0], parts });
+      else createWordPages(chapterId, pages);
+    } catch (e) {
+      props.onError(`Word-Datei konnte nicht gelesen werden: ${errText(e)}`);
+    }
+  }
+
+  function createWordPages(chapterId: string, pages: WordPage[]) {
+    let first: string | null = null;
+    void change(
+      async () => {
+        for (const page of pages) {
+          const created = await createPage(chapterId, page.title, null, page.markdown);
+          first ??= created.id;
+        }
+        return loadBook(bookId);
+      },
+      (fresh) => first ?? keepOpen(fresh),
+    );
+  }
+
   function dropFiles(chapterId: string, files: File[]) {
+    for (const f of files.filter((f) => f.name.toLowerCase().endsWith(".docx"))) {
+      void convertWord(chapterId, titleFromFileName(f.name), () => f.arrayBuffer());
+    }
     const pdfs = files.filter((f) => f.name.toLowerCase().endsWith(".pdf"));
     if (!pdfs.length) return;
     importPdfs(async () => {
@@ -651,6 +715,7 @@ export function Sidebar(props: Props) {
               onCreatePage={(chapterId, title) => addPage(chapterId, title)}
               onFromTemplate={templates.length ? setPickFor : undefined}
               onImportPdf={(id) => void pickPdf(id)}
+              onImportWord={(id) => void pickWord(id)}
               onDropFiles={dropFiles}
               onMenu={(entry, x, y) => setMenu({ entry, x, y })}
             />
@@ -796,6 +861,24 @@ export function Sidebar(props: Props) {
           onDelete={async (name) => {
             await deleteTemplate(name);
             await refreshTemplates();
+          }}
+        />
+      )}
+      {wordSplit && (
+        <ConfirmDialog
+          label="Word importieren"
+          message={`„${wordSplit.title}“ hat ${wordSplit.parts.length} Abschnitte mit Überschrift 1. Jeden als eigene Seite anlegen?`}
+          detail={wordSplit.parts.map((p) => p.title).join(" · ")}
+          confirmLabel={`${wordSplit.parts.length} Seiten`}
+          alternativeLabel="Alles auf eine Seite"
+          onAlternative={() => {
+            createWordPages(wordSplit.chapterId, [wordSplit.whole]);
+            setWordSplit(null);
+          }}
+          onCancel={() => setWordSplit(null)}
+          onConfirm={() => {
+            createWordPages(wordSplit.chapterId, wordSplit.parts);
+            setWordSplit(null);
           }}
         />
       )}

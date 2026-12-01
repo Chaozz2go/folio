@@ -13,7 +13,7 @@ const app = vi.hoisted(() => ({
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
-vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn() }));
+vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn() }));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea }),
   useShelfChanged: () => {},
@@ -27,6 +27,7 @@ describe("AppShell", () => {
     vi.resetAllMocks();
     app.view = { kind: "shelf" };
     app.team = null;
+    api.myTasks.mockResolvedValue([]);
     app.win.isMaximized.mockResolvedValue(false);
     app.win.onResized.mockResolvedValue(() => {});
     api.scanShelf.mockResolvedValue([
@@ -163,5 +164,15 @@ describe("AppShell", () => {
     await act(async () => {});
     expect(screen.getByText(/keine Schreibrechte/)).toBeInTheDocument();
     expect(screen.getByText(/schon Folio 0.9.0 benutzt/)).toBeInTheDocument();
+  });
+
+  it("counts my tasks in the navigation, urgent ones in red", async () => {
+    const t = (due: string) => ({ area: "privat" as const, pageId: "B/01 K/01 S.md", bookId: "B", bookTitle: "B", pageTitle: "S", line: 1, text: "x", due, mine: true });
+    api.myTasks.mockResolvedValue([t("01.01.2020"), t(""), t("01.01.2999")]);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    const badge = screen.getByRole("button", { name: /Meine Aufgaben/ }).querySelector(".nav-count")!;
+    expect(badge).toHaveTextContent("3");
+    expect(badge).toHaveClass("urgent");
   });
 });

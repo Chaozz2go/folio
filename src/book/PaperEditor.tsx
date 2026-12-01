@@ -37,6 +37,9 @@ import { FindReplace } from "../editor/FindReplace";
 import { FindBar } from "./FindBar";
 import { insertTimelineEntries, timelineAdditions } from "../incident/incident";
 import { TimelineView } from "../incident/TimelineView";
+import { CommentMarks } from "../comments/CommentMarks";
+import { findSecrets, type Secret } from "../team/secrets";
+import { ShieldAlert } from "lucide-react";
 
 export interface PaperEditorHandle {
   /**
@@ -84,6 +87,8 @@ interface Props {
   editing?: boolean;
   /** Switches between reading and editing ("Bearbeiten" / "Fertig", Ctrl+E). */
   onEditingChange?(editing: boolean): void;
+  /** Warns when the text looks like it holds a password or key (shared shelf). */
+  warnSecrets?: boolean;
   /** Drawn on the paper above the text (e.g. the fields of an incident). */
   header?(ctx: PageHeaderContext): ReactNode;
   /** The page's side panel (outline, backlinks, versions), drawn beside the page. */
@@ -136,6 +141,7 @@ export function PaperEditor({
   onEditingChange,
   panel,
   header,
+  warnSecrets = false,
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -239,6 +245,7 @@ export function PaperEditor({
       ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src) }),
       FindReplace,
       TimelineView,
+      CommentMarks,
       SlashCommands.configure({
         items: (query) => filterSlashItems(slashItems(slashActions.current), query),
         onState: setSlash,
@@ -606,6 +613,29 @@ export function PaperEditor({
     return () => el.removeEventListener("wheel", onWheel);
   }, [zoomBy]);
 
+  // Passwords and keys in a shared shelf: everybody with access could read them.
+  const [secrets, setSecrets] = useState<Secret[]>([]);
+  const dismissedSecrets = useRef(new Set<string>());
+  useEffect(() => {
+    if (!editor || !warnSecrets) {
+      setSecrets([]);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (editor.isDestroyed || !editor.isEditable) return;
+        setSecrets(findSecrets(editor.getText({ blockSeparator: "\n" })).filter((s) => !dismissedSecrets.current.has(s.masked)));
+      }, 600);
+    };
+    editor.on("update", check);
+    return () => {
+      if (timer) clearTimeout(timer);
+      editor.off("update", check);
+    };
+  }, [editor, warnSecrets]);
+
   const setFrontMatter = (fm: string) => {
     const ed = editorRef.current;
     if (!ed || ed.isDestroyed || loading.current) return;
@@ -639,6 +669,25 @@ export function PaperEditor({
           onRestore={restoreVersionNow}
           onClose={() => setShowHistory(false)}
         />
+      )}
+      {secrets.length > 0 && !reading && (
+        <div className="paper-secret" role="alert">
+          <ShieldAlert size={17} />
+          <span>
+            Das sieht nach {secrets.length === 1 ? "einem Passwort oder Schlüssel" : "Passwörtern oder Schlüsseln"} aus (
+            {secrets.map((s) => s.masked).join(", ")}). Im Team-Ordner kann das jeder mit Zugriff lesen; Zugangsdaten gehören in
+            den Passwort-Manager.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              for (const s of secrets) dismissedSecrets.current.add(s.masked);
+              setSecrets([]);
+            }}
+          >
+            Ist kein Geheimnis
+          </button>
+        </div>
       )}
       {locked && editing && (
         <div className="paper-locked" role="status">

@@ -23,3 +23,12 @@ export function dayAndTime(ms: number, now = Date.now()): string {
   if (days === 1) return `Gestern, ${time}`;
   return `${date(ms)}, ${time}`;
 }
+
+/** "gerade eben", "vor 12 Min.", "vor 3 Std." or like `relativeDay`. */
+export function relativeTime(ms: number, now = Date.now()): string {
+  const min = Math.floor((now - ms) / 60_000);
+  if (min < 1) return "gerade eben";
+  if (min < 60) return `vor ${min} Min.`;
+  if (min < 12 * 60) return `vor ${Math.floor(min / 60)} Std.`;
+  return relativeDay(ms, now);
+}
