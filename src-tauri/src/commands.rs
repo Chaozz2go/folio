@@ -676,6 +676,16 @@ pub async fn import_pdf_bytes(
     indexed(&state, &[book_of(&chapter_id)], result)
 }
 
+/// Puts the introduction book "Willkommen bei Folio" on the shelf.
+#[tauri::command]
+pub async fn create_guide_book(state: State<'_, AppState>) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let book = s(shelf::guide::create_guide(&root))?;
+    mark_own(&state, &book.id);
+    let id = book.id.clone();
+    indexed(&state, &[&id], Ok(book))
+}
+
 #[tauri::command]
 pub async fn set_favorite(
     state: State<'_, AppState>,

@@ -14,6 +14,7 @@ vi.mock("../api/shelf", () => ({
   setCover: vi.fn(),
   setBookStyle: vi.fn(),
   setFavorite: vi.fn(),
+  createGuideBook: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
   loadBook: vi.fn(),
@@ -311,6 +312,38 @@ describe("ShelfView", () => {
       expect(relativeDay(at - day, at)).toBe("Gestern");
       expect(relativeDay(at - 3 * day, at)).toBe("vor 3 Tagen");
       expect(relativeDay(new Date(2026, 9, 5).getTime(), at)).toBe("05.10.2026");
+    });
+  });
+
+  describe("introduction book", () => {
+    const guide = mk("Willkommen bei Folio", { favorite: true, pageCount: 15 });
+    beforeEach(() => localStorage.clear());
+
+    it("comes with a new, empty shelf, once", async () => {
+      api.scanShelf.mockResolvedValue([]);
+      api.createGuideBook.mockResolvedValue(guide);
+      const { unmount } = render(<ShelfView />);
+      expect(await screen.findByText("Willkommen bei Folio", CAPTION)).toBeInTheDocument();
+      expect(api.createGuideBook).toHaveBeenCalledTimes(1);
+      unmount();
+      // Deleted again: the shelf stays empty.
+      render(<ShelfView />);
+      expect(await screen.findByText(/Noch keine Bücher/)).toBeInTheDocument();
+      expect(api.createGuideBook).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not added to a shelf that has books", async () => {
+      render(<ShelfView />);
+      await screen.findByText("Rust", CAPTION);
+      expect(api.createGuideBook).not.toHaveBeenCalled();
+    });
+
+    it("can be put on the shelf from the settings and opens", async () => {
+      api.createGuideBook.mockResolvedValue(guide);
+      mockView = { kind: "shelf", section: "settings" };
+      render(<ShelfView />);
+      fireEvent.click(await screen.findByRole("button", { name: /Einführungsbuch anlegen/ }));
+      await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Willkommen bei Folio"));
     });
   });
 });

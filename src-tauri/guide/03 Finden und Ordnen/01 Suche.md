@@ -1,0 +1,20 @@
+# Suche
+
+Die **Volltextsuche** durchsucht alle Bücher auf einmal: Seiten, Überschriften, Code und sogar den Text in PDFs.
+
+## So suchst du
+
+1. `Strg + K` drücken oder oben in der Titelleiste auf **In allen Büchern suchen** klicken.
+2. Suchbegriff tippen, zum Beispiel `Gruppenrichtlinie`.
+3. Mit den Pfeiltasten einen Treffer wählen und Enter drücken.
+
+Folio springt genau zur Fundstelle und markiert sie, auch in PDFs.
+
+## Was die Suche kann
+
+- **Ganze Sätze** finden, nicht nur einzelne Wörter.
+- **Tippfehler verzeihen:** Unter „Ähnliche Treffer“ stehen Seiten mit ähnlichen Wörtern.
+- **Andere Wortformen** erkennen, zum Beispiel „Drucker“ und „Druckers“.
+
+> [!TIP]
+> Zum Verlinken gibt es eine eigene Suche: Beim Bearbeiten `[[` tippen und das Ziel suchen.

@@ -26,6 +26,8 @@ export const renameRegal = (old: string, newName: string) =>
   invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
+/** Puts the introduction book "Willkommen bei Folio" on the shelf (a new copy each time). */
+export const createGuideBook = () => invoke<BookSummary>("create_guide_book");
 export const setFavorite = (bookId: string, on: boolean) =>
   invoke<BookSummary>("set_favorite", { bookId, on });
 /** Returns the bookmarks of the page's book afterwards. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Archive, FileText, FolderOpen, Layers, Monitor, Moon, Settings, Sun, Trash2 } from "lucide-react";
+import { Archive, FileText, FolderOpen, Layers, Lightbulb, Monitor, Moon, Settings, Sun, Trash2 } from "lucide-react";
 import { deleteTemplate, listTemplates, readTemplate } from "../api/shelf";
 import { splitFrontMatter } from "../editor/markdown";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -142,7 +142,16 @@ const THEMES: { id: Theme; label: string; Icon: typeof Sun }[] = [
   { id: "dark", label: "Dunkel", Icon: Moon },
 ];
 
-export function SettingsPage({ shelfPath, onChangeFolder }: { shelfPath: string | null; onChangeFolder(): void }) {
+export function SettingsPage({
+  shelfPath,
+  onChangeFolder,
+  onCreateGuide,
+}: {
+  shelfPath: string | null;
+  onChangeFolder(): void;
+  /** Puts the introduction book on the shelf and opens it. */
+  onCreateGuide(): void;
+}) {
   const [theme, setTheme] = useTheme();
   return (
     <div className="lib-page">
@@ -177,6 +186,14 @@ export function SettingsPage({ shelfPath, onChangeFolder }: { shelfPath: string 
               </button>
             ))}
           </div>
+        </section>
+        <section className="lib-card">
+          <h2>Einführung</h2>
+          <p>Das Buch „Willkommen bei Folio“ zeigt alles, was Folio kann, zum Ausprobieren. Es wird als neues Buch angelegt.</p>
+          <button type="button" onClick={onCreateGuide}>
+            <Lightbulb size={16} />
+            Einführungsbuch anlegen
+          </button>
         </section>
         <section className="lib-card">
           <h2>Tastenkürzel</h2>

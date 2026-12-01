@@ -12,6 +12,8 @@ Folio läuft unter **Windows** und **Linux**.
 
 ## Was Folio kann
 
+> Beim ersten Start liegt das Buch **„Willkommen bei Folio“** im Regal: eine Startseite mit allen Funktionen und je einer Seite zum Ausprobieren. Unter **Einstellungen → Einführungsbuch anlegen** holst du es jederzeit neu.
+
 - **Bücherregal:** Bücher stehen als Einbände auf einem Regalbrett, mit Symbol, Untertitel und einem Motiv passend zur Farbe („Einband gestalten…“) oder eigenem Titelbild. Gruppiert in mehrere Regale, dazu „Zuletzt bearbeitet“ und „Favoriten“.
 - **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren.
 - **Lesemodus:** Bücher öffnen sich zum Lesen. Erst „✏️ Bearbeiten“ (oder `Strg + E`) erlaubt Änderungen, „✓ Fertig“ beendet sie.
