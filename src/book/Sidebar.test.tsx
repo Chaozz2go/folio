@@ -126,7 +126,7 @@ describe("Sidebar", () => {
     api.createChapter.mockResolvedValue({ id: "B/03 Neues Kapitel", title: "Neues Kapitel", pages: [] });
     api.loadBook.mockResolvedValue(book);
     renderSidebar();
-    fireEvent.click(screen.getByRole("button", { name: "Kapitel", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Kapitel" }));
     await act(async () => {
       fireEvent.keyDown(screen.getByDisplayValue("Neues Kapitel"), { key: "Enter" });
     });
@@ -342,7 +342,7 @@ describe("Sidebar", () => {
       const fresh = mkBook([...dupes.chapters, chapter("03 K", [])]);
       api.loadBook.mockResolvedValue(fresh);
       const p = renderSidebar({ book: dupes, activePageId: OPEN });
-      fireEvent.click(screen.getByRole("button", { name: "Kapitel", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Kapitel" }));
       await act(async () => {
         fireEvent.keyDown(screen.getByDisplayValue("Neues Kapitel"), { key: "Enter" });
       });
