@@ -83,7 +83,7 @@ describe("Sidebar", () => {
   });
   afterEach(cleanup);
 
-  it("renders chapters and pages in order, PDFs with 📄", () => {
+  it("renders chapters and pages in order, PDFs with a PDF badge", () => {
     renderSidebar();
     expect(screen.getByText("Rust Grundlagen", { selector: "b" })).toBeInTheDocument();
     const items = screen.getAllByTestId(/^(chapter|page)-title$/).map((e) => e.textContent);
@@ -92,7 +92,7 @@ describe("Sidebar", () => {
       "Installation",
       "Erstes Programm",
       "Variablen",
-      "📄 Spickzettel",
+      "SpickzettelPDF",
     ]);
     expect(screen.getByText("Installation").closest(".sb-page")).toHaveClass("active");
   });
@@ -126,7 +126,7 @@ describe("Sidebar", () => {
     api.createChapter.mockResolvedValue({ id: "B/03 Neues Kapitel", title: "Neues Kapitel", pages: [] });
     api.loadBook.mockResolvedValue(book);
     renderSidebar();
-    fireEvent.click(screen.getByText("+ Kapitel"));
+    fireEvent.click(screen.getByRole("button", { name: "Kapitel", exact: true }));
     await act(async () => {
       fireEvent.keyDown(screen.getByDisplayValue("Neues Kapitel"), { key: "Enter" });
     });
@@ -342,7 +342,7 @@ describe("Sidebar", () => {
       const fresh = mkBook([...dupes.chapters, chapter("03 K", [])]);
       api.loadBook.mockResolvedValue(fresh);
       const p = renderSidebar({ book: dupes, activePageId: OPEN });
-      fireEvent.click(screen.getByText("+ Kapitel"));
+      fireEvent.click(screen.getByRole("button", { name: "Kapitel", exact: true }));
       await act(async () => {
         fireEvent.keyDown(screen.getByDisplayValue("Neues Kapitel"), { key: "Enter" });
       });
