@@ -2,6 +2,11 @@ import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import type { NodeViewRendererProps } from "@tiptap/core";
 import { CODE_LANGUAGES, canonicalLanguage, isHighlightable, lowlight } from "./codeLanguages";
 
+const svg = (paths: string) =>
+  `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const COPY_ICON = svg('<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>');
+const CHECK_ICON = svg('<path d="M20 6 9 17l-5-5"/>');
+
 const plain = (value: string) => ({ type: "root", children: [{ type: "text", value }] });
 
 // Highlight only when a language was chosen: a block without one stays plain text
@@ -34,10 +39,50 @@ export const CodeBlock = CodeBlockLowlight.extend({
       const extra = new Option("", "");
       extra.hidden = true;
 
+      // Header: language on the left, copy on the right. Not part of the text.
+      const head = document.createElement("div");
+      head.className = "code-head";
+      head.contentEditable = "false";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "code-copy";
+      copy.title = "Code kopieren";
+      copy.setAttribute("aria-label", "Code kopieren");
+      copy.innerHTML = COPY_ICON;
+      head.append(select, copy);
+
+      const body = document.createElement("div");
+      body.className = "code-body";
+      const gutter = document.createElement("div");
+      gutter.className = "code-gutter";
+      gutter.contentEditable = "false";
+      gutter.setAttribute("aria-hidden", "true");
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       pre.append(code);
-      dom.append(select, pre);
+      body.append(gutter, pre);
+      dom.append(head, body);
+
+      let lines = 0;
+      const numberLines = () => {
+        const n = Math.max(1, node.textContent.split("\n").length);
+        if (n === lines) return;
+        lines = n;
+        gutter.textContent = Array.from({ length: n }, (_, i) => String(i + 1)).join("\n");
+      };
+
+      let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+      copy.addEventListener("click", () => {
+        void navigator.clipboard?.writeText(node.textContent).then(() => {
+          copy.innerHTML = CHECK_ICON;
+          copy.classList.add("done");
+          clearTimeout(copiedTimer);
+          copiedTimer = setTimeout(() => {
+            copy.innerHTML = COPY_ICON;
+            copy.classList.remove("done");
+          }, 1500);
+        });
+      });
 
       const sync = () => {
         const raw = String(node.attrs.language ?? "");
@@ -55,6 +100,7 @@ export const CodeBlock = CodeBlockLowlight.extend({
         }
         select.disabled = !editor.isEditable;
         dom.dataset.language = isHighlightable(raw) ? canonicalLanguage(raw) : "";
+        numberLines();
       };
       sync();
 
@@ -87,9 +133,11 @@ export const CodeBlock = CodeBlockLowlight.extend({
           sync();
           return true;
         },
-        stopEvent: (event) => event.target === select,
-        ignoreMutation: (m) => select.contains(m.target as Node) || m.target === dom,
+        stopEvent: (event) => head.contains(event.target as Node),
+        ignoreMutation: (m) =>
+          head.contains(m.target as Node) || gutter.contains(m.target as Node) || m.target === dom || m.target === body,
         destroy() {
+          clearTimeout(copiedTimer);
           editor.off("update", onEditable);
           editor.off("transaction", onEditable);
         },

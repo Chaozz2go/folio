@@ -18,6 +18,8 @@ struct BuchJson {
     titel: Option<String>,
     farbe: Option<String>,
     regal: Option<String>,
+    untertitel: Option<String>,
+    symbol: Option<String>,
 }
 
 pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
@@ -66,8 +68,30 @@ fn read_book(dir: &Path, name: &str) -> Result<Book> {
         chapter_count: chapters.len(),
         page_count: chapters.iter().map(|c| c.pages.len()).sum(),
         regal: meta.regal.map(|r| r.trim().to_string()).filter(|r| !r.is_empty()),
+        subtitle: meta.untertitel.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+        icon: meta.symbol.filter(|s| valid_icon(s)),
+        modified: last_modified(dir, &chapters),
     };
     Ok(Book { summary, chapters })
+}
+
+/// Symbol names are short lowercase words like `terminal` or `book-open`.
+pub(super) fn valid_icon(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 32
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Newest modification time of the book's pages, in ms since 1970.
+fn last_modified(book_dir: &Path, chapters: &[Chapter]) -> Option<u64> {
+    let root = book_dir.parent()?;
+    chapters
+        .iter()
+        .flat_map(|c| &c.pages)
+        .filter_map(|p| fs::metadata(root.join(&p.id)).ok()?.modified().ok())
+        .filter_map(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .max()
 }
 
 fn find_cover(dir: &Path) -> Option<String> {
@@ -182,6 +206,29 @@ mod tests {
         assert_eq!(c.title, "C");
         let titles: Vec<_> = books.iter().map(|b| b.title.as_str()).collect();
         assert_eq!(titles, ["B", "C", "Rust: Basics"]);
+    }
+
+    #[test]
+    fn scan_reads_subtitle_icon_and_last_change() {
+        let tmp = TempDir::new().unwrap();
+        touch(tmp.path(), "A/01 K/01 x.md");
+        fs::write(
+            tmp.path().join("A/buch.json"),
+            r#"{"untertitel":"  Systeme und Dienste ","symbol":"terminal"}"#,
+        )
+        .unwrap();
+        touch(tmp.path(), "B/leer.txt");
+        fs::write(tmp.path().join("B/buch.json"), r#"{"untertitel":" ","symbol":"../böse"}"#).unwrap();
+
+        let books = scan_shelf(tmp.path()).unwrap();
+        let a = books.iter().find(|b| b.id == "A").unwrap();
+        assert_eq!(a.subtitle.as_deref(), Some("Systeme und Dienste"));
+        assert_eq!(a.icon.as_deref(), Some("terminal"));
+        assert!(a.modified.is_some_and(|m| m > 0));
+        let b = books.iter().find(|b| b.id == "B").unwrap();
+        assert_eq!(b.subtitle, None);
+        assert_eq!(b.icon, None);
+        assert_eq!(b.modified, None);
     }
 
     #[test]

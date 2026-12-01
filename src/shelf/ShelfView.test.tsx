@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { ShelfView } from "./ShelfView";
+import { ShelfView, relativeDay } from "./ShelfView";
 import * as shelfApi from "../api/shelf";
 import type { BookSummary } from "../api/types";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
@@ -12,6 +12,7 @@ vi.mock("../api/shelf", () => ({
   renameRegal: vi.fn(),
   updateBook: vi.fn(),
   setCover: vi.fn(),
+  setBookStyle: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
   loadBook: vi.fn(),
@@ -28,11 +29,14 @@ vi.mock("../state/AppState", () => ({
     shelfPath: "C:/Regal",
     openBook: mockOpenBook,
     setShelfPath: vi.fn(),
+    view: mockView,
   }),
   useShelfChanged: () => {},
 }));
 
 const mockOpenBook = vi.fn();
+/** The area of the library the navigation has open. */
+let mockView: { kind: "shelf"; section?: string } = { kind: "shelf" };
 const api = vi.mocked(shelfApi);
 
 const mk = (title: string, extra: Partial<BookSummary> = {}): BookSummary => ({
@@ -52,14 +56,15 @@ const CAPTION = { selector: ".folio-book-caption" };
 describe("ShelfView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockView = { kind: "shelf" };
     api.scanShelf.mockResolvedValue([mk("Rust")]);
   });
   afterEach(cleanup);
 
   it("backs up on request and says where the zip went", async () => {
     api.backupNow.mockResolvedValue("C:/Regal Sicherungen/Sicherung 2026-11-30 21-44-05.zip");
+    mockView = { kind: "shelf", section: "backups" };
     render(<ShelfView />);
-    await screen.findByText("Rust", CAPTION);
     fireEvent.click(screen.getByRole("button", { name: /Jetzt sichern/ }));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Gesichert: Sicherung 2026-11-30 21-44-05.zip",
@@ -70,8 +75,8 @@ describe("ShelfView", () => {
 
   it("shows a failing backup as an error", async () => {
     api.backupNow.mockRejectedValue("Platte voll");
+    mockView = { kind: "shelf", section: "backups" };
     render(<ShelfView />);
-    await screen.findByText("Rust", CAPTION);
     fireEvent.click(screen.getByRole("button", { name: /Jetzt sichern/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Sicherung fehlgeschlagen: Platte voll");
   });
@@ -215,6 +220,79 @@ describe("ShelfView", () => {
       fireEvent.change(input, { target: { value: "Code" } });
       fireEvent.click(screen.getByText("Umbenennen"));
       await waitFor(() => expect(api.renameRegal).toHaveBeenCalledWith("Programmieren", "Code"));
+    });
+  });
+
+  describe("library areas", () => {
+    const day = 86_400_000;
+    const now = Date.now();
+    const books = () => [
+      mk("Alt", { modified: now - 9 * day }),
+      mk("Neu", { modified: now }),
+      mk("Leer", { modified: null }),
+      mk("Mitte", { modified: now - day, regal: "Arbeit" }),
+    ];
+    const captions = () =>
+      Array.from(document.querySelectorAll(".folio-book-caption")).map((e) => e.textContent);
+
+    it("lists recently changed books newest first, without books that have no pages", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      mockView = { kind: "shelf", section: "recent" };
+      render(<ShelfView />);
+      await screen.findByText("Neu", CAPTION);
+      expect(captions()).toEqual(["Neu", "Mitte", "Alt"]);
+      expect(screen.getByText(/Zuletzt: Heute/)).toBeInTheDocument();
+      expect(screen.getByText(/Zuletzt: Gestern/)).toBeInTheDocument();
+    });
+
+    it("marks favorites with the bookmark and lists them", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      const { unmount } = render(<ShelfView />);
+      await screen.findByText("Neu", CAPTION);
+      const tile = screen.getByText("Neu", CAPTION).closest(".shelf-slot") as HTMLElement;
+      fireEvent.click(within(tile).getByRole("button", { name: "Zu Favoriten hinzufügen" }));
+      expect(tile.querySelector(".cover-ribbon")).not.toBeNull();
+      unmount();
+      mockView = { kind: "shelf", section: "favorites" };
+      render(<ShelfView />);
+      await screen.findByText("Neu", CAPTION);
+      expect(captions()).toEqual(["Neu"]);
+      localStorage.clear();
+    });
+
+    it("shows one shelf at a time when picked", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      render(<ShelfView />);
+      await screen.findByText("Neu", CAPTION);
+      fireEvent.change(screen.getByRole("combobox", { name: "Regal" }), { target: { value: "Arbeit" } });
+      expect(captions()).toEqual(["Mitte"]);
+      fireEvent.change(screen.getByRole("combobox", { name: "Regal" }), { target: { value: "__loose" } });
+      expect(captions()).toEqual(["Alt", "Neu", "Leer"]);
+    });
+
+    it("designs the cover: subtitle, symbol and color", async () => {
+      api.scanShelf.mockResolvedValue([mk("Rust")]);
+      api.updateBook.mockResolvedValue(mk("Rust", { color: "#2b3442" }));
+      api.setBookStyle.mockResolvedValue(mk("Rust", { color: "#2b3442", subtitle: "Systeme", icon: "terminal" }));
+      render(<ShelfView />);
+      fireEvent.click(await screen.findByRole("button", { name: "Aktionen für Rust" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Einband gestalten…" }));
+      const dialog = screen.getByRole("dialog", { name: "Einband gestalten" });
+      fireEvent.change(within(dialog).getByPlaceholderText(/Systeme, Dienste/), { target: { value: " Systeme " } });
+      fireEvent.click(within(dialog).getByRole("radio", { name: "Terminal" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Farbe #2b3442" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Übernehmen" }));
+      await waitFor(() => expect(api.setBookStyle).toHaveBeenCalledWith("Rust", "Systeme", "terminal"));
+      expect(api.updateBook).toHaveBeenCalledWith("Rust", null, "#2b3442");
+      expect(await screen.findByText("Systeme")).toBeInTheDocument();
+    });
+
+    it("says how long ago in words", () => {
+      const at = new Date(2026, 11, 1, 10).getTime();
+      expect(relativeDay(at - 3_600_000, at)).toBe("Heute");
+      expect(relativeDay(at - day, at)).toBe("Gestern");
+      expect(relativeDay(at - 3 * day, at)).toBe("vor 3 Tagen");
+      expect(relativeDay(new Date(2026, 9, 5).getTime(), at)).toBe("05.10.2026");
     });
   });
 });

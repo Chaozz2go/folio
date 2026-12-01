@@ -4,7 +4,24 @@ import { loadBook, openAttachment, resolveLink } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Backlinks } from "./Backlinks";
+import type { Editor } from "@tiptap/core";
+import {
+  Bookmark,
+  BookOpen,
+  Check,
+  ChevronRight,
+  FileText,
+  FileType,
+  History,
+  Loader,
+  Maximize2,
+  MoreHorizontal,
+  PanelRight,
+  Pencil,
+  Share,
+  X,
+} from "lucide-react";
+import { PagePanel, type PanelTab } from "./PagePanel";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
@@ -19,7 +36,7 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf, shelfPath } = useApp();
+  const { view, openBook, openShelf, shelfPath, setLeaveGuard } = useApp();
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
   const [loadedBook, setBook] = useState<Book | null>(null);
@@ -185,111 +202,254 @@ export function BookView() {
     }
   }
 
+  // The navigation on the left saves the open page before it leaves the book.
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => {
+    setLeaveGuard((next) => void leaveRef.current(next));
+    return () => setLeaveGuard(null);
+  }, [setLeaveGuard]);
+
+  // "Lokal gespeichert · Heute, 14:27": the time of the last save in this session.
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const wasDirty = useRef(false);
+  const onDirty = (d: boolean) => {
+    if (wasDirty.current && !d) setSavedAt(Date.now());
+    wasDirty.current = d;
+    setDirty(d);
+  };
+
+  const [panelTab, setPanelTab] = useState<PanelTab>("outline");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showVersions = () => {
+    setDetailsOpen(true);
+    setFocusMode(false);
+    setPanelTab("versions");
+  };
+  const panelFor = (editor: Editor | null) =>
+    book && page && detailsOpen && !focusMode ? (
+      <PagePanel
+        key={page.id}
+        pageId={page.id}
+        editor={editor}
+        tab={panelTab}
+        onTab={setPanelTab}
+        onOpen={(b, p) => void leave(() => openBook(b, p))}
+        onShowVersion={(id) => editorRef.current?.showHistory(id)}
+        bookmarks={allPages(book).filter((p) => bookmarks.includes(p.id))}
+        onOpenBookmark={(id) => void leave(() => openBook(bookId, id))}
+      />
+    ) : null;
+
+  const closeTab = (tab: Page) => {
+    const next = openTabs.filter((p) => p.id !== tab.id);
+    if (tab.id === pageId) {
+      void leave(() => {
+        setTabs((old) => old.filter((id) => id !== tab.id));
+        openBook(bookId, next[next.length - 1].id);
+      });
+    } else setTabs((old) => old.filter((id) => id !== tab.id));
+  };
+
   return (
     <div className={`book-view${focusMode ? " folio-focus" : ""}`}>
-      {book && (
-        <Sidebar
-          book={book}
-          activePageId={page?.id ?? null}
-          activeDirty={dirty}
-          onBack={() => void leave(openShelf)}
-          // Save first, so the export has the latest text.
-          onExport={() => void leave(() => setShowExport(true))}
-          onOpenPage={(id) => {
-            if (id !== pageId) void leave(() => openBook(bookId, id));
-          }}
-          onBeforeChange={async () => {
-            setBusy(true);
-            await flushAll();
-          }}
-          onBookChanged={(fresh, active) => {
-            setBusy(false);
-            setBook(fresh);
-            if (active !== pageId) openBook(bookId, active);
-          }}
-          onError={(msg) => {
-            setBusy(false);
-            setError(msg);
-          }}
-        />
-      )}
-      <main className="book-main">
-        <header className="folio-book-header">
-          <button type="button" onClick={() => void leave(openShelf)} title="Zur Bibliothek">Folio</button>
-          <span className="folio-breadcrumb">{book?.summary.title}{page ? ` › ${page.title}` : ""}</span>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}>Suche · Strg + K</button>
-          <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)}>{focusMode ? "Fokus beenden" : "Fokus"}</button>
-          <button type="button" aria-expanded={detailsOpen && !focusMode} onClick={() => setDetailsOpen(v => !v)} disabled={focusMode}>Details</button>
-          <span className="folio-save-state" role="status">{dirty ? "Ungespeicherte Änderungen" : "Lokal"}</span>
-        </header>
-        {!focusMode && openTabs.length > 0 && (
-          <nav className="folio-tabs" aria-label="Geöffnete Seiten">
-            {openTabs.map(tab => (
-              <div key={tab.id} className={tab.id === pageId ? "folio-tab active" : "folio-tab"}>
-                <button type="button" aria-current={tab.id === pageId ? "page" : undefined} onClick={() => { if (tab.id !== pageId) void leave(() => openBook(bookId, tab.id)); }}>{tab.title}</button>
-                <button type="button" aria-label={`Tab ${tab.title} schließen`} disabled={tab.id === pageId && openTabs.length === 1} onClick={() => {
-                  const next = openTabs.filter(p => p.id !== tab.id);
-                  if (tab.id === pageId) void leave(() => { setTabs(old => old.filter(id => id !== tab.id)); openBook(bookId, next[next.length - 1].id); });
-                  else setTabs(old => old.filter(id => id !== tab.id));
-                }}>×</button>
-              </div>
-            ))}
-          </nav>
+      <nav className="crumbs" aria-label="Pfad">
+        <BookOpen size={16} strokeWidth={1.6} />
+        <button type="button" onClick={() => void leave(() => openShelf())} title="Zum Bücherregal">
+          {book?.summary.title ?? ""}
+        </button>
+        {page && (
+          <>
+            <ChevronRight size={15} strokeWidth={1.6} />
+            <span>{page.title}</span>
+          </>
         )}
-        {error && (
-          <div className="book-error" role="alert">
-            <span>{error}</span>
-            <button type="button" aria-label="Meldung schließen" onClick={() => setError(null)}>
-              ×
-            </button>
+      </nav>
+      <div className="book-body">
+        {book && !focusMode && (
+          <Sidebar
+            book={book}
+            activePageId={page?.id ?? null}
+            activeDirty={dirty}
+            onBack={() => void leave(() => openShelf())}
+            // Save first, so the export has the latest text.
+            onExport={() => void leave(() => setShowExport(true))}
+            onOpenPage={(id) => {
+              if (id !== pageId) void leave(() => openBook(bookId, id));
+            }}
+            onBeforeChange={async () => {
+              setBusy(true);
+              await flushAll();
+            }}
+            onBookChanged={(fresh, active) => {
+              setBusy(false);
+              setBook(fresh);
+              if (active !== pageId) openBook(bookId, active);
+            }}
+            onError={(msg) => {
+              setBusy(false);
+              setError(msg);
+            }}
+          />
+        )}
+        <main className="book-main">
+          <div className="tabbar">
+            <nav className="folio-tabs" aria-label="Geöffnete Seiten">
+              {openTabs.map((tab) => (
+                <div key={tab.id} className={tab.id === pageId ? "folio-tab active" : "folio-tab"}>
+                  <button
+                    type="button"
+                    aria-current={tab.id === pageId ? "page" : undefined}
+                    title={tab.title}
+                    onClick={() => {
+                      if (tab.id !== pageId) void leave(() => openBook(bookId, tab.id));
+                    }}
+                  >
+                    {tab.kind === "pdf" ? <FileType size={15} strokeWidth={1.6} /> : <FileText size={15} strokeWidth={1.6} />}
+                    <span>{tab.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tab-close"
+                    aria-label={`Tab ${tab.title} schließen`}
+                    disabled={tab.id === pageId && openTabs.length === 1}
+                    onClick={() => closeTab(tab)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+            </nav>
+            <div className="page-status">
+              <span className="save-state" role="status">
+                {dirty ? (
+                  <>
+                    <Loader size={14} className="spin" /> Speichert…
+                  </>
+                ) : (
+                  <>
+                    <Check size={14} /> Lokal gespeichert
+                    {savedAt && <span className="save-time">{savedTime(savedAt)}</span>}
+                  </>
+                )}
+              </span>
+              {page?.kind === "markdown" &&
+                (editing ? (
+                  <button
+                    type="button"
+                    className="mode-btn on"
+                    title="Bearbeiten beenden und nur lesen (Strg+E)"
+                    onClick={() => void leave(() => setEditing(false))}
+                  >
+                    <Check size={15} /> Fertig
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="mode-btn"
+                    title="Seite bearbeiten (Strg+E)"
+                    disabled={busy}
+                    onClick={() => setEditing(true)}
+                  >
+                    <Pencil size={14} /> Bearbeiten
+                  </button>
+                ))}
+              {page?.kind === "markdown" && (
+                <button type="button" className="icon-btn" aria-label="Verlauf" title="Frühere Fassungen" onClick={showVersions}>
+                  <History size={17} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Exportieren"
+                title="Als PDF oder Word exportieren"
+                onClick={() => void leave(() => setShowExport(true))}
+              >
+                <Share size={17} />
+              </button>
+              <span className="more-wrap">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Weitere Aktionen"
+                  aria-haspopup="menu"
+                  aria-expanded={moreOpen}
+                  onClick={() => setMoreOpen((o) => !o)}
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+                {moreOpen && (
+                  <>
+                    <div className="menu-backdrop" onMouseDown={() => setMoreOpen(false)} />
+                    <div className="pop-menu" role="menu" onClick={() => setMoreOpen(false)}>
+                      {page && (
+                        <button type="button" role="menuitem" onClick={() => toggleBookmark(page.id)}>
+                          <Bookmark size={15} />
+                          {bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}
+                        </button>
+                      )}
+                      <button type="button" role="menuitem" disabled={focusMode} onClick={() => setDetailsOpen((v) => !v)}>
+                        <PanelRight size={15} />
+                        {detailsOpen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => setFocusMode((v) => !v)}>
+                        <Maximize2 size={15} />
+                        {focusMode ? "Fokusmodus beenden" : "Fokusmodus"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-        )}
-        {page?.kind === "markdown" && (
-          <PaperEditor
-            key={page.id}
-            ref={editorRef}
-            pageId={page.id}
-            bookId={bookId}
-            onDirtyChange={setDirty}
-            onSaveError={setError}
-            onError={setError}
-            onPageGone={() => {
-              pageGone();
-              void reload();
-            }}
-            readOnly={busy}
-            editing={editing}
-            onEditingChange={setEditing}
-            onFollowLink={(href) => void followLink(href)}
-          />
-        )}
-        {page?.kind === "pdf" && (
-          <PdfView
-            key={page.id}
-            pageId={page.id}
-            title={page.title}
-            onError={setError}
-            onConverted={(id) => {
-              void reload().then(() => openBook(bookId, id));
-            }}
-          />
-        )}
-        {book && !page && allPages(book).length === 0 && (
-          <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
-        )}
-      </main>
-      {book && page && detailsOpen && !focusMode && (
-        <aside className="folio-details" aria-label="Seitendetails">
-          <h2>Seitendetails</h2>
-          <p>{page.title}</p>
-          <small>{page.kind === "pdf" ? "PDF-Dokument" : "Markdown"} · {editing ? "Bearbeiten" : "Lesen"}</small>
-          <button type="button" aria-pressed={bookmarks.includes(page.id)} onClick={() => toggleBookmark(page.id)}>{bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}</button>
-          <h3>Lesezeichen</h3>
-          {allPages(book).filter(p => bookmarks.includes(p.id)).map(p => <button key={p.id} type="button" onClick={() => void leave(() => openBook(bookId, p.id))}>{p.title}</button>)}
-          {!allPages(book).some(p => bookmarks.includes(p.id)) && <small>Keine Lesezeichen</small>}
-          <Backlinks key={page.id} pageId={page.id} onOpen={(b,p) => void leave(() => openBook(b,p))} />
-        </aside>
-      )}
+          {error && (
+            <div className="book-error" role="alert">
+              <span>{error}</span>
+              <button type="button" aria-label="Meldung schließen" onClick={() => setError(null)}>
+                ×
+              </button>
+            </div>
+          )}
+          {page?.kind === "markdown" && (
+            <PaperEditor
+              key={page.id}
+              ref={editorRef}
+              pageId={page.id}
+              bookId={bookId}
+              onDirtyChange={onDirty}
+              onSaveError={setError}
+              onError={setError}
+              onPageGone={() => {
+                pageGone();
+                void reload();
+              }}
+              readOnly={busy}
+              editing={editing}
+              onEditingChange={setEditing}
+              onFollowLink={(href) => void followLink(href)}
+              panel={panelFor}
+            />
+          )}
+          {page?.kind === "pdf" && (
+            <div className="pdf-area">
+              <PdfView
+                key={page.id}
+                pageId={page.id}
+                title={page.title}
+                onError={setError}
+                onConverted={(id) => {
+                  void reload().then(() => openBook(bookId, id));
+                }}
+              />
+              {panelFor(null)}
+            </div>
+          )}
+          {book && !page && allPages(book).length === 0 && (
+            <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
+          )}
+        </main>
+      </div>
       {showExport && book && (
         <ExportDialog
           book={book}
@@ -317,4 +477,8 @@ export function BookView() {
       )}
     </div>
   );
+}
+
+function savedTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 }

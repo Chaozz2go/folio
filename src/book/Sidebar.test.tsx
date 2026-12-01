@@ -83,7 +83,7 @@ describe("Sidebar", () => {
   });
   afterEach(cleanup);
 
-  it("renders chapters and pages in order, PDFs with 📄", () => {
+  it("renders chapters and pages in order, PDFs marked as such", () => {
     renderSidebar();
     expect(screen.getByText("Rust Grundlagen", { selector: "b" })).toBeInTheDocument();
     const items = screen.getAllByTestId(/^(chapter|page)-title$/).map((e) => e.textContent);
@@ -92,8 +92,10 @@ describe("Sidebar", () => {
       "Installation",
       "Erstes Programm",
       "Variablen",
-      "📄 Spickzettel",
+      "Spickzettel",
     ]);
+    expect(screen.getByText("Spickzettel").closest(".sb-page")!.querySelector('[aria-label="PDF"]')).not.toBeNull();
+    expect(screen.getByText("Installation").closest(".sb-page")!.querySelector('[aria-label="PDF"]')).toBeNull();
     expect(screen.getByText("Installation").closest(".sb-page")).toHaveClass("active");
   });
 
@@ -113,7 +115,7 @@ describe("Sidebar", () => {
     api.loadBook.mockResolvedValue(book);
     const p = renderSidebar();
     const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
-    fireEvent.click(within(chapter).getByText("+ Seite"));
+    fireEvent.click(within(chapter).getByRole("button", { name: "Seite" }));
     const input = within(chapter).getByDisplayValue("Neue Seite");
     await act(async () => {
       fireEvent.keyDown(input, { key: "Enter" });

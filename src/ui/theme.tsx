@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -31,19 +31,29 @@ export function applyTheme() {
   watching = true;
 }
 
+const CHANGED = "folio:theme";
+
 export function setTheme(t: Theme) {
   localStorage.setItem(KEY, t);
   show();
+  window.dispatchEvent(new CustomEvent(CHANGED));
+}
+
+/** The chosen look, kept current when it is changed anywhere in the app. */
+export function useTheme(): [Theme, (t: Theme) => void] {
+  const [theme, setState] = useState(getTheme);
+  useEffect(() => {
+    const on = () => setState(getTheme());
+    window.addEventListener(CHANGED, on);
+    return () => window.removeEventListener(CHANGED, on);
+  }, []);
+  return [theme, setTheme];
 }
 
 /** Switches between Automatisch, Hell and Dunkel. */
 export function ThemeButton({ className }: { className?: string }) {
-  const [theme, setState] = useState(getTheme);
-  const next = () => {
-    const t = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
-    setTheme(t);
-    setState(t);
-  };
+  const [theme, set] = useTheme();
+  const next = () => set(ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]);
   return (
     <button
       type="button"
@@ -53,6 +63,23 @@ export function ThemeButton({ className }: { className?: string }) {
       onClick={next}
     >
       {ICON[theme]} {NAME[theme]}
+    </button>
+  );
+}
+
+/** The same switch as a small symbol button (title bar). */
+export function ThemeIconButton({ className, children }: { className?: string; children(theme: Theme): ReactNode }) {
+  const [theme, set] = useTheme();
+  const next = () => set(ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]);
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={`Darstellung: ${NAME[theme]} (klicken zum Wechseln)`}
+      title={`Darstellung: ${NAME[theme]} – klicken für ${NAME[ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]]}`}
+      onClick={next}
+    >
+      {children(theme)}
     </button>
   );
 }

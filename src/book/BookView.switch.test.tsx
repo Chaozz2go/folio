@@ -30,6 +30,7 @@ vi.mock("../state/AppState", () => ({
   useApp: () => ({
     view: state.view,
     shelfPath: "C:/R",
+    setLeaveGuard: () => {},
     openBook: (bookId: string, pageId: string | null = null) => {
       state.view = { kind: "book", bookId, pageId };
       state.rerender?.();

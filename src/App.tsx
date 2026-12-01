@@ -5,6 +5,7 @@ import FirstStart from "./setup/FirstStart";
 import { ShelfView } from "./shelf/ShelfView";
 import { BookView } from "./book/BookView";
 import { SearchPalette } from "./search/SearchPalette";
+import { AppShell, BareFrame } from "./ui/AppShell";
 
 function Root() {
   const { loaded, shelfPath, view } = useApp();
@@ -22,10 +23,15 @@ function Root() {
   });
 
   if (!loaded) return null;
-  if (!shelfPath) return <FirstStart />;
+  if (!shelfPath)
+    return (
+      <BareFrame>
+        <FirstStart />
+      </BareFrame>
+    );
   return (
     <>
-      {view.kind === "shelf" ? <ShelfView /> : <BookView />}
+      <AppShell>{view.kind === "shelf" ? <ShelfView /> : <BookView />}</AppShell>
       <SearchPalette />
     </>
   );

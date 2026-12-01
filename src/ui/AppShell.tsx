@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  BookOpen,
+  Clock,
+  Copy,
+  Database,
+  Layers,
+  Minus,
+  Monitor,
+  Moon,
+  Search,
+  Settings,
+  Square,
+  Star,
+  Sun,
+  Archive,
+  X,
+} from "lucide-react";
+import { scanShelf } from "../api/shelf";
+import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
+import { ThemeIconButton } from "./theme";
+import "./shell.css";
+
+const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
+  { section: "shelf", label: "Bücherregal", Icon: BookOpen },
+  { section: "recent", label: "Zuletzt bearbeitet", Icon: Clock },
+  { section: "favorites", label: "Favoriten", Icon: Star },
+  { section: "templates", label: "Vorlagen", Icon: Layers },
+];
+const NAV_ADMIN: typeof NAV = [
+  { section: "backups", label: "Backups", Icon: Archive },
+  { section: "settings", label: "Einstellungen", Icon: Settings },
+];
+
+/** Number of books and pages for the footer of the navigation. */
+function useLibraryStats(shelfPath: string | null) {
+  const [stats, setStats] = useState<{ books: number; pages: number } | null>(null);
+  const load = useCallback(() => {
+    if (!shelfPath) return;
+    scanShelf().then(
+      (books) => setStats({ books: books.length, pages: books.reduce((n, b) => n + b.pageCount, 0) }),
+      () => setStats(null),
+    );
+  }, [shelfPath]);
+  useEffect(load, [load]);
+  useShelfChanged(load);
+  return stats;
+}
+
+/** The app window, or null outside the desktop app (tests, a plain browser). */
+function appWindow() {
+  try {
+    return getCurrentWindow();
+  } catch {
+    return null;
+  }
+}
+
+export function WindowButtons() {
+  const [maximized, setMaximized] = useState(false);
+  useEffect(() => {
+    const win = appWindow();
+    if (!win) return;
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    const check = () => win.isMaximized?.().then(setMaximized, () => {});
+    check();
+    win.onResized?.(check)
+      .then((fn) => (disposed ? fn() : (unlisten = fn)))
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+  // Close goes through onCloseRequested, so an open page is saved first.
+  return (
+    <div className="win-buttons">
+      <button type="button" aria-label="Minimieren" onClick={() => void appWindow()?.minimize()}>
+        <Minus size={16} />
+      </button>
+      <button
+        type="button"
+        aria-label={maximized ? "Wiederherstellen" : "Maximieren"}
+        onClick={() => void appWindow()?.toggleMaximize()}
+      >
+        {maximized ? <Copy size={13} /> : <Square size={13} />}
+      </button>
+      <button type="button" className="win-close" aria-label="Schließen" onClick={() => void appWindow()?.close()}>
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The frame around everything: the library navigation on the left, the title bar
+ * (search, look, window buttons) on top, the shelf or the open book below it.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { view, shelfPath, openShelf, requestLeave } = useApp();
+  const stats = useLibraryStats(shelfPath);
+  // An open book belongs to the shelf.
+  const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
+
+  const go = (section: ShelfSection) => requestLeave(() => openShelf(section));
+
+  const item = ({ section, label, Icon }: (typeof NAV)[number]) => (
+    <button
+      key={section}
+      type="button"
+      className={`nav-item${current === section ? " active" : ""}`}
+      aria-current={current === section ? "page" : undefined}
+      onClick={() => go(section)}
+    >
+      <Icon size={18} strokeWidth={1.6} />
+      <span>{label}</span>
+    </button>
+  );
+
+  return (
+    <div className="app-shell">
+      <aside className="app-nav" aria-label="Navigation">
+        <div className="app-brand" data-tauri-drag-region>
+          <BookOpen size={24} strokeWidth={1.5} />
+          <span>Folio</span>
+        </div>
+        <nav className="nav-group">{NAV.map(item)}</nav>
+        <div className="nav-sep" />
+        <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
+        <div className="nav-footer">
+          <Database size={20} strokeWidth={1.4} />
+          <div>
+            <div>Bibliothek</div>
+            <small>
+              {stats ? `${stats.books} ${stats.books === 1 ? "Buch" : "Bücher"} · ${stats.pages} Seiten` : " "}
+            </small>
+          </div>
+        </div>
+      </aside>
+      <div className="app-main">
+        <header className="titlebar" data-tauri-drag-region>
+          <div className="titlebar-spacer" data-tauri-drag-region />
+          <button
+            type="button"
+            className="titlebar-search"
+            onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}
+          >
+            <Search size={16} strokeWidth={1.6} />
+            <span>In allen Büchern suchen …</span>
+            <kbd>Strg + K</kbd>
+          </button>
+          <div className="titlebar-actions" data-tauri-drag-region>
+            <ThemeIconButton className="icon-btn">
+              {(t) => (t === "dark" ? <Moon size={17} /> : t === "light" ? <Sun size={17} /> : <Monitor size={17} />)}
+            </ThemeIconButton>
+            <WindowButtons />
+          </div>
+        </header>
+        <div className="app-content">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A frame with only the title bar (first start, before a shelf is chosen). */
+export function BareFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="bare-frame">
+      <header className="titlebar bare" data-tauri-drag-region>
+        <div className="app-brand" data-tauri-drag-region>
+          <BookOpen size={22} strokeWidth={1.5} />
+          <span>Folio</span>
+        </div>
+        <div className="titlebar-actions" data-tauri-drag-region>
+          <WindowButtons />
+        </div>
+      </header>
+      <div className="bare-content">{children}</div>
+    </div>
+  );
+}

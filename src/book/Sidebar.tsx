@@ -32,7 +32,7 @@ import {
 } from "../api/shelf";
 import type { Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookCover } from "../shelf/BookCover";
+import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MoreVertical, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -45,7 +45,6 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PromptDialog } from "../ui/PromptDialog";
 import { splitFrontMatter } from "../editor/markdown";
 import { TemplatePicker } from "./TemplatePicker";
-import { ThemeButton } from "../ui/theme";
 import "../shelf/shelf.css";
 
 interface Props {
@@ -160,9 +159,14 @@ function PageRow(p: PageRowProps) {
           onCancel={() => p.onRename(null)}
         />
       ) : (
-        <span data-testid="page-title">
-          {p.page.kind === "pdf" ? `📄 ${p.page.title}` : p.page.title}
-        </span>
+        <>
+          {p.page.kind === "pdf" ? (
+            <FileType size={15} strokeWidth={1.6} className="sb-page-icon" aria-label="PDF" />
+          ) : (
+            <FileText size={15} strokeWidth={1.6} className="sb-page-icon" aria-hidden="true" />
+          )}
+          <span data-testid="page-title">{p.page.title}</span>
+        </>
       )}
       {p.active && p.dirty && (
         <span className="sb-dirty" title="Ungespeicherte Änderungen">
@@ -175,6 +179,8 @@ function PageRow(p: PageRowProps) {
 
 interface ChapterBlockProps {
   chapter: Chapter;
+  collapsed: boolean;
+  onToggle(): void;
   number: number;
   activePageId: string | null;
   activeDirty: boolean;
@@ -223,7 +229,17 @@ function ChapterBlock(p: ChapterBlockProps) {
           p.onMenu(c, e.clientX, e.clientY);
         }}
       >
-        <span className="sb-chapter-num">{p.number} · </span>
+        <button
+          type="button"
+          className="sb-fold"
+          aria-label={p.collapsed ? `Kapitel ${c.title} aufklappen` : `Kapitel ${c.title} einklappen`}
+          aria-expanded={!p.collapsed}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={p.onToggle}
+        >
+          <ChevronDown size={15} className={p.collapsed ? "closed" : undefined} />
+        </button>
+        <span className="sb-chapter-num">{p.number}. </span>
         {renamingChapter ? (
           <InlineInput
             initial={c.title}
@@ -237,8 +253,8 @@ function ChapterBlock(p: ChapterBlockProps) {
           <span data-testid="chapter-title">{c.title}</span>
         )}
       </div>
-      <SortableContext items={c.pages.map((pg) => pg.id)} strategy={verticalListSortingStrategy}>
-        {c.pages.map((pg) => (
+      <SortableContext items={p.collapsed ? [] : c.pages.map((pg) => pg.id)} strategy={verticalListSortingStrategy}>
+        {!p.collapsed && c.pages.map((pg) => (
           <PageRow
             key={pg.id}
             page={pg}
@@ -256,7 +272,7 @@ function ChapterBlock(p: ChapterBlockProps) {
           />
         ))}
       </SortableContext>
-      {addingPage ? (
+      {p.collapsed ? null : addingPage ? (
         <div className="sb-page">
           <InlineInput
             initial="Neue Seite"
@@ -274,7 +290,7 @@ function ChapterBlock(p: ChapterBlockProps) {
             className="sb-add"
             onClick={() => p.setEditing({ kind: "newPage", chapterId: c.id })}
           >
-            + Seite
+            <Plus size={13} /> Seite
           </button>
           <button
             type="button"
@@ -282,7 +298,7 @@ function ChapterBlock(p: ChapterBlockProps) {
             title="PDF als Seite importieren"
             onClick={() => p.onImportPdf(c.id)}
           >
-            PDF importieren…
+            <FileUp size={13} /> PDF importieren…
           </button>
           {p.onFromTemplate && (
             <button
@@ -291,7 +307,7 @@ function ChapterBlock(p: ChapterBlockProps) {
               title="Neue Seite aus einer Vorlage"
               onClick={() => p.onFromTemplate!(c.id)}
             >
-              Aus Vorlage…
+              <Layers size={13} /> Aus Vorlage…
             </button>
           )}
         </div>
@@ -305,6 +321,8 @@ export function Sidebar(props: Props) {
   const { book, activePageId } = props;
   const bookId = book.summary.id;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const [bookMenu, setBookMenu] = useState<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
   // Page templates (`.buchapp/vorlagen`): saving a page as one, and new pages from one.
@@ -503,21 +521,41 @@ export function Sidebar(props: Props) {
 
   return (
     <aside className="sidebar">
-      <button type="button" className="sb-back" onClick={props.onBack}>
-        ← Regal
-      </button>
       <div className="sb-book">
-        <BookCover book={book.summary} size="mini" />
-        <b>{book.summary.title}</b>
+        <BookOpen size={18} strokeWidth={1.6} className="sb-book-icon" />
+        <b title={book.summary.title}>{book.summary.title}</b>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Buchmenü"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setBookMenu({ x: r.left, y: r.bottom + 4 });
+          }}
+        >
+          <MoreVertical size={17} />
+        </button>
       </div>
-      <div className="sb-tools">
-        {props.onExport && (
-          <button type="button" className="sb-export" onClick={props.onExport}>
-            ⤓ Exportieren…
-          </button>
-        )}
-        <ThemeButton className="sb-export" />
-      </div>
+      {bookMenu && (
+        <>
+          <div className="sb-menu-backdrop" onMouseDown={() => setBookMenu(null)} />
+          <div className="sb-menu" role="menu" style={{ left: bookMenu.x, top: bookMenu.y }} onClick={() => setBookMenu(null)}>
+            <button type="button" role="menuitem" onClick={props.onBack}>
+              Zurück zum Bücherregal
+            </button>
+            {props.onExport && (
+              <button type="button" role="menuitem" onClick={props.onExport}>
+                Exportieren (PDF / Word)…
+              </button>
+            )}
+            <button type="button" role="menuitem" onClick={() => setEditing({ kind: "newChapter" })}>
+              Neues Kapitel
+            </button>
+          </div>
+        </>
+      )}
+      <div className="sb-tree">
       <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
         <SortableContext
           items={book.chapters.map((c) => c.id)}
@@ -528,6 +566,15 @@ export function Sidebar(props: Props) {
               key={c.id}
               chapter={c}
               number={i + 1}
+              collapsed={folded.has(c.id)}
+              onToggle={() =>
+                setFolded((f) => {
+                  const next = new Set(f);
+                  if (next.has(c.id)) next.delete(c.id);
+                  else next.add(c.id);
+                  return next;
+                })
+              }
               activePageId={activePageId}
               activeDirty={props.activeDirty}
               editing={editing}
@@ -561,6 +608,26 @@ export function Sidebar(props: Props) {
           onClick={() => setEditing({ kind: "newChapter" })}
         >
           + Kapitel
+        </button>
+      )}
+      </div>
+      {book.chapters.length > 0 && (
+        <button
+          type="button"
+          className="sb-new-page"
+          onClick={() => {
+            // Into the chapter of the open page, else the last chapter.
+            const own = book.chapters.find((c) => c.pages.some((pg) => pg.id === activePageId));
+            const target = own ?? book.chapters[book.chapters.length - 1];
+            setFolded((f) => {
+              const next = new Set(f);
+              next.delete(target.id);
+              return next;
+            });
+            setEditing({ kind: "newPage", chapterId: target.id });
+          }}
+        >
+          <Plus size={16} /> Neue Seite
         </button>
       )}
 

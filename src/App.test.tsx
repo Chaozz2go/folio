@@ -113,6 +113,7 @@ describe("App", () => {
     api.setShelfPath.mockResolvedValue(undefined);
     dialog.mockResolvedValue("C:/Neu");
     render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Einstellungen" }));
     fireEvent.click(await screen.findByText("Regal-Ordner ändern…"));
     await vi.waitFor(() => expect(api.setShelfPath).toHaveBeenCalledWith("C:/Neu"));
     expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();

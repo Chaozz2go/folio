@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { AppShell } from "./AppShell";
+import * as shelfApi from "../api/shelf";
+
+const app = vi.hoisted(() => ({
+  view: { kind: "shelf" } as { kind: string; section?: string },
+  openShelf: vi.fn(),
+  requestLeave: vi.fn(),
+  win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
+}));
+
+vi.mock("../api/shelf", () => ({ scanShelf: vi.fn() }));
+vi.mock("../state/AppState", () => ({
+  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, requestLeave: app.requestLeave }),
+  useShelfChanged: () => {},
+}));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
+
+const api = vi.mocked(shelfApi);
+
+describe("AppShell", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    app.view = { kind: "shelf" };
+    app.win.isMaximized.mockResolvedValue(false);
+    app.win.onResized.mockResolvedValue(() => {});
+    api.scanShelf.mockResolvedValue([
+      { id: "A", title: "A", color: "#000000", cover: null, chapterCount: 1, pageCount: 3, regal: null },
+      { id: "B", title: "B", color: "#000000", cover: null, chapterCount: 1, pageCount: 4, regal: null },
+    ]);
+  });
+  afterEach(cleanup);
+
+  it("counts books and pages in the navigation", async () => {
+    render(<AppShell>Inhalt</AppShell>);
+    expect(await screen.findByText("2 Bücher · 7 Seiten")).toBeInTheDocument();
+    expect(screen.getByText("Inhalt")).toBeInTheDocument();
+  });
+
+  it("marks the open area and leaves through the guard (an open page saves first)", async () => {
+    app.view = { kind: "book" };
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    // An open book belongs to the shelf.
+    expect(screen.getByRole("button", { name: "Bücherregal" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Favoriten" }));
+    expect(app.requestLeave).toHaveBeenCalledTimes(1);
+    expect(app.openShelf).not.toHaveBeenCalled();
+    app.requestLeave.mock.calls[0][0]();
+    expect(app.openShelf).toHaveBeenCalledWith("favorites");
+  });
+
+  it("opens the search and drives the window", async () => {
+    const onSearch = vi.fn();
+    window.addEventListener("buchapp:open-search", onSearch);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /In allen Büchern suchen/ }));
+    expect(onSearch).toHaveBeenCalled();
+    window.removeEventListener("buchapp:open-search", onSearch);
+    fireEvent.click(screen.getByRole("button", { name: "Minimieren" }));
+    fireEvent.click(screen.getByRole("button", { name: "Maximieren" }));
+    fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    expect(app.win.minimize).toHaveBeenCalled();
+    expect(app.win.toggleMaximize).toHaveBeenCalled();
+    expect(app.win.close).toHaveBeenCalled();
+  });
+});

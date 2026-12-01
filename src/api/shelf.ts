@@ -26,6 +26,9 @@ export const renameRegal = (old: string, newName: string) =>
   invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
+/** Subtitle and symbol on the cover; blank or null removes them. */
+export const setBookStyle = (bookId: string, subtitle: string | null, icon: string | null) =>
+  invoke<BookSummary>("set_book_style", { bookId, subtitle, icon });
 export const setCover = (bookId: string, src: string) =>
   invoke<BookSummary>("set_cover", { bookId, src });
 export const removeCover = (bookId: string) => invoke<BookSummary>("remove_cover", { bookId });

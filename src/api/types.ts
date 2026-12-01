@@ -10,6 +10,12 @@ export interface BookSummary {
   pageCount: number;
   /** The shelf ("Regal") the book stands on; null = unsorted. */
   regal: string | null;
+  /** Second line on the cover. */
+  subtitle?: string | null;
+  /** Symbol on the cover (see `BOOK_ICONS`); null = default. */
+  icon?: string | null;
+  /** When a page last changed (ms since 1970); null without pages. */
+  modified?: number | null;
 }
 
 export interface Page {
