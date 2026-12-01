@@ -41,7 +41,8 @@ Folio läuft unter **Windows** und **Linux**.
 ### Deine Daten gehören dir
 
 Ein Buch ist ein Ordner, ein Kapitel ein Unterordner und eine Seite eine Markdown-Datei (`.md`).
-Bilder, PDFs und Anhänge liegen daneben. Du kannst alles jederzeit mit dem Explorer,
+Bilder, PDFs und Anhänge liegen daneben. Auch Favoriten, Lesezeichen und die Gestaltung des Einbands
+stehen in der `buch.json` des Buchs, wandern also mit in Sicherungen und auf andere Rechner. Du kannst alles jederzeit mit dem Explorer,
 einem Texteditor oder einem anderen Programm öffnen. Folio sperrt nichts ein.
 
 ```

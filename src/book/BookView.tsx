@@ -1,27 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { loadBook, openAttachment, resolveLink } from "../api/shelf";
+import { loadBook, openAttachment, resolveLink, setBookmark } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Editor } from "@tiptap/core";
-import {
-  Bookmark,
-  BookOpen,
-  Check,
-  ChevronRight,
-  FileText,
-  FileType,
-  History,
-  Loader,
-  Maximize2,
-  MoreHorizontal,
-  PanelRight,
-  Pencil,
-  Share,
-  X,
-} from "lucide-react";
+import { BookOpen, ChevronRight, PanelLeftOpen } from "lucide-react";
 import { PagePanel, type PanelTab } from "./PagePanel";
+import { TabBar } from "./TabBar";
+import { readFlag, writeFlag } from "../ui/prefs";
+
+const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
@@ -111,16 +100,50 @@ export function BookView() {
   }, [page?.id, bookId]);
   const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
 
-  const bookmarkKey = "folio.bookmarks." + JSON.stringify([shelfPath, bookId]);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
-  useEffect(() => {
-    try { const v: unknown = JSON.parse(localStorage.getItem(bookmarkKey) ?? "[]"); setBookmarks(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []); } catch { setBookmarks([]); }
-  }, [bookmarkKey]);
+  // Bookmarks live in the book's buch.json and follow their pages through renames.
+  const bookmarks = book?.bookmarks ?? [];
+  const setBookmarks = (ids: string[]) =>
+    setBook((b) => (b && b.summary.id === bookIdRef.current ? { ...b, bookmarks: ids } : b));
   function toggleBookmark(id: string) {
-    const next = bookmarks.includes(id) ? bookmarks.filter(x => x !== id) : [...bookmarks, id];
-    setBookmarks(next);
-    try { localStorage.setItem(bookmarkKey, JSON.stringify(next)); } catch {}
+    const on = !bookmarks.includes(id);
+    const before = bookmarks;
+    setBookmarks(on ? [...bookmarks, id] : bookmarks.filter((x) => x !== id));
+    setBookmark(id, on).then(setBookmarks, (e) => {
+      setBookmarks(before);
+      setError(`Lesezeichen konnte nicht gespeichert werden: ${errText(e)}`);
+    });
   }
+  // Bookmarks used to be kept by the app window only: move them into the book once.
+  const legacyKey = "folio.bookmarks." + JSON.stringify([shelfPath, bookId]);
+  useEffect(() => {
+    if (!book) return;
+    let old: string[] = [];
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(legacyKey) ?? "[]");
+      old = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return;
+    }
+    if (old.length === 0) return;
+    const pages = new Set(allPages(book).map((p) => p.id));
+    const todo = old.filter((id) => pages.has(id) && !(book.bookmarks ?? []).includes(id));
+    void (async () => {
+      for (const id of todo) {
+        try {
+          setBookmarks(await setBookmark(id, true));
+        } catch {
+          return; // try again next time
+        }
+      }
+      try {
+        localStorage.removeItem(legacyKey);
+      } catch {
+        // only a convenience
+      }
+    })();
+    // Once per loaded book.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.summary.id, legacyKey]);
   const [detailsOpen, setDetailsOpen] = useState(true);
   const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
   useEffect(() => {
@@ -210,17 +233,25 @@ export function BookView() {
     return () => setLeaveGuard(null);
   }, [setLeaveGuard]);
 
-  // "Lokal gespeichert · Heute, 14:27": the time of the last save in this session.
-  const [savedAt, setSavedAt] = useState<number | null>(null);
+  // "Lokal gespeichert · Heute, 14:27": when the page's file last changed, or
+  // our own save in this session if that is newer.
+  const [ownSave, setOwnSave] = useState<{ pageId: string; at: number } | null>(null);
   const wasDirty = useRef(false);
   const onDirty = (d: boolean) => {
-    if (wasDirty.current && !d) setSavedAt(Date.now());
+    if (wasDirty.current && !d && pageIdRef.current) setOwnSave({ pageId: pageIdRef.current, at: Date.now() });
     wasDirty.current = d;
     setDirty(d);
   };
+  const savedAt = Math.max(page?.modified ?? 0, ownSave && ownSave.pageId === page?.id ? ownSave.at : 0) || null;
 
   const [panelTab, setPanelTab] = useState<PanelTab>("outline");
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [treeHidden, setTreeHiddenState] = useState(() => readFlag(TREE_KEY));
+  const setTreeHidden = (on: boolean) => {
+    writeFlag(TREE_KEY, on);
+    setTreeHiddenState(on);
+  };
+  // Reading: a calm page without the tools that only serve editing.
+  const reading = page?.kind === "markdown" && !editing;
   const showVersions = () => {
     setDetailsOpen(true);
     setFocusMode(false);
@@ -252,8 +283,19 @@ export function BookView() {
   };
 
   return (
-    <div className={`book-view${focusMode ? " folio-focus" : ""}`}>
+    <div className={`book-view${focusMode ? " folio-focus" : ""}${reading ? " reading" : ""}`}>
       <nav className="crumbs" aria-label="Pfad">
+        {treeHidden && !focusMode && (
+          <button
+            type="button"
+            className="icon-btn crumbs-tree"
+            aria-label="Kapitelleiste einblenden"
+            title="Kapitelleiste einblenden"
+            onClick={() => setTreeHidden(false)}
+          >
+            <PanelLeftOpen size={17} />
+          </button>
+        )}
         <BookOpen size={16} strokeWidth={1.6} />
         <button type="button" onClick={() => void leave(() => openShelf())} title="Zum Bücherregal">
           {book?.summary.title ?? ""}
@@ -266,9 +308,10 @@ export function BookView() {
         )}
       </nav>
       <div className="book-body">
-        {book && !focusMode && (
+        {book && !focusMode && !treeHidden && (
           <Sidebar
             book={book}
+            onHide={() => setTreeHidden(true)}
             activePageId={page?.id ?? null}
             activeDirty={dirty}
             onBack={() => void leave(() => openShelf())}
@@ -293,116 +336,29 @@ export function BookView() {
           />
         )}
         <main className="book-main">
-          <div className="tabbar">
-            <nav className="folio-tabs" aria-label="Geöffnete Seiten">
-              {openTabs.map((tab) => (
-                <div key={tab.id} className={tab.id === pageId ? "folio-tab active" : "folio-tab"}>
-                  <button
-                    type="button"
-                    aria-current={tab.id === pageId ? "page" : undefined}
-                    title={tab.title}
-                    onClick={() => {
-                      if (tab.id !== pageId) void leave(() => openBook(bookId, tab.id));
-                    }}
-                  >
-                    {tab.kind === "pdf" ? <FileType size={15} strokeWidth={1.6} /> : <FileText size={15} strokeWidth={1.6} />}
-                    <span>{tab.title}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="tab-close"
-                    aria-label={`Tab ${tab.title} schließen`}
-                    disabled={tab.id === pageId && openTabs.length === 1}
-                    onClick={() => closeTab(tab)}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
-            </nav>
-            <div className="page-status">
-              <span className="save-state" role="status">
-                {dirty ? (
-                  <>
-                    <Loader size={14} className="spin" /> Speichert…
-                  </>
-                ) : (
-                  <>
-                    <Check size={14} /> Lokal gespeichert
-                    {savedAt && <span className="save-time">{savedTime(savedAt)}</span>}
-                  </>
-                )}
-              </span>
-              {page?.kind === "markdown" &&
-                (editing ? (
-                  <button
-                    type="button"
-                    className="mode-btn on"
-                    title="Bearbeiten beenden und nur lesen (Strg+E)"
-                    onClick={() => void leave(() => setEditing(false))}
-                  >
-                    <Check size={15} /> Fertig
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="mode-btn"
-                    title="Seite bearbeiten (Strg+E)"
-                    disabled={busy}
-                    onClick={() => setEditing(true)}
-                  >
-                    <Pencil size={14} /> Bearbeiten
-                  </button>
-                ))}
-              {page?.kind === "markdown" && (
-                <button type="button" className="icon-btn" aria-label="Verlauf" title="Frühere Fassungen" onClick={showVersions}>
-                  <History size={17} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Exportieren"
-                title="Als PDF oder Word exportieren"
-                onClick={() => void leave(() => setShowExport(true))}
-              >
-                <Share size={17} />
-              </button>
-              <span className="more-wrap">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label="Weitere Aktionen"
-                  aria-haspopup="menu"
-                  aria-expanded={moreOpen}
-                  onClick={() => setMoreOpen((o) => !o)}
-                >
-                  <MoreHorizontal size={18} />
-                </button>
-                {moreOpen && (
-                  <>
-                    <div className="menu-backdrop" onMouseDown={() => setMoreOpen(false)} />
-                    <div className="pop-menu" role="menu" onClick={() => setMoreOpen(false)}>
-                      {page && (
-                        <button type="button" role="menuitem" onClick={() => toggleBookmark(page.id)}>
-                          <Bookmark size={15} />
-                          {bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}
-                        </button>
-                      )}
-                      <button type="button" role="menuitem" disabled={focusMode} onClick={() => setDetailsOpen((v) => !v)}>
-                        <PanelRight size={15} />
-                        {detailsOpen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
-                      </button>
-                      <button type="button" role="menuitem" onClick={() => setFocusMode((v) => !v)}>
-                        <Maximize2 size={15} />
-                        {focusMode ? "Fokusmodus beenden" : "Fokusmodus"}
-                      </button>
-                    </div>
-                  </>
-                )}
-              </span>
-            </div>
-          </div>
+          <TabBar
+            tabs={openTabs}
+            activeId={pageId}
+            onOpen={(id) => {
+              if (id !== pageId) void leave(() => openBook(bookId, id));
+            }}
+            onClose={closeTab}
+            dirty={dirty}
+            savedAt={savedAt}
+            editable={page?.kind === "markdown"}
+            editing={editing}
+            busy={busy}
+            onEdit={() => setEditing(true)}
+            onDone={() => void leave(() => setEditing(false))}
+            onShowVersions={showVersions}
+            onExport={() => void leave(() => setShowExport(true))}
+            bookmarked={!!page && bookmarks.includes(page.id)}
+            onToggleBookmark={page ? () => toggleBookmark(page.id) : undefined}
+            panelOpen={detailsOpen}
+            onTogglePanel={() => setDetailsOpen((v) => !v)}
+            focusMode={focusMode}
+            onToggleFocus={() => setFocusMode((v) => !v)}
+          />
           {error && (
             <div className="book-error" role="alert">
               <span>{error}</span>
@@ -477,8 +433,4 @@ export function BookView() {
       )}
     </div>
   );
-}
-
-function savedTime(ms: number): string {
-  return new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 }

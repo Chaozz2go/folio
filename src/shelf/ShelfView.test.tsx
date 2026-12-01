@@ -13,6 +13,7 @@ vi.mock("../api/shelf", () => ({
   updateBook: vi.fn(),
   setCover: vi.fn(),
   setBookStyle: vi.fn(),
+  setFavorite: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
   loadBook: vi.fn(),
@@ -245,19 +246,36 @@ describe("ShelfView", () => {
       expect(screen.getByText(/Zuletzt: Gestern/)).toBeInTheDocument();
     });
 
-    it("marks favorites with the bookmark and lists them", async () => {
+    it("marks favorites with the bookmark (stored in the book) and lists them", async () => {
       api.scanShelf.mockResolvedValue(books());
-      const { unmount } = render(<ShelfView />);
+      api.setFavorite.mockImplementation(async (id, on) => ({ ...books().find((b) => b.id === id)!, favorite: on }));
+      render(<ShelfView />);
       await screen.findByText("Neu", CAPTION);
       const tile = screen.getByText("Neu", CAPTION).closest(".shelf-slot") as HTMLElement;
       fireEvent.click(within(tile).getByRole("button", { name: "Zu Favoriten hinzufügen" }));
       expect(tile.querySelector(".cover-ribbon")).not.toBeNull();
-      unmount();
+      await waitFor(() => expect(api.setFavorite).toHaveBeenCalledWith("Neu", true));
+    });
+
+    it("lists only favorites in Favoriten", async () => {
+      api.scanShelf.mockResolvedValue(books().map((b) => ({ ...b, favorite: b.id === "Neu" })));
       mockView = { kind: "shelf", section: "favorites" };
       render(<ShelfView />);
       await screen.findByText("Neu", CAPTION);
       expect(captions()).toEqual(["Neu"]);
-      localStorage.clear();
+    });
+
+    it("takes over favorites the app kept before, once", async () => {
+      localStorage.setItem("folio.library.C:/Regal.favorites", JSON.stringify(["Alt", "Weg"]));
+      api.scanShelf.mockResolvedValue(books());
+      api.setFavorite.mockImplementation(async (id, on) => ({ ...books().find((b) => b.id === id)!, favorite: on }));
+      render(<ShelfView />);
+      await screen.findByText("Alt", CAPTION);
+      await waitFor(() => expect(api.setFavorite).toHaveBeenCalledWith("Alt", true));
+      expect(api.setFavorite).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem("folio.library.C:/Regal.favorites")).toBeNull();
+      const tile = screen.getByText("Alt", CAPTION).closest(".shelf-slot") as HTMLElement;
+      await waitFor(() => expect(tile.querySelector(".cover-ribbon")).not.toBeNull());
     });
 
     it("shows one shelf at a time when picked", async () => {

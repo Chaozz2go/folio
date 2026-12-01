@@ -24,15 +24,15 @@ describe("Backlinks", () => {
     render(<Backlinks pageId="Z/01 K/01 S.md" onOpen={onOpen} />);
     fireEvent.click(await screen.findByText("Quelle › K › S"));
     expect(api.backlinks).toHaveBeenCalledWith("Z/01 K/01 S.md");
-    expect(screen.getByText("Wird erwähnt in")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Backlinks (1)" })).toBeInTheDocument();
     expect(onOpen).toHaveBeenCalledWith("Q", "Q/01 K/01 S.md");
   });
 
-  it("shows nothing without references and reloads on shelf changes", async () => {
+  it("says so without references and reloads on shelf changes", async () => {
     api.backlinks.mockResolvedValue([]);
     render(<Backlinks pageId="Z/01 K/01 S.md" onOpen={vi.fn()} />);
     await act(async () => {});
-    expect(screen.queryByText("Wird erwähnt in")).not.toBeInTheDocument();
+    expect(screen.getByText("Keine andere Seite verweist hierher.")).toBeInTheDocument();
     api.backlinks.mockResolvedValue([{ pageId: "Q/1/1.md", bookId: "Q", label: "Neu › 1 › 1" }]);
     await act(async () => changed.cb!(["Q/1/1.md"]));
     expect(await screen.findByText("Neu › 1 › 1")).toBeInTheDocument();

@@ -204,20 +204,68 @@
   overflow: hidden;
 }
 
+/* Collapsed navigation: a narrow rail of symbols (also on narrow windows). */
+.nav-toggle {
+  margin-left: auto;
+  color: var(--c-text-3);
+}
+
+.app-shell {
+  transition: grid-template-columns 0.18s ease;
+}
+
+.app-shell.nav-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.nav-collapsed .app-nav {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.nav-collapsed .app-brand {
+  justify-content: center;
+  padding: 0;
+}
+
+/* The brand symbol makes room for the toggle. */
+.nav-collapsed .app-brand > svg,
+.nav-collapsed .app-brand span,
+.nav-collapsed .nav-item span,
+.nav-collapsed .nav-footer div {
+  display: none;
+}
+
+.nav-collapsed .nav-toggle {
+  margin: 0;
+}
+
+.nav-collapsed .nav-item,
+.nav-collapsed .nav-footer {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
 @media (max-width: 860px) {
   .app-shell {
     grid-template-columns: 64px minmax(0, 1fr);
   }
+  .app-brand > svg,
   .app-brand span,
   .nav-item span,
   .nav-footer div {
     display: none;
   }
   .app-brand,
-  .nav-item {
+  .nav-item,
+  .nav-footer {
     justify-content: center;
     padding-left: 0;
     padding-right: 0;
+  }
+  .nav-toggle {
+    display: none;
   }
 }
 

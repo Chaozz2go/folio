@@ -47,6 +47,8 @@ pub fn run() {
             commands::create_book,
             commands::update_book,
             commands::set_book_style,
+            commands::set_favorite,
+            commands::set_bookmark,
             commands::set_cover,
             commands::remove_cover,
             commands::create_chapter,

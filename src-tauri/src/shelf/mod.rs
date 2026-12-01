@@ -26,6 +26,8 @@ pub struct BookSummary {
     pub icon: Option<String>,
     /// When a page of the book last changed (ms since 1970), if it has pages.
     pub modified: Option<u64>,
+    /// Marked as a favorite ("favorit" in buch.json).
+    pub favorite: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -33,6 +35,8 @@ pub struct BookSummary {
 pub struct Book {
     pub summary: BookSummary,
     pub chapters: Vec<Chapter>,
+    /// Ids of the pages with a bookmark ("lesezeichen" in buch.json), existing ones only.
+    pub bookmarks: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -58,6 +62,8 @@ pub struct Page {
     pub id: String,
     pub title: String,
     pub kind: PageKind,
+    /// When the file last changed (ms since 1970); `None` if unknown.
+    pub modified: Option<u64>,
 }
 
 #[derive(Debug, thiserror::Error)]

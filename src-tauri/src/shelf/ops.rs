@@ -254,6 +254,91 @@ pub fn update_book(
     summary(root, &new_id)
 }
 
+/// Marks the book as a favorite or not. Keeps the other keys of buch.json.
+pub fn set_favorite(root: &Path, book_id: &str, on: bool) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let mut meta = read_meta(&dir)?;
+    if on {
+        meta.insert("favorit".into(), Value::Bool(true));
+    } else {
+        meta.remove("favorit");
+    }
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    summary(root, book_id)
+}
+
+/// Adds or removes the bookmark of a page; returns the book's bookmarks (page ids).
+pub fn set_bookmark(root: &Path, page_id: &str, on: bool) -> Result<Vec<String>> {
+    let (book_id, rel) = page_id.split_once('/').ok_or_else(|| invalid("page id", page_id))?;
+    let dir = existing_dir(root, book_id, 1)?;
+    if on && !resolve(root, page_id)?.is_file() {
+        return Err(ShelfError::NotFound(page_id.to_string()));
+    }
+    let mut meta = read_meta(&dir)?;
+    let mut marks = bookmark_list(&meta);
+    marks.retain(|m| m != rel);
+    if on {
+        marks.push(rel.to_string());
+    }
+    store_bookmarks(&mut meta, marks);
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    Ok(load_book(root, book_id)?.bookmarks)
+}
+
+fn bookmark_list(meta: &Map<String, Value>) -> Vec<String> {
+    meta.get("lesezeichen")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+fn store_bookmarks(meta: &mut Map<String, Value>, marks: Vec<String>) {
+    if marks.is_empty() {
+        meta.remove("lesezeichen");
+    } else {
+        meta.insert("lesezeichen".into(), Value::Array(marks.into_iter().map(Value::String).collect()));
+    }
+}
+
+/// Bookmarks follow their pages through renames, moves and renumbering
+/// (`log`: absolute paths before → after, in order). Gone pages drop out.
+pub fn bookmarks_after_renames(root: &Path, log: &[(PathBuf, PathBuf)]) {
+    let ids: Vec<(String, String)> = log
+        .iter()
+        .filter_map(|(a, b)| Some((super::links::id_of(root, a)?, super::links::id_of(root, b)?)))
+        .collect();
+    let map = super::links::IdMap::from_renames(&ids);
+    if map.is_empty() {
+        return;
+    }
+    let Ok(books) = scan_shelf(root) else { return };
+    for book in books {
+        let dir = root.join(&book.id);
+        let Ok(mut meta) = read_meta(&dir) else { continue };
+        let marks = bookmark_list(&meta);
+        if marks.is_empty() {
+            continue;
+        }
+        // The book itself may have been renamed in the same operation.
+        let old_book = map.backward(&book.id).unwrap_or_else(|| book.id.clone());
+        let prefix = format!("{}/", book.id);
+        let moved: Vec<String> = marks
+            .iter()
+            .filter_map(|rel| {
+                let old = format!("{old_book}/{rel}");
+                let now = map.forward(&old).unwrap_or(old);
+                now.strip_prefix(&prefix).map(str::to_string)
+            })
+            .collect();
+        if moved != marks {
+            store_bookmarks(&mut meta, moved);
+            if let Ok(bytes) = buch_json_bytes(&meta) {
+                let _ = atomic_write(&dir.join("buch.json"), &bytes);
+            }
+        }
+    }
+}
+
 /// Sets the cover's subtitle and symbol (blank or `None`: removed). Keeps other keys.
 pub fn set_book_style(
     root: &Path,
@@ -358,6 +443,7 @@ pub fn create_page(
             id: format!("{chapter_id}/{name}"),
             title,
             kind: PageKind::Markdown,
+            modified: None,
         }),
         Err(e) => {
             let _ = fs::remove_file(path);
@@ -616,6 +702,7 @@ fn append_pdf(
             id: format!("{chapter_id}/{name}"),
             title,
             kind: PageKind::Pdf,
+            modified: None,
         }),
         Err(e) => {
             let _ = fs::remove_file(path);
@@ -686,6 +773,61 @@ mod tests {
         assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("regal").is_none());
+    }
+
+    #[test]
+    fn favorite_is_stored_in_buch_json() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Rust").unwrap();
+        assert!(!scan_shelf(tmp.path()).unwrap()[0].favorite);
+        assert!(set_favorite(tmp.path(), "Rust", true).unwrap().favorite);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert_eq!(v["favorit"], true);
+        assert!(!set_favorite(tmp.path(), "Rust", false).unwrap().favorite);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert!(v.get("favorit").is_none());
+    }
+
+    #[test]
+    fn bookmarks_are_stored_relative_to_the_book() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Rust").unwrap();
+        let page = "Rust/01 Kapitel 1/01 Seite 1.md";
+        assert_eq!(set_bookmark(tmp.path(), page, true).unwrap(), vec![page.to_string()]);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert_eq!(v["lesezeichen"], serde_json::json!(["01 Kapitel 1/01 Seite 1.md"]));
+        assert_eq!(load_book(tmp.path(), "Rust").unwrap().bookmarks, vec![page.to_string()]);
+        assert!(set_bookmark(tmp.path(), page, false).unwrap().is_empty());
+        assert!(set_bookmark(tmp.path(), "Rust/01 Kapitel 1/fehlt.md", true).is_err());
+    }
+
+    #[test]
+    fn bookmarks_follow_renames_and_renumbering() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        set_bookmark(root, "Rust/01 Kapitel 1/01 Seite 1.md", true).unwrap();
+        let with_log = |f: &dyn Fn()| {
+            let ((), log) = fsutil::track_renames(f);
+            bookmarks_after_renames(root, &log);
+        };
+        // A page moved in front of it renumbers it to 02.
+        let neu = create_page(root, "Rust/01 Kapitel 1", "Neu", None, "").unwrap();
+        with_log(&|| {
+            move_page(root, &neu.id, "Rust/01 Kapitel 1", 0).unwrap();
+        });
+        let book = load_book(root, "Rust").unwrap();
+        assert_eq!(book.bookmarks, vec!["Rust/01 Kapitel 1/02 Seite 1.md".to_string()]);
+        // Renaming the chapter and the book keeps it too.
+        with_log(&|| {
+            rename_entry(root, "Rust/01 Kapitel 1", "Grundlagen").unwrap();
+        });
+        with_log(&|| {
+            update_book(root, "Rust", Some("Rust Buch"), None).unwrap();
+        });
+        let book = load_book(root, "Rust Buch").unwrap();
+        assert_eq!(book.bookmarks.len(), 1);
+        assert!(book.bookmarks[0].starts_with("Rust Buch/01 Grundlagen/"), "{:?}", book.bookmarks);
     }
 
     #[test]

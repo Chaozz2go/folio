@@ -9,6 +9,8 @@ import {
   Minus,
   Monitor,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Square,
@@ -20,7 +22,11 @@ import {
 import { scanShelf } from "../api/shelf";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { ThemeIconButton } from "./theme";
+import { readFlag, writeFlag } from "./prefs";
 import "./shell.css";
+import "./dialog.css";
+import "./dialogs.css";
+import "../search/search.css";
 
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "shelf", label: "Bücherregal", Icon: BookOpen },
@@ -32,6 +38,8 @@ const NAV_ADMIN: typeof NAV = [
   { section: "backups", label: "Backups", Icon: Archive },
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
+
+const NAV_KEY = "folio.navCollapsed";
 
 /** Number of books and pages for the footer of the navigation. */
 function useLibraryStats(shelfPath: string | null) {
@@ -105,6 +113,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
   const go = (section: ShelfSection) => requestLeave(() => openShelf(section));
+  const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
+  const toggleNav = () =>
+    setCollapsed((c) => {
+      writeFlag(NAV_KEY, !c);
+      return !c;
+    });
 
   const item = ({ section, label, Icon }: (typeof NAV)[number]) => (
     <button
@@ -112,6 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       type="button"
       className={`nav-item${current === section ? " active" : ""}`}
       aria-current={current === section ? "page" : undefined}
+      title={collapsed ? label : undefined}
       onClick={() => go(section)}
     >
       <Icon size={18} strokeWidth={1.6} />
@@ -120,16 +135,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${collapsed ? " nav-collapsed" : ""}`}>
       <aside className="app-nav" aria-label="Navigation">
         <div className="app-brand" data-tauri-drag-region>
           <BookOpen size={24} strokeWidth={1.5} />
           <span>Folio</span>
+          <button
+            type="button"
+            className="icon-btn nav-toggle"
+            aria-label={collapsed ? "Navigation ausklappen" : "Navigation einklappen"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Navigation ausklappen" : "Navigation einklappen"}
+            onClick={toggleNav}
+          >
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
         </div>
         <nav className="nav-group">{NAV.map(item)}</nav>
         <div className="nav-sep" />
         <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
-        <div className="nav-footer">
+        <div className="nav-footer" title={collapsed && stats ? `${stats.books} Bücher · ${stats.pages} Seiten` : undefined}>
           <Database size={20} strokeWidth={1.4} />
           <div>
             <div>Bibliothek</div>

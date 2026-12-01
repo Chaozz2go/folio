@@ -17,20 +17,6 @@
   font-size: 13px;
 }
 
-.sb-back {
-  border: none;
-  background: transparent;
-  padding: 2px 4px;
-  margin-bottom: 12px;
-  color: var(--c-muted, #888);
-  font-size: 12px;
-}
-
-.sb-back:hover {
-  background: transparent;
-  color: var(--c-text-2, #444);
-}
-
 .sb-book {
   display: flex;
   gap: 8px;
@@ -240,35 +226,7 @@
   font: inherit;
 }
 
-.tb-trailing {
-  margin-left: auto;
-}
-
-.tb-primary {
-  border-color: var(--c-border-strong, #bbb);
-  background: var(--c-surface, #fff);
-  font-weight: 600;
-}
-
-.tb-primary:hover:not(:disabled) {
-  background: var(--c-active, #e6dfd3);
-}
-
 /* Reading mode: a quiet bar instead of the formatting toolbar. */
-.reading-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--c-border, #e6e6e6);
-  background: var(--c-surface, #fff);
-  font-size: 13px;
-}
-
-.reading-label {
-  margin-right: auto;
-  color: var(--c-muted, #888);
-}
 
 .paper-editor.reading .paper {
   cursor: default;
@@ -696,41 +654,15 @@
   flex-shrink: 0;
 }
 
-/* "Wird erwähnt in": pages referring to the open one, under the page. */
-.backlinks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--c-border, #ddd8d0);
-  background: var(--c-panel, #f4f2ee);
-  font-size: 0.85rem;
-}
-
-.backlinks-title {
-  color: var(--c-text-3, #6b655c);
-  margin-right: 0.25rem;
-}
-
-.backlinks button {
-  border: 1px solid var(--c-border, #d6d0c6);
-  background: var(--c-surface, #fff);
-  border-radius: 999px;
-  padding: 0.15rem 0.6rem;
-  font: inherit;
-  cursor: pointer;
-}
-
-.backlinks button:hover {
-  background: var(--c-select, #eef3fb);
-}
-
-/* References look like links; Ctrl+click follows them (like Word). */
+/* References look like links; Ctrl+click follows them (like Word), a plain click while reading. */
 .paper-content a {
   color: var(--c-link, #2563a8);
   text-decoration: underline;
   cursor: text;
+}
+
+.reading .paper-content a {
+  cursor: pointer;
 }
 
 .paper-content a:hover {
@@ -758,114 +690,6 @@
   outline: 2px solid #2563a8;
   outline-offset: 2px;
 }
-
-/* ---------- Outline ---------- */
-
-.page-outline {
-  flex: 0 0 230px;
-  overflow-y: auto;
-  padding: 10px 8px 24px;
-  border-left: 1px solid var(--c-border, #ddd8cf);
-  background: var(--c-panel, #f4f2ee);
-  font-size: 13px;
-}
-
-.page-outline.collapsed {
-  flex-basis: 34px;
-  padding: 8px 4px;
-}
-
-.outline-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px 6px 8px;
-  color: var(--c-muted, #8a8172);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.outline-toggle {
-  padding: 2px 6px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--c-muted, #8a8172);
-}
-
-.outline-toggle:hover {
-  border-color: var(--c-border, #ddd);
-}
-
-.page-outline ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.page-outline li button {
-  display: block;
-  width: 100%;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  padding-right: 6px;
-  border: none;
-  border-left: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--c-text-2, #444);
-  text-align: left;
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.page-outline li button[data-level="1"] {
-  font-weight: 600;
-}
-
-.page-outline li button:hover {
-  background: var(--c-hover, #ebe7df);
-}
-
-.page-outline li button.on {
-  border-left-color: #b5651d;
-  background: var(--c-active, #ebe4d8);
-  color: var(--c-text, #222);
-}
-
-/* Narrow windows: the page needs the room. */
-@media (max-width: 1050px) {
-  .page-outline {
-    display: none;
-  }
-}
-
-.sb-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: -4px 0 12px;
-}
-
-.sb-export {
-  display: block;
-  padding: 3px 6px;
-  border: 1px solid var(--c-border, #ddd8cf);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--c-text-3, #666);
-  font-size: 12px;
-}
-
-.sb-export:hover {
-  background: var(--c-hover, #ebe7df);
-  color: var(--c-text, #333);
-}
-
 
 /* ================= Book view (Folio design) ================= */
 
@@ -1754,5 +1578,57 @@
     .page-panel {
       display: none;
     }
+  }
+
+  .crumbs-tree {
+    margin-left: -8px;
+  }
+
+  /* ---------- Reading: calm, centered, no editing tools ---------- */
+
+  .book-view.reading .paper {
+    padding: 44px 48px 120px;
+  }
+
+  .book-view.reading .paper .ProseMirror {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .book-view.reading .paper-content {
+    line-height: 1.75;
+  }
+
+  .book-view.reading .paper-content h1 {
+    margin-bottom: 0.7em;
+  }
+
+  .book-view.reading .paper-content h2 {
+    margin-top: 1.6em;
+  }
+
+  .book-view.reading .sb-add-row,
+  .book-view.reading .sb-add-chapter,
+  .book-view.reading .sb-new-page {
+    display: none;
+  }
+
+  /* The language is just a label while reading. */
+  .book-view.reading .code-head {
+    border-bottom-color: transparent;
+  }
+
+  .book-view.reading .paper-content .code-lang {
+    padding-left: 10px;
+    pointer-events: none;
+  }
+
+  .book-view.reading .code-gutter {
+    opacity: 0.45;
+  }
+
+  /* Quieter tabs bar: the status fades back until needed. */
+  .book-view.reading .save-state {
+    opacity: 0.7;
   }
 }

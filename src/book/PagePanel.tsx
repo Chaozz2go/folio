@@ -6,6 +6,7 @@ import type { Page, Version } from "../api/types";
 import { useShelfChanged } from "../state/AppState";
 import { Backlinks } from "./Backlinks";
 import { Outline } from "./Outline";
+import { dayAndTime } from "../ui/time";
 
 export type PanelTab = "outline" | "backlinks" | "versions";
 
@@ -22,16 +23,6 @@ interface Props {
   bookmarks?: Page[];
   onOpenBookmark?(pageId: string): void;
 }
-
-const when = (ms: number) => {
-  const d = new Date(ms);
-  const today = new Date();
-  const time = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  if (d.toDateString() === today.toDateString()) return `Heute, ${time}`;
-  const yesterday = new Date(today.getTime() - 86_400_000);
-  if (d.toDateString() === yesterday.toDateString()) return `Gestern, ${time}`;
-  return `${d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}, ${time}`;
-};
 
 function Versions({ pageId, onShow }: { pageId: string; onShow(id: string): void }) {
   const [versions, setVersions] = useState<Version[] | null>(null);
@@ -63,7 +54,7 @@ function Versions({ pageId, onShow }: { pageId: string; onShow(id: string): void
         <li key={v.id}>
           <button type="button" onClick={() => onShow(v.id)}>
             <History size={15} strokeWidth={1.6} />
-            <span>{when(v.time)}</span>
+            <span>{dayAndTime(v.time)}</span>
           </button>
         </li>
       ))}
@@ -90,9 +81,9 @@ export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, b
       <div className="panel-body" role="tabpanel">
         {tab === "outline" && (
           <>
-            {editor ? <Outline editor={editor} embedded /> : <p className="panel-empty">PDF-Seiten haben keine Gliederung.</p>}
+            {editor ? <Outline editor={editor} /> : <p className="panel-empty">PDF-Seiten haben keine Gliederung.</p>}
             <div className="panel-sep" />
-            <Backlinks pageId={pageId} onOpen={onOpen} variant="panel" />
+            <Backlinks pageId={pageId} onOpen={onOpen} />
             {bookmarks.length > 0 && (
               <>
                 <div className="panel-sep" />
@@ -109,7 +100,7 @@ export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, b
             )}
           </>
         )}
-        {tab === "backlinks" && <Backlinks pageId={pageId} onOpen={onOpen} variant="panel" bare />}
+        {tab === "backlinks" && <Backlinks pageId={pageId} onOpen={onOpen} bare />}
         {tab === "versions" && <Versions pageId={pageId} onShow={onShowVersion} />}
       </div>
     </aside>

@@ -32,7 +32,7 @@ import {
 } from "../api/shelf";
 import type { Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MoreVertical, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MoreVertical, PanelLeftClose, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -53,6 +53,8 @@ interface Props {
   /** The open page has unsaved edits. */
   activeDirty: boolean;
   onBack(): void;
+  /** Hides the chapter tree (the book view offers a button to bring it back). */
+  onHide?(): void;
   /** Opens the export dialog (PDF / Word). */
   onExport?(): void;
   onOpenPage(pageId: string): void;
@@ -524,6 +526,17 @@ export function Sidebar(props: Props) {
       <div className="sb-book">
         <BookOpen size={18} strokeWidth={1.6} className="sb-book-icon" />
         <b title={book.summary.title}>{book.summary.title}</b>
+        {props.onHide && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Kapitelleiste ausblenden"
+            title="Kapitelleiste ausblenden"
+            onClick={props.onHide}
+          >
+            <PanelLeftClose size={17} />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"
