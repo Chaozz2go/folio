@@ -908,7 +908,7 @@
  .folio-book-header button { padding:5px 9px; white-space:nowrap; }
  .folio-breadcrumb { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
  .folio-save-state { color:var(--c-muted,#687268); white-space:nowrap; }
- .folio-focus > :not(.book-main) { display:none; }
+ .folio-focus > .sidebar { display:none; }
  .folio-focus .page-outline, .folio-focus .backlinks { display:none; }
  @media(max-width:850px) { .folio-save-state { display:none; } }
 }
