@@ -105,6 +105,8 @@ export function BookView() {
     try { localStorage.setItem(bookmarkKey, JSON.stringify(next)); } catch {}
   }
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<"outline" | "details">("outline");
   const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
   useEffect(() => {
     if (page) { try { localStorage.setItem(positionKey, page.id); } catch {} }
@@ -258,6 +260,7 @@ export function BookView() {
               void reload();
             }}
             readOnly={busy}
+            outlineHost={outlineHost}
             editing={editing}
             onEditingChange={setEditing}
             onFollowLink={(href) => void followLink(href)}
@@ -280,6 +283,10 @@ export function BookView() {
       </main>
       {book && page && detailsOpen && !focusMode && (
         <aside className="folio-details" aria-label="Seitendetails">
+          <div className="folio-inspector-tabs"><button type="button" aria-pressed={inspectorTab === "outline"} onClick={() => setInspectorTab("outline")}>Gliederung</button><button type="button" aria-pressed={inspectorTab === "details"} onClick={() => setInspectorTab("details")}>Details</button></div>
+          <div ref={setOutlineHost} hidden={inspectorTab !== "outline"} className="folio-outline-host"/>
+          {inspectorTab === "outline" && page.kind === "pdf" && <small>Keine Markdown-Gliederung</small>}
+          <div className="folio-inspector-content" hidden={inspectorTab !== "details"}>
           <h2>Seitendetails</h2>
           <p>{page.title}</p>
           <small>{page.kind === "pdf" ? "PDF-Dokument" : "Markdown"} · {editing ? "Bearbeiten" : "Lesen"}</small>
@@ -288,6 +295,7 @@ export function BookView() {
           {allPages(book).filter(p => bookmarks.includes(p.id)).map(p => <button key={p.id} type="button" onClick={() => void leave(() => openBook(bookId, p.id))}>{p.title}</button>)}
           {!allPages(book).some(p => bookmarks.includes(p.id)) && <small>Keine Lesezeichen</small>}
           <Backlinks key={page.id} pageId={page.id} onOpen={(b,p) => void leave(() => openBook(b,p))} />
+          </div>
         </aside>
       )}
       {showExport && book && (
