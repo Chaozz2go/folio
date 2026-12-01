@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 import * as shelfApi from "../api/shelf";
 import { createExtensions } from "../editor/extensions";
@@ -7,27 +7,49 @@ import { parseMarkdown, serializeEditor } from "../editor/markdown";
 import { IncidentBar } from "./IncidentBar";
 import type { PageHeaderContext } from "../book/PaperEditor";
 
-vi.mock("../api/shelf", () => ({ appendTimeline: vi.fn() }));
+vi.mock("../api/shelf", () => ({ appendTimeline: vi.fn(), incidentChecklist: vi.fn() }));
 const api = vi.mocked(shelfApi);
 
-const FM = "---\nnummer: INC-2026-0001\nstatus: offen\nprioritaet: P2\nsysteme: VPN\nbeginn: 2026-12-01 14:02\nende: \nverantwortlich: Anna\n---\n";
+const FM =
+  "---\nnummer: INC-2026-0001\nstatus: untersuchen\nprioritaet: P3\nsysteme: Exchange\nbeginn: 2026-12-01 14:02\nbehoben: \nleitung: Anna\ntechnik: \nkommunikation: \n---\n";
 let editor: Editor;
 
-function setup(editable: boolean, blockedBy?: string, readOnly = false) {
+function setup(opts: { editable?: boolean; blockedBy?: string; readOnly?: boolean } = {}) {
   editor = new Editor({
     extensions: createExtensions({ resolveImage: (s) => s }),
-    content: parseMarkdown("# T\n\n## Zeitlinie\n\n- **1** a\n"),
+    content: parseMarkdown("# T\n\n## Auswirkung\n\nAlle.\n\n## Zeitlinie\n\n- **1** a\n\n## Maßnahmen\n\n- [ ] Betroffene informieren\n"),
   });
   const ctx: PageHeaderContext = {
     frontMatter: FM,
     setFrontMatter: vi.fn(),
-    editable,
+    editable: opts.editable ?? true,
     editor,
     reload: vi.fn().mockResolvedValue(undefined),
   };
-  render(<IncidentBar ctx={ctx} pageId="I/01 2026/01 X.md" userName="Chris" blockedBy={blockedBy} readOnly={readOnly} onError={vi.fn()} />);
-  return ctx;
+  const onOpenRunbook = vi.fn();
+  render(
+    <IncidentBar
+      ctx={ctx}
+      pageId="I/02 2026/01 X.md"
+      bookId="I"
+      title="INC-2026-0001 Mail weg"
+      userName="Chris"
+      blockedBy={opts.blockedBy}
+      readOnly={opts.readOnly}
+      systems={[
+        { name: "Exchange", href: "../../IT/Mail.md" },
+        { name: "VPN", href: null },
+      ]}
+      onOpenRunbook={onOpenRunbook}
+      onError={vi.fn()}
+    />,
+  );
+  return { ctx, onOpenRunbook };
 }
+const lastFm = (ctx: PageHeaderContext) => {
+  const calls = vi.mocked(ctx.setFrontMatter).mock.calls;
+  return calls[calls.length - 1][0];
+};
 
 describe("IncidentBar", () => {
   beforeEach(() => vi.resetAllMocks());
@@ -36,53 +58,93 @@ describe("IncidentBar", () => {
     editor.destroy();
   });
 
-  it("marks an incident solved: status, end time and a timeline entry", () => {
-    const ctx = setup(true);
+  it("moves through the phases and notes it in the timeline", () => {
+    const { ctx } = setup();
     expect(screen.getByText("INC-2026-0001")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Gelöst/ }));
-    const fm = vi.mocked(ctx.setFrontMatter).mock.calls[0][0];
-    expect(fm).toContain("status: gelöst");
-    expect(fm).toMatch(/ende: \d{4}-\d\d-\d\d \d\d:\d\d/);
-    expect(serializeEditor(editor)).toMatch(/- \*\*\d\d\.\d\d\. \d\d:\d\d\*\* Chris: Status: gelöst\n$/);
+    expect(screen.getByText(/läuft seit/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Behoben/ }));
+    const fm = lastFm(ctx);
+    expect(fm).toContain("status: behoben");
+    expect(fm).toMatch(/behoben: \d{4}-\d\d-\d\d \d\d:\d\d/);
+    expect(serializeEditor(editor)).toMatch(/Chris · Entscheidung: Phase: Behoben\n/);
+    // back to "Untersuchen" clears the time
+    fireEvent.change(screen.getByLabelText("Phase"), { target: { value: "untersuchen" } });
   });
 
-  it("changes priority and owner", () => {
-    const ctx = setup(true);
-    fireEvent.change(screen.getByLabelText("Priorität"), { target: { value: "P1" } });
-    expect(vi.mocked(ctx.setFrontMatter).mock.calls[0][0]).toContain("prioritaet: P1");
-    const owner = screen.getByDisplayValue("Anna");
-    fireEvent.change(owner, { target: { value: "Tom" } });
-    fireEvent.blur(owner);
-    expect(vi.mocked(ctx.setFrontMatter).mock.calls[1][0]).toContain("verantwortlich: Tom");
+  it("takes over the lead and sets roles", () => {
+    const { ctx } = setup();
+    fireEvent.click(screen.getByRole("button", { name: /Ich übernehme/ }));
+    expect(lastFm(ctx)).toContain("leitung: Chris");
+    expect(serializeEditor(editor)).toContain("Chris: Leitung übernommen");
+    const tech = screen.getByLabelText("Technik");
+    fireEvent.change(tech, { target: { value: "Max" } });
+    fireEvent.blur(tech);
+    expect(lastFm(ctx)).toContain("technik: Max");
   });
 
-  it("writes timeline entries into the editor while editing", () => {
-    setup(true);
+  it("raising the priority brings the checklist's missing tasks", async () => {
+    api.incidentChecklist.mockResolvedValue(["- [ ] Betroffene informieren", "- [ ] Geschäftsführung informieren"]);
+    const { ctx } = setup();
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Priorität"), { target: { value: "P1" } });
+    });
+    expect(lastFm(ctx)).toContain("prioritaet: P1");
+    expect(api.incidentChecklist).toHaveBeenCalledWith("I", "P1");
+    const md = serializeEditor(editor);
+    expect(md).toContain("- [ ] Betroffene informieren\n- [ ] Geschäftsführung informieren\n");
+    expect(md.match(/Betroffene informieren/g)).toHaveLength(1);
+  });
+
+  it("offers the runbooks of the chosen systems", () => {
+    const { onOpenRunbook } = setup();
+    fireEvent.click(screen.getByRole("button", { name: /Runbook Exchange/ }));
+    expect(onOpenRunbook).toHaveBeenCalledWith("../../IT/Mail.md");
+    expect(screen.queryByRole("button", { name: /Runbook VPN/ })).toBeNull();
+  });
+
+  it("writes entries with kind and mark into the editor while editing", () => {
+    setup();
+    fireEvent.click(screen.getByRole("radio", { name: /Maßnahme/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Als wichtig markieren" }));
     const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
     fireEvent.change(input, { target: { value: "Firewall geprüft" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(serializeEditor(editor)).toMatch(/Chris: Firewall geprüft\n$/);
+    expect(serializeEditor(editor)).toMatch(/Chris · Maßnahme · wichtig: Firewall geprüft\n/);
     expect(api.appendTimeline).not.toHaveBeenCalled();
     expect(input).toHaveValue("");
   });
 
   it("while someone else edits: fields stay, entries go to the file", async () => {
     api.appendTimeline.mockResolvedValue(undefined);
-    const ctx = setup(false, "Anna");
-    expect(screen.getByLabelText("Status")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Gelöst/ })).toBeNull();
+    const { ctx } = setup({ editable: false, blockedBy: "Anna" });
+    expect(screen.getByLabelText("Phase")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Behoben/ })).toBeNull();
     expect(screen.getByText(/Anna bearbeitet den Incident/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Neuer Eintrag in der Zeitlinie"), { target: { value: "Neustart" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Kommunikation/ }));
+    fireEvent.change(screen.getByLabelText("Neuer Eintrag in der Zeitlinie"), { target: { value: "Info verschickt" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
     });
-    expect(api.appendTimeline).toHaveBeenCalledWith("I/01 2026/01 X.md", "Neustart");
+    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Info verschickt", "kommunikation", false);
     expect(ctx.reload).toHaveBeenCalled();
   });
 
   it("only shows the fields without write access", () => {
-    setup(false, undefined, true);
-    expect(screen.getByLabelText("Status")).toBeDisabled();
+    setup({ editable: false, readOnly: true });
+    expect(screen.getByLabelText("Phase")).toBeDisabled();
     expect(screen.queryByLabelText("Neuer Eintrag in der Zeitlinie")).toBeNull();
+  });
+
+  it("makes a status message to copy and can note it", () => {
+    const { ctx } = setup();
+    fireEvent.click(screen.getByRole("button", { name: /Statusmeldung/ }));
+    const dialog = screen.getByRole("dialog", { name: "Statusmeldung" });
+    const text = within(dialog).getByLabelText("Text der Statusmeldung") as HTMLTextAreaElement;
+    expect(text.value).toMatch(/^Störung INC-2026-0001: Mail weg\nStand: Untersuchen · Priorität P3/);
+    expect(text.value).toContain("Auswirkung: Alle.");
+    fireEvent.click(within(dialog).getByText("In Zeitlinie vermerken"));
+    expect(serializeEditor(editor)).toContain("Chris · Kommunikation: Statusmeldung verschickt");
+    expect(ctx.setFrontMatter).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

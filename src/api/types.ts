@@ -49,16 +49,29 @@ export interface LockInfo {
   beat: number;
 }
 
+export interface FollowUp {
+  text: string;
+  owner: string;
+  /** `DD.MM.YYYY` as written, or empty. */
+  due: string;
+}
+
 export interface Incident {
   pageId: string;
   number: string;
   title: string;
+  /** The phase: untersuchen, behoben, beobachten, nachbereitung or abgeschlossen. */
   status: string;
   priority: string;
   systems: string;
   start: string;
-  end: string;
-  owner: string;
+  /** When it was fixed (`YYYY-MM-DD HH:MM`), or empty. */
+  resolved: string;
+  lead: string;
+  tech: string;
+  comms: string;
+  /** Open follow-up tasks. */
+  followUps: FollowUp[];
   modified?: number | null;
 }
 

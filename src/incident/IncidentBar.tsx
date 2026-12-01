@@ -1,82 +1,156 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Plus } from "lucide-react";
-import { appendTimeline } from "../api/shelf";
+import { ArrowRight, BookOpenText, Clock, Megaphone, Plus, Star, UserCheck } from "lucide-react";
+import { appendTimeline, incidentChecklist } from "../api/shelf";
 import type { PageHeaderContext } from "../book/PaperEditor";
+import { serializeEditor } from "../editor/markdown";
 import {
+  KINDS,
+  PHASES,
   PRIORITIES,
   PRIORITY_HINT,
-  STATUSES,
+  addMissingTasks,
+  duration,
   insertTimelineEntries,
-  isOpen,
+  phaseOf,
   readFields,
-  showStamp,
   stamp,
+  statusMessage,
+  timeToFix,
   timelineLine,
   writeField,
+  type Kind,
+  type Phase,
 } from "./incident";
 import "./incident.css";
+
+export interface SystemEntry {
+  name: string;
+  /** Link to the runbook, relative to the systems page. */
+  href: string | null;
+}
 
 interface Props {
   ctx: PageHeaderContext;
   pageId: string;
+  bookId: string;
+  /** The page title (number and title). */
+  title: string;
   userName: string;
   /** Someone else edits the page: fields stay as they are, the timeline still works. */
   blockedBy?: string;
   /** No write access to the team folder: only look. */
   readOnly?: boolean;
+  /** The systems of the book's "Vorgaben" (for choosing and runbooks). */
+  systems?: SystemEntry[];
+  onOpenRunbook?(href: string): void;
   onError(message: string): void;
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Status, priority, owner and systems of an incident, and the quick timeline entry. */
-export function IncidentBar({ ctx, pageId, userName, blockedBy, readOnly = false, onError }: Props) {
+/** What the button for the next phase says and does. */
+const NEXT: Record<Phase, { to: Phase; label: string } | null> = {
+  untersuchen: { to: "behoben", label: "Behoben" },
+  behoben: { to: "beobachten", label: "Beobachten" },
+  beobachten: { to: "nachbereitung", label: "Nachbereitung starten" },
+  nachbereitung: { to: "abgeschlossen", label: "Abschließen" },
+  abgeschlossen: null,
+};
+
+const ROLES = [
+  { key: "leitung", label: "Leitung", hint: "koordiniert und entscheidet" },
+  { key: "technik", label: "Technik", hint: "sucht und behebt" },
+  { key: "kommunikation", label: "Kommunikation", hint: "informiert Betroffene" },
+] as const;
+
+/** Phase, priority, roles and systems of an incident, and the quick timeline entry. */
+export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, readOnly = false, systems = [], onOpenRunbook, onError }: Props) {
   const f = readFields(ctx.frontMatter);
-  const [owner, setOwner] = useState(f.verantwortlich ?? "");
-  const [systems, setSystems] = useState(f.systeme ?? "");
+  const [roles, setRoles] = useState<Record<string, string>>({});
+  const [systemsText, setSystemsText] = useState(f.systeme ?? "");
   const [entry, setEntry] = useState("");
+  const [kind, setKind] = useState<Kind | null>(null);
+  const [important, setImportant] = useState(false);
   const [sending, setSending] = useState(false);
-  useEffect(() => setOwner(f.verantwortlich ?? ""), [f.verantwortlich]);
-  useEffect(() => setSystems(f.systeme ?? ""), [f.systeme]);
+  const [message, setMessage] = useState<string | null>(null);
+  const [, tick] = useState(0);
+  useEffect(
+    () => setRoles({ leitung: f.leitung ?? "", technik: f.technik ?? "", kommunikation: f.kommunikation ?? "" }),
+    [f.leitung, f.technik, f.kommunikation],
+  );
+  useEffect(() => setSystemsText(f.systeme ?? ""), [f.systeme]);
+  // "läuft seit …" stays current.
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   if (!f.nummer) return null;
   const canChange = !blockedBy && !readOnly;
+  const phase = phaseOf(f.status);
+  const prio = f.prioritaet || "P3";
 
   /** Changes fields; `note` also goes into the timeline. */
-  const change = (fields: Record<string, string>, note?: string) => {
+  const change = (fields: Record<string, string>, note?: string, noteKind: Kind | null = null) => {
     if (!canChange) return;
-    if (note) insertTimelineEntries(ctx.editor, [timelineLine(userName, note)]);
+    if (note) insertTimelineEntries(ctx.editor, [timelineLine(userName, note, new Date(), noteKind)]);
     let fm = ctx.frontMatter;
     for (const [k, v] of Object.entries(fields)) fm = writeField(fm, k, v);
     ctx.setFrontMatter(fm);
   };
 
-  const setStatus = (status: string) => {
-    if (status === f.status) return;
-    const fields: Record<string, string> = { status };
-    if (!isOpen(status) && !f.ende) fields.ende = stamp();
-    if (isOpen(status) && f.ende) fields.ende = "";
-    change(fields, `Status: ${status}`);
+  const setPhase = (to: Phase) => {
+    if (to === phase) return;
+    const fields: Record<string, string> = { status: to };
+    if (to !== "untersuchen" && !f.behoben) fields.behoben = stamp();
+    if (to === "untersuchen" && f.behoben) fields.behoben = "";
+    change(fields, `Phase: ${PHASES.find((p) => p.id === to)!.label}`, "entscheidung");
   };
 
-  const commitText = (key: "verantwortlich" | "systeme", value: string) => {
+  const setPriority = (p: string) => {
+    if (p === prio) return;
+    change({ prioritaet: p }, `Priorität: ${p}`, "entscheidung");
+    // The checklist of the new priority: what is missing goes into "Maßnahmen".
+    if (ctx.editable) {
+      incidentChecklist(bookId, p).then(
+        (tasks) => addMissingTasks(ctx.editor, tasks),
+        () => {},
+      );
+    }
+  };
+
+  const commitRole = (key: string, value: string) => {
     if (value.trim() === (f[key] ?? "")) return;
-    change({ [key]: value }, key === "verantwortlich" ? `Verantwortlich: ${value.trim() || "–"}` : undefined);
+    const label = ROLES.find((r) => r.key === key)!.label;
+    change({ [key]: value }, `${label}: ${value.trim() || "–"}`);
+  };
+
+  const commitSystems = (value: string) => {
+    const clean = value
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(", ");
+    if (clean === (f.systeme ?? "")) return;
+    setSystemsText(clean);
+    change({ systeme: clean });
   };
 
   const addEntry = async () => {
     const text = entry.trim();
     if (!text || sending) return;
     if (ctx.editable) {
-      insertTimelineEntries(ctx.editor, [timelineLine(userName, text)]);
+      insertTimelineEntries(ctx.editor, [timelineLine(userName, text, new Date(), kind, important)]);
       setEntry("");
+      setImportant(false);
       return;
     }
     // Reading (or someone else edits): straight into the file; an open editor elsewhere takes it over.
     setSending(true);
     try {
-      await appendTimeline(pageId, text);
+      await appendTimeline(pageId, text, kind, important);
       setEntry("");
+      setImportant(false);
       await ctx.reload();
     } catch (e) {
       onError(`Eintrag nicht gespeichert: ${errText(e)}`);
@@ -85,29 +159,32 @@ export function IncidentBar({ ctx, pageId, userName, blockedBy, readOnly = false
     }
   };
 
-  const status = f.status || "offen";
+  const fix = timeToFix(f);
+  const chosen = (f.systeme ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const runbooks = systems.filter((s) => s.href && chosen.includes(s.name.toLowerCase()));
+  const next = NEXT[phase];
+  const plainTitle = title.startsWith(f.nummer) ? title.slice(f.nummer.length).trim() : title;
+
   return (
-    <div className="incident-bar" contentEditable={false}>
+    <div className={`incident-bar phase-${phase}`} contentEditable={false}>
       <div className="incident-fields">
         <span className="incident-number">{f.nummer}</span>
-        <label className={`incident-pill status-${status.replace(/\s+/g, "-")}`}>
-          <span className="sr-only">Status</span>
-          <select aria-label="Status" value={status} disabled={!canChange} onChange={(e) => setStatus(e.target.value)}>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
+        <label className={`incident-pill phase-pill-${phase}`} title={PHASES.find((p) => p.id === phase)!.hint}>
+          <span className="sr-only">Phase</span>
+          <select aria-label="Phase" value={phase} disabled={!canChange} onChange={(e) => setPhase(e.target.value as Phase)}>
+            {PHASES.map((p) => (
+              <option key={p.id} value={p.id} title={p.hint}>
+                {p.label}
               </option>
             ))}
           </select>
         </label>
-        <label className={`incident-pill prio-${f.prioritaet || "P3"}`} title={PRIORITY_HINT[f.prioritaet] ?? ""}>
+        <label className={`incident-pill prio-${prio}`} title={PRIORITY_HINT[prio] ?? ""}>
           <span className="sr-only">Priorität</span>
-          <select
-            aria-label="Priorität"
-            value={f.prioritaet || "P3"}
-            disabled={!canChange}
-            onChange={(e) => change({ prioritaet: e.target.value }, `Priorität: ${e.target.value}`)}
-          >
+          <select aria-label="Priorität" value={prio} disabled={!canChange} onChange={(e) => setPriority(e.target.value)}>
             {PRIORITIES.map((p) => (
               <option key={p} value={p} title={PRIORITY_HINT[p]}>
                 {p}
@@ -115,59 +192,184 @@ export function IncidentBar({ ctx, pageId, userName, blockedBy, readOnly = false
             ))}
           </select>
         </label>
-        <label className="incident-field">
-          <span>Verantwortlich</span>
-          <input
-            value={owner}
-            disabled={!canChange}
-            placeholder="niemand"
-            onChange={(e) => setOwner(e.target.value)}
-            onBlur={() => commitText("verantwortlich", owner)}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          />
-        </label>
-        <label className="incident-field wide">
-          <span>Betroffene Systeme</span>
-          <input
-            value={systems}
-            disabled={!canChange}
-            placeholder="z. B. Exchange, VPN"
-            onChange={(e) => setSystems(e.target.value)}
-            onBlur={() => commitText("systeme", systems)}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          />
-        </label>
-        <span className="incident-time" title="Beginn – Ende">
-          <Clock size={14} />
-          {showStamp(f.beginn || "?")}
-          {f.ende ? ` – ${showStamp(f.ende)}` : " – läuft"}
-        </span>
-        {isOpen(status) && canChange && (
-          <button type="button" className="incident-solve" onClick={() => setStatus("gelöst")}>
-            <CheckCircle2 size={15} />
-            Gelöst
+        {fix !== null && (
+          <span className="incident-time" title={`Beginn ${f.beginn}${f.behoben ? `, behoben ${f.behoben}` : ""}`}>
+            <Clock size={14} />
+            {f.behoben ? `behoben nach ${duration(fix)}` : `läuft seit ${duration(fix)}`}
+          </span>
+        )}
+        <span className="incident-spacer" />
+        <button type="button" className="incident-btn" onClick={() => setMessage(statusMessage(f, plainTitle, serializeEditor(ctx.editor)))}>
+          <Megaphone size={15} />
+          Statusmeldung
+        </button>
+        {next && canChange && (
+          <button type="button" className="incident-btn primary" onClick={() => setPhase(next.to)}>
+            <ArrowRight size={15} />
+            {next.label}
           </button>
         )}
       </div>
+
+      <div className="incident-roles">
+        {ROLES.map((r) => (
+          <label key={r.key} className="incident-field" title={r.hint}>
+            <span>{r.label}</span>
+            <input
+              value={roles[r.key] ?? ""}
+              disabled={!canChange}
+              placeholder="–"
+              onChange={(e) => setRoles((old) => ({ ...old, [r.key]: e.target.value }))}
+              onBlur={() => commitRole(r.key, roles[r.key] ?? "")}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+          </label>
+        ))}
+        {canChange && f.leitung !== userName && (
+          <button type="button" className="incident-btn" onClick={() => change({ leitung: userName }, "Leitung übernommen")}>
+            <UserCheck size={15} />
+            Ich übernehme
+          </button>
+        )}
+      </div>
+
+      <div className="incident-systems">
+        <label className="incident-field wide">
+          <span>Systeme</span>
+          <input
+            list={`systems-${bookId}`}
+            value={systemsText}
+            disabled={!canChange}
+            placeholder="z. B. Exchange, VPN"
+            onChange={(e) => setSystemsText(e.target.value)}
+            onBlur={() => commitSystems(systemsText)}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+          <datalist id={`systems-${bookId}`}>
+            {systems
+              .filter((s) => !chosen.includes(s.name.toLowerCase()))
+              .map((s) => (
+                <option key={s.name} value={[...(f.systeme ? [f.systeme] : []), s.name].join(", ")}>
+                  {s.name}
+                </option>
+              ))}
+          </datalist>
+        </label>
+        {runbooks.map((s) => (
+          <button
+            key={s.name}
+            type="button"
+            className="incident-runbook"
+            title={`Anleitung für ${s.name} öffnen`}
+            onClick={() => onOpenRunbook?.(s.href!)}
+          >
+            <BookOpenText size={14} />
+            Runbook {s.name}
+          </button>
+        ))}
+      </div>
+
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
-      {!readOnly && <div className="incident-entry">
-        <input
-          aria-label="Neuer Eintrag in der Zeitlinie"
-          placeholder="Was ist passiert, was wurde getan? Enter trägt es mit Uhrzeit und Namen in die Zeitlinie ein."
-          value={entry}
-          onChange={(e) => setEntry(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void addEntry();
-            }
+      {!readOnly && (
+        <div className="incident-entry">
+          <div className="incident-kinds" role="radiogroup" aria-label="Art des Eintrags">
+            {KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                role="radio"
+                aria-checked={kind === k.id}
+                className={`kind-${k.id}${kind === k.id ? " chosen" : ""}`}
+                onClick={() => setKind(kind === k.id ? null : k.id)}
+              >
+                <span className="kind-dot" />
+                {k.label}
+              </button>
+            ))}
+          </div>
+          <div className="incident-entry-row">
+            <button
+              type="button"
+              className={`incident-star${important ? " on" : ""}`}
+              aria-pressed={important}
+              aria-label="Als wichtig markieren"
+              title="Als wichtig markieren"
+              onClick={() => setImportant((v) => !v)}
+            >
+              <Star size={15} />
+            </button>
+            <input
+              aria-label="Neuer Eintrag in der Zeitlinie"
+              placeholder="Was ist passiert, was wurde getan? Enter trägt es mit Uhrzeit und Namen ein."
+              value={entry}
+              onChange={(e) => setEntry(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void addEntry();
+                }
+              }}
+            />
+            <button type="button" className="incident-btn" disabled={!entry.trim() || sending} onClick={() => void addEntry()}>
+              <Plus size={15} />
+              Eintragen
+            </button>
+          </div>
+        </div>
+      )}
+
+      {message !== null && (
+        <StatusMessageDialog
+          text={message}
+          canLog={canChange}
+          onLog={() => {
+            change({}, "Statusmeldung verschickt", "kommunikation");
+            setMessage(null);
           }}
+          onClose={() => setMessage(null)}
         />
-        <button type="button" disabled={!entry.trim() || sending} onClick={() => void addEntry()}>
-          <Plus size={15} />
-          Eintragen
-        </button>
-      </div>}
+      )}
+    </div>
+  );
+}
+
+function StatusMessageDialog({ text, canLog, onLog, onClose }: { text: string; canLog: boolean; onLog(): void; onClose(): void }) {
+  const [value, setValue] = useState(text);
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="dialog-overlay" onClick={onClose}>
+      <div
+        className="dialog incident-dialog"
+        role="dialog"
+        aria-label="Statusmeldung"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <h2>Statusmeldung</h2>
+        <p className="dialog-hint">Zum Kopieren in eine Mail oder in Teams. Du kannst den Text vorher anpassen.</p>
+        <textarea className="incident-message" aria-label="Text der Statusmeldung" value={value} rows={9} onChange={(e) => setValue(e.target.value)} />
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Schließen
+          </button>
+          {canLog && (
+            <button type="button" onClick={onLog} title="Vermerkt in der Zeitlinie, dass eine Statusmeldung rausging">
+              In Zeitlinie vermerken
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(value).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              );
+            }}
+          >
+            {copied ? "Kopiert" : "Kopieren"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
