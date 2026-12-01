@@ -76,7 +76,7 @@ describe("ShelfView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Sicherung fehlgeschlagen: Platte voll");
   });
 
-  it("creates a book through the + tile", async () => {
+  it("creates a book through the header", async () => {
     api.createBook.mockResolvedValue(mk("Kochen", { color: "#2980b9" }));
     render(<ShelfView />);
     expect(await screen.findByText("Rust", CAPTION)).toBeInTheDocument();
@@ -146,31 +146,17 @@ describe("ShelfView", () => {
       mk("Git", { regal: "Programmieren" }),
     ];
 
-    it("groups books under their shelf, alphabetically, unsorted last", async () => {
+    it("shows all books together and filters by shelf", async () => {
       api.scanShelf.mockResolvedValue(books());
       render(<ShelfView />);
       await screen.findByText("Rust", CAPTION);
-      const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/[▾▸]/g, ""));
-      expect(headings).toEqual(["Kochen1", "Programmieren2", "Unsortiert1"]);
-      const prog = screen.getByRole("region", { name: "Programmieren" });
-      expect(within(prog).getByText("Rust", CAPTION)).toBeInTheDocument();
-      expect(within(prog).getByText("Git", CAPTION)).toBeInTheDocument();
-      expect(within(prog).queryByText("Notizen", CAPTION)).not.toBeInTheDocument();
-    });
-
-    it("shows no shelf headings while no book has a shelf", async () => {
-      render(<ShelfView />);
-      await screen.findByText("Rust", CAPTION);
-      expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
-    });
-
-    it("collapses a shelf by clicking its heading", async () => {
-      api.scanShelf.mockResolvedValue(books());
-      render(<ShelfView />);
-      await screen.findByText("Rust", CAPTION);
-      fireEvent.click(within(screen.getByRole("heading", { level: 2, name: /^Programmieren/ })).getByRole("button"));
-      expect(screen.queryByText("Rust", CAPTION)).not.toBeInTheDocument();
-      expect(screen.getByText("Backen", CAPTION)).toBeInTheDocument();
+      expect(screen.getByText("Notizen", CAPTION)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", {name:"Programmieren"}));
+      expect(screen.getByText("Rust", CAPTION)).toBeInTheDocument();
+      expect(screen.getByText("Git", CAPTION)).toBeInTheDocument();
+      expect(screen.queryByText("Notizen", CAPTION)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", {name:"Bücherregal"}));
+      expect(screen.getByText("Notizen", CAPTION)).toBeInTheDocument();
     });
 
     it("creates a new book right in a shelf", async () => {
@@ -178,6 +164,7 @@ describe("ShelfView", () => {
       api.createBook.mockResolvedValue(mk("Neu", { regal: "Kochen" }));
       render(<ShelfView />);
       await screen.findByText("Rust", CAPTION);
+      fireEvent.click(screen.getByRole("button", {name:"Kochen"}));
       fireEvent.click(screen.getByLabelText("Neues Buch in Kochen"));
       fireEvent.change(screen.getByPlaceholderText("Titel"), { target: { value: "Neu" } });
       fireEvent.click(screen.getByText("Anlegen"));
@@ -210,6 +197,7 @@ describe("ShelfView", () => {
       api.renameRegal.mockResolvedValue([]);
       render(<ShelfView />);
       await screen.findByText("Rust", CAPTION);
+      fireEvent.click(screen.getByRole("button", {name:"Programmieren"}));
       fireEvent.click(screen.getByLabelText("Regal Programmieren umbenennen"));
       const input = screen.getByDisplayValue("Programmieren");
       fireEvent.change(input, { target: { value: "Code" } });
