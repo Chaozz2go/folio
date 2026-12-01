@@ -48,6 +48,10 @@ import { TemplatePicker } from "./TemplatePicker";
 import { ThemeButton } from "../ui/theme";
 import "../shelf/shelf.css";
 
+const navPaths = { page:"M6 3h8l4 4v14H6Z M14 3v5h4 M9 12h6 M9 16h6", folder:"M3 6h7l2 3h9v11H3Z", back:"M19 12H5m7-7-7 7 7 7", download:"M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4", plus:"M12 5v14M5 12h14", chevron:"m9 5 7 7-7 7" } as const;
+function NavIcon({name}: {name: keyof typeof navPaths}) {
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={navPaths[name]}/></svg>;
+}
 interface Props {
   book: Book;
   activePageId: string | null;
@@ -161,7 +165,7 @@ function PageRow(p: PageRowProps) {
         />
       ) : (
         <span data-testid="page-title">
-          {p.page.kind === "pdf" ? `📄 ${p.page.title}` : p.page.title}
+          <NavIcon name="page"/><span>{p.page.title}</span>{p.page.kind === "pdf" && <small className="sb-pdf-tag">PDF</small>}
         </span>
       )}
       {p.active && p.dirty && (
@@ -192,6 +196,8 @@ interface ChapterBlockProps {
 
 function ChapterBlock(p: ChapterBlockProps) {
   const { chapter: c } = p;
+  const [collapsed, setCollapsed] = useState(false);
+  const expanded = !collapsed || p.editing?.kind === "newPage" && p.editing.chapterId === c.id;
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id: c.id, data: { type: "chapter" } satisfies DragData });
   const renamingChapter = p.editing?.kind === "rename" && p.editing.id === c.id;
@@ -223,7 +229,7 @@ function ChapterBlock(p: ChapterBlockProps) {
           p.onMenu(c, e.clientX, e.clientY);
         }}
       >
-        <span className="sb-chapter-num">{p.number} · </span>
+        <button type="button" className={`sb-disclosure${expanded ? " expanded" : ""}`} aria-label={expanded ? "Kapitel einklappen" : "Kapitel ausklappen"} aria-expanded={expanded} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); setCollapsed(v => !v); }}><NavIcon name="chevron"/></button><NavIcon name="folder"/>
         {renamingChapter ? (
           <InlineInput
             initial={c.title}
@@ -237,6 +243,7 @@ function ChapterBlock(p: ChapterBlockProps) {
           <span data-testid="chapter-title">{c.title}</span>
         )}
       </div>
+      <div hidden={!expanded} className="sb-chapter-pages">
       <SortableContext items={c.pages.map((pg) => pg.id)} strategy={verticalListSortingStrategy}>
         {c.pages.map((pg) => (
           <PageRow
@@ -296,6 +303,7 @@ function ChapterBlock(p: ChapterBlockProps) {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -504,7 +512,7 @@ export function Sidebar(props: Props) {
   return (
     <aside className="sidebar">
       <button type="button" className="sb-back" onClick={props.onBack}>
-        ← Regal
+        <NavIcon name="back"/> Bücherregal
       </button>
       <div className="sb-book">
         <BookCover book={book.summary} size="mini" />
@@ -513,7 +521,7 @@ export function Sidebar(props: Props) {
       <div className="sb-tools">
         {props.onExport && (
           <button type="button" className="sb-export" onClick={props.onExport}>
-            ⤓ Exportieren…
+            <NavIcon name="download"/> Exportieren…
           </button>
         )}
         <ThemeButton className="sb-export" />
@@ -560,7 +568,7 @@ export function Sidebar(props: Props) {
           className="sb-add sb-add-chapter"
           onClick={() => setEditing({ kind: "newChapter" })}
         >
-          + Kapitel
+          <NavIcon name="plus"/> Kapitel
         </button>
       )}
 
