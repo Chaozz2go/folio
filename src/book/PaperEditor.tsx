@@ -36,6 +36,7 @@ import { SlashMenu } from "./SlashMenu";
 import { FindReplace } from "../editor/FindReplace";
 import { FindBar } from "./FindBar";
 import { insertTimelineEntries, timelineAdditions } from "../incident/incident";
+import { TimelineView } from "../incident/TimelineView";
 
 export interface PaperEditorHandle {
   /**
@@ -237,6 +238,7 @@ export function PaperEditor({
     () => [
       ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src) }),
       FindReplace,
+      TimelineView,
       SlashCommands.configure({
         items: (query) => filterSlashItems(slashItems(slashActions.current), query),
         onState: setSlash,

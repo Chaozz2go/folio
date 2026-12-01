@@ -1,5 +1,9 @@
 //! Incident books ("art": "incident" in buch.json): every page is one incident
 //! with its fields in the front matter, a fixed outline and a timeline.
+//!
+//! The chapter "Vorgaben" holds what the team maintains itself: a checklist per
+//! priority ("Checkliste P1" …) and the list of systems ("Systeme") with links to
+//! their runbooks.
 
 use std::fs;
 use std::path::Path;
@@ -9,14 +13,41 @@ use serde_json::Value;
 
 use super::ops::{create_book, create_chapter, create_page, rename_entry, set_book_style, set_meta_key};
 use super::scan::load_book;
-use super::{BookSummary, Chapter, Result, ShelfError};
+use super::{Book, BookSummary, Chapter, Result, ShelfError};
 
 pub const KIND: &str = "incident";
-/// Statuses in their order; the last two count as done.
-pub const STATUSES: [&str; 4] = ["offen", "in Bearbeitung", "gelöst", "geschlossen"];
+pub const PRESETS: &str = "Vorgaben";
+pub const SYSTEMS_PAGE: &str = "Systeme";
 pub const PRIORITIES: [&str; 4] = ["P1", "P2", "P3", "P4"];
 const TIMELINE: &str = "Zeitlinie";
 const CLAIMS: &str = ".buchapp/incidents";
+
+/// The phase of an incident; older books used "offen", "in Bearbeitung", "gelöst"
+/// and "geschlossen".
+pub fn phase(status: &str) -> &'static str {
+    match status.trim().to_lowercase().as_str() {
+        "behoben" | "gelöst" => "behoben",
+        "beobachten" => "beobachten",
+        "nachbereitung" => "nachbereitung",
+        "abgeschlossen" | "geschlossen" => "abgeschlossen",
+        _ => "untersuchen",
+    }
+}
+
+/// Still being worked on (the disturbance is not fixed yet).
+pub fn is_open(status: &str) -> bool {
+    phase(status) == "untersuchen"
+}
+
+/// A follow-up task of an incident (`- [ ] text — Name bis 15.12.2026`).
+#[derive(Serialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowUp {
+    pub text: String,
+    pub owner: String,
+    /// `DD.MM.YYYY` as written, or empty.
+    pub due: String,
+}
 
 /// One incident, as the overview shows it.
 #[derive(Serialize, Debug, Clone, PartialEq, Default)]
@@ -25,12 +56,18 @@ pub struct Incident {
     pub page_id: String,
     pub number: String,
     pub title: String,
+    /// The phase (see [`phase`]).
     pub status: String,
     pub priority: String,
     pub systems: String,
     pub start: String,
-    pub end: String,
-    pub owner: String,
+    /// When it was fixed (`YYYY-MM-DD HH:MM`), or empty.
+    pub resolved: String,
+    pub lead: String,
+    pub tech: String,
+    pub comms: String,
+    /// Open follow-up tasks.
+    pub follow_ups: Vec<FollowUp>,
     pub modified: Option<u64>,
 }
 
@@ -54,8 +91,39 @@ fn field<'a>(fm: &'a [(String, String)], key: &str) -> &'a str {
     fm.iter().find(|(k, _)| k == key).map_or("", |(_, v)| v.as_str())
 }
 
-pub fn is_open(status: &str) -> bool {
-    !matches!(status, "gelöst" | "geschlossen")
+/// The lines of the `## title` section (without the heading).
+fn section<'a>(md: &'a str, title: &str) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    for line in md.lines() {
+        if line.starts_with('#') {
+            inside = line.starts_with("##") && line.trim_start_matches('#').trim().eq_ignore_ascii_case(title);
+            continue;
+        }
+        if inside {
+            out.push(line);
+        }
+    }
+    out
+}
+
+/// Open tasks of the "Folgeaufgaben" section.
+pub fn follow_ups(md: &str) -> Vec<FollowUp> {
+    section(md, "Folgeaufgaben")
+        .into_iter()
+        .filter_map(|l| l.trim_start().strip_prefix("- [ ]").map(str::trim))
+        .filter(|t| !t.is_empty())
+        .map(|t| {
+            // "text — Anna bis 15.12.2026" (owner and date are optional)
+            let (text, rest) = t.split_once(" — ").or_else(|| t.split_once(" -- ")).unwrap_or((t, ""));
+            let (owner, due) = match rest.rsplit_once(" bis ") {
+                Some((o, d)) => (o.trim(), d.trim()),
+                None if rest.trim().starts_with("bis ") => ("", rest.trim()[4..].trim()),
+                None => (rest.trim(), ""),
+            };
+            FollowUp { text: text.trim().to_string(), owner: owner.trim_start_matches('@').to_string(), due: due.to_string() }
+        })
+        .collect()
 }
 
 /// Open incidents of an incident book (`dir` is the book folder).
@@ -82,22 +150,26 @@ pub fn list(root: &Path, book_id: &str) -> Result<Vec<Incident>> {
         .flat_map(|c| &c.pages)
         .filter(|p| p.id.ends_with(".md"))
         .filter_map(|p| {
-            let md = fs::read_to_string(root.join(&p.id)).ok()?;
+            let md = fs::read_to_string(root.join(&p.id)).ok()?.replace("\r\n", "\n");
             let fm = front_matter(&md);
             let number = field(&fm, "nummer").to_string();
             if number.is_empty() {
                 return None;
             }
             let title = p.title.strip_prefix(&number).map(str::trim).unwrap_or(&p.title).to_string();
+            let or = |a: &str, b: &str| if a.is_empty() { b.to_string() } else { a.to_string() };
             Some(Incident {
                 page_id: p.id.clone(),
                 title,
-                status: field(&fm, "status").to_string(),
+                status: phase(field(&fm, "status")).to_string(),
                 priority: field(&fm, "prioritaet").to_string(),
                 systems: field(&fm, "systeme").to_string(),
                 start: field(&fm, "beginn").to_string(),
-                end: field(&fm, "ende").to_string(),
-                owner: field(&fm, "verantwortlich").to_string(),
+                resolved: or(field(&fm, "behoben"), field(&fm, "ende")),
+                lead: or(field(&fm, "leitung"), field(&fm, "verantwortlich")),
+                tech: field(&fm, "technik").to_string(),
+                comms: field(&fm, "kommunikation").to_string(),
+                follow_ups: follow_ups(&md),
                 modified: p.modified,
                 number,
             })
@@ -107,21 +179,80 @@ pub fn list(root: &Path, book_id: &str) -> Result<Vec<Incident>> {
     Ok(out)
 }
 
-/// A new incident book with a chapter for the current year.
+const CHECKLISTS: [(&str, &str); 4] = [
+    (
+        "P1",
+        "Kritisch: viele betroffen, sofort handeln.\n\n- [ ] Leitung festlegen\n- [ ] Statusmeldung an alle Betroffenen\n- [ ] Geschäftsführung informieren\n- [ ] Dienstleister oder Hersteller einbinden, falls nötig\n- [ ] Alle 30 Minuten eine neue Statusmeldung\n- [ ] Nachbereitung innerhalb von 5 Arbeitstagen\n",
+    ),
+    (
+        "P2",
+        "Hoch: ein wichtiger Dienst ist gestört.\n\n- [ ] Leitung festlegen\n- [ ] Betroffene informieren\n- [ ] Jede Stunde eine neue Statusmeldung\n- [ ] Nachbereitung planen\n",
+    ),
+    ("P3", "Mittel: eingeschränkt, eine Umgehung ist möglich.\n\n- [ ] Betroffene informieren\n- [ ] Umgehung dokumentieren\n"),
+    ("P4", "Niedrig: kleine Störung.\n\n- [ ] Lösung dokumentieren\n"),
+];
+
+const SYSTEMS_TEXT: &str = "Die Systeme, die bei Incidents zur Auswahl stehen. Ein Verweis führt zur Anleitung (Runbook) im Handbuch; einfügen mit `[[` beim Bearbeiten.\n\n- Exchange\n- VPN\n- Firewall\n- Fileserver\n- Drucker\n";
+
+fn presets_chapter(book: &Book) -> Option<&Chapter> {
+    book.chapters.iter().find(|c| c.title == PRESETS)
+}
+
+fn write_presets(root: &Path, chapter_id: &str) -> Result<()> {
+    for (prio, text) in CHECKLISTS {
+        create_page(root, chapter_id, &format!("Checkliste {prio}"), None, &format!("# Checkliste {prio}\n\n{text}"))?;
+    }
+    create_page(root, chapter_id, SYSTEMS_PAGE, None, &format!("# {SYSTEMS_PAGE}\n\n{SYSTEMS_TEXT}"))?;
+    Ok(())
+}
+
+/// Creates the chapter "Vorgaben" (checklists, systems) unless the book has it.
+pub fn ensure_presets(root: &Path, book_id: &str) -> Result<()> {
+    let book = load_book(root, book_id)?;
+    if presets_chapter(&book).is_some() {
+        return Ok(());
+    }
+    let chapter = create_chapter(root, book_id, PRESETS)?;
+    write_presets(root, &chapter.id)
+}
+
+/// The tasks of the checklist for `priority` (`- [ ] …` lines).
+pub fn checklist(root: &Path, book_id: &str, priority: &str) -> Vec<String> {
+    let Ok(book) = load_book(root, book_id) else { return vec![] };
+    let Some(page) = presets_chapter(&book)
+        .and_then(|c| c.pages.iter().find(|p| p.title == format!("Checkliste {priority}")))
+    else {
+        return vec![];
+    };
+    fs::read_to_string(root.join(&page.id))
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| l.starts_with("- [ ] ") && l.len() > 6)
+        .map(str::to_string)
+        .collect()
+}
+
+/// A new incident book: the chapter "Vorgaben" and one for the current year.
 pub fn create_book_for_incidents(root: &Path, title: &str, year: &str) -> Result<BookSummary> {
     let book = create_book(root, title)?;
     set_meta_key(root, &book.id, "art", Value::String(KIND.into()))?;
     set_meta_key(root, &book.id, "farbe", Value::String("#9b3b34".into()))?;
     let _ = set_book_style(root, &book.id, Some("Störungen, Maßnahmen und Ursachen"), Some("siren"));
-    // The empty "Kapitel 1 / Seite 1" of a new book becomes the year's chapter.
+    // The empty "Kapitel 1 / Seite 1" of a new book becomes "Vorgaben".
     let fresh = load_book(root, &book.id)?;
-    if let Some(chapter) = fresh.chapters.first() {
-        for page in &chapter.pages {
-            // the fresh, empty "Seite 1"
-            let _ = fs::remove_file(root.join(&page.id));
+    match fresh.chapters.first() {
+        Some(chapter) => {
+            for page in &chapter.pages {
+                // the fresh, empty "Seite 1"
+                let _ = fs::remove_file(root.join(&page.id));
+            }
+            let presets = rename_entry(root, &chapter.id, PRESETS)?;
+            write_presets(root, &presets)?;
         }
-        rename_entry(root, &chapter.id, year)?;
+        None => ensure_presets(root, &book.id)?,
     }
+    create_chapter(root, &book.id, year)?;
     super::ops::summary(root, &book.id)
 }
 
@@ -130,6 +261,7 @@ pub struct NewIncident<'a> {
     pub title: &'a str,
     pub priority: &'a str,
     pub systems: &'a str,
+    /// Who opens it: the first lead.
     pub owner: &'a str,
     /// Local time as `YYYY-MM-DD HH:MM`.
     pub now: &'a str,
@@ -141,12 +273,13 @@ fn clean(s: &str) -> String {
     s.replace(['\n', '\r'], " ").trim().to_string()
 }
 
-/// Creates the incident page (in the year's chapter) with the next free number;
-/// returns its id.
+/// Creates the incident page (in the year's chapter) with the next free number and
+/// the checklist of its priority; returns its id.
 pub fn create(root: &Path, book_id: &str, new: &NewIncident) -> Result<String> {
     let year = new.now.get(..4).filter(|y| y.bytes().all(|b| b.is_ascii_digit())).ok_or_else(|| {
         ShelfError::Invalid(format!("time: {}", new.now))
     })?;
+    ensure_presets(root, book_id)?;
     let book = load_book(root, book_id)?;
     let chapter_id = match book.chapters.iter().find(|c| c.title == year) {
         Some(c) => c.id.clone(),
@@ -156,19 +289,26 @@ pub fn create(root: &Path, book_id: &str, new: &NewIncident) -> Result<String> {
     let priority = if PRIORITIES.contains(&new.priority) { new.priority } else { "P3" };
     let title = clean(new.title);
     let title = if title.is_empty() { "Neuer Incident".to_string() } else { title };
+    let mut tasks = checklist(root, book_id, priority);
+    if tasks.is_empty() {
+        tasks.push("- [ ] ".to_string());
+    }
     let md = format!(
-        "---\nnummer: {number}\nstatus: offen\nprioritaet: {priority}\nsysteme: {}\nbeginn: {}\nende: \nverantwortlich: {}\n---\n\
+        "---\nnummer: {number}\nstatus: untersuchen\nprioritaet: {priority}\nsysteme: {}\nbeginn: {}\nbehoben: \n\
+         leitung: {}\ntechnik: \nkommunikation: \n---\n\
          # {number} {title}\n\n\
          ## Zusammenfassung\n\nWas ist passiert?\n\n\
          ## Auswirkung\n\nWer oder was ist betroffen?\n\n\
          ## {TIMELINE}\n\n- {}\n\n\
-         ## Maßnahmen\n\n- [ ] \n\n\
+         ## Maßnahmen\n\n{}\n\n\
          ## Ursache\n\nNoch unbekannt.\n\n\
-         ## Lessons Learned\n\nWas machen wir künftig anders?\n",
+         ## Lessons Learned\n\nWas machen wir künftig anders?\n\n\
+         ## Folgeaufgaben\n\n- [ ] \n",
         clean(new.systems),
         clean(new.now),
         clean(new.owner),
         clean(new.opened_line),
+        tasks.join("\n"),
     );
     Ok(create_page(root, &chapter_id, &format!("{number} {title}"), None, &md)?.id)
 }
@@ -230,43 +370,62 @@ pub fn add_timeline_line(md: &str, line: &str) -> String {
 mod tests {
     use super::*;
 
-    fn new<'a>(title: &'a str, now: &'a str) -> NewIncident<'a> {
-        NewIncident { title, priority: "P2", systems: "Exchange", owner: "Anna", now, opened_line: "**01.12. 14:02** Anna: Incident eröffnet" }
+    fn new<'a>(title: &'a str, prio: &'a str, now: &'a str) -> NewIncident<'a> {
+        NewIncident { title, priority: prio, systems: "Exchange", owner: "Anna", now, opened_line: "**01.12. 14:02** Anna: Incident eröffnet" }
     }
 
     #[test]
-    fn incidents_get_numbers_fields_and_an_outline() {
+    fn incidents_get_numbers_fields_checklists_and_an_outline() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
         let book = create_book_for_incidents(root, "Incidents", "2026").unwrap();
         assert_eq!(book.kind.as_deref(), Some(KIND));
         assert_eq!(book.open_incidents, Some(0));
         let loaded = load_book(root, &book.id).unwrap();
-        assert_eq!(loaded.chapters.len(), 1);
-        assert_eq!(loaded.chapters[0].title, "2026");
-        assert!(loaded.chapters[0].pages.is_empty());
+        assert_eq!(loaded.chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), [PRESETS, "2026"]);
+        assert_eq!(loaded.chapters[0].pages.len(), 5);
+        assert!(loaded.chapters[1].pages.is_empty());
 
-        let a = create(root, &book.id, &new("Mail weg", "2026-12-01 14:02")).unwrap();
-        let b = create(root, &book.id, &new("VPN langsam", "2026-12-01 15:00")).unwrap();
-        let c = create(root, &book.id, &new("Neujahr", "2027-01-01 00:10")).unwrap();
+        let a = create(root, &book.id, &new("Mail weg", "P1", "2026-12-01 14:02")).unwrap();
+        let b = create(root, &book.id, &new("VPN langsam", "P4", "2026-12-01 15:00")).unwrap();
+        let c = create(root, &book.id, &new("Neujahr", "P3", "2027-01-01 00:10")).unwrap();
         assert!(a.ends_with("/01 INC-2026-0001 Mail weg.md"), "{a}");
         assert!(b.contains("INC-2026-0002"));
-        assert!(c.contains("/02 2027/") && c.contains("INC-2027-0001"), "{c}");
+        assert!(c.contains("/03 2027/") && c.contains("INC-2027-0001"), "{c}");
 
         let md = fs::read_to_string(root.join(&a)).unwrap();
         let fm = front_matter(&md);
-        assert_eq!(field(&fm, "status"), "offen");
-        assert_eq!(field(&fm, "prioritaet"), "P2");
+        assert_eq!(field(&fm, "status"), "untersuchen");
+        assert_eq!(field(&fm, "leitung"), "Anna");
         assert!(md.contains("## Zeitlinie\n\n- **01.12. 14:02** Anna: Incident eröffnet\n"));
+        assert!(md.contains("## Maßnahmen\n\n- [ ] Leitung festlegen\n"), "P1 checklist");
+        assert!(md.contains("- [ ] Geschäftsführung informieren\n"));
+        let p4 = fs::read_to_string(root.join(&b)).unwrap();
+        assert!(p4.contains("## Maßnahmen\n\n- [ ] Lösung dokumentieren\n\n"));
 
         let all = list(root, &book.id).unwrap();
         assert_eq!(all.iter().map(|i| i.number.as_str()).collect::<Vec<_>>(), ["INC-2027-0001", "INC-2026-0002", "INC-2026-0001"]);
         assert_eq!(all[2].title, "Mail weg");
-        assert_eq!(all[2].owner, "Anna");
+        assert_eq!(all[2].lead, "Anna");
 
-        fs::write(root.join(&a), md.replace("status: offen", "status: gelöst")).unwrap();
+        fs::write(root.join(&a), md.replace("status: untersuchen", "status: behoben")).unwrap();
         let summary = crate::shelf::ops::summary(root, &book.id).unwrap();
         assert_eq!(summary.open_incidents, Some(2));
+    }
+
+    #[test]
+    fn old_books_get_their_presets_and_old_states_are_understood() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let book = create_book(root, "Alt").unwrap();
+        set_meta_key(root, &book.id, "art", Value::String(KIND.into())).unwrap();
+        create(root, &book.id, &new("X", "P2", "2026-03-04 10:00")).unwrap();
+        let loaded = load_book(root, &book.id).unwrap();
+        assert!(loaded.chapters.iter().any(|c| c.title == PRESETS));
+        assert_eq!(phase("gelöst"), "behoben");
+        assert_eq!(phase("geschlossen"), "abgeschlossen");
+        assert_eq!(phase("in Bearbeitung"), "untersuchen");
+        assert!(is_open("offen") && !is_open("beobachten"));
     }
 
     #[test]
@@ -278,8 +437,21 @@ mod tests {
         let dir = root.join(CLAIMS).join(&book.id);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("INC-2026-0001"), "").unwrap();
-        let id = create(root, &book.id, &new("X", "2026-03-04 10:00")).unwrap();
+        let id = create(root, &book.id, &new("X", "P3", "2026-03-04 10:00")).unwrap();
         assert!(id.contains("INC-2026-0002"));
+    }
+
+    #[test]
+    fn open_follow_ups_with_owner_and_date() {
+        let md = "# T\n\n## Folgeaufgaben\n\n- [ ] Vier-Augen-Prinzip — Anna bis 15.12.2026\n- [x] Erledigt — Tom\n- [ ] Nur Text\n- [ ] Doku — @Max\n- [ ] \n\n## Anderes\n\n- [ ] gehört nicht dazu\n";
+        assert_eq!(
+            follow_ups(md),
+            [
+                FollowUp { text: "Vier-Augen-Prinzip".into(), owner: "Anna".into(), due: "15.12.2026".into() },
+                FollowUp { text: "Nur Text".into(), owner: "".into(), due: "".into() },
+                FollowUp { text: "Doku".into(), owner: "Max".into(), due: "".into() },
+            ]
+        );
     }
 
     #[test]

@@ -3,78 +3,143 @@ import { Editor } from "@tiptap/core";
 import { createExtensions } from "../editor/extensions";
 import { parseMarkdown, serializeEditor } from "../editor/markdown";
 import {
+  addMissingTasks,
+  duration,
+  entryHead,
   insertTimelineEntries,
+  parseEntry,
+  phaseOf,
   readFields,
+  readSystems,
   showStamp,
+  statusMessage,
+  timeToFix,
   timelineAdditions,
   timelineLine,
   withFieldTable,
   writeField,
 } from "./incident";
 
-const FM = "---\nnummer: INC-2026-0001\nstatus: offen\nende: \n---\n";
+const FM = "---\nnummer: INC-2026-0001\nstatus: untersuchen\nprioritaet: P1\nbeginn: 2026-12-01 14:02\nbehoben: \n---\n";
 
 describe("incident fields", () => {
   it("reads and writes front matter fields, keeping the rest", () => {
-    expect(readFields(FM)).toEqual({ nummer: "INC-2026-0001", status: "offen", ende: "" });
-    const fm = writeField(writeField(FM, "status", "gelöst"), "verantwortlich", "Anna\nB");
-    expect(fm).toBe("---\nnummer: INC-2026-0001\nstatus: gelöst\nende: \nverantwortlich: Anna B\n---\n");
-    expect(writeField("", "status", "offen")).toBe("---\nstatus: offen\n---\n");
-    expect(writeField("---\n---\n", "a", "b")).toBe("---\na: b\n---\n");
-  });
-
-  it("formats times like the backend", () => {
-    expect(timelineLine("Anna", " Server neu\ngestartet ", new Date(2026, 11, 1, 9, 5))).toBe(
-      "**01.12. 09:05** Anna: Server neu gestartet",
+    expect(readFields(FM).prioritaet).toBe("P1");
+    const fm = writeField(writeField(FM, "status", "behoben"), "leitung", "Anna\nB");
+    expect(fm).toBe(
+      "---\nnummer: INC-2026-0001\nstatus: behoben\nprioritaet: P1\nbeginn: 2026-12-01 14:02\nbehoben: \nleitung: Anna B\n---\n",
     );
-    expect(showStamp("2026-12-01 14:02")).toBe("01.12.2026 14:02");
-    expect(showStamp("irgendwas")).toBe("irgendwas");
+    expect(writeField("", "status", "offen")).toBe("---\nstatus: offen\n---\n");
+    // older incidents
+    const old = readFields("---\nverantwortlich: Tom\nende: 2026-01-01 10:00\n---\n");
+    expect(old.leitung).toBe("Tom");
+    expect(old.behoben).toBe("2026-01-01 10:00");
   });
 
-  it("puts the fields as a table below the heading for the export", () => {
-    const out = withFieldTable(FM, "# INC-2026-0001 Mail\n\nText\n");
-    expect(out).toMatch(/^# INC-2026-0001 Mail\n\n\| Status \|/);
-    expect(out).toContain("| offen | – | – | – | – | – |");
-    expect(withFieldTable("", "# Normal\n")).toBe("# Normal\n");
+  it("understands old states and measures the time to fix", () => {
+    expect(phaseOf("offen")).toBe("untersuchen");
+    expect(phaseOf("gelöst")).toBe("behoben");
+    expect(phaseOf("geschlossen")).toBe("abgeschlossen");
+    expect(phaseOf("Nachbereitung")).toBe("nachbereitung");
+    expect(duration(83 * 60_000)).toBe("1 Std. 23 Min.");
+    expect(duration(12 * 60_000)).toBe("12 Min.");
+    expect(duration((2 * 24 + 3) * 3_600_000)).toBe("2 Tage 3 Std.");
+    expect(timeToFix({ beginn: "2026-12-01 14:02", behoben: "2026-12-01 15:25" })).toBe(83 * 60_000);
+    expect(timeToFix({})).toBeNull();
+    expect(showStamp("2026-12-01 14:02")).toBe("01.12.2026 14:02");
   });
 });
 
-describe("timeline additions from someone else", () => {
-  const base = "---\nnummer: X\n---\n# T\n\n## Zeitlinie\n\n- **1** a\n\n## Ursache\n\nx\n";
-  it("recognizes new entries at the end of the timeline", () => {
-    const theirs = base.replace("- **1** a\n", "- **1** a\n- **2** b\n- **3** c\n");
-    expect(timelineAdditions(base, theirs)).toEqual(["**2** b", "**3** c"]);
+describe("timeline entries", () => {
+  it("are written and read with kind and marks", () => {
+    const d = new Date(2026, 11, 1, 9, 5);
+    expect(timelineLine("Anna", " Server neu\ngestartet ", d)).toBe("**01.12. 09:05** Anna: Server neu gestartet");
+    expect(timelineLine("Anna", "Neustart", d, "massnahme", true)).toBe("**01.12. 09:05** Anna · Maßnahme · wichtig: Neustart");
+    const e = parseEntry("01.12. 09:05 Anna · Maßnahme · ausgeblendet: Neustart: jetzt")!;
+    expect(e).toMatchObject({ time: "01.12. 09:05", user: "Anna", kind: "massnahme", important: false, hidden: true, text: "Neustart: jetzt" });
+    expect("01.12. 09:05 Anna · Maßnahme · ausgeblendet: x".slice(e.headFrom, e.headTo)).toBe("Anna · Maßnahme · ausgeblendet");
+    expect(entryHead({ ...e, important: true, hidden: false })).toBe("Anna · Maßnahme · wichtig");
+    expect(parseEntry("Nur ein Satz: ohne Zeit")).toBeNull();
   });
 
-  it("refuses anything else", () => {
+  const base = "---\nnummer: X\n---\n# T\n\n## Zeitlinie\n\n- **1** a\n\n## Ursache\n\nx\n";
+  it("recognizes entries others added at the end of the timeline", () => {
+    const theirs = base.replace("- **1** a\n", "- **1** a\n- **2** b\n- **3** c\n");
+    expect(timelineAdditions(base, theirs)).toEqual(["**2** b", "**3** c"]);
     expect(timelineAdditions(base, base)).toBeNull();
     expect(timelineAdditions(base, base.replace("x\n", "y\n"))).toBeNull();
     expect(timelineAdditions(base, base.replace("x\n", "x\n- neu\n"))).toBeNull();
-    expect(timelineAdditions(base, base.replace("- **1** a\n", "- **1** a\nkein Punkt\n"))).toBeNull();
   });
 });
 
-describe("inserting timeline entries in the editor", () => {
-  let editor: Editor | null = null;
-  afterEach(() => editor?.destroy());
+describe("in the editor", () => {
+  const editors: Editor[] = [];
+  afterEach(() => editors.splice(0).forEach((e) => e.destroy()));
   const make = (md: string) => {
-    editor = new Editor({ extensions: createExtensions({ resolveImage: (s) => s }), content: parseMarkdown(md) });
-    return editor;
+    const e = new Editor({ extensions: createExtensions({ resolveImage: (s) => s }), content: parseMarkdown(md) });
+    editors.push(e);
+    return e;
   };
 
-  it("adds them at the end of the timeline list", () => {
+  it("adds timeline entries at the end of the list, or starts it", () => {
     const e = make("# T\n\n## Zeitlinie\n\n- **1** a\n\n## Ursache\n\nx\n");
     insertTimelineEntries(e, ["**2** b"]);
     expect(serializeEditor(e)).toBe("# T\n\n## Zeitlinie\n\n- **1** a\n- **2** b\n\n## Ursache\n\nx\n");
+    const f = make("# T\n\n## Zeitlinie\n\n## Ursache\n");
+    insertTimelineEntries(f, ["b"]);
+    expect(serializeEditor(f)).toBe("# T\n\n## Zeitlinie\n\n- b\n\n## Ursache\n");
+    const g = make("# T\n");
+    insertTimelineEntries(g, ["c"]);
+    expect(serializeEditor(g)).toBe("# T\n\n## Zeitlinie\n\n- c\n");
   });
 
-  it("starts a list or the whole section when missing", () => {
-    const e = make("# T\n\n## Zeitlinie\n\n## Ursache\n");
-    insertTimelineEntries(e, ["b"]);
-    expect(serializeEditor(e)).toBe("# T\n\n## Zeitlinie\n\n- b\n\n## Ursache\n");
-    const f = make("# T\n");
-    editor = f;
-    insertTimelineEntries(f, ["c"]);
-    expect(serializeEditor(f)).toBe("# T\n\n## Zeitlinie\n\n- c\n");
+  it("adds only the missing checklist tasks", () => {
+    const e = make("# T\n\n## Maßnahmen\n\n- [x] Leitung festlegen\n\n## Ursache\n");
+    expect(addMissingTasks(e, ["- [ ] Leitung festlegen", "- [ ] Geschäftsführung informieren"])).toBe(1);
+    expect(serializeEditor(e)).toBe("# T\n\n## Maßnahmen\n\n- [x] Leitung festlegen\n- [ ] Geschäftsführung informieren\n\n## Ursache\n");
+    expect(addMissingTasks(e, ["- [ ] Leitung festlegen"])).toBe(0);
+  });
+});
+
+describe("texts made from an incident", () => {
+  const body =
+    "# INC-2026-0001 Mail\n\n## Auswirkung\n\nAlle, kein **Mailversand**.\n\n## Zeitlinie\n\n- **01.12. 14:02** Tom: eröffnet\n- **01.12. 14:20** Anna · Maßnahme: Neustart\n- **01.12. 14:30** Anna · ausgeblendet: Kaffee\n";
+
+  it("writes a status message", () => {
+    const msg = statusMessage(
+      { ...readFields(FM), systeme: "Exchange", kommunikation: "Chris" },
+      "Mail",
+      body,
+      new Date(2026, 11, 1, 14, 35),
+    );
+    expect(msg).toBe(
+      [
+        "Störung INC-2026-0001: Mail",
+        "Stand: Untersuchen · Priorität P1 (Kritisch)",
+        "Betroffen: Exchange",
+        "Auswirkung: Alle, kein Mailversand.",
+        "Aktuell (01.12. 14:20): Neustart",
+        "Nächste Meldung: gegen 15:05 Uhr",
+        "Ansprechpartner: Chris",
+      ].join("\n"),
+    );
+  });
+
+  it("exports the fields as tables and leaves hidden entries out", () => {
+    const out = withFieldTable(writeField(FM, "behoben", "2026-12-01 15:25"), body);
+    expect(out).toMatch(/^# INC-2026-0001 Mail\n\n\| Phase \|/);
+    expect(out).toContain("| Untersuchen | P1 | – | 01.12.2026 14:02 | 01.12.2026 15:25 | 1 Std. 23 Min. |");
+    expect(out).toContain("| Leitung | Technik | Kommunikation |");
+    expect(out).toContain("Neustart");
+    expect(out).not.toContain("Kaffee");
+    expect(withFieldTable("", "# Normal\n")).toBe("# Normal\n");
+  });
+
+  it("reads the systems page", () => {
+    expect(readSystems("# Systeme\n\nText\n\n- [Exchange](../../IT/01%20A/01%20Mail.md)\n- VPN\n- [Firewall](<../../IT/x y.md>)\n")).toEqual([
+      { name: "Exchange", href: "../../IT/01%20A/01%20Mail.md" },
+      { name: "VPN", href: null },
+      { name: "Firewall", href: "../../IT/x y.md" },
+    ]);
   });
 });

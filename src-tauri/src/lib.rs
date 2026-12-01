@@ -63,6 +63,7 @@ pub fn run() {
             commands::create_incident_book,
             commands::create_incident,
             commands::list_incidents,
+            commands::incident_checklist,
             commands::append_timeline,
             commands::set_user_name,
             commands::set_team_path,

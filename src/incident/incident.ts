@@ -1,8 +1,16 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { parseMarkdown } from "../editor/markdown";
 
-/** Statuses in order; the last two count as done. */
-export const STATUSES = ["offen", "in Bearbeitung", "gelöst", "geschlossen"] as const;
+/** The phases of an incident, in order. */
+export const PHASES = [
+  { id: "untersuchen", label: "Untersuchen", hint: "Die Störung läuft, es wird gesucht und behoben." },
+  { id: "behoben", label: "Behoben", hint: "Läuft wieder; noch nicht sicher, ob es hält." },
+  { id: "beobachten", label: "Beobachten", hint: "Behoben, wird eine Weile beobachtet." },
+  { id: "nachbereitung", label: "Nachbereitung", hint: "Ursache, Lessons Learned und Folgeaufgaben klären." },
+  { id: "abgeschlossen", label: "Abgeschlossen", hint: "Alles erledigt." },
+] as const;
+export type Phase = (typeof PHASES)[number]["id"];
+
 export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
 export const PRIORITY_HINT: Record<string, string> = {
   P1: "Kritisch – viele betroffen, sofort",
@@ -10,9 +18,42 @@ export const PRIORITY_HINT: Record<string, string> = {
   P3: "Mittel – eingeschränkt, Umgehung möglich",
   P4: "Niedrig – kleine Störung",
 };
+/** How often a status message is due, by priority (minutes). */
+export const UPDATE_EVERY: Record<string, number> = { P1: 30, P2: 60 };
+
+/** Kinds of timeline entries. */
+export const KINDS = [
+  { id: "beobachtung", label: "Beobachtung" },
+  { id: "massnahme", label: "Maßnahme" },
+  { id: "entscheidung", label: "Entscheidung" },
+  { id: "kommunikation", label: "Kommunikation" },
+] as const;
+export type Kind = (typeof KINDS)[number]["id"];
+export const IMPORTANT = "wichtig";
+export const HIDDEN = "ausgeblendet";
+
 export const TIMELINE = "Zeitlinie";
 
-export const isOpen = (status: string) => status !== "gelöst" && status !== "geschlossen";
+/** The phase of a status; older books used "offen", "in Bearbeitung", "gelöst", "geschlossen". */
+export function phaseOf(status: string | undefined): Phase {
+  switch ((status ?? "").trim().toLowerCase()) {
+    case "behoben":
+    case "gelöst":
+      return "behoben";
+    case "beobachten":
+      return "beobachten";
+    case "nachbereitung":
+      return "nachbereitung";
+    case "abgeschlossen":
+    case "geschlossen":
+      return "abgeschlossen";
+    default:
+      return "untersuchen";
+  }
+}
+export const phaseLabel = (status: string | undefined) => PHASES.find((p) => p.id === phaseOf(status))!.label;
+/** The disturbance is not fixed yet. */
+export const isOpen = (status: string | undefined) => phaseOf(status) === "untersuchen";
 
 /** The `key: value` lines of a front matter block (`---\n…\n---\n`). */
 export function readFields(frontMatter: string): Record<string, string> {
@@ -23,6 +64,9 @@ export function readFields(frontMatter: string): Record<string, string> {
     if (i <= 0) continue;
     out[line.slice(0, i).trim()] = line.slice(i + 1).trim().replace(/^"(.*)"$/, "$1");
   }
+  // Older incidents: one person "verantwortlich", the end "ende".
+  if (!out.leitung && out.verantwortlich) out.leitung = out.verantwortlich;
+  if (!out.behoben && out.ende) out.behoben = out.ende;
   return out;
 }
 
@@ -42,22 +86,87 @@ export function writeField(frontMatter: string, key: string, value: string): str
   return `${bom}---\n${lines.join("\n")}\n${fm.slice(close + 1)}`;
 }
 
-/** Local time as `YYYY-MM-DD HH:MM` (the format of "beginn" and "ende"). */
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Local time as `YYYY-MM-DD HH:MM` (the format of "beginn" and "behoben"). */
 export function stamp(d = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** `**01.12. 14:07** Anna: text` – the same format the backend writes. */
-export function timelineLine(user: string, text: string, d = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `**${p(d.getDate())}.${p(d.getMonth() + 1)}. ${p(d.getHours())}:${p(d.getMinutes())}** ${user}: ${text.replace(/[\r\n]+/g, " ").trim()}`;
+/** "2026-12-01 14:02" → Date (local), or null. */
+export function parseStamp(s: string | undefined): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec((s ?? "").trim());
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
 }
 
 /** "2026-12-01 14:02" → "01.12.2026 14:02" (anything else unchanged). */
 export function showStamp(s: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/.exec(s.trim());
   return m ? `${m[3]}.${m[2]}.${m[1]}${m[4] ? ` ${m[4]}` : ""}` : s;
+}
+
+/** "1 Std. 23 Min.", "2 Tage 3 Std.", "12 Min." */
+export function duration(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000));
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  if (d > 0) return `${d} ${d === 1 ? "Tag" : "Tage"}${h ? ` ${h} Std.` : ""}`;
+  if (h > 0) return `${h} Std.${m ? ` ${m} Min.` : ""}`;
+  return `${m} Min.`;
+}
+
+/** Time from start to fix (or to now, while it runs), or null without a start. */
+export function timeToFix(fields: Record<string, string>, now = new Date()): number | null {
+  const start = parseStamp(fields.beginn);
+  if (!start) return null;
+  const end = parseStamp(fields.behoben) ?? now;
+  return end.getTime() - start.getTime();
+}
+
+/** `**01.12. 14:07** Anna · Maßnahme · wichtig: text` – the backend writes the same without tags. */
+export function timelineLine(user: string, text: string, d = new Date(), kind?: Kind | null, important = false): string {
+  const tags = [kind ? KINDS.find((k) => k.id === kind)!.label : null, important ? IMPORTANT : null].filter(Boolean);
+  const who = [user, ...tags].join(" · ");
+  return `**${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}** ${who}: ${text.replace(/[\r\n]+/g, " ").trim()}`;
+}
+
+/** A timeline entry, read from the plain text of its list item. */
+export interface Entry {
+  time: string;
+  user: string;
+  kind: Kind | null;
+  important: boolean;
+  hidden: boolean;
+  text: string;
+  /** Offsets in the plain text: where "Anna · Maßnahme" starts and ends (before ": "). */
+  headFrom: number;
+  headTo: number;
+}
+
+/** "01.12. 14:07 Anna · Maßnahme · wichtig: text" → its parts; null for other lines. */
+export function parseEntry(plain: string): Entry | null {
+  const m = /^(\d{1,2}\.\d{1,2}\.(?:\d{2,4})? \d{1,2}:\d{2}) (.+?): /.exec(plain);
+  if (!m) return null;
+  const parts = m[2].split(" · ").map((s) => s.trim());
+  const tags = parts.slice(1).map((t) => t.toLowerCase());
+  const kind = KINDS.find((k) => tags.includes(k.label.toLowerCase()))?.id ?? null;
+  return {
+    time: m[1],
+    user: parts[0],
+    kind,
+    important: tags.includes(IMPORTANT),
+    hidden: tags.includes(HIDDEN),
+    text: plain.slice(m[0].length),
+    headFrom: m[1].length + 1,
+    headTo: m[0].length - 2,
+  };
+}
+
+/** "Anna · Maßnahme · wichtig" for an entry. */
+export function entryHead(e: Pick<Entry, "user" | "kind" | "important" | "hidden">): string {
+  const kind = e.kind ? KINDS.find((k) => k.id === e.kind)!.label : null;
+  return [e.user, kind, e.important ? IMPORTANT : null, e.hidden ? HIDDEN : null].filter(Boolean).join(" · ");
 }
 
 /**
@@ -84,51 +193,139 @@ export function timelineAdditions(base: string, theirs: string): string[] | null
   return items.map((l) => l.slice(2));
 }
 
-/** Adds entries (Markdown, without "- ") at the end of the timeline list in the editor. */
-export function insertTimelineEntries(editor: Editor, entries: string[]): boolean {
-  if (entries.length === 0 || editor.isDestroyed) return false;
-  const parsed = parseMarkdown(entries.map((e) => `- ${e}`).join("\n") + "\n") as JSONContent;
-  const list = parsed.content?.find((n) => n.type === "bulletList");
-  const items = list?.content ?? [];
-  if (items.length === 0) return false;
-  const { doc } = editor.state;
+/** Where a section's list ends in the editor (to append to it), or where its heading ends. */
+function sectionTarget(editor: Editor, title: string, listType: string): { listEnd: number; headingEnd: number } {
   let headingEnd = -1;
   let listEnd = -1;
-  doc.forEach((node, offset) => {
-    if (headingEnd >= 0 && listEnd < 0 && node.type.name === "heading") {
-      listEnd = -2; // the next section starts: no list in the timeline
-    }
-    if (node.type.name === "heading" && node.textContent.trim().toLowerCase() === TIMELINE.toLowerCase()) {
-      headingEnd = offset + node.nodeSize;
-      listEnd = -1;
+  let done = false;
+  editor.state.doc.forEach((node, offset) => {
+    if (done) return;
+    if (node.type.name === "heading") {
+      if (headingEnd >= 0) {
+        done = true;
+        return;
+      }
+      if (node.textContent.trim().toLowerCase() === title.toLowerCase()) headingEnd = offset + node.nodeSize;
       return;
     }
-    if (headingEnd >= 0 && listEnd === -1 && node.type.name === "bulletList") {
-      listEnd = offset + node.nodeSize - 1;
-    }
+    if (headingEnd >= 0 && node.type.name === listType) listEnd = offset + node.nodeSize - 1;
   });
+  return { listEnd, headingEnd };
+}
+
+/** Appends list items (parsed from Markdown lines) to the list of a section, creating what is missing. */
+function appendToSection(editor: Editor, title: string, lines: string[]): boolean {
+  if (lines.length === 0 || editor.isDestroyed) return false;
+  const parsed = parseMarkdown(lines.join("\n") + "\n") as JSONContent;
+  const list = parsed.content?.find((n) => n.type === "bulletList" || n.type === "taskList");
+  const items = list?.content ?? [];
+  if (!list || items.length === 0) return false;
+  const { listEnd, headingEnd } = sectionTarget(editor, title, list.type!);
   const chain = editor.chain().setMeta("addToHistory", false);
   if (listEnd >= 0) return chain.insertContentAt(listEnd, items).run();
-  if (headingEnd >= 0) return chain.insertContentAt(headingEnd, list!).run();
+  if (headingEnd >= 0) return chain.insertContentAt(headingEnd, list).run();
   return chain
-    .insertContentAt(doc.content.size, [
-      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: TIMELINE }] },
-      list!,
+    .insertContentAt(editor.state.doc.content.size, [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: title }] },
+      list,
     ])
     .run();
 }
 
-/** For export: the incident's fields as a table right below its heading. */
+/** Adds entries (Markdown, without "- ") at the end of the timeline list in the editor. */
+export function insertTimelineEntries(editor: Editor, entries: string[]): boolean {
+  return appendToSection(editor, TIMELINE, entries.map((e) => `- ${e}`));
+}
+
+/** Adds the checklist tasks (`- [ ] …`) to "Maßnahmen" that are not there yet; returns how many. */
+export function addMissingTasks(editor: Editor, tasks: string[]): number {
+  const have = new Set<string>();
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === "taskItem") have.add(node.textContent.trim().toLowerCase());
+  });
+  const missing = tasks.filter((t) => !have.has(t.replace(/^- \[[ xX]\] /, "").trim().toLowerCase()));
+  if (missing.length > 0) appendToSection(editor, "Maßnahmen", missing);
+  return missing.length;
+}
+
+/** The text of a `## title` section of Markdown (without the heading). */
+export function sectionText(md: string, title: string): string {
+  const out: string[] = [];
+  let inside = false;
+  for (const line of md.split("\n")) {
+    if (line.startsWith("#")) {
+      inside = /^##/.test(line) && line.replace(/^#+/, "").trim().toLowerCase() === title.toLowerCase();
+      continue;
+    }
+    if (inside) out.push(line);
+  }
+  return out.join("\n").trim();
+}
+
+/** Markdown without emphasis markers and link targets, for plain text. */
+const plain = (s: string) => s.replace(/\*\*|__|`/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+
+/** A short status message for mail or chat. */
+export function statusMessage(fields: Record<string, string>, title: string, body: string, now = new Date()): string {
+  const prio = fields.prioritaet || "P3";
+  const lines = [
+    `Störung ${fields.nummer}: ${title}`,
+    `Stand: ${phaseLabel(fields.status)} · Priorität ${prio} (${PRIORITY_HINT[prio]?.split(" – ")[0] ?? ""})`,
+  ];
+  if (fields.systeme) lines.push(`Betroffen: ${fields.systeme}`);
+  const impact = plain(sectionText(body, "Auswirkung").split("\n\n")[0] ?? "");
+  if (impact && impact !== "Wer oder was ist betroffen?") lines.push(`Auswirkung: ${impact.replace(/\n/g, " ")}`);
+  const entries = sectionText(body, TIMELINE)
+    .split("\n")
+    .filter((l) => l.startsWith("- "))
+    .map((l) => parseEntry(plain(l.slice(2))))
+    .filter((e): e is Entry => !!e && !e.hidden);
+  const last = entries[entries.length - 1];
+  if (last) lines.push(`Aktuell (${last.time}): ${last.text}`);
+  if (isOpen(fields.status) && UPDATE_EVERY[prio]) {
+    const next = new Date(now.getTime() + UPDATE_EVERY[prio] * 60_000);
+    lines.push(`Nächste Meldung: gegen ${pad(next.getHours())}:${pad(next.getMinutes())} Uhr`);
+  } else if (!isOpen(fields.status) && fields.behoben) {
+    lines.push(`Behoben seit: ${showStamp(fields.behoben)}`);
+  }
+  const contact = fields.kommunikation || fields.leitung;
+  if (contact) lines.push(`Ansprechpartner: ${contact}`);
+  return lines.join("\n");
+}
+
+/** For export: hidden timeline entries go, the fields come as tables below the heading. */
 export function withFieldTable(frontMatter: string, body: string): string {
   const f = readFields(frontMatter);
   if (!f.nummer) return body;
   const cell = (s: string | undefined) => (s && s.trim() ? s.replace(/\|/g, "/") : "–");
+  const fix = timeToFix(f);
   const table =
-    "| Status | Priorität | Systeme | Beginn | Ende | Verantwortlich |\n" +
+    "| Phase | Priorität | Systeme | Beginn | Behoben | Dauer |\n" +
     "| --- | --- | --- | --- | --- | --- |\n" +
-    `| ${cell(f.status)} | ${cell(f.prioritaet)} | ${cell(f.systeme)} | ${cell(showStamp(f.beginn ?? ""))} | ${cell(showStamp(f.ende ?? ""))} | ${cell(f.verantwortlich)} |\n`;
-  const lines = body.split("\n");
+    `| ${phaseLabel(f.status)} | ${cell(f.prioritaet)} | ${cell(f.systeme)} | ${cell(showStamp(f.beginn ?? ""))} | ${cell(showStamp(f.behoben ?? ""))} | ${f.behoben && fix !== null ? duration(fix) : "–"} |\n\n` +
+    "| Leitung | Technik | Kommunikation |\n" +
+    "| --- | --- | --- |\n" +
+    `| ${cell(f.leitung)} | ${cell(f.technik)} | ${cell(f.kommunikation)} |\n`;
+  let inTimeline = false;
+  const lines = body.split("\n").filter((l) => {
+    if (l.startsWith("#")) inTimeline = l.replace(/^#+/, "").trim().toLowerCase() === TIMELINE.toLowerCase();
+    if (!inTimeline || !l.startsWith("- ")) return true;
+    return !parseEntry(plain(l.slice(2)))?.hidden;
+  });
   const at = lines.findIndex((l) => l.startsWith("# "));
-  if (at < 0) return `${table}\n${body}`;
+  if (at < 0) return `${table}\n${lines.join("\n")}`;
   return [...lines.slice(0, at + 1), "", table, ...lines.slice(at + 1)].join("\n");
+}
+
+/** The entries of the systems page, in order: name and the link to its runbook, if any. */
+export function readSystems(md: string): { name: string; href: string | null }[] {
+  const out: { name: string; href: string | null }[] = [];
+  for (const line of md.split("\n")) {
+    const item = /^\s*[-*] (.+)$/.exec(line)?.[1].trim();
+    if (!item) continue;
+    const link = /^\[([^\]]+)\]\((<[^>]+>|[^)\s]+)\)/.exec(item);
+    if (link) out.push({ name: link[1].trim(), href: link[2].replace(/^<|>$/g, "") });
+    else out.push({ name: plain(item), href: null });
+  }
+  return out;
 }

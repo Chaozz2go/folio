@@ -37,7 +37,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 ## Zusammenarbeit
 
 - [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Private und gemeinsame Bücher, Sperren beim Bearbeiten
-- [Incident-Buch](../05%20Zusammenarbeit/02%20Incident-Buch.md): Störungen mit Nummer, Status, Priorität und Zeitlinie
+- [Incident-Buch](../05%20Zusammenarbeit/02%20Incident-Buch.md): Störungen mit Phasen, Rollen, Checklisten und Zeitlinie
 
 ## Tastenkürzel
 

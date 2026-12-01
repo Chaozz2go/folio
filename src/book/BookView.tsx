@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { loadBook, openAttachment, resolveLink, setBookmark } from "../api/shelf";
+import { loadBook, openAttachment, readPage, resolveLink, setBookmark } from "../api/shelf";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
-import { IncidentBar } from "../incident/IncidentBar";
+import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
+import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
@@ -205,7 +206,7 @@ export function BookView() {
   }, [flushAll]);
 
   /** Ctrl+click on a link in the page: web links go to the browser, references open in the app. */
-  async function followLink(href: string) {
+  async function followLink(href: string, from: string | null = page?.id ?? null) {
     if (/^(https?|mailto):/i.test(href)) {
       openUrl(href).catch((e) => setError(`Link konnte nicht geöffnet werden: ${errText(e)}`));
       return;
@@ -217,9 +218,9 @@ export function BookView() {
       );
       return;
     }
-    if (!page) return;
+    if (!from) return;
     try {
-      const target = await resolveLink(page.id, href);
+      const target = await resolveLink(from, href);
       if (!target) setError("Verweis-Ziel gibt es nicht mehr.");
       else await leave(() => openBook(target.bookId, target.pageId));
     } catch (e) {
@@ -283,6 +284,27 @@ export function BookView() {
   });
   const editedByOther = page ? (lock.kind === "taken" ? lock.by : otherLocks.get(page.id)) : undefined;
   const incidentBook = book?.summary.kind === "incident";
+  // Incident books: the systems (with their runbooks) from "Vorgaben / Systeme".
+  const systemsPageId =
+    (incidentBook &&
+      book?.chapters.find((c) => c.title === "Vorgaben")?.pages.find((p) => p.title === "Systeme")?.id) ||
+    null;
+  const [systems, setSystems] = useState<SystemEntry[]>([]);
+  useEffect(() => {
+    if (!systemsPageId) {
+      setSystems([]);
+      return;
+    }
+    let cancelled = false;
+    readPage(systemsPageId).then(
+      (md) => !cancelled && setSystems(readSystems(md)),
+      () => !cancelled && setSystems([]),
+    );
+    return () => {
+      cancelled = true;
+    };
+    // The page may change while the book is open (someone adds a system).
+  }, [systemsPageId, book]);
   // Reading: a calm page without the tools that only serve editing.
   const reading = page?.kind === "markdown" && !canEdit;
   const showVersions = () => {
@@ -482,6 +504,10 @@ export function BookView() {
                       <IncidentBar
                         ctx={ctx}
                         pageId={page.id}
+                        bookId={bookId}
+                        title={page.title}
+                        systems={systems}
+                        onOpenRunbook={(href) => void followLink(href, systemsPageId)}
                         userName={team?.userName ?? ""}
                         blockedBy={editedByOther?.user}
                         readOnly={readOnlyArea}

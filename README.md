@@ -68,7 +68,14 @@ Folio läuft unter **Windows** und **Linux**.
   - Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
   - Schnellnotizen landen immer in den privaten Büchern.
   - Dein Name und der Team-Ordner stehen unter **Einstellungen**.
-- **Incident-Buch:** Störungen mit fortlaufender Nummer, Status, Priorität (P1–P4), betroffenen Systemen und Verantwortlichen. Eine Übersicht mit Filtern, eine Zeitlinie mit Uhrzeit und Namen (auch während jemand anderes den Incident bearbeitet) und ein Bericht als PDF oder Word.
+- **Incident-Buch:**
+  - Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Behoben → Beobachten → Nachbereitung → Abgeschlossen.
+  - Rollen Leitung, Technik und Kommunikation („Ich übernehme“).
+  - Checklisten je Priorität und eine Systemliste mit Runbook-Verweisen ins Handbuch, gepflegt als normale Seiten im Kapitel „Vorgaben“.
+  - Zeitlinie mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation), wichtigen und ausgeblendeten Einträgen; Einträge gehen auch, während jemand anderes den Incident bearbeitet.
+  - Statusmeldung zum Kopieren, Folgeaufgaben mit Person und Datum.
+  - Übersicht als Tafel oder Liste, mit Monatszahlen und allen offenen Folgeaufgaben.
+  - Bericht als PDF oder Word mit Dauer und Rollen.
 
 ### Deine Daten gehören dir
 

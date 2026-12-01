@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Search, Siren } from "lucide-react";
+import { Columns3, List, Plus, Search, Siren } from "lucide-react";
 import { createIncident, listIncidents } from "../api/shelf";
 import type { Incident } from "../api/types";
 import { useShelfChanged } from "../state/AppState";
-import { PRIORITIES, PRIORITY_HINT, isOpen, showStamp } from "./incident";
+import { readFlag, writeFlag } from "../ui/prefs";
+import { PHASES, PRIORITIES, PRIORITY_HINT, duration, isOpen, parseStamp, phaseOf, showStamp, type Phase } from "./incident";
 import "./incident.css";
 
-type Filter = "open" | "done" | "all";
+type Filter = "open" | "review" | "done" | "all";
 
 interface Props {
   bookId: string;
@@ -18,14 +19,63 @@ interface Props {
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const LIST_KEY = "folio.incidents.list";
 
-/** The overview of an incident book: what is open, how urgent, who is on it. */
+/** Which list filter an incident falls under. */
+function group(status: string): Exclude<Filter, "all"> {
+  const p = phaseOf(status);
+  return p === "untersuchen" ? "open" : p === "abgeschlossen" ? "done" : "review";
+}
+
+const COLUMNS: { title: string; phases: Phase[] }[] = [
+  { title: "Untersuchen", phases: ["untersuchen"] },
+  { title: "Behoben · Beobachten", phases: ["behoben", "beobachten"] },
+  { title: "Nachbereitung", phases: ["nachbereitung"] },
+  { title: "Abgeschlossen", phases: ["abgeschlossen"] },
+];
+/** Closed incidents shown in the board before "… weitere". */
+const DONE_SHOWN = 8;
+
+/** "15.12.2026" → Date. */
+function parseDue(s: string): Date | null {
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s.trim());
+  return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+}
+
+/** Figures for the current month. */
+export function monthFigures(incidents: Incident[], now = new Date()) {
+  const inMonth = incidents.filter((i) => {
+    const d = parseStamp(i.start);
+    return d && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const fixes = inMonth
+    .map((i) => {
+      const a = parseStamp(i.start);
+      const b = parseStamp(i.resolved);
+      return a && b ? b.getTime() - a.getTime() : null;
+    })
+    .filter((v): v is number => v !== null);
+  const counts = new Map<string, number>();
+  for (const i of inMonth)
+    for (const s of i.systems.split(",").map((x) => x.trim()).filter(Boolean)) counts.set(s, (counts.get(s) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  return {
+    count: inMonth.length,
+    p1: inMonth.filter((i) => i.priority === "P1").length,
+    avgFix: fixes.length ? fixes.reduce((a, b) => a + b, 0) / fixes.length : null,
+    topSystem: top ? `${top[0]} (${top[1]})` : null,
+  };
+}
+
+/** The overview of an incident book: what runs, what is left to do, how the month went. */
 export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Props) {
   const [incidents, setIncidents] = useState<Incident[] | null>(null);
+  const [asList, setAsList] = useState(() => readFlag(LIST_KEY));
   const [filter, setFilter] = useState<Filter>("open");
   const [prio, setPrio] = useState<string>("");
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [allDone, setAllDone] = useState(false);
 
   const load = useCallback(() => {
     listIncidents(bookId).then(setIncidents, (e) => onError(errText(e)));
@@ -35,17 +85,54 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
     if (ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) load();
   });
 
-  const shown = useMemo(() => {
+  const matching = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (incidents ?? []).filter(
       (i) =>
-        (filter === "all" || (filter === "open") === isOpen(i.status)) &&
         (!prio || i.priority === prio) &&
-        (!q || [i.number, i.title, i.systems, i.owner].some((v) => v.toLowerCase().includes(q))),
+        (!q || [i.number, i.title, i.systems, i.lead, i.tech, i.comms].some((v) => v.toLowerCase().includes(q))),
     );
-  }, [incidents, filter, prio, query]);
+  }, [incidents, prio, query]);
+  const shown = matching.filter((i) => filter === "all" || group(i.status) === filter);
+  const count = (f: Filter) => matching.filter((i) => f === "all" || group(i.status) === f).length;
 
-  const count = (f: Filter) => (incidents ?? []).filter((i) => f === "all" || (f === "open") === isOpen(i.status)).length;
+  const followUps = useMemo(
+    () =>
+      (incidents ?? [])
+        .flatMap((i) => i.followUps.map((t) => ({ ...t, incident: i })))
+        .sort((a, b) => (parseDue(a.due)?.getTime() ?? Infinity) - (parseDue(b.due)?.getTime() ?? Infinity)),
+    [incidents],
+  );
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const figures = monthFigures(incidents ?? []);
+  const running = (incidents ?? []).filter((i) => isOpen(i.status));
+
+  const switchView = (list: boolean) => {
+    writeFlag(LIST_KEY, list);
+    setAsList(list);
+  };
+
+  const card = (i: Incident) => {
+    const start = parseStamp(i.start);
+    const end = parseStamp(i.resolved);
+    const time = start ? (end ? `behoben nach ${duration(end.getTime() - start.getTime())}` : `läuft seit ${duration(Date.now() - start.getTime())}`) : "";
+    return (
+      <button key={i.pageId} type="button" className={`incident-card prio-edge-${i.priority || "P3"}`} onClick={() => onOpen(i.pageId)}>
+        <span className="incident-card-top">
+          <span className="mono">{i.number}</span>
+          <span className={`incident-pill prio-${i.priority || "P3"}`}>{i.priority || "P3"}</span>
+        </span>
+        <span className="incident-card-title">{i.title}</span>
+        {i.systems && <span className="incident-card-meta">{i.systems}</span>}
+        <span className="incident-card-meta">
+          {i.lead ? `Leitung: ${i.lead}` : "Keine Leitung"}
+          {time && ` · ${time}`}
+        </span>
+        {i.followUps.length > 0 && <span className="incident-card-meta">{i.followUps.length} offene Folgeaufgaben</span>}
+      </button>
+    );
+  };
 
   return (
     <div className="incident-board">
@@ -58,9 +145,9 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
           <p>
             {incidents === null
               ? " "
-              : count("open") === 0
-                ? "Keine offenen Incidents."
-                : `${count("open")} offen, ${incidents.filter((i) => isOpen(i.status) && i.priority === "P1").length} davon P1.`}
+              : running.length === 0
+                ? "Gerade läuft keine Störung."
+                : `${running.length} ${running.length === 1 ? "Störung läuft" : "Störungen laufen"}, ${running.filter((i) => i.priority === "P1").length} davon P1.`}
           </p>
         </div>
         <button type="button" className="incident-new" onClick={() => setCreating(true)}>
@@ -69,20 +156,52 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
         </button>
       </header>
 
+      {incidents !== null && incidents.length > 0 && (
+        <section className="incident-figures" aria-label="Dieser Monat">
+          <div>
+            <b>{figures.count}</b>
+            <span>Incidents diesen Monat</span>
+          </div>
+          <div>
+            <b>{figures.p1}</b>
+            <span>davon P1</span>
+          </div>
+          <div>
+            <b>{figures.avgFix === null ? "–" : duration(figures.avgFix)}</b>
+            <span>bis zur Behebung (Ø)</span>
+          </div>
+          <div>
+            <b>{figures.topSystem ?? "–"}</b>
+            <span>am häufigsten betroffen</span>
+          </div>
+        </section>
+      )}
+
       <div className="incident-filters">
-        <div className="segmented" role="radiogroup" aria-label="Status-Filter">
-          {(
-            [
-              ["open", "Offen"],
-              ["done", "Gelöst"],
-              ["all", "Alle"],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} type="button" role="radio" aria-checked={filter === id} onClick={() => setFilter(id)}>
-              {label} <small>{count(id)}</small>
-            </button>
-          ))}
+        <div className="segmented" role="radiogroup" aria-label="Ansicht">
+          <button type="button" role="radio" aria-checked={!asList} onClick={() => switchView(false)} title="Tafel nach Phasen">
+            <Columns3 size={15} /> Tafel
+          </button>
+          <button type="button" role="radio" aria-checked={asList} onClick={() => switchView(true)} title="Tabelle">
+            <List size={15} /> Liste
+          </button>
         </div>
+        {asList && (
+          <div className="segmented" role="radiogroup" aria-label="Phasen-Filter">
+            {(
+              [
+                ["open", "Laufend"],
+                ["review", "Behoben & Nachbereitung"],
+                ["done", "Abgeschlossen"],
+                ["all", "Alle"],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={filter === id} onClick={() => setFilter(id)}>
+                {label} <small>{count(id)}</small>
+              </button>
+            ))}
+          </div>
+        )}
         <select aria-label="Priorität" value={prio} onChange={(e) => setPrio(e.target.value)}>
           <option value="">Alle Prioritäten</option>
           {PRIORITIES.map((p) => (
@@ -102,22 +221,45 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
         </label>
       </div>
 
-      {incidents !== null && shown.length === 0 && (
-        <p className="incident-empty">
-          {incidents.length === 0 ? "Noch keine Incidents. „Neuer Incident“ legt den ersten an." : "Nichts gefunden."}
-        </p>
+      {incidents !== null && incidents.length === 0 && (
+        <p className="incident-empty">Noch keine Incidents. „Neuer Incident“ legt den ersten an.</p>
       )}
-      {shown.length > 0 && (
+
+      {incidents !== null && incidents.length > 0 && !asList && (
+        <div className="incident-columns">
+          {COLUMNS.map((col) => {
+            const items = matching.filter((i) => col.phases.includes(phaseOf(i.status)));
+            const done = col.phases.includes("abgeschlossen");
+            const visible = done && !allDone ? items.slice(0, DONE_SHOWN) : items;
+            return (
+              <section key={col.title} className="incident-column" aria-label={col.title}>
+                <h2>
+                  {col.title} <small>{items.length}</small>
+                </h2>
+                {visible.map(card)}
+                {done && !allDone && items.length > DONE_SHOWN && (
+                  <button type="button" className="incident-more" onClick={() => setAllDone(true)}>
+                    {items.length - DONE_SHOWN} weitere
+                  </button>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {asList && incidents !== null && incidents.length > 0 && shown.length === 0 && <p className="incident-empty">Nichts gefunden.</p>}
+      {asList && shown.length > 0 && (
         <table className="incident-table">
           <thead>
             <tr>
               <th>Nummer</th>
               <th>Titel</th>
-              <th>Status</th>
+              <th>Phase</th>
               <th>Prio</th>
               <th>Systeme</th>
               <th>Beginn</th>
-              <th>Verantwortlich</th>
+              <th>Leitung</th>
             </tr>
           </thead>
           <tbody>
@@ -126,7 +268,7 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
                 <td className="mono">{i.number}</td>
                 <td className="incident-title">{i.title}</td>
                 <td>
-                  <span className={`incident-pill status-${(i.status || "offen").replace(/\s+/g, "-")}`}>{i.status || "offen"}</span>
+                  <span className={`incident-pill phase-pill-${phaseOf(i.status)}`}>{PHASES.find((p) => p.id === phaseOf(i.status))!.label}</span>
                 </td>
                 <td>
                   <span className={`incident-pill prio-${i.priority || "P3"}`}>{i.priority || "P3"}</span>
@@ -134,13 +276,39 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
                 <td>{i.systems}</td>
                 <td className="nowrap">
                   {showStamp(i.start)}
-                  {i.end && <small> bis {showStamp(i.end)}</small>}
+                  {i.resolved && <small> behoben {showStamp(i.resolved)}</small>}
                 </td>
-                <td>{i.owner}</td>
+                <td>{i.lead}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+
+      {followUps.length > 0 && (
+        <section className="incident-followups" aria-label="Offene Folgeaufgaben">
+          <h2>
+            Offene Folgeaufgaben <small>{followUps.length}</small>
+          </h2>
+          <ul>
+            {followUps.map((t, n) => {
+              const due = parseDue(t.due);
+              const late = !!due && due < today;
+              return (
+                <li key={`${t.incident.pageId}-${n}`}>
+                  <button type="button" onClick={() => onOpen(t.incident.pageId)}>
+                    <span className="incident-followup-text">{t.text}</span>
+                    <span className="incident-card-meta">
+                      {t.incident.number}
+                      {t.owner && ` · ${t.owner}`}
+                    </span>
+                    {t.due && <span className={`incident-due${late ? " late" : ""}`}>{late ? `überfällig seit ${t.due}` : `bis ${t.due}`}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {creating && (
@@ -201,7 +369,7 @@ function NewIncidentDialog({
               </button>
             ))}
           </div>
-          <small className="dialog-hint">{PRIORITY_HINT[priority]}</small>
+          <small className="dialog-hint">{PRIORITY_HINT[priority]}. Die passende Checkliste kommt mit.</small>
         </div>
         <label className="field">
           <span>Betroffene Systeme</span>

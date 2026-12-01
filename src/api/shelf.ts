@@ -168,5 +168,8 @@ export const createIncident = (bookId: string, title: string, priority: string, 
   invoke<string>("create_incident", { bookId, title, priority, systems });
 export const listIncidents = (bookId: string) => invoke<Incident[]>("list_incidents", { bookId });
 /** Adds an entry with time and name to the timeline on disk. */
-export const appendTimeline = (pageId: string, text: string) =>
-  invoke<void>("append_timeline", { pageId, text });
+export const appendTimeline = (pageId: string, text: string, kind: string | null = null, important = false) =>
+  invoke<void>("append_timeline", { pageId, text, kind, important });
+/** The tasks (`- [ ] …`) of the checklist for `priority` in the book's "Vorgaben". */
+export const incidentChecklist = (bookId: string, priority: string) =>
+  invoke<string[]>("incident_checklist", { bookId, priority });

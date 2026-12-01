@@ -1,39 +1,61 @@
 # Incident-Buch
 
-Ein **Incident-Buch** hält Störungen fest: was passiert ist, wer sich kümmert, was getan wurde und warum es passiert ist. Am besten liegt es im Team-Bereich, dann arbeiten alle am selben Buch.
+Ein **Incident-Buch** hält Störungen fest: was passiert ist, wer sich kümmert, was getan wurde und was ihr daraus lernt. Am besten liegt es im Team-Bereich, dann arbeiten alle am selben Buch.
 
 ## Anlegen
 
-**Neues Buch** → **Incident-Buch** wählen. Auf dem Einband steht danach, wie viele Incidents noch offen sind.
+**Neues Buch** → **Incident-Buch** wählen. Das Buch bringt das Kapitel **Vorgaben** mit:
+
+- **Checkliste P1** bis **Checkliste P4:** die Pflichtschritte je Priorität. Passt sie an eure Abläufe an.
+- **Systeme:** eure Systeme, eines pro Zeile. Macht ihr daraus einen Verweis auf die Anleitung im Handbuch (beim Bearbeiten `[[`), zeigt jeder Incident mit diesem System den Knopf **Runbook** dazu.
 
 ## Die Übersicht
 
-Ein Incident-Buch öffnet sich mit einer Übersicht aller Incidents: Nummer, Titel, Status, Priorität, betroffene Systeme, Beginn und wer verantwortlich ist. Oben filterst du nach **Offen**, **Gelöst** oder **Alle**, nach Priorität oder mit einem Suchwort.
+Ein Incident-Buch öffnet sich mit einer **Tafel**: eine Spalte pro Phase, eine Karte pro Incident, farbig nach Priorität. Oben stehen die Zahlen des Monats: wie viele Incidents, davon P1, die durchschnittliche Zeit bis zur Behebung und das am häufigsten betroffene System. Darunter sammelt Folio die **offenen Folgeaufgaben** aller Incidents, überfällige zuerst.
 
-**Neuer Incident** fragt nach Titel, Priorität und betroffenen Systemen. Der Incident bekommt automatisch die nächste Nummer, zum Beispiel `INC-2026-0042`, und eine feste Gliederung: Zusammenfassung, Auswirkung, Zeitlinie, Maßnahmen, Ursache und Lessons Learned.
+Über **Liste** wechselst du zur Tabelle mit Filtern. **Neuer Incident** fragt nach Titel, Priorität und Systemen. Der Incident bekommt die nächste Nummer, zum Beispiel `INC-2026-0042`, und die Checkliste seiner Priorität unter **Maßnahmen**.
 
-## Prioritäten
+## Phasen
 
-| Priorität | Bedeutung                               |
-| --------- | --------------------------------------- |
-| P1        | Kritisch: viele betroffen, sofort       |
-| P2        | Hoch: wichtiger Dienst gestört          |
-| P3        | Mittel: eingeschränkt, Umgehung möglich |
-| P4        | Niedrig: kleine Störung                 |
+| Phase         | Bedeutung                                          |
+| ------------- | -------------------------------------------------- |
+| Untersuchen   | Die Störung läuft.                                 |
+| Behoben       | Läuft wieder, noch nicht sicher, ob es hält.       |
+| Beobachten    | Wird eine Weile beobachtet.                        |
+| Nachbereitung | Ursache, Lessons Learned und Folgeaufgaben klären. |
+| Abgeschlossen | Alles erledigt.                                    |
 
-## Status und Felder
+Der Knopf oben rechts auf der Incident-Seite führt zur nächsten Phase. **Behoben** merkt sich die Uhrzeit, daraus rechnet Folio die Dauer.
 
-Oben auf jeder Incident-Seite stehen Status, Priorität, Verantwortlich und betroffene Systeme. Ändern geht mit einem Klick, jede Änderung landet auch in der Zeitlinie. **Gelöst** setzt den Status und trägt das Ende ein.
+## Rollen
+
+- **Leitung:** koordiniert und entscheidet.
+- **Technik:** sucht und behebt.
+- **Kommunikation:** informiert die Betroffenen.
+
+**Ich übernehme** macht dich zur Leitung. Wird die Priorität erhöht, kommen die fehlenden Schritte der neuen Checkliste dazu.
 
 ## Die Zeitlinie
 
-Ins Feld unter den Angaben tippen und Enter drücken: Folio trägt den Text mit Uhrzeit und deinem Namen in die Zeitlinie ein, zum Beispiel:
+Art wählen (**Beobachtung**, **Maßnahme**, **Entscheidung** oder **Kommunikation**), Text eintippen, Enter: Folio trägt den Eintrag mit Uhrzeit und deinem Namen ein. Die Zeitlinie zeigt jede Art in ihrer Farbe. Der Stern markiert wichtige Momente.
 
-- **01.12. 14:07** Anna: Firewall-Regel zurückgesetzt
+Beim Bearbeiten erscheinen neben jedem Eintrag zwei kleine Knöpfe: ★ markiert ihn als wichtig, ⊘ blendet ihn im Bericht aus. Die Uhrzeit lässt sich einfach im Text korrigieren.
 
 > [!TIP]
-> Einträge in die Zeitlinie gehen auch, während jemand anderes den Incident bearbeitet. Sie erscheinen bei ihm sofort, ohne dass seine Änderungen verloren gehen. So können während einer Störung alle mitschreiben.
+> Einträge gehen auch, während jemand anderes den Incident bearbeitet. Sie erscheinen bei ihm sofort, ohne dass seine Änderungen verloren gehen.
+
+## Statusmeldung
+
+**Statusmeldung** schreibt einen kurzen Text aus Phase, Priorität, Auswirkung und dem letzten Eintrag, bei P1 und P2 mit der Uhrzeit der nächsten Meldung. Kopieren, in Mail oder Teams einfügen, und auf Wunsch in der Zeitlinie vermerken.
+
+## Folgeaufgaben
+
+Unter **Folgeaufgaben** stehen Aufgaben für danach, mit Person und Datum:
+
+- [ ] Firewall-Änderungen nur nach Vier-Augen-Prinzip — Anna bis 15.12.2026
+
+So erscheinen sie in der Übersicht. Abhaken erledigt sie.
 
 ## Bericht
 
-Über **Exportieren** wird ein Incident zum PDF- oder Word-Bericht, die Angaben stehen dort als Tabelle unter der Überschrift.
+Über **Exportieren** wird ein Incident zum PDF- oder Word-Bericht. Phase, Priorität, Dauer und Rollen stehen als Tabelle unter der Überschrift; ausgeblendete Einträge fehlen.
