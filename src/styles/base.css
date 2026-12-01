@@ -182,3 +182,13 @@ button:hover {
  .shelf-dialog input {background:var(--c-surface);color:inherit}
  .book-cover-large:not(:has(.book-cover-img))::after {content:"";position:absolute;inset:45% -25% -35% 12%;border-radius:50%;border:1px solid #ffffff35;background:repeating-radial-gradient(ellipse at bottom right,#ffffff16 0 15px,transparent 16px 36px);transform:rotate(-25deg);pointer-events:none}
 }
+
+@media screen {
+ .folio-book-tile {position:relative;min-width:0}
+ .folio-book-tile .shelf-book {width:100%}
+ .folio-favorite {position:absolute;top:8px;right:8px;z-index:2;width:30px;height:30px;padding:0;border-radius:50%;background:var(--c-surface);color:var(--c-text);font-size:18px;box-shadow:0 2px 8px #0002}
+ .folio-favorite[aria-pressed=true] {color:var(--accent);background:var(--c-surface)}
+ .folio-list .folio-book-tile .shelf-book {padding-right:52px}
+ .folio-list .folio-favorite {top:50%;transform:translateY(-50%)}
+ .toolbar .tb-btn {display:inline-flex;align-items:center;justify-content:center;gap:5px}
+}
