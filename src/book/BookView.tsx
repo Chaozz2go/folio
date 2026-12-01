@@ -43,6 +43,7 @@ export function BookView() {
   const editorRef = useRef<PaperEditorHandle>(null);
   const [showExport, setShowExport] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [tabs, setTabs] = useState<string[]>([]);
 
   const flushAll = useCallback(async () => {
     await editorRef.current?.flush();
@@ -86,6 +87,12 @@ export function BookView() {
   });
 
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
+
+  useEffect(() => { setTabs([]); }, [bookId]);
+  useEffect(() => {
+    if (page) setTabs(old => old.includes(page.id) ? old : [...old, page.id]);
+  }, [page?.id, bookId]);
+  const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
 
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
@@ -196,6 +203,20 @@ export function BookView() {
           <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)}>{focusMode ? "Fokus beenden" : "Fokus"}</button>
           <span className="folio-save-state" role="status">{dirty ? "Ungespeicherte Änderungen" : "Lokal"}</span>
         </header>
+        {!focusMode && openTabs.length > 0 && (
+          <nav className="folio-tabs" aria-label="Geöffnete Seiten">
+            {openTabs.map(tab => (
+              <div key={tab.id} className={tab.id === pageId ? "folio-tab active" : "folio-tab"}>
+                <button type="button" aria-current={tab.id === pageId ? "page" : undefined} onClick={() => { if (tab.id !== pageId) void leave(() => openBook(bookId, tab.id)); }}>{tab.title}</button>
+                <button type="button" aria-label={`Tab ${tab.title} schließen`} disabled={tab.id === pageId && openTabs.length === 1} onClick={() => {
+                  const next = openTabs.filter(p => p.id !== tab.id);
+                  if (tab.id === pageId) void leave(() => { setTabs(old => old.filter(id => id !== tab.id)); openBook(bookId, next[next.length - 1].id); });
+                  else setTabs(old => old.filter(id => id !== tab.id));
+                }}>×</button>
+              </div>
+            ))}
+          </nav>
+        )}
         {error && (
           <div className="book-error" role="alert">
             <span>{error}</span>
