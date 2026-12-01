@@ -60,6 +60,7 @@ function groupByRegal(books: BookSummary[]): Group[] {
 
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath } = useApp();
+  const [filter, setFilter] = useState<string>("");
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
@@ -138,7 +139,19 @@ export function ShelfView() {
   const menuBook = menu?.book;
 
   return (
-    <div className="shelf">
+    <div className="shelf folio-library">
+      <aside className="folio-nav" aria-label="Bibliothek">
+        <div className="folio-brand"><span aria-hidden="true">▤</span> Folio</div>
+        <button className="folio-nav-active" onClick={() => setFilter("")}>Bücherregal</button>
+        <div className="folio-nav-label">REGALE</div>
+        {groupByRegal(books).map(g => <button key={g.regal ?? ""} className={filter === (g.regal ?? "__loose") ? "folio-nav-active" : ""} onClick={() => setFilter(g.regal ?? "__loose")}>{g.regal ?? UNSORTED}</button>)}
+        <div className="folio-nav-label">VERWALTUNG</div>
+        <button onClick={() => void backup()} disabled={backingUp}>{backingUp ? "Sichere…" : "Jetzt sichern"}</button>
+        <button onClick={() => void run(() => openBackups())}>Sicherungen öffnen</button>
+        <button onClick={changeFolder}>Regal-Ordner ändern…</button>
+        <div className="folio-nav-footer">Lokale Bibliothek<br />{books.length} Bücher · {books.reduce((n,b) => n+b.pageCount,0)} Seiten</div>
+      </aside>
+      <div className="folio-library-main">
       {error && (
         <div className="shelf-error" role="alert">
           <span>{error}</span>
@@ -148,28 +161,16 @@ export function ShelfView() {
         </div>
       )}
       <header className="shelf-header">
-        <h1>Meine Bibliothek</h1>
+        <div><h1>Bücherregal</h1><p>Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort.</p></div>
         <div className="shelf-header-actions">
           <button
             type="button"
             className="shelf-search"
             onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}
           >
-            🔍 Alles durchsuchen…
+            Alles durchsuchen…  ·  Strg + K
           </button>
-          <button type="button" onClick={() => void backup()} disabled={backingUp}>
-            {backingUp ? "Sichere…" : "💾 Jetzt sichern"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void run(() => openBackups())}
-            title="Ordner mit den Sicherungen öffnen"
-          >
-            Sicherungen öffnen
-          </button>
-          <button type="button" onClick={changeFolder}>
-            Regal-Ordner ändern…
-          </button>
+          <button className="folio-primary" type="button" onClick={() => setDialog({ kind: "new", regal: filter && filter !== "__loose" ? filter : null })}>+ Neues Buch</button>
           <ThemeButton />
         </div>
       </header>
@@ -181,7 +182,7 @@ export function ShelfView() {
           </button>
         </div>
       )}
-      {groupByRegal(books).map(({ regal, books: shelfBooks }, _i, groups) => {
+      {groupByRegal(books).filter(g => !filter || (g.regal ?? "__loose") === filter).map(({ regal, books: shelfBooks }, _i, groups) => {
         const name = regal ?? UNSORTED;
         const withHeadings = groups.some((g) => g.regal !== null);
         const isCollapsed = collapsed.has(name);
@@ -229,6 +230,8 @@ export function ShelfView() {
                     }}
                   >
                     <BookCover book={b} size="large" version={coverStamp} />
+                    <span className="folio-book-caption">{b.title}</span>
+                    <small className="folio-book-meta">{b.pageCount} Seiten · {b.chapterCount} Kapitel</small>
                   </button>
                 ))}
                 <button
@@ -245,6 +248,7 @@ export function ShelfView() {
         );
       })}
 
+      </div>
       {menu && menuBook && (
         <BookMenu
           x={menu.x}
