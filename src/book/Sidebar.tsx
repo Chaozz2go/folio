@@ -29,6 +29,8 @@ import {
   movePageToBook,
   movePageToArea,
   readWordFile,
+  importFiles,
+  importFileBytes,
   saveFile,
   readPage,
   renameEntry,
@@ -37,7 +39,7 @@ import {
 } from "../api/shelf";
 import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Paperclip, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -52,6 +54,7 @@ import { splitFrontMatter } from "../editor/markdown";
 import { TemplatePicker } from "./TemplatePicker";
 import { useOfferUndo } from "../ui/Undo";
 import { MoveToBookDialog } from "./MoveToBookDialog";
+import { extOf, fileIcon } from "../files/fileKinds";
 import { splitAtHeading1, titleFromFileName, wordToPages, type WordPage } from "../import/word";
 import { CommentCountsContext, OtherLocksContext } from "./usePageLock";
 import "../shelf/shelf.css";
@@ -153,6 +156,7 @@ function PageRow(p: PageRowProps) {
   });
   const lockedBy = useContext(OtherLocksContext).get(p.page.id);
   const comments = useContext(CommentCountsContext).get(p.page.id) ?? 0;
+  const EntryIcon = fileIcon(p.page.id);
   return (
     <div
       ref={setNodeRef}
@@ -177,10 +181,13 @@ function PageRow(p: PageRowProps) {
         <>
           {p.page.kind === "pdf" ? (
             <FileType size={15} strokeWidth={1.6} className="sb-page-icon" aria-label="PDF" />
+          ) : p.page.kind === "file" ? (
+            <EntryIcon size={15} strokeWidth={1.6} className="sb-page-icon" aria-label="Datei" />
           ) : (
             <FileText size={15} strokeWidth={1.6} className="sb-page-icon" aria-hidden="true" />
           )}
           <span data-testid="page-title">{p.page.title}</span>
+          {p.page.kind === "file" && extOf(p.page.id) && <span className="sb-ext">.{extOf(p.page.id)}</span>}
         </>
       )}
       {comments > 0 && (
@@ -217,6 +224,7 @@ interface ChapterBlockProps {
   onCreatePage(chapterId: string, title: string): void;
   onImportPdf(chapterId: string): void;
   onImportWord(chapterId: string): void;
+  onAddFiles(chapterId: string): void;
   /** Offered only when there are templates. */
   onFromTemplate?(chapterId: string): void;
   onDropFiles(chapterId: string, files: File[]): void;
@@ -335,6 +343,14 @@ function ChapterBlock(p: ChapterBlockProps) {
           >
             <FileText size={13} /> Word importieren…
           </button>
+          <button
+            type="button"
+            className="sb-add"
+            title="Beliebige Dateien in diesem Kapitel ablegen (Excel, ZIP, Bilder …)"
+            onClick={() => p.onAddFiles(c.id)}
+          >
+            <Paperclip size={13} /> Datei ablegen…
+          </button>
           {p.onFromTemplate && (
             <button
               type="button"
@@ -362,6 +378,7 @@ export function Sidebar(props: Props) {
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
   const [moveFor, setMoveFor] = useState<Entry | null>(null);
+  const [docxDrop, setDocxDrop] = useState<{ chapterId: string; files: File[] } | null>(null);
   /** A Word file with several "Überschrift 1": one page or one per heading? */
   const [wordSplit, setWordSplit] = useState<{ chapterId: string; title: string; whole: WordPage; parts: WordPage[] } | null>(null);
   // Page templates (`.buchapp/vorlagen`): saving a page as one, and new pages from one.
@@ -535,9 +552,48 @@ export function Sidebar(props: Props) {
     );
   }
 
+  /** Any files into the chapter, from the file dialog. */
+  async function pickFiles(chapterId: string) {
+    let paths: string[] = [];
+    try {
+      const chosen = await open({ multiple: true, title: "Dateien in diesem Kapitel ablegen" });
+      paths = Array.isArray(chosen) ? chosen : typeof chosen === "string" ? [chosen] : [];
+    } catch (e) {
+      props.onError(errText(e));
+      return;
+    }
+    if (paths.length) storeFiles(() => importFiles(chapterId, paths));
+  }
+
+  /** Stores files as entries at the end of the chapter and opens the last one. */
+  function storeFiles(run: () => Promise<Page[]>) {
+    let created: Page[] = [];
+    void change(
+      async () => {
+        created = await run();
+        return loadBook(bookId);
+      },
+      (fresh) => (created.length ? created[created.length - 1].id : keepOpen(fresh)),
+    ).then(() => {
+      for (const pg of created.filter((p) => p.kind === "pdf")) {
+        void fetchPdfBytes(pg.id)
+          .then((bytes) => extractAndStore(pg.id, bytes))
+          .catch((e) => console.error("PDF-Text konnte nicht gelesen werden", e));
+      }
+    });
+  }
+
   function dropFiles(chapterId: string, files: File[]) {
-    for (const f of files.filter((f) => f.name.toLowerCase().endsWith(".docx"))) {
-      void convertWord(chapterId, titleFromFileName(f.name), () => f.arrayBuffer());
+    const docx = files.filter((f) => f.name.toLowerCase().endsWith(".docx"));
+    // Word files: convert to a page, or keep the file as it is? Folio asks.
+    if (docx.length) setDocxDrop({ chapterId, files: docx });
+    const others = files.filter((f) => !/\.(pdf|docx)$/i.test(f.name));
+    if (others.length) {
+      storeFiles(async () => {
+        const pages: Page[] = [];
+        for (const f of others) pages.push(await importFileBytes(chapterId, f.name, new Uint8Array(await f.arrayBuffer())));
+        return pages;
+      });
     }
     const pdfs = files.filter((f) => f.name.toLowerCase().endsWith(".pdf"));
     if (!pdfs.length) return;
@@ -717,6 +773,7 @@ export function Sidebar(props: Props) {
               onFromTemplate={templates.length ? setPickFor : undefined}
               onImportPdf={(id) => void pickPdf(id)}
               onImportWord={(id) => void pickWord(id)}
+              onAddFiles={(id) => void pickFiles(id)}
               onDropFiles={dropFiles}
               onMenu={(entry, x, y) => setMenu({ entry, x, y })}
             />
@@ -863,6 +920,34 @@ export function Sidebar(props: Props) {
             await deleteTemplate(name);
             await refreshTemplates();
           }}
+        />
+      )}
+      {docxDrop && (
+        <ConfirmDialog
+          label="Word-Datei"
+          message={
+            docxDrop.files.length === 1
+              ? `„${docxDrop.files[0].name}“ als Seite übernehmen oder als Datei ablegen?`
+              : `${docxDrop.files.length} Word-Dateien als Seiten übernehmen oder als Dateien ablegen?`
+          }
+          detail="Als Seite wird der Text bearbeitbar und durchsuchbar; als Datei bleibt sie unverändert und öffnet sich in Word."
+          confirmLabel="Als Seite übernehmen"
+          alternativeLabel="Als Datei ablegen"
+          onAlternative={() => {
+            const { chapterId, files } = docxDrop;
+            setDocxDrop(null);
+            storeFiles(async () => {
+              const pages: Page[] = [];
+              for (const f of files) pages.push(await importFileBytes(chapterId, f.name, new Uint8Array(await f.arrayBuffer())));
+              return pages;
+            });
+          }}
+          onConfirm={() => {
+            const { chapterId, files } = docxDrop;
+            setDocxDrop(null);
+            for (const f of files) void convertWord(chapterId, titleFromFileName(f.name), () => f.arrayBuffer());
+          }}
+          onCancel={() => setDocxDrop(null)}
         />
       )}
       {wordSplit && (

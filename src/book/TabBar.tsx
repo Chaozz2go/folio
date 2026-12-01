@@ -1,3 +1,4 @@
+import { fileIcon } from "../files/fileKinds";
 import { useState } from "react";
 import {
   Bookmark,
@@ -57,7 +58,13 @@ export function TabBar(p: Props) {
               title={tab.title}
               onClick={() => p.onOpen(tab.id)}
             >
-              {tab.kind === "pdf" ? <FileType size={15} strokeWidth={1.6} /> : <FileText size={15} strokeWidth={1.6} />}
+              {tab.kind === "pdf" ? (
+                <FileType size={15} strokeWidth={1.6} />
+              ) : tab.kind === "file" ? (
+                <TabFileIcon id={tab.id} />
+              ) : (
+                <FileText size={15} strokeWidth={1.6} />
+              )}
               <span>{tab.title}</span>
             </button>
             <button
@@ -139,4 +146,9 @@ export function TabBar(p: Props) {
       </div>
     </div>
   );
+}
+
+function TabFileIcon({ id }: { id: string }) {
+  const Icon = fileIcon(id);
+  return <Icon size={15} strokeWidth={1.6} />;
 }

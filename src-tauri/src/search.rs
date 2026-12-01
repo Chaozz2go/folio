@@ -405,6 +405,8 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
                     .and_then(|p| fs::read_to_string(p).ok())
                     .map(|s| strip_markdown(&s)),
                 PageKind::Pdf => read_pdf_text(root, &page.id),
+                // Files are found by their name (the title, below).
+                PageKind::File => Some(page.id.rsplit('/').next().unwrap_or_default().to_string()),
             }
             .unwrap_or_default();
             let title = &book.summary.title;

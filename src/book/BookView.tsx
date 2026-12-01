@@ -8,6 +8,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
+import { FileView } from "../files/FileView";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
@@ -578,6 +579,12 @@ export function BookView() {
               }}
               onError={setError}
             />
+          )}
+          {page?.kind === "file" && (
+            <div className="pdf-area">
+              <FileView key={page.id} pageId={page.id} title={page.title} modified={page.modified} onError={setError} />
+              {panelFor(null)}
+            </div>
           )}
           {page?.kind === "pdf" && (
             <div className="pdf-area">

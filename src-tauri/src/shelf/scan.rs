@@ -159,22 +159,37 @@ fn read_pages(chapter_dir: &Path, chapter_id: &str) -> Result<Vec<Page>> {
         .collect())
 }
 
+/// Files that belong to programs, not to the user: Office lock files, Windows
+/// thumbnails, half-written files of Folio itself.
+fn is_junk(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower.starts_with("~$")
+        || lower == "thumbs.db"
+        || lower == "desktop.ini"
+        || lower.ends_with(".buchapp-tmp")
+        || lower.ends_with(".part")
+        || lower.ends_with(".crdownload")
+}
+
 /// (stem, file name, kind) of every page of a chapter, in display order.
 fn list_pages(chapter_dir: &Path) -> Result<Vec<(String, String, PageKind)>> {
     let mut found = Vec::new();
     for entry in fs::read_dir(chapter_dir)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_hidden(&name) || !entry.file_type()?.is_file() {
+        if is_hidden(&name) || !entry.file_type()?.is_file() || is_junk(&name) {
             continue;
         }
-        let Some((stem, ext)) = name.rsplit_once('.') else { continue };
+        let (stem, ext) = name.rsplit_once('.').filter(|(s, _)| !s.is_empty()).unwrap_or((name.as_str(), ""));
         let kind = match ext.to_lowercase().as_str() {
             "md" => PageKind::Markdown,
             "pdf" => PageKind::Pdf,
+            // Other files only when Folio numbered them (put in through Folio): what
+            // someone copied in by hand is never listed, renumbered or renamed.
+            _ if split_prefix(stem).0.is_some() => PageKind::File,
             _ => continue,
         };
-        found.push((stem.to_string(), name, kind));
+        found.push((stem.to_string(), name.clone(), kind));
     }
     found.sort_by_key(|(stem, _, _)| sort_key(stem));
     Ok(found)
