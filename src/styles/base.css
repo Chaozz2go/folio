@@ -105,7 +105,7 @@ button:hover {
 /* Folio desktop design system. Screen only; exports keep document styling. */
 @media screen {
  :root {--accent:#356b48;--accent-fill:#dcebdd;--accent-ink:#173c25;--bg:#f7f8f5;--c-surface:#fff;--c-sidebar:#f0f2ee;--c-panel:#f5f6f3;--c-desk:#eef0ec;--c-border:#dce1d9;--c-active:#dcebdd;--c-hover:#e7ebe4;--c-link:#356b48;--c-muted:#68736b;--c-text:#252d27;--c-text-2:#47534a;--c-text-3:#647168}
- :root[data-theme="dark"] {--accent:#a9c8a9;--accent-fill:#a9c8a9;--accent-ink:#14251a;--bg:#181b1a;--c-surface:#222624;--c-sidebar:#141816;--c-panel:#1c211e;--c-desk:#181b1a;--c-border:#303833;--c-active:#2c4234;--c-hover:#29312c;--c-link:#a9c8a9;--c-text:#e6ebe7;--c-text-2:#c2ccc4;--c-text-3:#9ba99f;--c-muted:#89988e}
+ :root[data-theme="dark"] {--accent:#a9c8a9;--accent-fill:#a9c8a9;--accent-ink:#14251a;--bg:#191a1d;--c-surface:#242529;--c-sidebar:#202125;--c-panel:#202125;--c-desk:#17181b;--c-border:#34363c;--c-active:#34453b;--c-hover:#303238;--c-link:#a9c8a9;--c-text:#e6ebe7;--c-text-2:#c2ccc4;--c-text-3:#9ba99f;--c-muted:#89988e}
  button {color:inherit}
  button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
  .shelf.folio-library {display:grid;grid-template-columns:224px minmax(0,1fr);height:100%;padding:0;overflow:hidden}
@@ -161,7 +161,7 @@ button:hover {
  .book-view .tb-btn {padding:6px 9px;border-radius:6px}
  .book-view .reading-label {color:var(--accent);font-weight:600}
  .book-view .paper-bg {padding:28px clamp(16px,4vw,54px)}
- .book-view .paper {background:var(--c-desk);border:0;border-radius:0;box-shadow:none;padding:26px clamp(18px,4vw,54px)}
+ .book-view .paper {background:var(--c-surface);border:1px solid var(--c-border);border-radius:8px;box-shadow:0 6px 24px #0002;padding:44px clamp(24px,4vw,64px)}
  .book-view .paper-content {font-family:var(--ui-font);line-height:1.75}
  .book-view .paper-content h1 {font-family:var(--ui-font);letter-spacing:-.035em}
  .book-view .paper-content pre {border:1px solid var(--c-border);border-radius:8px}
@@ -203,4 +203,41 @@ button:hover {
  .folio-details button {font-size:12px}
  .folio-book-header button {display:inline-flex;align-items:center;gap:6px;font-size:12px}
  .folio-book-header .folio-save-state {font-size:11px;color:var(--c-muted)}
+}
+
+@media screen {
+ .folio-library .shelf-header {padding:32px 36px 24px;border-bottom:1px solid var(--c-border)}
+ .folio-library .shelf-header h1 {margin:0;font-size:30px;font-weight:650}
+ .folio-collection {padding:24px 36px}
+ .folio-collection-head {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+ .folio-collection-head h2 {font-size:17px;font-weight:600;margin:0}
+ .folio-collection-head small {font-size:12px;color:var(--c-muted);margin-left:8px;font-weight:400}
+ .folio-collection-head button {font-size:12px}
+ .folio-library .folio-collection .shelf-grid {padding:0;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:28px 24px}
+ .folio-library.folio-list .folio-collection .shelf-grid {grid-template-columns:minmax(0,1fr);gap:8px}
+ .folio-library .book-cover-large {border:1px solid #ffffff20;box-shadow:inset 7px 0 0 #0004,inset 9px 0 0 #fff2,3px 6px 0 -2px #9998,0 12px 22px #0004}
+ .folio-library .book-cover-large:has(.book-cover-img)::after {display:none}
+ .folio-library .book-cover-large:not(:has(.book-cover-img)) .book-cover-text {border-top:1px solid #ffffff60;padding-top:16px}
+ .folio-library .book-cover-title {font-size:19px;font-weight:650;line-height:1.2}
+ .folio-library.folio-list .book-cover-title {display:none}
+ .folio-favorite {display:grid;place-items:center;background:#17181bcc;border:1px solid #ffffff25}
+ .folio-favorite svg {width:15px;height:15px}
+ .folio-favorite[aria-pressed=true] svg {fill:currentColor}
+ .folio-empty {text-align:center;padding:70px 16px;color:var(--c-muted)}
+ .folio-empty svg {width:36px;height:36px;color:var(--accent)}
+ .folio-empty h3 {color:var(--c-text);font-size:16px}
+ .folio-empty p {font-size:13px}
+ .folio-book-header {min-height:54px;background:var(--c-panel)}
+ .folio-book-header button {border-color:transparent;background:transparent}
+ .folio-book-header button:hover {background:var(--c-hover)}
+ .folio-tabs {background:var(--c-panel)}
+ .book-view .reading-bar,.book-view .toolbar {background:var(--c-panel)}
+ .book-view .sidebar .sb-tools {display:flex;flex-wrap:wrap;gap:5px}
+ .book-view .sidebar .sb-book {border-bottom:1px solid var(--c-border);padding-bottom:18px}
+ .book-view .folio-details {padding:16px 12px}
+ .folio-inspector-tabs {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .folio-inspector-tabs button {display:flex;flex-direction:column;align-items:center;gap:5px;font-size:9px;padding:8px 0;white-space:nowrap}
+ .folio-inspector-tabs svg {width:17px;height:17px}
+ .folio-inspector-tabs button[aria-pressed=true] {background:transparent;box-shadow:inset 0 -2px var(--accent)}
+ .folio-book-header .folio-save-state {white-space:nowrap}
 }
