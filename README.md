@@ -8,6 +8,21 @@ Folio läuft unter **Windows** und **Linux**.
 
 ➡️ **[Zum Download (neueste Version)](../../releases/latest)**
 
+![Das Bücherregal von Folio](docs/screenshots/regal.png)
+
+---
+
+## So sieht Folio aus
+
+| | |
+|---|---|
+| ![Eine Seite im Lesemodus mit Diagramm, Hinweisbox, Gliederung und Backlinks](docs/screenshots/buch.png) | ![Bearbeiten mit Werkzeugleiste, Codeblock und dem /-Menü](docs/screenshots/bearbeiten.png) |
+| **Lesen:** Kapitel links, Gliederung und Backlinks rechts, Diagramme direkt im Text. | **Bearbeiten:** Werkzeugleiste, farbige Codeblöcke und das `/`-Menü. |
+| ![Volltextsuche über alle Bücher](docs/screenshots/suche.png) | ![Folio im dunklen Modus](docs/screenshots/dunkel.png) |
+| **Suche:** `Strg + K` durchsucht alle Bücher auf einmal. | **Dunkler Modus:** wahlweise automatisch wie das System. |
+
+<sub>Die Bilder zeigen Beispielbücher.</sub>
+
 ---
 
 ## Was Folio kann
