@@ -406,3 +406,7 @@
 .nav-collapsed .area-switch span {
   display: none;
 }
+
+.app-info {
+  background: var(--c-surface);
+}

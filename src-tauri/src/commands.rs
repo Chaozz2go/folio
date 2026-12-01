@@ -62,6 +62,41 @@ fn title_of(page_id: &str) -> String {
     shelf::names::split_prefix(stem).1.to_string()
 }
 
+/// The order number of a page ("B/01 K/03 Seite.md" → 3).
+fn page_number(page_id: &str) -> Option<u32> {
+    shelf::names::split_prefix(page_id.rsplit('/').next().unwrap_or(page_id)).0
+}
+
+/// Whether removing or inserting at `page_id` renumbers `other`: the page itself and
+/// every page after it in the same chapter get a new name.
+pub(crate) fn renamed_by_change_at(page_id: &str, other: &str) -> bool {
+    let chapter = scope(page_id);
+    if other == page_id {
+        return true;
+    }
+    if !other.starts_with(&format!("{chapter}/")) || other.matches('/').count() != 2 {
+        return false;
+    }
+    match (page_number(page_id), page_number(other)) {
+        (Some(a), Some(b)) => b > a,
+        _ => true,
+    }
+}
+
+/// Like `guard`, but only for the pages a change at `page_id` renames (see above).
+fn guard_after(state: &AppState, page_id: &str) -> Result<(), String> {
+    let root = root_of(state)?;
+    let me = me_of(state);
+    match locks::others(&root, &me, locks::now_ms()).into_iter().find(|l| renamed_by_change_at(page_id, &l.page_id)) {
+        Some(l) => Err(format!(
+            "{} bearbeitet gerade „{}“. Das geht erst, wenn die Seite fertig ist.",
+            l.user,
+            title_of(&l.page_id)
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Refuses a change while someone else edits a page inside `prefixes`: the change
 /// would rename the page under their hands.
 fn guard(state: &AppState, prefixes: &[&str]) -> Result<(), String> {
@@ -256,18 +291,34 @@ pub struct TeamInfo {
     /// Whether the team folder can be reached right now.
     team_reachable: bool,
     area: Area,
+    /// The team area is open but this program may not write there (read-only share).
+    read_only: bool,
+    /// A newer Folio already used the team folder.
+    newer_version: Option<String>,
 }
 
 #[tauri::command]
 pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<TeamInfo, String> {
     let loc = settings_location(&app)?;
     let team = settings::load_team(&loc);
+    let area = area_of(&state);
+    let me = me_of(&state);
+    let (read_only, newer_version) = match (area, root_of(&state)) {
+        (Area::Team, Ok(root)) if root.is_dir() => {
+            let writable = locks::writable(&root, &me);
+            let ours = app.package_info().version.to_string();
+            (!writable, if writable { locks::check_version(&root, &ours, &me.user) } else { None })
+        }
+        _ => (false, None),
+    };
     Ok(TeamInfo {
+        read_only,
+        newer_version,
         user_name: me_of(&state).user,
         login_name: settings::login_name(),
         team_reachable: team.as_deref().is_some_and(Path::is_dir),
         team_path: team.map(|p| p.to_string_lossy().into_owned()),
-        area: area_of(&state),
+        area,
     })
 }
 
@@ -344,6 +395,14 @@ pub async fn lock_page(state: State<'_, AppState>, page_id: String) -> Result<Op
     s(locks::acquire(&root_of(&state)?, &page_id, &me_of(&state), locks::now_ms()))
 }
 
+/// Lifts someone else's lock (they left the page open) and takes it.
+#[tauri::command]
+pub async fn break_lock(state: State<'_, AppState>, page_id: String) -> Result<Option<LockInfo>, String> {
+    let root = root_of(&state)?;
+    locks::break_lock(&root, &page_id);
+    s(locks::acquire(&root, &page_id, &me_of(&state), locks::now_ms()))
+}
+
 /// The heartbeat while editing; `false` when the lock was lost (taken over).
 #[tauri::command]
 pub async fn refresh_lock(state: State<'_, AppState>, page_id: String) -> Result<bool, String> {
@@ -403,7 +462,7 @@ pub async fn move_page_to_area(
     if area == area_of(&state) {
         return Err("Die Seite ist schon dort.".into());
     }
-    guard(&state, &[&scope(&page_id)])?;
+    guard_after(&state, &page_id)?;
     let other = area_path(&app, area)?;
     if let Some(l) = locks::held_inside(&other, &[&target_chapter_id], &me_of(&state), locks::now_ms()) {
         return Err(format!("{} bearbeitet gerade „{}“ im Zielkapitel. Bitte gleich noch einmal.", l.user, title_of(&l.page_id)));
@@ -615,7 +674,6 @@ pub async fn create_chapter(
     book_id: String,
     title: String,
 ) -> Result<Chapter, String> {
-    guard(&state, &[&book_id])?;
     mark_own(&state, &book_id);
     let result = marked(
         &state,
@@ -638,7 +696,12 @@ pub async fn create_page(
     after: Option<String>,
     content: String,
 ) -> Result<Page, String> {
-    guard(&state, &[&chapter_id])?;
+    // At the end nothing is renamed; after a page, the pages behind it are.
+    if let Some(after) = &after {
+        // A stand-in with the number of `after`: everything behind it is renumbered.
+        let next = format!("{chapter_id}/{:02} \u{0}", page_number(after).unwrap_or(0));
+        guard_after(&state, &next)?;
+    }
     mark_own(&state, book_of(&chapter_id));
     let result = marked(
         &state,
@@ -701,7 +764,8 @@ pub async fn move_page(
     target_chapter_id: String,
     index: usize,
 ) -> Result<Book, String> {
-    guard(&state, &[&scope(&page_id), &target_chapter_id])?;
+    guard_after(&state, &page_id)?;
+    guard(&state, &[&target_chapter_id])?;
     mark_own(&state, book_of(&page_id));
     let result = marked(
         &state,
@@ -716,14 +780,31 @@ pub async fn move_page(
     indexed(&state, &[book_of(&page_id)], result)
 }
 
-/// A new note in the book "Eingang"; returns the page id.
+/// Where a quick note went.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickNote {
+    page_id: String,
+    area: Area,
+}
+
+/// A new note in the book "Eingang" of the own books (also from the team area:
+/// notes are private); returns the page and its area.
 #[tauri::command]
-pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: String) -> Result<String, String> {
+pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: String) -> Result<QuickNote, String> {
+    if area_of(&state) == Area::Team {
+        let root = area_path(&app, Area::Privat)?;
+        let (result, log) = shelf::fsutil::track_renames(|| shelf::ops::quick_note(&root, &title));
+        crate::history::after_renames(&root, &log);
+        shelf::ops::bookmarks_after_renames(&root, &log);
+        shelf::links::after_renames(&root, &log);
+        return Ok(QuickNote { page_id: s(result)?, area: Area::Privat });
+    }
     mark_own(&state, shelf::ops::INBOX);
     let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title))?;
     let book = book_of(&id).to_string();
     mark_own(&state, &book);
-    indexed(&state, &[&book], Ok(id))
+    indexed(&state, &[&book], Ok(QuickNote { page_id: id, area: Area::Privat }))
 }
 
 /// Moves a page into a chapter of another book; returns its new id.
@@ -734,7 +815,8 @@ pub async fn move_page_to_book(
     page_id: String,
     target_chapter_id: String,
 ) -> Result<String, String> {
-    guard(&state, &[&scope(&page_id), &target_chapter_id])?;
+    // The page leaves its chapter (the pages behind it move up); it is added at the end of the target.
+    guard_after(&state, &page_id)?;
     let from = book_of(&page_id).to_string();
     let to = book_of(&target_chapter_id).to_string();
     mark_own(&state, &from);
@@ -750,7 +832,11 @@ pub async fn move_page_to_book(
 /// Deletes so that "Rückgängig" can bring it back; returns the token for that.
 #[tauri::command]
 pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<String, String> {
-    guard(&state, &[&scope(&id)])?;
+    if id.matches('/').count() == 2 {
+        guard_after(&state, &id)?;
+    } else {
+        guard(&state, &[&scope(&id)])?;
+    }
     mark_own(&state, book_of(&id));
     let result = marked(
         &state,
@@ -1279,5 +1365,23 @@ mod tests {
         store_pdf_text_in(&state, pdf, "Text").unwrap();
         std::fs::write(tmp.path().join("B/01 K/02 b.md"), "x").unwrap();
         assert!(reported(&rx, "B/01 K/02 b.md"));
+    }
+}
+
+#[cfg(test)]
+mod lock_scope_tests {
+    use super::*;
+
+    #[test]
+    fn only_pages_behind_a_change_are_renamed() {
+        let at = "B/01 K/03 Mitte.md";
+        assert!(renamed_by_change_at(at, at));
+        assert!(renamed_by_change_at(at, "B/01 K/04 Danach.md"));
+        assert!(renamed_by_change_at(at, "B/01 K/12 Spaeter.md"));
+        assert!(!renamed_by_change_at(at, "B/01 K/02 Davor.md"));
+        assert!(!renamed_by_change_at(at, "B/02 L/09 Anderes Kapitel.md"));
+        assert!(!renamed_by_change_at(at, "C/01 K/09 Anderes Buch.md"));
+        assert_eq!(scope(at), "B/01 K");
+        assert_eq!(title_of(at), "Mitte");
     }
 }

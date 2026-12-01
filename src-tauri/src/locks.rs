@@ -136,6 +136,50 @@ pub fn release(root: &Path, page_id: &str, me: &Me) {
     }
 }
 
+/// Removes whoever's lock on `page_id` (someone left the page open and is away).
+pub fn break_lock(root: &Path, page_id: &str) {
+    let path = file(root, page_id);
+    if read(&path).is_none_or(|i| i.page_id == page_id) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Where the newest program version that used a shared shelf is noted.
+pub const VERSION_FILE: &str = ".buchapp/version.json";
+
+fn version_parts(v: &str) -> Vec<u32> {
+    v.trim().trim_start_matches('v').split('.').map(|p| p.parse().unwrap_or(0)).collect()
+}
+
+/// Notes `ours` as the version using the shelf. Returns the newer version that used
+/// it already, if any: then this program may misread what the newer one wrote.
+pub fn check_version(root: &Path, ours: &str, user: &str) -> Option<String> {
+    let path = root.join(VERSION_FILE);
+    let stored: Option<String> = fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("version")?.as_str().map(str::to_string));
+    match stored {
+        Some(s) if version_parts(&s) > version_parts(ours) => Some(s),
+        Some(s) if version_parts(&s) == version_parts(ours) => None,
+        _ => {
+            let json = serde_json::json!({ "version": ours, "von": user, "zeit": now_ms() });
+            if fs::create_dir_all(path.parent().unwrap_or(root)).is_ok() {
+                let _ = atomic_write(&path, &serde_json::to_vec_pretty(&json).unwrap_or_default());
+            }
+            None
+        }
+    }
+}
+
+/// Whether this program may write into the shelf (a read-only share is not).
+pub fn writable(root: &Path, me: &Me) -> bool {
+    let probe = root.join(".buchapp").join(format!(".schreibtest-{}", me.session));
+    let ok = fs::create_dir_all(root.join(".buchapp")).is_ok() && fs::write(&probe, b"").is_ok();
+    let _ = fs::remove_file(&probe);
+    ok
+}
+
 /// Gives every lock of this program start up (when closing).
 pub fn release_all(root: &Path, me: &Me) {
     for info in all(root) {
@@ -221,5 +265,26 @@ mod tests {
         assert!(held_inside(tmp.path(), &["B"], &a, 1000).is_none());
         release_all(tmp.path(), &a);
         assert!(others(tmp.path(), &b, 1000).is_empty());
+    }
+
+    #[test]
+    fn a_left_lock_can_be_lifted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (me("a"), me("b"));
+        acquire(tmp.path(), P, &a, 1000).unwrap();
+        break_lock(tmp.path(), P);
+        assert_eq!(acquire(tmp.path(), P, &b, 2000).unwrap(), None);
+        assert!(!refresh(tmp.path(), P, &a, 3000).unwrap());
+    }
+
+    #[test]
+    fn newer_versions_are_noticed() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(check_version(tmp.path(), "0.6.0", "A"), None);
+        assert_eq!(check_version(tmp.path(), "0.7.0", "B"), None);
+        assert_eq!(check_version(tmp.path(), "0.6.9", "C").as_deref(), Some("0.7.0"));
+        assert_eq!(check_version(tmp.path(), "0.10.0", "D"), None, "numbers, not text");
+        assert!(writable(tmp.path(), &me("a")));
+        assert!(fs::read_dir(tmp.path().join(".buchapp")).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with(".schreib")));
     }
 }

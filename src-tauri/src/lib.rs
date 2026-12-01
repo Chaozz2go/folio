@@ -68,6 +68,7 @@ pub fn run() {
             commands::set_team_path,
             commands::switch_area,
             commands::lock_page,
+            commands::break_lock,
             commands::refresh_lock,
             commands::unlock_page,
             commands::page_locks,

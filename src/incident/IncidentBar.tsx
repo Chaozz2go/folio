@@ -22,13 +22,15 @@ interface Props {
   userName: string;
   /** Someone else edits the page: fields stay as they are, the timeline still works. */
   blockedBy?: string;
+  /** No write access to the team folder: only look. */
+  readOnly?: boolean;
   onError(message: string): void;
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Status, priority, owner and systems of an incident, and the quick timeline entry. */
-export function IncidentBar({ ctx, pageId, userName, blockedBy, onError }: Props) {
+export function IncidentBar({ ctx, pageId, userName, blockedBy, readOnly = false, onError }: Props) {
   const f = readFields(ctx.frontMatter);
   const [owner, setOwner] = useState(f.verantwortlich ?? "");
   const [systems, setSystems] = useState(f.systeme ?? "");
@@ -38,7 +40,7 @@ export function IncidentBar({ ctx, pageId, userName, blockedBy, onError }: Props
   useEffect(() => setSystems(f.systeme ?? ""), [f.systeme]);
 
   if (!f.nummer) return null;
-  const canChange = !blockedBy;
+  const canChange = !blockedBy && !readOnly;
 
   /** Changes fields; `note` also goes into the timeline. */
   const change = (fields: Record<string, string>, note?: string) => {
@@ -148,7 +150,7 @@ export function IncidentBar({ ctx, pageId, userName, blockedBy, onError }: Props
         )}
       </div>
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
-      <div className="incident-entry">
+      {!readOnly && <div className="incident-entry">
         <input
           aria-label="Neuer Eintrag in der Zeitlinie"
           placeholder="Was ist passiert, was wurde getan? Enter trägt es mit Uhrzeit und Namen in die Zeitlinie ein."
@@ -165,7 +167,7 @@ export function IncidentBar({ ctx, pageId, userName, blockedBy, onError }: Props
           <Plus size={15} />
           Eintragen
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

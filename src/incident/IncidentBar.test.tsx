@@ -13,7 +13,7 @@ const api = vi.mocked(shelfApi);
 const FM = "---\nnummer: INC-2026-0001\nstatus: offen\nprioritaet: P2\nsysteme: VPN\nbeginn: 2026-12-01 14:02\nende: \nverantwortlich: Anna\n---\n";
 let editor: Editor;
 
-function setup(editable: boolean, blockedBy?: string) {
+function setup(editable: boolean, blockedBy?: string, readOnly = false) {
   editor = new Editor({
     extensions: createExtensions({ resolveImage: (s) => s }),
     content: parseMarkdown("# T\n\n## Zeitlinie\n\n- **1** a\n"),
@@ -25,7 +25,7 @@ function setup(editable: boolean, blockedBy?: string) {
     editor,
     reload: vi.fn().mockResolvedValue(undefined),
   };
-  render(<IncidentBar ctx={ctx} pageId="I/01 2026/01 X.md" userName="Chris" blockedBy={blockedBy} onError={vi.fn()} />);
+  render(<IncidentBar ctx={ctx} pageId="I/01 2026/01 X.md" userName="Chris" blockedBy={blockedBy} readOnly={readOnly} onError={vi.fn()} />);
   return ctx;
 }
 
@@ -78,5 +78,11 @@ describe("IncidentBar", () => {
     });
     expect(api.appendTimeline).toHaveBeenCalledWith("I/01 2026/01 X.md", "Neustart");
     expect(ctx.reload).toHaveBeenCalled();
+  });
+
+  it("only shows the fields without write access", () => {
+    setup(false, undefined, true);
+    expect(screen.getByLabelText("Status")).toBeDisabled();
+    expect(screen.queryByLabelText("Neuer Eintrag in der Zeitlinie")).toBeNull();
   });
 });

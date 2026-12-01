@@ -130,12 +130,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const newNote = useCallback(
     () =>
       requestLeave(() => {
-        quickNote(noteTitle()).then(
-          (pageId) => openBook(pageId.split("/")[0], pageId),
-          (e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`),
-        );
+        quickNote(noteTitle())
+          .then(async ({ pageId, area: where }) => {
+            // Notes are private: from the team area, Folio changes over to them.
+            if (team && where !== team.area && switchArea) await switchArea(where);
+            openBook(pageId.split("/")[0], pageId);
+          })
+          .catch((e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`));
       }),
-    [requestLeave, openBook],
+    [requestLeave, openBook, team, switchArea],
   );
   // Ctrl+Alt+N: a quick note from anywhere in the app.
   useEffect(() => {
@@ -246,6 +249,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             <WindowButtons />
           </div>
         </header>
+        {area === "team" && team?.readOnly && (
+          <div className="shelf-error app-error app-info" role="status">
+            <span>Nur lesen: Du hast im Team-Ordner keine Schreibrechte. Bücher lassen sich ansehen, aber nicht ändern.</span>
+          </div>
+        )}
+        {area === "team" && team?.newerVersion && (
+          <div className="shelf-error app-error" role="alert">
+            <span>
+              Im Team-Ordner wurde schon Folio {team.newerVersion} benutzt. Bitte aktualisiere Folio, bevor du hier etwas änderst;
+              eine ältere Version kann Neues falsch lesen.
+            </span>
+          </div>
+        )}
         {noteError && (
           <div className="shelf-error app-error" role="alert">
             <span>{noteError}</span>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
-import { lockPage, pageLocks, refreshLock, unlockPage } from "../api/shelf";
+import { breakLock, lockPage, pageLocks, refreshLock, unlockPage } from "../api/shelf";
 import type { LockInfo } from "../api/types";
 
 /** How often a held lock is renewed (the backend drops locks after 2 minutes). */
@@ -28,7 +28,13 @@ export type LockState =
 export function usePageLock(pageId: string | null, wanted: boolean) {
   const [state, setState] = useState<LockState>({ kind: "none" });
   const [attempt, setAttempt] = useState(0);
+  const force = useRef(false);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  /** Lifts the other person's lock and takes the page. */
+  const takeOver = useCallback(() => {
+    force.current = true;
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!pageId || !wanted) {
@@ -39,7 +45,9 @@ export function usePageLock(pageId: string | null, wanted: boolean) {
     let owned = false;
     let beat: ReturnType<typeof setInterval> | null = null;
     setState({ kind: "pending" });
-    lockPage(pageId).then(
+    const take = force.current ? breakLock : lockPage;
+    force.current = false;
+    take(pageId).then(
       (other) => {
         if (cancelled) {
           if (!other) void unlockPage(pageId).catch(() => {});
@@ -75,7 +83,30 @@ export function usePageLock(pageId: string | null, wanted: boolean) {
     };
   }, [pageId, wanted, attempt]);
 
-  return { state, retry };
+  return { state, retry, takeOver };
+}
+
+/** Editing ends by itself after this long without input, so a forgotten page is free again. */
+export const IDLE_MS = 15 * 60_000;
+
+/** Calls `onIdle` once nobody typed, clicked or scrolled for `ms` while `active`. */
+export function useIdle(active: boolean, ms: number, onIdle: () => void) {
+  const cb = useRef(onIdle);
+  cb.current = onIdle;
+  useEffect(() => {
+    if (!active) return;
+    let timer = setTimeout(() => cb.current(), ms);
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => cb.current(), ms);
+    };
+    const events = ["keydown", "mousedown", "wheel", "touchstart"] as const;
+    for (const e of events) window.addEventListener(e, reset, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, reset);
+    };
+  }, [active, ms]);
 }
 
 /** Pages other people edit right now (by page id), looked up regularly while `enabled`. */

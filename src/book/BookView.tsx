@@ -8,7 +8,7 @@ import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
 import { IncidentBar } from "../incident/IncidentBar";
 import { IncidentBoard } from "../incident/IncidentBoard";
-import { OtherLocksContext, lockMessage, useOtherLocks, usePageLock } from "./usePageLock";
+import { IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
@@ -265,9 +265,22 @@ export function BookView() {
     setTreeHiddenState(on);
   };
   // Shared shelf: editing needs the page's lock.
-  const { state: lock, retry: retryLock } = usePageLock(page?.kind === "markdown" ? page.id : null, shared && editing);
+  const readOnlyArea = shared && !!team?.readOnly;
+  const { state: lock, retry: retryLock, takeOver } = usePageLock(
+    page?.kind === "markdown" && !readOnlyArea ? page.id : null,
+    shared && editing,
+  );
   const otherLocks = useOtherLocks(shared);
-  const canEdit = editing && (!shared || lock.kind === "mine");
+  const canEdit = editing && !readOnlyArea && (!shared || lock.kind === "mine");
+  const [confirmTakeOver, setConfirmTakeOver] = useState(false);
+  const [idleNote, setIdleNote] = useState(false);
+  // A page left open in edit mode would stay locked for the others: end editing when idle.
+  useIdle(shared && canEdit, IDLE_MS, () => {
+    void leave(() => {
+      setEditing(false);
+      setIdleNote(true);
+    });
+  });
   const editedByOther = page ? (lock.kind === "taken" ? lock.by : otherLocks.get(page.id)) : undefined;
   const incidentBook = book?.summary.kind === "incident";
   // Reading: a calm page without the tools that only serve editing.
@@ -380,7 +393,7 @@ export function BookView() {
             onClose={closeTab}
             dirty={dirty}
             savedAt={savedAt}
-            editable={page?.kind === "markdown"}
+            editable={page?.kind === "markdown" && !readOnlyArea}
             editing={canEdit}
             busy={busy}
             onEdit={() => (editing ? retryLock() : setEditing(true))}
@@ -409,8 +422,20 @@ export function BookView() {
               <button type="button" onClick={retryLock}>
                 Erneut versuchen
               </button>
+              <button type="button" onClick={() => setConfirmTakeOver(true)}>
+                Sperre aufheben…
+              </button>
               <button type="button" onClick={() => setEditing(false)}>
                 Nur lesen
+              </button>
+            </div>
+          )}
+          {idleNote && !editing && (
+            <div className="lock-banner info" role="status">
+              <Lock size={16} />
+              <span>Bearbeiten nach 15 Minuten ohne Eingabe beendet; alles ist gespeichert und die Seite für die anderen wieder frei.</span>
+              <button type="button" onClick={() => setIdleNote(false)}>
+                OK
               </button>
             </div>
           )}
@@ -459,6 +484,7 @@ export function BookView() {
                         pageId={page.id}
                         userName={team?.userName ?? ""}
                         blockedBy={editedByOther?.user}
+                        readOnly={readOnlyArea}
                         onError={setError}
                       />
                     )
@@ -508,6 +534,20 @@ export function BookView() {
               : undefined
           }
           onClose={() => setShowExport(false)}
+        />
+      )}
+      {confirmTakeOver && lock.kind === "taken" && (
+        <ConfirmDialog
+          label="Sperre aufheben"
+          message={`Die Sperre von ${lock.by.user} aufheben und die Seite selbst bearbeiten?`}
+          detail={`Nur tun, wenn ${lock.by.user} nicht mehr daran arbeitet (z. B. die Seite offen gelassen hat). Was ${lock.by.user} noch nicht gespeichert hat, wird dann nicht mehr gespeichert.`}
+          confirmLabel="Sperre aufheben"
+          danger
+          onCancel={() => setConfirmTakeOver(false)}
+          onConfirm={() => {
+            setConfirmTakeOver(false);
+            takeOver();
+          }}
         />
       )}
       {closeError !== null && (

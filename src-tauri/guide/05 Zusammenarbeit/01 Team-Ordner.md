@@ -15,9 +15,11 @@ Alle im Team tragen denselben Ordner ein.
 Wer im Team-Bereich auf **Bearbeiten** klickt, sperrt die Seite für die anderen. Sie sehen dann zum Beispiel „Anna bearbeitet diese Seite seit 14:02 Uhr“ und können die Seite nur lesen. In der Kapitelleiste steht ein kleiner Stift neben der Seite.
 
 - Bei **Fertig**, beim Wechsel auf eine andere Seite oder beim Schließen von Folio wird die Seite wieder frei.
+- Nach **15 Minuten ohne Eingabe** beendet Folio das Bearbeiten von selbst. Alles ist dann gespeichert, und eine vergessene Seite blockiert niemanden.
 - Stürzt ein Rechner ab, gibt Folio die Seite nach etwa zwei Minuten von selbst frei.
+- Im Notfall hebt **Sperre aufheben…** die Sperre eines anderen auf, nach einer Rückfrage. Was er noch nicht gespeichert hat, geht dabei verloren.
 - Änderungen der anderen erscheinen beim Lesen von selbst, spätestens nach ein paar Sekunden.
-- Solange jemand eine Seite bearbeitet, lassen sich ihr Kapitel nicht umsortieren und die Seite nicht umbenennen oder löschen.
+- Eine Seite, die jemand bearbeitet, lässt sich nicht umbenennen, verschieben oder löschen. Dasselbe gilt für Seiten davor im selben Kapitel, weil dabei die Seiten dahinter neu nummeriert würden. Neue Seiten am Ende eines Kapitels gehen immer.
 
 > [!NOTE]
 > Im privaten Bereich gibt es keine Sperren, dort arbeitest nur du.
@@ -28,6 +30,15 @@ Wer im Team-Bereich auf **Bearbeiten** klickt, sperrt die Seite für die anderen
 - **Eine Seite:** Rechtsklick auf die Seite → **In anderes Buch verschieben…**, dann oben den **Bereich** wählen.
 
 Bilder und Dateien kommen mit. Verweise aus dem alten Bereich auf das Verschobene funktionieren danach nicht mehr.
+
+## Schnellnotizen bleiben privat
+
+Eine **Schnellnotiz** (`Strg + Alt + N`) landet immer in deinem eigenen Buch „Eingang“, auch wenn du gerade im Team bist. Folio wechselt dafür nach **Privat**.
+
+## Nur lesen und Versionen
+
+- Hast du im Team-Ordner nur Leserechte, zeigt Folio das oben an. Du kannst alles lesen, aber nichts ändern.
+- Folio merkt sich im Team-Ordner, welche Version ihn zuletzt benutzt hat. Hat jemand schon eine neuere Version, erscheint ein Hinweis: Bitte aktualisiere dann, bevor du etwas änderst.
 
 ## Wenn das Netzlaufwerk fehlt
 

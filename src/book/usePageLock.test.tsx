@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import * as shelfApi from "../api/shelf";
-import { HEARTBEAT_MS, OTHERS_MS, lockMessage, useOtherLocks, usePageLock } from "./usePageLock";
+import { HEARTBEAT_MS, IDLE_MS, OTHERS_MS, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 
 vi.mock("../api/shelf", () => ({
   lockPage: vi.fn(),
+  breakLock: vi.fn(),
   refreshLock: vi.fn(),
   unlockPage: vi.fn(),
   pageLocks: vi.fn(),
@@ -71,5 +72,28 @@ describe("page locks", () => {
     expect(result.current.size).toBe(0);
     rerender({ on: false });
     expect(result.current.size).toBe(0);
+  });
+
+  it("takes a left page over after asking", async () => {
+    api.lockPage.mockResolvedValue(anna);
+    api.breakLock.mockResolvedValue(null);
+    const { result } = renderHook(() => usePageLock("B/01 K/01 S.md", true));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.state.kind).toBe("taken");
+    act(() => result.current.takeOver());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(api.breakLock).toHaveBeenCalledWith("B/01 K/01 S.md");
+    expect(result.current.state.kind).toBe("mine");
+  });
+
+  it("ends editing after a quarter of an hour without input", async () => {
+    const onIdle = vi.fn();
+    renderHook(() => useIdle(true, IDLE_MS, onIdle));
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_MS - 1000));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_MS - 1000));
+    expect(onIdle).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(onIdle).toHaveBeenCalledTimes(1);
   });
 });

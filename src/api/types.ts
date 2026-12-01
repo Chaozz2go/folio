@@ -33,6 +33,10 @@ export interface TeamInfo {
   teamPath: string | null;
   teamReachable: boolean;
   area: Area;
+  /** The team area is open, but the share is read-only for this user. */
+  readOnly?: boolean;
+  /** A newer Folio already used the team folder. */
+  newerVersion?: string | null;
 }
 
 /** Someone edits a page. */

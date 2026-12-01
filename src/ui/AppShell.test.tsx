@@ -89,7 +89,7 @@ describe("AppShell", () => {
 
   it("writes a quick note into the inbox book, by button or Ctrl+Alt+N", async () => {
     app.requestLeave.mockImplementation((go: () => void) => go());
-    api.quickNote.mockResolvedValue("Eingang/01 Notizen/02 Notiz.md");
+    api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/02 Notiz.md", area: "privat" });
     render(<AppShell>x</AppShell>);
     await act(async () => {});
     await act(async () => {
@@ -142,5 +142,26 @@ describe("AppShell", () => {
       fireEvent.click(btn);
     });
     expect(screen.getByRole("alert")).toHaveTextContent("nicht erreichbar");
+  });
+
+  it("puts a quick note from the team area into the own books and goes there", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team" };
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    app.switchArea.mockResolvedValue(undefined);
+    api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/01 Notiz.md", area: "privat" });
+    render(<AppShell>x</AppShell>);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+    });
+    expect(app.switchArea).toHaveBeenCalledWith("privat");
+    expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/01 Notiz.md");
+  });
+
+  it("warns about a read-only team folder and a newer Folio there", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team", readOnly: true, newerVersion: "0.9.0" } as typeof app.team;
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.getByText(/keine Schreibrechte/)).toBeInTheDocument();
+    expect(screen.getByText(/schon Folio 0.9.0 benutzt/)).toBeInTheDocument();
   });
 });
