@@ -154,3 +154,17 @@ npx tauri build        # Installer und Programm bauen
 
 Die Linux-Pakete lassen sich unter Windows über WSL (Ubuntu) bauen: `wsl -e bash scripts/build-linux.sh`.
 Welche Pakete dafür nötig sind, steht oben im Skript.
+
+### Neue Version veröffentlichen
+
+GitHub baut alle Varianten (Windows-Installer, MSI, portable ZIP, AppImage, .deb) automatisch:
+
+1. Versionsnummer in `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` erhöhen
+   (dann `npm install` und `cargo check` im Ordner `src-tauri`, damit die Lock-Dateien mitziehen).
+2. Committen, pushen und ein passendes Tag pushen:
+   ```bash
+   git tag v0.3.0
+   git push origin main v0.3.0
+   ```
+3. Unter **Actions** läuft der Workflow „Release“ (ca. 15–20 Minuten).
+   Danach liegt unter **Releases** ein Entwurf mit allen Dateien. Prüfen und auf **Publish release** klicken.

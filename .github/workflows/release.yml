@@ -1,0 +1,100 @@
+# Baut alle Folio-Versionen und legt sie als Entwurf unter "Releases" ab.
+# Auslöser: ein Tag wie v0.2.0 pushen (git tag v0.2.0 && git push origin v0.2.0)
+# oder unter "Actions" → "Release" → "Run workflow" mit einem Tag.
+# Der Entwurf wird erst sichtbar, wenn er auf GitHub veröffentlicht wird.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag, z. B. v0.2.0 (muss zur Version in tauri.conf.json passen)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ""
+          - os: ubuntu-22.04
+            args: "--bundles appimage,deb"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Linux-Pakete
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file pkg-config patchelf \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Bauen und hochladen
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
+        with:
+          tagName: ${{ env.TAG }}
+          releaseName: "Folio __VERSION__"
+          releaseBody: "Downloads und Installation: siehe README."
+          releaseDraft: true
+          args: ${{ matrix.args }}
+
+      # Portable Windows-Version: Folio.exe + leere portable.txt in einem ZIP.
+      - name: Portable ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $dir = "portable"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item src-tauri/target/release/Folio.exe $dir/
+          New-Item -ItemType File -Force "$dir/portable.txt" | Out-Null
+          $zip = "Folio_${version}_portable.zip"
+          Compress-Archive -Path "$dir/*" -DestinationPath $zip -Force
+          gh release upload "$env:TAG" $zip --clobber
