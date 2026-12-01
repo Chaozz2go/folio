@@ -1,17 +1,17 @@
 # Willkommen bei Folio
 
-Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, Bilder und PDFs. Dieses Buch zeigt dir alles, was Folio kann, und zwar direkt zum Ausprobieren: Jede Seite benutzt die Funktion, die sie erklärt.
+Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, Bilder und PDFs, für dich allein oder gemeinsam im Team. Dieses Buch zeigt dir alles, was Folio kann, und zwar direkt zum Ausprobieren: Jede Seite benutzt die Funktion, die sie erklärt.
 
 > [!TIP]
 > Du bist gerade im **Lesemodus**. Klicke oben rechts auf **Bearbeiten** (oder drücke `Strg + E`), um diese Seite zu ändern. Keine Sorge, du kannst nichts kaputt machen: Unter **Verlauf** findest du jede frühere Fassung.
 
 > [!TIP]
-> Im Bücherregal stehen oben unter **Weiterlesen** die Seiten, die du zuletzt geöffnet hast. Ein Klick, und du bist wieder da.
+> Im Bücherregal stehen oben unter **Weiterlesen** die Seiten, die du zuletzt geöffnet hast. Ein Klick, und du bist wieder da. Was du noch zu erledigen hast, sammelt **Meine Aufgaben** in der Navigation.
 
 ## Erste Schritte
 
 - [Lesen und Bearbeiten](../01%20Erste%20Schritte/02%20Lesen%20und%20Bearbeiten.md): Lesemodus, automatisches Speichern, Schriftgröße, Fokusmodus
-- [Bücher, Kapitel und Seiten](../01%20Erste%20Schritte/03%20Bücher,%20Kapitel%20und%20Seiten.md): Bücher anlegen, Einband gestalten, Regale, Kapitel und Seiten ordnen
+- [Bücher, Kapitel und Seiten](../01%20Erste%20Schritte/03%20Bücher,%20Kapitel%20und%20Seiten.md): Bücher anlegen, Einband gestalten, Kapitel und Seiten ordnen, Word-Dateien übernehmen
 
 ## Schreiben
 
@@ -37,7 +37,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 
 ## Zusammenarbeit
 
-- [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Private und gemeinsame Bücher, Sperren beim Bearbeiten
+- [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Private und gemeinsame Bücher, Sperren beim Bearbeiten, dein Name
 - [Incident-Buch](../05%20Zusammenarbeit/02%20Incident-Buch.md): Störungen mit Phasen, Rollen, Checklisten und Zeitlinie
 - [Kommentare und Neuigkeiten](../05%20Zusammenarbeit/03%20Kommentare%20und%20Neuigkeiten.md): Anmerkungen am Rand, was die anderen geändert haben
 
@@ -48,7 +48,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 | `Strg + K`       | In allen Büchern suchen                         |
 | `Strg + F`       | Auf der Seite suchen                            |
 | `Strg + H`       | Suchen und ersetzen (beim Bearbeiten)           |
-| `Strg + Alt + N` | Schnellnotiz ins Buch „Eingang“                 |
+| `Strg + Alt + N` | Schnellnotiz in dein eigenes Buch „Eingang“     |
 | `Strg + E`       | Seite bearbeiten / fertig                       |
 | `/`              | Menü zum Einfügen von Blöcken (beim Bearbeiten) |
 | `[[`             | Verweis auf eine andere Seite einfügen          |

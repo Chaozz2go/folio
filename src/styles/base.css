@@ -121,6 +121,13 @@ button:hover {
     --c-muted: #81857f;
     --c-link: #2f6542;
     --c-code-bg: #f1f1ed;
+    /* states (the same values older rules use as their fallback) */
+    --c-error-bg: #fdecea;
+    --c-warn-bg: #fff4d6;
+    --c-ok-bg: #e8f5e9;
+    --c-danger: #c0392b;
+    --c-warn-text: #7a5a00;
+    --c-ok-text: #2e7d32;
     --plank-top: #b89a76;
     --plank: #8a6e4f;
     --radius: 8px;

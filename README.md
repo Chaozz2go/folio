@@ -1,8 +1,8 @@
 # Folio
 
-**Folio ist ein digitales Bücherregal für deine eigenen Texte, Bilder, PDFs und Medien.**
+**Folio ist ein digitales Bücherregal für deine eigenen Texte, Anleitungen, Bilder, PDFs und Medien, für dich allein oder gemeinsam im Team.**
 Du legst Bücher an, teilst sie in Kapitel und Seiten und schreibst darin wie auf Papier.
-Alles bleibt als ganz normale Dateien auf deinem Rechner. Es gibt keine Cloud, kein Konto und keine Datenbank.
+Alles bleibt als ganz normale Dateien auf deinem Rechner oder im Team-Ordner. Es gibt keine Cloud, kein Konto und keine Datenbank.
 
 Folio läuft unter **Windows** und **Linux**.
 
@@ -21,6 +21,17 @@ Folio läuft unter **Windows** und **Linux**.
 | ![Volltextsuche über alle Bücher](docs/screenshots/suche.png) | ![Folio im dunklen Modus](docs/screenshots/dunkel.png) |
 | **Suche:** `Strg + K` durchsucht alle Bücher auf einmal. | **Dunkler Modus:** wahlweise automatisch wie das System. |
 
+### Im Team und bei Störungen
+
+| | |
+|---|---|
+| ![Das Team-Regal mit „Neu im Team“](docs/screenshots/team.png) | ![Meine Aufgaben, nach Fälligkeit sortiert](docs/screenshots/aufgaben.png) |
+| **Team-Regal:** gemeinsame Bücher, „Neu im Team“ und ein Punkt an Büchern mit Neuem. | **Meine Aufgaben:** alles, was dich nennt, aus allen Büchern. |
+| ![Die Übersicht eines Incident-Buchs als Tafel](docs/screenshots/incidents.png) | ![Ein Incident mit Phase, Rollen, Runbooks und Zeitlinie](docs/screenshots/incident.png) |
+| **Incident-Buch:** Tafel nach Phasen, Monatszahlen, offene Folgeaufgaben. | **Ein Incident:** Phase, Rollen, Runbooks und eine farbige Zeitlinie. |
+| ![Kommentare am Rand einer Seite](docs/screenshots/kommentare.png) | |
+| **Kommentare:** Textstelle markieren und kommentieren, ohne die Seite zu sperren. | |
+
 <sub>Die Bilder zeigen Beispielbücher.</sub>
 
 ---
@@ -29,58 +40,55 @@ Folio läuft unter **Windows** und **Linux**.
 
 > Beim ersten Start liegt das Buch **„Willkommen bei Folio“** im Regal: eine Startseite mit allen Funktionen und je einer Seite zum Ausprobieren. Unter **Einstellungen → Einführungsbuch anlegen** holst du es jederzeit neu.
 
-- **Bücherregal:** Bücher stehen als Einbände auf einem Regalbrett, mit Symbol, Untertitel und einem Motiv passend zur Farbe („Einband gestalten…“) oder eigenem Titelbild. Gruppiert in mehrere Regale, dazu „Zuletzt bearbeitet“ und „Favoriten“.
-- **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren. Seiten lassen sich samt Bildern in ein anderes Buch verschieben. Gelöschtes holt „Rückgängig“ ein paar Sekunden lang zurück.
-- **Weiterlesen:** Das Bücherregal zeigt die zuletzt geöffneten Seiten.
-- **Schnellnotiz:** Knopf „Notiz“ oder `Strg + Alt + N` legt eine Seite im Buch „Eingang“ an, zum späteren Einsortieren.
-- **Lesemodus:** Bücher öffnen sich zum Lesen. Erst „✏️ Bearbeiten“ (oder `Strg + E`) erlaubt Änderungen, „✓ Fertig“ beendet sie.
-- **Schriftgröße nach Wunsch:** mit `Strg + Mausrad` oder `Strg + +/−`.
-- **Seitenleiste:** Gliederung mit Wortzahl und Lesezeit, Backlinks und frühere Versionen der Seite auf einen Blick.
-- **Suchen und Ersetzen** in der offenen Seite mit `Strg + F` / `Strg + H`; Rechtschreibprüfung (abschaltbar).
-- **Tabellen bearbeiten:** Zeilen, Spalten und Kopfzeile direkt über die Werkzeugleiste. Bilder lassen sich mit der Maus verkleinern.
-- **Schreiben wie auf Papier:**
-  - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
-  - Codeblöcke mit Sprachauswahl, farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr), Zeilennummern und Kopieren-Knopf.
-  - `/` tippen öffnet ein Menü für Überschriften, Listen, Code, Tabellen, Hinweisboxen und Diagramme.
-  - Hinweisboxen (Hinweis, Tipp, Wichtig, Warnung, Achtung), gespeichert wie auf GitHub: `> [!WARNING]`.
-  - Diagramme aus Text: einen Codeblock auf „Mermaid“ stellen, Folio zeichnet Abläufe, Netzwerkpläne oder Zeitleisten.
-  - Bilder einfügen, Audio und Video abspielen, Dateien anhängen.
-- **Verweise zwischen Seiten:** Mit `[[` auf eine andere Seite verlinken. Jede Seite zeigt, wo sie erwähnt wird.
-- **Gliederung:** Eine Leiste mit den Überschriften der Seite zum schnellen Springen.
-- **PDFs:**
-  - Direkt im Buch lesen, Text markieren und kopieren.
-  - Auf Wunsch als bearbeitbare Textseite übernehmen.
-- **Volltextsuche über alle Bücher:**
-  - Findet auch ganze Sätze.
-  - Toleriert Tippfehler und andere Wortformen.
-  - Ein Klick springt genau zur Fundstelle, auch in PDFs.
-- **Export:** Ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.
-- **Sicherheit:**
-  - Tägliche automatische Sicherung als ZIP, die letzten 14 bleiben.
-  - „Verlauf“ pro Seite: frühere Fassungen ansehen und wiederherstellen.
-- **Seitenvorlagen:** Eine Seite als Vorlage speichern und neue Seiten daraus anlegen.
-- **Meine Aufgaben:** Alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar.
-- **Word-Import:** .docx-Dateien mit Überschriften, Listen, Tabellen und Bildern als Seite übernehmen, auf Wunsch eine Seite pro Überschrift 1.
-- **Heller und dunkler Modus:** Wahlweise automatisch wie das Betriebssystem.
+### Lesen und Schreiben
+
+- **Lesemodus:** Bücher öffnen sich zum Lesen. Erst **Bearbeiten** (oder `Strg + E`) erlaubt Änderungen, **Fertig** beendet sie. Folio speichert automatisch.
+- **Schreiben wie auf Papier:** Überschriften, Listen, Checklisten, Tabellen (Zeilen und Spalten per Werkzeugleiste), Zitate und Code.
+- **Codeblöcke** mit Sprachauswahl, farbiger Hervorhebung, Zeilennummern und Kopieren-Knopf.
+- **`/`-Menü** für Überschriften, Listen, Code, Tabellen, Hinweisboxen und Diagramme.
+- **Hinweisboxen** (Hinweis, Tipp, Wichtig, Warnung, Achtung), gespeichert wie auf GitHub: `> [!WARNING]`.
+- **Diagramme aus Text** (Mermaid): Abläufe, Netzwerkpläne, Zeitleisten.
+- **Bilder** einfügen und mit der Maus verkleinern, **Audio und Video** abspielen, **Dateien** anhängen.
+- **Verweise** mit `[[` auf andere Seiten; jede Seite zeigt, wo sie erwähnt wird (Backlinks).
+- **Suchen und Ersetzen** in der Seite (`Strg + F` / `Strg + H`), **Rechtschreibprüfung** (abschaltbar).
+- **Seitenleiste** mit Gliederung, Wortzahl und Lesezeit, Backlinks, Versionen und Kommentaren.
+- **Schriftgröße** mit `Strg + Mausrad`, **Fokusmodus**, **heller und dunkler Modus**.
+
+### Ordnen und Finden
+
+- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, in mehreren Regalen; dazu „Zuletzt bearbeitet“, „Favoriten“ und **Weiterlesen**.
+- **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben. Gelöschtes holt **Rückgängig** ein paar Sekunden lang zurück.
+- **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
+- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar.
+- **Schnellnotiz:** `Strg + Alt + N` legt eine Seite im eigenen Buch „Eingang“ an.
+- **Seitenvorlagen:** eine Seite als Vorlage speichern und neue Seiten daraus anlegen.
+- **Import:** PDFs (lesen, durchsuchen, auf Wunsch als Textseite übernehmen) und **Word-Dateien** (.docx, mit Überschriften, Listen, Tabellen und Bildern).
+
+### Im Team
+
+- Jeder hat Folio auf seinem Rechner; dazu kommt ein gemeinsamer **Team-Ordner**, z. B. auf einem Netzlaufwerk. Oben links wechselst du zwischen **Privat** und **Team**.
+- **Sperren:** Wer eine Team-Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Nach 15 Minuten ohne Eingabe endet das Bearbeiten von selbst, abgestürzte Rechner geben ihre Sperren nach zwei Minuten frei, und im Notfall lässt sich eine Sperre aufheben.
+- **Neu im Team:** was die anderen zuletzt angelegt, geändert oder kommentiert haben.
+- **Kommentare am Rand:** Textstelle markieren, kommentieren, antworten, erledigen, ohne die Seite zu sperren.
+- **Warnung bei Passwörtern:** Sieht etwas im Team-Bereich nach einem Passwort oder Schlüssel aus, weist Folio darauf hin.
+- Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
+- Dein Name und der Team-Ordner stehen unter **Einstellungen**.
+
+### Incident-Buch
+
+- Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Behoben → Beobachten → Nachbereitung → Abgeschlossen.
+- Rollen **Leitung**, **Technik** und **Kommunikation** („Ich übernehme“).
+- **Checklisten je Priorität** und eine **Systemliste mit Runbook-Verweisen** ins Handbuch, gepflegt als normale Seiten im Kapitel „Vorgaben“.
+- **Zeitlinie** mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation), wichtigen und ausgeblendeten Einträgen. Einträge gehen auch, während jemand anderes den Incident bearbeitet.
+- **Statusmeldung** zum Kopieren, **Folgeaufgaben** mit Person und Datum.
+- Übersicht als **Tafel** oder Liste, mit Monatszahlen und allen offenen Folgeaufgaben; **Bericht** als PDF oder Word.
+
+### Sicherheit und Export
+
+- **Export:** ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.
+- **Tägliche Sicherung** als ZIP, die letzten 14 bleiben (im Team macht sie nur ein Rechner pro Tag).
+- **Verlauf** pro Seite: frühere Fassungen ansehen und wiederherstellen.
 - **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
-- **Im Team arbeiten:**
-  - Jeder hat Folio auf seinem Rechner; dazu kommt ein gemeinsamer **Team-Ordner** (z. B. auf einem Netzlaufwerk).
-  - Oben links zwischen **Privat** und **Team** wechseln; Bücher und Seiten lassen sich zwischen beiden verschieben.
-  - Wer eine Team-Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Nach 15 Minuten ohne Eingabe endet das Bearbeiten von selbst, abgestürzte Rechner geben ihre Sperren nach zwei Minuten frei, und im Notfall lässt sich eine Sperre aufheben.
-  - Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
-  - Schnellnotizen landen immer in den privaten Büchern.
-  - **Neu im Team:** was die anderen zuletzt angelegt, geändert oder kommentiert haben; ein Punkt am Buch zeigt Neues seit dem letzten Besuch.
-  - **Kommentare am Rand:** Textstelle markieren, kommentieren, antworten, erledigen – ohne die Seite zu sperren.
-  - **Warnung bei Passwörtern:** Sieht etwas im Team-Bereich nach einem Passwort oder Schlüssel aus, weist Folio darauf hin.
-  - Dein Name und der Team-Ordner stehen unter **Einstellungen**.
-- **Incident-Buch:**
-  - Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Behoben → Beobachten → Nachbereitung → Abgeschlossen.
-  - Rollen Leitung, Technik und Kommunikation („Ich übernehme“).
-  - Checklisten je Priorität und eine Systemliste mit Runbook-Verweisen ins Handbuch, gepflegt als normale Seiten im Kapitel „Vorgaben“.
-  - Zeitlinie mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation), wichtigen und ausgeblendeten Einträgen; Einträge gehen auch, während jemand anderes den Incident bearbeitet.
-  - Statusmeldung zum Kopieren, Folgeaufgaben mit Person und Datum.
-  - Übersicht als Tafel oder Liste, mit Monatszahlen und allen offenen Folgeaufgaben.
-  - Bericht als PDF oder Word mit Dauer und Rollen.
 
 ### Deine Daten gehören dir
 
@@ -88,6 +96,7 @@ Ein Buch ist ein Ordner, ein Kapitel ein Unterordner und eine Seite eine Markdow
 Bilder, PDFs und Anhänge liegen daneben. Auch Favoriten, Lesezeichen und die Gestaltung des Einbands
 stehen in der `buch.json` des Buchs, wandern also mit in Sicherungen und auf andere Rechner. Du kannst alles jederzeit mit dem Explorer,
 einem Texteditor oder einem anderen Programm öffnen. Folio sperrt nichts ein.
+Was nicht in die Seiten gehört (Verlauf, Vorlagen, Kommentare, im Team-Ordner Sperren und Änderungen), liegt als Textdateien im versteckten Ordner `.buchapp`.
 
 ```
 Bücherregal/
@@ -182,6 +191,8 @@ Eine Mac-Version gibt es derzeit nicht.
 - **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal.
   Im Regal holst du sie über „Jetzt sichern“ und „Sicherungen öffnen“.
 - **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
+- **Team einrichten:** Alle tragen unter **Einstellungen** denselben Team-Ordner ein (z. B. `\\server\freigabe\Folio`) und ihren Namen. Teilt nicht euren eigenen Regal-Ordner, sonst fehlen die Sperren.
+- **Aufgaben verteilen:** `- [ ] Router tauschen — Anna bis 15.12.2026` erscheint bei Anna unter „Meine Aufgaben“.
 
 ---
 

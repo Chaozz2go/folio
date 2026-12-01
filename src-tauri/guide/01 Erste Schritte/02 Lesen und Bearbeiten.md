@@ -10,6 +10,8 @@ Jedes Buch öffnet sich im **Lesemodus**. So kannst du in Ruhe lesen, ohne aus V
 
 Der Bearbeiten-Modus bleibt eingeschaltet, solange du in diesem Buch blätterst. Öffnest du ein anderes Buch, beginnt es wieder im Lesemodus.
 
+Im **Team-Bereich** sperrt Bearbeiten die Seite für die anderen, bis du **Fertig** klickst. Mehr dazu unter [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md).
+
 > [!TIP]
 > Folio **speichert automatisch**, kurz nachdem du aufhörst zu tippen. Oben rechts siehst du „Lokal gespeichert“ und die Uhrzeit der letzten Änderung.
 
@@ -18,7 +20,7 @@ Der Bearbeiten-Modus bleibt eingeschaltet, solange du in diesem Buch blätterst.
 - **Schriftgröße:** `Strg + Mausrad` oder `Strg + +` / `Strg + −`, mit `Strg + 0` zurück auf 100 %.
 - **Navigation einklappen:** Der Knopf neben „Folio“ oben links macht die Navigation zu einer schmalen Leiste.
 - **Kapitelleiste ausblenden:** Der Knopf neben dem Buchtitel blendet sie aus, vorne im Pfad holst du sie zurück.
-- **Seitenleiste rechts:** Gliederung, Backlinks und Versionen. Über **…** oben rechts ein- und ausblenden.
+- **Seitenleiste rechts:** Gliederung (mit Wortzahl und Lesezeit), Backlinks, Versionen und Kommentare (Sprechblase). Über **…** oben rechts ein- und ausblenden.
 - **Fokusmodus:** Über **…** oben rechts. Nur noch die Seite, nichts lenkt ab.
 - **Hell oder dunkel:** Das Symbol oben rechts in der Titelleiste wechselt zwischen Automatisch, Hell und Dunkel.
 
