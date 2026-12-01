@@ -181,6 +181,8 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
         *root = Some(path.clone());
     }
     rebuild_index(state, &path);
+    // Deleted entries left from last time (the app closed during "Rückgängig").
+    shelf::ops::finish_all_deleted(&path);
     // Today's backup, in the background so the app opens right away.
     let shelf = path.clone();
     std::thread::spawn(move || {
@@ -400,15 +402,61 @@ pub async fn move_page(
     indexed(&state, &[book_of(&page_id)], result)
 }
 
+/// A new note in the book "Eingang"; returns the page id.
 #[tauri::command]
-pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: String) -> Result<String, String> {
+    mark_own(&state, shelf::ops::INBOX);
+    let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title))?;
+    let book = book_of(&id).to_string();
+    mark_own(&state, &book);
+    indexed(&state, &[&book], Ok(id))
+}
+
+/// Moves a page into a chapter of another book; returns its new id.
+#[tauri::command]
+pub async fn move_page_to_book(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    page_id: String,
+    target_chapter_id: String,
+) -> Result<String, String> {
+    let from = book_of(&page_id).to_string();
+    let to = book_of(&target_chapter_id).to_string();
+    mark_own(&state, &from);
+    mark_own(&state, &to);
+    let result = with_links(&app, &state, |root| {
+        shelf::ops::move_page_to_book(root, &page_id, &target_chapter_id)
+    });
+    mark_own(&state, &from);
+    mark_own(&state, &to);
+    indexed(&state, &[&from, &to], result)
+}
+
+/// Deletes so that "Rückgängig" can bring it back; returns the token for that.
+#[tauri::command]
+pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<String, String> {
     mark_own(&state, book_of(&id));
     let result = marked(
         &state,
         book_of(&id),
-        with_links(&app, &state, |root| shelf::ops::delete_entry(root, &id)),
+        with_links(&app, &state, |root| shelf::ops::delete_entry_undoable(root, &id)),
     );
     indexed(&state, &[&id], result)
+}
+
+/// Brings a just deleted entry back; returns its id.
+#[tauri::command]
+pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: String) -> Result<String, String> {
+    let result = with_links(&app, &state, |root| shelf::ops::restore_deleted(root, &token))?;
+    let book = book_of(&result).to_string();
+    mark_own(&state, &book);
+    indexed(&state, &[&book], Ok(result))
+}
+
+/// The undo time is over: the deleted entry goes to the trash.
+#[tauri::command]
+pub async fn finish_deleted(state: State<'_, AppState>, token: String) -> Result<(), String> {
+    s(shelf::ops::finish_deleted(&root_of(&state)?, &token))
 }
 
 #[tauri::command]

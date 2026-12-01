@@ -11,6 +11,7 @@ import {
   Globe,
   GraduationCap,
   Heart,
+  Inbox,
   Layers,
   Leaf,
   Lightbulb,
@@ -33,6 +34,7 @@ import {
 /** The symbols a book cover can show, stored by name in buch.json ("symbol"). */
 export const BOOK_ICONS: { id: string; label: string; Icon: LucideIcon }[] = [
   { id: "book-open", label: "Buch", Icon: BookOpen },
+  { id: "inbox", label: "Eingang", Icon: Inbox },
   { id: "terminal", label: "Terminal", Icon: Terminal },
   { id: "server", label: "Server", Icon: Server },
   { id: "network", label: "Netzwerk", Icon: Network },

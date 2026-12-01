@@ -26,6 +26,11 @@ export const renameRegal = (old: string, newName: string) =>
   invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
+/** A new, empty note in the book "Eingang" (created on first use); returns the page id. */
+export const quickNote = (title: string) => invoke<string>("quick_note", { title });
+/** Moves a page to the end of a chapter in another book (pictures are copied); returns the new id. */
+export const movePageToBook = (pageId: string, targetChapterId: string) =>
+  invoke<string>("move_page_to_book", { pageId, targetChapterId });
 /** Puts the introduction book "Willkommen bei Folio" on the shelf (a new copy each time). */
 export const createGuideBook = () => invoke<BookSummary>("create_guide_book");
 export const setFavorite = (bookId: string, on: boolean) =>
@@ -54,7 +59,12 @@ export const reorderChapters = (bookId: string, ordered: string[]) =>
   invoke<Book>("reorder_chapters", { bookId, ordered });
 export const movePage = (pageId: string, targetChapterId: string, index: number) =>
   invoke<Book>("move_page", { pageId, targetChapterId, index });
-export const deleteEntry = (id: string) => invoke<void>("delete_entry", { id });
+/** Deletes a book, chapter or page; returns a token to take it back (see `restoreDeleted`). */
+export const deleteEntry = (id: string) => invoke<string>("delete_entry", { id });
+/** Brings a just deleted entry back to its place; returns its id. */
+export const restoreDeleted = (token: string) => invoke<string>("restore_deleted", { token });
+/** The undo time is over: the deleted entry goes to the trash. */
+export const finishDeleted = (token: string) => invoke<void>("finish_deleted", { token });
 
 export const readPage = (pageId: string) => invoke<string>("read_page", { pageId });
 export const writePage = (pageId: string, content: string) =>

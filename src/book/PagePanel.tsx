@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
 import { Bookmark, History } from "lucide-react";
 import { listVersions } from "../api/shelf";
 import type { Page, Version } from "../api/types";
@@ -62,6 +63,25 @@ function Versions({ pageId, onShow }: { pageId: string; onShow(id: string): void
   );
 }
 
+/** Words of a text: runs of letters or digits (code and punctuation alone do not count). */
+export function countWords(text: string): number {
+  return text.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu)?.length ?? 0;
+}
+
+function WordCount({ editor }: { editor: Editor }) {
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: e }) => countWords(e.state.doc.textBetween(0, e.state.doc.content.size, " ", " ")),
+  });
+  // About 200 words a minute when reading attentively.
+  const minutes = Math.max(1, Math.round(words / 200));
+  return (
+    <p className="panel-stats">
+      {words === 1 ? "1 Wort" : `${words.toLocaleString("de-DE")} Wörter`} · ca. {minutes} Min. Lesezeit
+    </p>
+  );
+}
+
 /** Right side of the page: outline, backlinks and earlier versions. */
 export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, bookmarks = [], onOpenBookmark }: Props) {
   const tabs: [PanelTab, string][] = [
@@ -82,6 +102,7 @@ export function PagePanel({ pageId, editor, tab, onTab, onOpen, onShowVersion, b
         {tab === "outline" && (
           <>
             {editor ? <Outline editor={editor} /> : <p className="panel-empty">PDF-Seiten haben keine Gliederung.</p>}
+            {editor && <WordCount editor={editor} />}
             <div className="panel-sep" />
             <Backlinks pageId={pageId} onOpen={onOpen} />
             {bookmarks.length > 0 && (

@@ -9,6 +9,14 @@ Folio ist aufgebaut wie ein Bücherregal: **Bücher** enthalten **Kapitel**, Kap
 - **Umbenennen, Exportieren, Löschen:** Ebenfalls im Menü **…** oder mit einem Rechtsklick auf das Buch.
 - **Ansicht:** Oben rechts zwischen **Raster** (Bücher auf dem Regalbrett) und **Liste** wechseln.
 
+## Schnellnotiz
+
+Ein Gedanke, der schnell festgehalten werden muss? Oben in der Titelleiste auf **Notiz** klicken oder `Strg + Alt + N` drücken. Folio legt eine neue Seite im Buch **Eingang** an, mit Datum und Uhrzeit als Titel. Später verschiebst du die Notiz in das passende Buch.
+
+## Gelöscht? Rückgängig!
+
+Nach dem Löschen eines Buchs, Kapitels oder einer Seite erscheint unten ein Hinweis mit **Rückgängig**. Ein paar Sekunden lang holst du damit alles zurück, danach landet es im Papierkorb des Rechners.
+
 ## Regale
 
 Mehrere Bücher lassen sich zu einem **Regal** zusammenfassen, zum Beispiel „Arbeit“ oder „Privat“. Im Menü eines Buchs: **In Regal stellen…**. Über **Alle Regale** oben links zeigst du nur ein Regal an.
@@ -19,6 +27,7 @@ Mehrere Bücher lassen sich zu einem **Regal** zusammenfassen, zum Beispiel „A
 - **Neues Kapitel:** **+ Kapitel** am Ende der Kapitelleiste.
 - **Umbenennen:** Doppelklick auf eine Seite oder ein Kapitel.
 - **Ordnen:** Seiten und Kapitel einfach mit der Maus an eine andere Stelle ziehen.
+- **In ein anderes Buch:** Rechtsklick auf eine Seite → **In anderes Buch verschieben…**, dann Buch und Kapitel wählen. Bilder und Dateien der Seite kommen mit.
 - **PDF als Seite:** Beim Bearbeiten unter einem Kapitel auf **PDF importieren…**. PDFs lassen sich direkt im Buch lesen und durchsuchen.
 
 > [!NOTE]

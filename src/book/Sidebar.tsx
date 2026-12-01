@@ -25,6 +25,7 @@ import {
   listTemplates,
   loadBook,
   movePage,
+  movePageToBook,
   readPage,
   renameEntry,
   reorderChapters,
@@ -45,6 +46,8 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PromptDialog } from "../ui/PromptDialog";
 import { splitFrontMatter } from "../editor/markdown";
 import { TemplatePicker } from "./TemplatePicker";
+import { useOfferUndo } from "../ui/Undo";
+import { MoveToBookDialog } from "./MoveToBookDialog";
 import "../shelf/shelf.css";
 
 interface Props {
@@ -53,6 +56,8 @@ interface Props {
   /** The open page has unsaved edits. */
   activeDirty: boolean;
   onBack(): void;
+  /** A page moved to another book (`pageId` there): open it. */
+  onMovedAway?(bookId: string, pageId: string): void;
   /** Hides the chapter tree (the book view offers a button to bring it back). */
   onHide?(): void;
   /** Opens the export dialog (PDF / Word). */
@@ -323,10 +328,12 @@ export function Sidebar(props: Props) {
   const { book, activePageId } = props;
   const bookId = book.summary.id;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const offerUndo = useOfferUndo();
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [bookMenu, setBookMenu] = useState<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
+  const [moveFor, setMoveFor] = useState<Entry | null>(null);
   // Page templates (`.buchapp/vorlagen`): saving a page as one, and new pages from one.
   const [templates, setTemplates] = useState<string[]>([]);
   const [pickFor, setPickFor] = useState<string | null>(null);
@@ -477,10 +484,42 @@ export function Sidebar(props: Props) {
     }, keepOpen);
   }
 
+  /** Moves a page into another book; the open page follows it there. */
+  async function moveToBook(entry: Entry, targetChapterId: string) {
+    setMoveFor(null);
+    try {
+      await props.onBeforeChange();
+      const newId = await movePageToBook(entry.id, targetChapterId);
+      const fresh = await loadBook(bookId);
+      void runBackgroundExtraction();
+      if (entry.id === activePageId && props.onMovedAway) {
+        props.onBookChanged(fresh, idAtPosition(fresh, removeFromLayout(layoutOf(book), entry.id), activePageId));
+        props.onMovedAway(newId.split("/")[0], newId);
+      } else {
+        props.onBookChanged(fresh, atPosition(removeFromLayout(layoutOf(book), entry.id))(fresh));
+      }
+    } catch (e) {
+      const fresh = await loadBook(bookId).catch(() => null);
+      if (fresh) props.onBookChanged(fresh, activePageId);
+      props.onError(errText(e));
+    }
+  }
+
   function remove(entry: Entry) {
     void change(
       async () => {
-        await deleteEntry(entry.id);
+        const token = await deleteEntry(entry.id);
+        offerUndo({
+          token,
+          message: `„${entry.title}“ gelöscht`,
+          onRestored: (id) =>
+            void change(
+              () => loadBook(bookId),
+              // A restored page opens again.
+              (fresh) => (fresh.chapters.some((c) => c.pages.some((p) => p.id === id)) ? id : activePageId),
+            ),
+          onError: props.onError,
+        });
         return loadBook(bookId);
       },
       atPosition(removeFromLayout(layoutOf(book), entry.id)),
@@ -677,6 +716,18 @@ export function Sidebar(props: Props) {
                 Als Vorlage speichern…
               </button>
             )}
+            {menu.entry.id.split("/").length === 3 && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoveFor(menu.entry);
+                  setMenu(null);
+                }}
+              >
+                In anderes Buch verschieben…
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -731,6 +782,14 @@ export function Sidebar(props: Props) {
             await deleteTemplate(name);
             await refreshTemplates();
           }}
+        />
+      )}
+      {moveFor && (
+        <MoveToBookDialog
+          fromBookId={bookId}
+          pageTitle={moveFor.title}
+          onCancel={() => setMoveFor(null)}
+          onMove={(chapterId) => void moveToBook(moveFor, chapterId)}
         />
       )}
       {confirmDelete && (

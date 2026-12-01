@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  BetweenHorizontalEnd,
+  BetweenHorizontalStart,
+  BetweenVerticalEnd,
+  BetweenVerticalStart,
+  Grid2x2X,
+  PanelTop,
+  TableColumnsSplit,
+  TableRowsSplit,
   Bold,
   BookMarked,
   ChevronDown,
@@ -72,6 +80,7 @@ export function Toolbar({
       callout: (e.getAttributes("blockquote").callout as string | null) ?? null,
       codeBlock: e.isActive("codeBlock"),
       link: e.isActive("link"),
+      table: e.isActive("table"),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -151,6 +160,21 @@ export function Toolbar({
       {btn(<ListChecks {...I} />, "Aufgabenliste", s.taskList, () => chain().toggleTaskList().run())}
       {btn(<List {...I} />, "Aufzählung", s.bulletList, () => chain().toggleBulletList().run())}
       {btn(<ListOrdered {...I} />, "Nummerierte Liste", s.orderedList, () => chain().toggleOrderedList().run())}
+      {s.table && (
+        <>
+          <span className="tb-sep" />
+          <span className="tb-group" role="group" aria-label="Tabelle">
+            {btn(<BetweenHorizontalStart {...I} />, "Zeile darüber einfügen", false, () => chain().addRowBefore().run())}
+            {btn(<BetweenHorizontalEnd {...I} />, "Zeile darunter einfügen", false, () => chain().addRowAfter().run())}
+            {btn(<BetweenVerticalStart {...I} />, "Spalte links einfügen", false, () => chain().addColumnBefore().run())}
+            {btn(<BetweenVerticalEnd {...I} />, "Spalte rechts einfügen", false, () => chain().addColumnAfter().run())}
+            {btn(<TableRowsSplit {...I} />, "Zeile löschen", false, () => chain().deleteRow().run())}
+            {btn(<TableColumnsSplit {...I} />, "Spalte löschen", false, () => chain().deleteColumn().run())}
+            {btn(<PanelTop {...I} />, "Kopfzeile ein/aus", false, () => chain().toggleHeaderRow().run())}
+            {btn(<Grid2x2X {...I} />, "Tabelle löschen", false, () => chain().deleteTable().run())}
+          </span>
+        </>
+      )}
       <MoreMenu
         disabled={disabled}
         items={[

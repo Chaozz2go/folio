@@ -80,20 +80,22 @@ function textRun(text: string, s: Style): TextRun {
   });
 }
 
-async function imageRun(src: string, ctx: Ctx): Promise<ParagraphChild> {
+/** An image at its natural size, or at the width chosen in the page (`width`, px). */
+async function imageRun(src: string, ctx: Ctx, width?: unknown): Promise<ParagraphChild> {
   const img = await ctx.load(src);
   if (!img) {
     const name = decodeURIComponent(src.split("/").pop() ?? src);
     return new TextRun({ text: `[Bild fehlt: ${name}]`, italics: true, color: "888888" });
   }
-  return new ImageRun({ type: img.type, data: img.data, transformation: fit(img.width, img.height) });
+  const w = typeof width === "number" && width > 0 && width < img.width ? width : img.width;
+  return new ImageRun({ type: img.type, data: img.data, transformation: fit(w, (img.height * w) / img.width) });
 }
 
 async function inline(nodes: JSONContent[] | undefined, ctx: Ctx, base: Style = {}): Promise<ParagraphChild[]> {
   const out: ParagraphChild[] = [];
   for (const n of nodes ?? []) {
     if (n.type === "hardBreak") out.push(new TextRun({ text: "", break: 1 }));
-    else if (n.type === "image") out.push(await imageRun(String(n.attrs?.src ?? ""), ctx));
+    else if (n.type === "image") out.push(await imageRun(String(n.attrs?.src ?? ""), ctx, n.attrs?.width));
     else if (n.type === "text" && n.text) {
       const s: Style = { ...base };
       let href: string | null = null;
@@ -184,7 +186,7 @@ async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
       return [para(await inline(n.content, ctx), { heading: HEADINGS[level - 1] })];
     }
     case "image":
-      return [para([await imageRun(String(n.attrs?.src ?? ""), ctx)])];
+      return [para([await imageRun(String(n.attrs?.src ?? ""), ctx, n.attrs?.width)])];
     case "blockquote": {
       const type = n.attrs?.callout as string | null | undefined;
       if (!type) return blocks(n.content, ctx, { ...w, quote: true });

@@ -793,6 +793,57 @@
   }
 }
 
+/* ---------- Pictures with a size grip ---------- */
+
+.paper-content .page-image {
+  position: relative;
+  display: table;
+  max-width: 100%;
+  margin: 0.6em 0;
+}
+
+.paper-content .page-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.paper-content .image-grip {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--c-surface, #fff);
+  border-radius: 4px;
+  background: var(--accent, #3d7a52);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.15s;
+  touch-action: none;
+}
+
+.paper-content .image-grip[hidden] {
+  display: none;
+}
+
+.paper-content .page-image:hover .image-grip,
+.paper-content .page-image.resizing .image-grip,
+.paper-content .ProseMirror-selectednode .image-grip {
+  opacity: 1;
+}
+
+.paper-content .page-image.resizing img {
+  outline: 2px solid var(--accent, #3d7a52);
+}
+
+.paper-content .page-image.ProseMirror-selectednode img {
+  outline: 2px solid var(--accent, #3d7a52);
+  outline-offset: 2px;
+}
+
 /* ---------- Diagrams (Mermaid code blocks) ---------- */
 
 .paper-content .code-diagram {
@@ -1268,6 +1319,82 @@
     background: var(--c-active);
   }
 
+  /* ---------- Find on page (Ctrl+F) ---------- */
+
+  .find-bar {
+    position: sticky;
+    top: 10px;
+    z-index: 20;
+    float: right;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 14px -100% 0;
+    padding: 6px 6px 6px 8px;
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    background: var(--c-surface);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  }
+
+  .find-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .find-bar input {
+    width: 220px;
+    height: 30px;
+    margin-right: 6px;
+    padding: 0 9px;
+    border: 1px solid var(--c-border);
+    border-radius: 7px;
+    background: var(--c-panel);
+    color: var(--c-text);
+    font: 13px var(--ui-font);
+  }
+
+  .find-bar input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .find-spacer {
+    width: 32px;
+  }
+
+  .find-count {
+    min-width: 74px;
+    color: var(--c-text-3);
+    font-size: 12px;
+    text-align: right;
+    margin-right: 4px;
+  }
+
+  .find-count.none {
+    color: var(--c-danger, #c0392b);
+  }
+
+  .find-text-btn {
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--c-border);
+    border-radius: 7px;
+    background: var(--c-surface);
+    font-size: 12.5px;
+  }
+
+  .paper-content .find-match {
+    border-radius: 2px;
+    background: color-mix(in srgb, #f2c94c 45%, transparent);
+  }
+
+  .paper-content .find-match.current {
+    background: #f2a93b;
+    color: #1a1a1a;
+  }
+
   .slash-menu {
     position: fixed;
     z-index: 45;
@@ -1659,6 +1786,12 @@
     overflow-y: auto;
     padding: 14px 12px 20px;
     font-size: 13px;
+  }
+
+  .panel-stats {
+    margin: 12px 8px 0;
+    color: var(--c-muted);
+    font-size: 12px;
   }
 
   .panel-sep {

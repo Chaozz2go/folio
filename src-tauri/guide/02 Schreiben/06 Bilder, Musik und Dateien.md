@@ -9,6 +9,8 @@ Seiten können mehr als Text enthalten.
 
 Bilder landen im Ordner `bilder` des Buchs.
 
+**Größe ändern:** Beim Bearbeiten das Bild anklicken und am Griff unten rechts ziehen. Ein Doppelklick auf den Griff stellt die volle Breite wieder her. Die Größe gilt auch beim Export.
+
 ## Musik und Videos
 
 Über **…** → **Musik, Video oder andere Datei einfügen** (oder `/datei`) kommen auch MP3s und Videos in die Seite. Sie spielen direkt im Text ab.

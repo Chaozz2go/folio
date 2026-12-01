@@ -40,6 +40,14 @@ Beim Bearbeiten hakst du die Kästchen einfach an.
 | Drucker 2 | Büro     | Toner bald leer |
 | Router    | Flur     | läuft           |
 
+Steht der Cursor beim Bearbeiten in einer Tabelle, zeigt die Werkzeugleiste eigene Knöpfe: Zeilen und Spalten einfügen oder löschen, die Kopfzeile ein- und ausschalten und die ganze Tabelle löschen.
+
+## Rechtschreibung und Umfang
+
+Beim Schreiben unterstreicht Folio Tippfehler rot, ein Rechtsklick zeigt Vorschläge. Abschalten kannst du das unter **Einstellungen → Rechtschreibprüfung**.
+
+Rechts unter der Gliederung steht, wie viele Wörter die Seite hat und wie lange das Lesen etwa dauert.
+
 ## Zitate
 
 > Ein normales Zitat steht eingerückt und mit Linie am Rand.

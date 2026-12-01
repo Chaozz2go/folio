@@ -86,7 +86,7 @@ pub fn to_trash(path: &Path) -> Result<()> {
 }
 
 /// 8 random hex digits, so temporary names never meet leftovers of an earlier run.
-fn temp_token() -> String {
+pub(crate) fn temp_token() -> String {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
     h.write_u128(

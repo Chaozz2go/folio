@@ -545,6 +545,231 @@ pub fn move_page(
     load_book(root, book_id)
 }
 
+/// Title of the book quick notes go into.
+pub const INBOX: &str = "Eingang";
+
+/// A new, empty note page in the book "Eingang" (created on first use, with a
+/// chapter "Notizen"). Returns the page id.
+pub fn quick_note(root: &Path, title: &str) -> Result<String> {
+    let inbox = scan_shelf(root)?.into_iter().find(|b| b.title == INBOX);
+    let book_id = match inbox {
+        Some(b) => b.id,
+        None => {
+            // A new book comes with "Kapitel 1" and an empty "Seite 1": that page is the first note.
+            let book = create_book(root, INBOX)?;
+            let _ = set_book_style(root, &book.id, Some("Schnelle Notizen, später einsortieren"), Some("inbox"));
+            let fresh = load_book(root, &book.id)?;
+            if let Some(chapter) = fresh.chapters.first() {
+                let chapter_id = rename_entry(root, &chapter.id, "Notizen")?;
+                if let Some(page) = load_book(root, &book.id)?.chapters[0].pages.first() {
+                    return rename_entry(root, &page.id, title);
+                }
+                return Ok(create_page(root, &chapter_id, title, None, "")?.id);
+            }
+            book.id
+        }
+    };
+    let book = load_book(root, &book_id)?;
+    let chapter_id = match book.chapters.first() {
+        Some(c) => c.id.clone(),
+        None => create_chapter(root, &book_id, "Notizen")?.id,
+    };
+    Ok(create_page(root, &chapter_id, title, None, "")?.id)
+}
+
+/// Moves a page into a chapter of another book (at its end). Pictures and files it
+/// uses are copied into the other book, so both books keep working. Returns the new id.
+pub fn move_page_to_book(root: &Path, page_id: &str, target_chapter_id: &str) -> Result<String> {
+    let page_path = existing(root, page_id, 3)?;
+    let target_dir = existing_dir(root, target_chapter_id, 2)?;
+    let from_book = page_id.split('/').next().unwrap_or_default();
+    let to_book = target_chapter_id.split('/').next().unwrap_or_default();
+    if from_book == to_book {
+        let book = move_page(root, page_id, target_chapter_id, usize::MAX)?;
+        let name = file_name(&page_path);
+        let (_, title) = split_prefix(&name);
+        return book
+            .chapters
+            .iter()
+            .find(|c| c.id == target_chapter_id)
+            .and_then(|c| c.pages.iter().rev().find(|p| p.id.ends_with(title)).map(|p| p.id.clone()))
+            .ok_or_else(|| ShelfError::NotFound(page_id.to_string()));
+    }
+    let name = file_name(&page_path);
+    // Markdown pages: copy the pictures and files they use, and point to the copies.
+    if name.to_lowercase().ends_with(".md") {
+        let md = fs::read_to_string(&page_path)?;
+        let copied = copy_media(&root.join(from_book), &root.join(to_book), &md)?;
+        if copied != md {
+            atomic_write(&page_path, copied.as_bytes())?;
+        }
+    }
+    let source_dir = page_path.parent().ok_or_else(|| invalid("id", page_id))?.to_path_buf();
+    let (stem, ext) = name.rsplit_once('.').map_or((name.clone(), String::new()), |(s, e)| (s.to_string(), e.to_string()));
+    let title = split_prefix(&stem).1.to_string();
+    let placeholder = unique_name(&target_dir, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
+    // A tracked rename: references to the page and inside it are rewritten afterwards.
+    fsutil::rename(&page_path, &target_dir.join(&placeholder))?;
+    let remaining = page_names(&source_dir)?;
+    renumber(&source_dir, &remaining)?;
+    let names: Vec<String> = page_names(&target_dir)?.into_iter().filter(|n| *n != placeholder).collect();
+    let final_name = insert_and_renumber(&target_dir, names, usize::MAX, &placeholder)?;
+    Ok(format!("{target_chapter_id}/{final_name}"))
+}
+
+/// Copies `../bilder/…` and `../dateien/…` files used in `md` from one book to another
+/// (under a free name) and returns the text pointing to the copies.
+fn copy_media(from_book: &Path, to_book: &Path, md: &str) -> Result<String> {
+    let mut out = String::with_capacity(md.len());
+    let mut last = 0;
+    for range in super::links::find_links(md) {
+        let raw = &md[range.clone()];
+        let inner = raw.strip_prefix('<').and_then(|r| r.strip_suffix('>')).unwrap_or(raw);
+        let decoded = super::links::decode(inner);
+        let Some((folder, file)) = ["bilder", "dateien"]
+            .iter()
+            .find_map(|f| decoded.strip_prefix(&format!("../{f}/")).map(|rest| (*f, rest.to_string())))
+        else {
+            continue;
+        };
+        if file.contains('/') || file.contains('\\') || file.starts_with('.') {
+            continue;
+        }
+        let src = from_book.join(folder).join(&file);
+        if !src.is_file() {
+            continue;
+        }
+        let dest_dir = to_book.join(folder);
+        fs::create_dir_all(&dest_dir)?;
+        let (stem, ext) = file.rsplit_once('.').unwrap_or((file.as_str(), ""));
+        let new_name = unique_name(&dest_dir, stem, ext);
+        fs::copy(&src, dest_dir.join(&new_name))?;
+        let dest = format!("../{folder}/{new_name}");
+        out.push_str(&md[last..range.start]);
+        if new_name.contains([' ', '(', ')', '<', '>']) {
+            out.push_str(&format!("<{dest}>"));
+        } else {
+            out.push_str(&dest);
+        }
+        last = range.end;
+    }
+    out.push_str(&md[last..]);
+    Ok(out)
+}
+
+/// Where deleted entries wait a few seconds for "Rückgängig" (hidden, inside the shelf).
+const HELD_DIR: &str = ".buchapp/geloescht";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Held {
+    /// The id the entry had.
+    id: String,
+    /// Its position among its siblings (0-based).
+    index: usize,
+}
+
+/// Deletes a book, chapter or page so that it can still be brought back: it moves
+/// into a hidden holding folder and the siblings are renumbered. Returns a token
+/// for [`restore_deleted`]; [`finish_deleted`] sends it on to the trash.
+pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
+    let depth = id.split('/').count();
+    if !(1..=3).contains(&depth) {
+        return Err(invalid("id", id));
+    }
+    let path = existing(root, id, depth)?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let parent = path.parent().ok_or_else(|| invalid("id", id))?.to_path_buf();
+    let siblings = match depth {
+        1 => Vec::new(),
+        2 => chapter_names(&parent)?,
+        _ => page_names(&parent)?,
+    };
+    let index = siblings.iter().position(|n| *n == name).unwrap_or(siblings.len());
+    let token = fsutil::temp_token();
+    let hold = root.join(HELD_DIR).join(&token);
+    fs::create_dir_all(&hold)?;
+    let info = serde_json::to_vec(&Held { id: id.to_string(), index })
+        .map_err(|e| ShelfError::Invalid(e.to_string()))?;
+    atomic_write(&hold.join("info.json"), &info)?;
+    // A plain move: the entry leaves the shelf, nothing to rewrite or follow.
+    if let Err(e) = fs::rename(&path, hold.join(&name)) {
+        let _ = fs::remove_dir_all(&hold);
+        return Err(e.into());
+    }
+    if depth > 1 {
+        let remaining: Vec<String> = siblings.into_iter().filter(|n| *n != name).collect();
+        renumber(&parent, &remaining)?;
+    }
+    Ok(token)
+}
+
+/// Puts a held entry back where it was (same position among its siblings).
+/// Returns its id now. Fails if its book or chapter is gone meanwhile.
+pub fn restore_deleted(root: &Path, token: &str) -> Result<String> {
+    let hold = held_dir(root, token)?;
+    let info: Held = fs::read(hold.join("info.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .ok_or_else(|| ShelfError::NotFound(token.to_string()))?;
+    let entry = fs::read_dir(&hold)?
+        .filter_map(|e| e.ok())
+        .find(|e| e.file_name() != "info.json")
+        .ok_or_else(|| ShelfError::NotFound(info.id.clone()))?;
+    let name = entry.file_name().to_string_lossy().into_owned();
+    let depth = info.id.split('/').count();
+    let id = if depth == 1 {
+        let folder = unique_name(root, &name, "");
+        fs::rename(entry.path(), root.join(&folder))?;
+        folder
+    } else {
+        let parent_id = info.id.rsplit_once('/').map(|(p, _)| p).unwrap_or_default();
+        let parent = existing_dir(root, parent_id, depth - 1).map_err(|_| {
+            ShelfError::Invalid(format!("„{parent_id}“ gibt es nicht mehr, deshalb kann nichts zurückgeholt werden."))
+        })?;
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((s, e)) if depth == 3 => (s.to_string(), e.to_string()),
+            _ => (name.clone(), String::new()),
+        };
+        let title = split_prefix(&stem).1.to_string();
+        let placeholder = unique_name(&parent, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
+        fs::rename(entry.path(), parent.join(&placeholder))?;
+        let names = if depth == 2 { chapter_names(&parent)? } else { page_names(&parent)? };
+        let others: Vec<String> = names.into_iter().filter(|n| *n != placeholder).collect();
+        let final_name = insert_and_renumber(&parent, others, info.index, &placeholder)?;
+        format!("{parent_id}/{final_name}")
+    };
+    let _ = fs::remove_dir_all(&hold);
+    Ok(id)
+}
+
+/// Sends a held entry on to the trash (the undo time is over).
+pub fn finish_deleted(root: &Path, token: &str) -> Result<()> {
+    let hold = held_dir(root, token)?;
+    for e in fs::read_dir(&hold)?.filter_map(|e| e.ok()) {
+        if e.file_name() != "info.json" {
+            to_trash(&e.path())?;
+        }
+    }
+    fs::remove_dir_all(&hold)?;
+    Ok(())
+}
+
+/// Sends everything still held (e.g. the app was closed during the undo time) to the trash.
+pub fn finish_all_deleted(root: &Path) {
+    let Ok(entries) = fs::read_dir(root.join(HELD_DIR)) else { return };
+    for e in entries.filter_map(|e| e.ok()) {
+        let _ = finish_deleted(root, &e.file_name().to_string_lossy());
+    }
+}
+
+fn held_dir(root: &Path, token: &str) -> Result<PathBuf> {
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid("token", token));
+    }
+    let dir = root.join(HELD_DIR).join(token);
+    if dir.is_dir() { Ok(dir) } else { Err(ShelfError::NotFound(token.to_string())) }
+}
+
 /// Sends a book, chapter or page to the trash; chapters and pages leave the
 /// parent folder renumbered.
 pub fn delete_entry(root: &Path, id: &str) -> Result<()> {
@@ -773,6 +998,96 @@ mod tests {
         assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("regal").is_none());
+    }
+
+    #[test]
+    fn quick_notes_go_into_the_inbox() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        let first = quick_note(root, "Notiz 1").unwrap();
+        assert_eq!(first, "Eingang/01 Notizen/01 Notiz 1.md");
+        let inbox = load_book(root, "Eingang").unwrap();
+        assert_eq!(inbox.summary.icon.as_deref(), Some("inbox"));
+        assert_eq!(inbox.chapters[0].pages.len(), 1);
+        let second = quick_note(root, "Notiz 2").unwrap();
+        assert_eq!(second, "Eingang/01 Notizen/02 Notiz 2.md");
+        assert_eq!(fs::read_to_string(root.join(&second)).unwrap(), "");
+    }
+
+    #[test]
+    fn a_page_moves_to_another_book_with_its_pictures() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "A").unwrap();
+        create_book(root, "B").unwrap();
+        fs::create_dir_all(root.join("A/bilder")).unwrap();
+        fs::write(root.join("A/bilder/foto.png"), b"png").unwrap();
+        fs::create_dir_all(root.join("B/bilder")).unwrap();
+        fs::write(root.join("B/bilder/foto.png"), b"other").unwrap();
+        let page = create_page(root, "A/01 Kapitel 1", "Mit Bild", None, "Text ![x](../bilder/foto.png) und ![y](https://example.com/a.png)\n").unwrap();
+        let ((), log) = {
+            let (r, log) = fsutil::track_renames(|| move_page_to_book(root, &page.id, "B/01 Kapitel 1"));
+            let id = r.unwrap();
+            assert_eq!(id, "B/01 Kapitel 1/02 Mit Bild.md");
+            ((), log)
+        };
+        assert!(!log.is_empty());
+        let md = fs::read_to_string(root.join("B/01 Kapitel 1/02 Mit Bild.md")).unwrap();
+        assert_eq!(md, "Text ![x](<../bilder/foto (2).png>) und ![y](https://example.com/a.png)\n");
+        assert_eq!(fs::read(root.join("B/bilder/foto (2).png")).unwrap(), b"png");
+        // The original picture stays for the pages left in A.
+        assert!(root.join("A/bilder/foto.png").is_file());
+        assert_eq!(page_names(&root.join("A/01 Kapitel 1")).unwrap(), ["01 Seite 1.md"]);
+    }
+
+    #[test]
+    fn a_deleted_page_comes_back_to_its_place() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_page(root, "Rust/01 Kapitel 1", "Zwei", None, "zwei").unwrap();
+        create_page(root, "Rust/01 Kapitel 1", "Drei", None, "drei").unwrap();
+        let token = delete_entry_undoable(root, "Rust/01 Kapitel 1/02 Zwei.md").unwrap();
+        // Gone from the book, the rest renumbered, the book still scans.
+        assert_eq!(page_names(&root.join("Rust/01 Kapitel 1")).unwrap(), ["01 Seite 1.md", "02 Drei.md"]);
+        assert_eq!(scan_shelf(root).unwrap().len(), 1);
+        let id = restore_deleted(root, &token).unwrap();
+        assert_eq!(id, "Rust/01 Kapitel 1/02 Zwei.md");
+        assert_eq!(page_names(&root.join("Rust/01 Kapitel 1")).unwrap(), ["01 Seite 1.md", "02 Zwei.md", "03 Drei.md"]);
+        assert_eq!(fs::read_to_string(root.join(&id)).unwrap(), "zwei");
+        assert!(restore_deleted(root, &token).is_err(), "only once");
+    }
+
+    #[test]
+    fn deleted_chapters_and_books_come_back_too() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_chapter(root, "Rust", "Zwei").unwrap();
+        let token = delete_entry_undoable(root, "Rust/01 Kapitel 1").unwrap();
+        assert_eq!(chapter_names(&root.join("Rust")).unwrap(), ["01 Zwei"]);
+        assert_eq!(restore_deleted(root, &token).unwrap(), "Rust/01 Kapitel 1");
+        assert_eq!(chapter_names(&root.join("Rust")).unwrap(), ["01 Kapitel 1", "02 Zwei"]);
+
+        let token = delete_entry_undoable(root, "Rust").unwrap();
+        assert!(scan_shelf(root).unwrap().is_empty());
+        assert_eq!(restore_deleted(root, &token).unwrap(), "Rust");
+        assert_eq!(load_book(root, "Rust").unwrap().chapters.len(), 2);
+    }
+
+    #[test]
+    fn a_page_cannot_come_back_without_its_chapter_and_tokens_are_checked() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_chapter(root, "Rust", "Zwei").unwrap();
+        let page = delete_entry_undoable(root, "Rust/01 Kapitel 1/01 Seite 1.md").unwrap();
+        let chapter = delete_entry_undoable(root, "Rust/01 Kapitel 1").unwrap();
+        assert!(restore_deleted(root, &page).is_err());
+        assert!(restore_deleted(root, &chapter).is_ok());
+        assert!(restore_deleted(root, "../../etc").is_err());
+        assert!(finish_deleted(root, "zz").is_err());
     }
 
     #[test]

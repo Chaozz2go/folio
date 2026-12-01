@@ -6,13 +6,14 @@ import * as shelfApi from "../api/shelf";
 const app = vi.hoisted(() => ({
   view: { kind: "shelf" } as { kind: string; section?: string },
   openShelf: vi.fn(),
+  openBook: vi.fn(),
   requestLeave: vi.fn(),
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
-vi.mock("../api/shelf", () => ({ scanShelf: vi.fn() }));
+vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn() }));
 vi.mock("../state/AppState", () => ({
-  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, requestLeave: app.requestLeave }),
+  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave }),
   useShelfChanged: () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
@@ -81,5 +82,31 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Navigation ausklappen" }));
     expect(again.container.firstElementChild).not.toHaveClass("nav-collapsed");
     localStorage.clear();
+  });
+
+  it("writes a quick note into the inbox book, by button or Ctrl+Alt+N", async () => {
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    api.quickNote.mockResolvedValue("Eingang/01 Notizen/02 Notiz.md");
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+    });
+    expect(api.quickNote).toHaveBeenCalledWith(expect.stringMatching(/^Notiz \d\d\.\d\d\.\d{4} \d\d\.\d\d$/));
+    expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/02 Notiz.md");
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "n", ctrlKey: true, altKey: true });
+    });
+    expect(api.quickNote).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a failing quick note", async () => {
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    api.quickNote.mockRejectedValue(new Error("kein Platz"));
+    render(<AppShell>x</AppShell>);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("kein Platz");
   });
 });

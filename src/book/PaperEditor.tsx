@@ -30,8 +30,11 @@ import { LinkPicker } from "./LinkPicker";
 import { HistoryDialog } from "./HistoryDialog";
 import type { LinkTarget } from "../api/types";
 import { usePageView } from "./pageView";
+import { onSpellcheckChange, spellcheckOn } from "../ui/prefs";
 import { SlashCommands, filterSlashItems, slashItems, type SlashActions, type SlashMenuState } from "../editor/SlashCommands";
 import { SlashMenu } from "./SlashMenu";
+import { FindReplace } from "../editor/FindReplace";
+import { FindBar } from "./FindBar";
 
 export interface PaperEditorHandle {
   /**
@@ -203,6 +206,9 @@ export function PaperEditor({
   const insertImagesRef = useRef(insertImages);
   insertImagesRef.current = insertImages;
 
+  /** The search bar of this page (Ctrl+F); `token` refocuses it on every Ctrl+F. */
+  const [find, setFind] = useState<{ open: boolean; replace: boolean; token: number } | null>(null);
+
   // "/" menu: its state lives here, the editor hands it the keys while it is open.
   const [slash, setSlash] = useState<SlashMenuState | null>(null);
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
@@ -211,6 +217,7 @@ export function PaperEditor({
   const extensions = useMemo(
     () => [
       ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src) }),
+      FindReplace,
       SlashCommands.configure({
         items: (query) => filterSlashItems(slashItems(slashActions.current), query),
         onState: setSlash,
@@ -225,7 +232,8 @@ export function PaperEditor({
       extensions,
       editable: false,
       editorProps: {
-        attributes: { class: "page-body paper-content" },
+        // Spellcheck follows the setting (Einstellungen); German is the default language.
+        attributes: () => ({ class: "page-body paper-content", spellcheck: spellcheckOn() ? "true" : "false", lang: "de" }),
         handlePaste: (_view, event) => {
           const files = droppedFiles(event.clipboardData?.files);
           if (files.length === 0) return false;
@@ -392,6 +400,10 @@ export function PaperEditor({
       } else if (k === "0") {
         e.preventDefault();
         setZoom(1);
+      } else if (k === "f" || k === "h") {
+        // Search in this page (the search over all books is Ctrl+K).
+        e.preventDefault();
+        setFind((f) => ({ open: true, replace: k === "h" ? true : (f?.replace ?? false), token: (f?.token ?? 0) + 1 }));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -528,6 +540,16 @@ export function PaperEditor({
     },
   };
 
+  // The spellcheck setting changed: redraw the page attributes.
+  useEffect(
+    () =>
+      onSpellcheckChange(() => {
+        const ed = editorRef.current;
+        if (ed && !ed.isDestroyed) ed.view.updateState(ed.view.state);
+      }),
+    [],
+  );
+
   // Ctrl+wheel zooms; a native listener, since React's wheel events cannot cancel scrolling.
   const deskRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -581,6 +603,16 @@ export function PaperEditor({
       )}
       <div className="paper-area">
         <div className="paper-bg" ref={deskRef}>
+          {editor && find?.open && (
+            <FindBar
+              editor={editor}
+              replace={find.replace}
+              canReplace={!effectiveReadOnly}
+              focusToken={find.token}
+              onToggleReplace={() => setFind((f) => f && { ...f, replace: !f.replace })}
+              onClose={() => setFind(null)}
+            />
+          )}
           <div
             className="paper"
             style={{ ["--page-zoom" as string]: pageView.zoom }}
