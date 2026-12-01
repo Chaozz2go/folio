@@ -222,6 +222,7 @@ describe("BookView references", () => {
   });
 
   it("opens web links in the browser", async () => {
+    mocks.openUrl.mockResolvedValue(undefined);
     await follow("https://example.com/a");
     expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/a");
     expect(api.resolveLink).not.toHaveBeenCalled();
