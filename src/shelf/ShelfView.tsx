@@ -108,7 +108,7 @@ export function ShelfView() {
   async function changeFolder() {
     await run(async () => {
       const chosen = await open({ directory: true });
-      if (typeof chosen === "string") await setShelfPath(chosen);
+      if (typeof chosen === "string") { setFilter(""); await setShelfPath(chosen); }
     });
   }
 
@@ -142,7 +142,7 @@ export function ShelfView() {
     <div className="shelf folio-library">
       <aside className="folio-nav" aria-label="Bibliothek">
         <div className="folio-brand"><span aria-hidden="true">▤</span> Folio</div>
-        <button className="folio-nav-active" onClick={() => setFilter("")}>Bücherregal</button>
+        <button className={!filter ? "folio-nav-active" : ""} onClick={() => setFilter("")}>Bücherregal</button>
         <div className="folio-nav-label">REGALE</div>
         {groupByRegal(books).map(g => <button key={g.regal ?? ""} className={filter === (g.regal ?? "__loose") ? "folio-nav-active" : ""} onClick={() => setFilter(g.regal ?? "__loose")}>{g.regal ?? UNSORTED}</button>)}
         <div className="folio-nav-label">VERWALTUNG</div>
@@ -333,6 +333,7 @@ export function ShelfView() {
           onCancel={() => setDialog(null)}
           onSubmit={(name) => {
             const old = dialog.regal;
+            setFilter("");
             setDialog(null);
             void run(async () => {
               const changed = await renameRegal(old, name);
