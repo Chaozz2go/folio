@@ -26,6 +26,11 @@ export const renameRegal = (old: string, newName: string) =>
   invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
+export const setFavorite = (bookId: string, on: boolean) =>
+  invoke<BookSummary>("set_favorite", { bookId, on });
+/** Returns the bookmarks of the page's book afterwards. */
+export const setBookmark = (pageId: string, on: boolean) =>
+  invoke<string[]>("set_bookmark", { pageId, on });
 /** Subtitle and symbol on the cover; blank or null removes them. */
 export const setBookStyle = (bookId: string, subtitle: string | null, icon: string | null) =>
   invoke<BookSummary>("set_book_style", { bookId, subtitle, icon });

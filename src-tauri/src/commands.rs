@@ -73,6 +73,7 @@ fn with_links<T>(
     let root = root_of(state)?;
     let (result, log) = shelf::fsutil::track_renames(|| op(&root));
     crate::history::after_renames(&root, &log);
+    shelf::ops::bookmarks_after_renames(&root, &log);
     let rewritten = shelf::links::after_renames(&root, &log);
     if !rewritten.is_empty() {
         reindex(state, &rewritten);
@@ -673,6 +674,27 @@ pub async fn import_pdf_bytes(
         )),
     );
     indexed(&state, &[book_of(&chapter_id)], result)
+}
+
+#[tauri::command]
+pub async fn set_favorite(
+    state: State<'_, AppState>,
+    book_id: String,
+    on: bool,
+) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
+    marked(&state, &book_id, s(shelf::ops::set_favorite(&root_of(&state)?, &book_id, on)))
+}
+
+#[tauri::command]
+pub async fn set_bookmark(
+    state: State<'_, AppState>,
+    page_id: String,
+    on: bool,
+) -> Result<Vec<String>, String> {
+    let book = book_of(&page_id).to_string();
+    mark_own(&state, &book);
+    marked(&state, &book, s(shelf::ops::set_bookmark(&root_of(&state)?, &page_id, on)))
 }
 
 #[tauri::command]

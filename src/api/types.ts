@@ -16,12 +16,16 @@ export interface BookSummary {
   icon?: string | null;
   /** When a page last changed (ms since 1970); null without pages. */
   modified?: number | null;
+  /** Marked as a favorite (stored in buch.json). */
+  favorite?: boolean;
 }
 
 export interface Page {
   id: string;
   title: string;
   kind: PageKind;
+  /** When the file last changed (ms since 1970). */
+  modified?: number | null;
 }
 
 export interface Chapter {
@@ -33,6 +37,8 @@ export interface Chapter {
 export interface Book {
   summary: BookSummary;
   chapters: Chapter[];
+  /** Ids of the pages with a bookmark (stored in buch.json). */
+  bookmarks?: string[];
 }
 
 export interface SearchHit {

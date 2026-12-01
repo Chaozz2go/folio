@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FileText, Printer } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { Book } from "../api/types";
 import { useApp } from "../state/AppState";
@@ -97,10 +98,10 @@ export function ExportDialog({ book, current, onClose }: Props) {
             Schließen
           </button>
           <button type="button" disabled={busy} onClick={() => void go("pdf")}>
-            📄 Als PDF / Drucken…
+            <Printer size={16} /> Als PDF / Drucken…
           </button>
           <button type="button" disabled={busy} onClick={() => void go("word")}>
-            📝 Als Word…
+            <FileText size={16} /> Als Word…
           </button>
         </div>
         {busy && <p className="history-hint">Wird erstellt…</p>}

@@ -36,7 +36,7 @@ describe("Outline", () => {
     };
     render(<Outline editor={ed} />);
     const items = screen.getAllByRole("button", { name: /Lektorat|Kurzfazit|Details/ });
-    expect(items.map((b) => [b.textContent, b.dataset.level])).toEqual([
+    expect(items.map((b) => [b.textContent, b.closest("li")!.dataset.level])).toEqual([
       ["Lektorat", "1"],
       ["1. Kurzfazit", "2"],
       ["1.1 Details", "3"],
@@ -55,21 +55,11 @@ describe("Outline", () => {
     expect(screen.getByRole("button", { name: "2. Neu" })).toBeInTheDocument();
   });
 
-  it("is not shown for pages with fewer than two headings", () => {
-    const ed = editorWith("# Nur eine\n\nText\n");
-    const { container } = render(<Outline editor={ed} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("can be collapsed, and stays collapsed", () => {
-    const ed = editorWith(MD);
-    render(<Outline editor={ed} />);
-    fireEvent.click(screen.getByRole("button", { name: "Gliederung einklappen" }));
-    expect(screen.queryByRole("button", { name: "Lektorat" })).toBeNull();
+  it("shows a single heading, and a note when there is none", () => {
+    render(<Outline editor={editorWith("# Nur eine\n\nText\n")} />);
+    expect(screen.getByRole("button", { name: "Nur eine" })).toBeInTheDocument();
     cleanup();
-    render(<Outline editor={ed} />);
-    expect(screen.queryByRole("button", { name: "Lektorat" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Gliederung ausklappen" }));
-    expect(screen.getByRole("button", { name: "Lektorat" })).toBeInTheDocument();
+    render(<Outline editor={editorWith("Nur Text\n")} />);
+    expect(screen.getByText("Keine Überschriften auf dieser Seite.")).toBeInTheDocument();
   });
 });

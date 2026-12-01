@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useImperativeHandle, type ReactNode, type Ref } from "react";
 import { BookView } from "./BookView";
 import * as shelfApi from "../api/shelf";
@@ -24,6 +24,7 @@ vi.mock("../api/shelf", () => ({
   backlinks: vi.fn(),
   openAttachment: vi.fn(),
   listVersions: vi.fn(),
+  setBookmark: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -41,6 +42,7 @@ vi.mock("../state/AppState", () => ({
     openBook: mocks.openBook,
     openShelf: mocks.openShelf,
     setLeaveGuard: () => {},
+    shelfPath: "C:/R",
   }),
   useShelfChanged: () => {},
 }));
@@ -332,5 +334,29 @@ describe("BookView status and side panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kapitelleiste einblenden" }));
     expect(screen.getByText("Kapitelleiste")).toBeInTheDocument();
     localStorage.clear();
+  });
+
+  it("keeps bookmarks in the book and takes over old ones once", async () => {
+    localStorage.setItem('folio.bookmarks.["C:/R","B"]', JSON.stringify(["B/01 K/01 Seite.md"]));
+    api.setBookmark.mockResolvedValue(["B/01 K/01 Seite.md"]);
+    render(<BookView />);
+    await screen.findByText("Editor");
+    await waitFor(() => expect(api.setBookmark).toHaveBeenCalledWith("B/01 K/01 Seite.md", true));
+    await waitFor(() => expect(localStorage.getItem('folio.bookmarks.["C:/R","B"]')).toBeNull());
+    api.setBookmark.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Lesezeichen entfernen/ }));
+    await waitFor(() => expect(api.setBookmark).toHaveBeenLastCalledWith("B/01 K/01 Seite.md", false));
+  });
+
+  it("shows when the page's file last changed", async () => {
+    const modified = new Date(2026, 0, 3, 8, 15).getTime();
+    api.loadBook.mockResolvedValue({
+      ...book,
+      chapters: book.chapters.map((c) => ({ ...c, pages: c.pages.map((p) => ({ ...p, modified })) })),
+    });
+    render(<BookView />);
+    await screen.findByText("Editor");
+    expect(screen.getByRole("status")).toHaveTextContent("Lokal gespeichert03.01.2026, 08:15");
   });
 });

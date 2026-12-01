@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { applyTheme, getTheme, ThemeButton } from "./theme";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { applyTheme, getTheme, setTheme, ThemeIconButton } from "./theme";
 
 let systemDark = false;
 const listeners = new Set<() => void>();
@@ -37,14 +37,15 @@ describe("theme", () => {
 
   it("the button cycles Automatisch → Hell → Dunkel and remembers the choice", () => {
     applyTheme();
-    render(<ThemeButton />);
+    render(<ThemeIconButton>{(t) => t}</ThemeIconButton>);
     const btn = screen.getByRole("button", { name: /Darstellung/ });
-    expect(btn).toHaveTextContent("Automatisch");
+    expect(btn).toHaveTextContent("system");
+    expect(btn).toHaveAccessibleName("Darstellung: Automatisch (klicken zum Wechseln)");
     fireEvent.click(btn);
-    expect(btn).toHaveTextContent("Hell");
+    expect(btn).toHaveTextContent("light");
     expect(shown()).toBe("light");
     fireEvent.click(btn);
-    expect(btn).toHaveTextContent("Dunkel");
+    expect(btn).toHaveTextContent("dark");
     expect(shown()).toBe("dark");
     expect(getTheme()).toBe("dark");
     // Windows switching no longer matters
@@ -52,8 +53,15 @@ describe("theme", () => {
     listeners.forEach((f) => f());
     expect(shown()).toBe("dark");
     fireEvent.click(btn);
-    expect(btn).toHaveTextContent("Automatisch");
+    expect(btn).toHaveTextContent("system");
     expect(shown()).toBe("light");
+  });
+
+  it("keeps every switch in step when the look changes elsewhere", () => {
+    applyTheme();
+    render(<ThemeIconButton>{(t) => t}</ThemeIconButton>);
+    act(() => setTheme("dark"));
+    expect(screen.getByRole("button", { name: /Darstellung/ })).toHaveTextContent("dark");
   });
 
   it("ignores a broken stored value", () => {

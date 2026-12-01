@@ -15,6 +15,7 @@ import {
   setRegal,
   setBookStyle,
   setCover,
+  setFavorite,
   updateBook,
 } from "../api/shelf";
 import type { Book, BookSummary } from "../api/types";
@@ -41,6 +42,9 @@ import {
   Star,
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
+import { relativeDay } from "../ui/time";
+
+export { relativeDay };
 import { BackupsPage, LibraryHeader, SettingsPage, TemplatesPage } from "./LibraryPages";
 import "./shelf.css";
 
@@ -84,17 +88,33 @@ function readPref(key: string): string | null {
   }
 }
 
-/** "Heute", "Gestern", "vor 3 Tagen" or the date. */
-export function relativeDay(ms: number, now = Date.now()): string {
-  const day = (t: number) => {
-    const d = new Date(t);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  };
-  const days = Math.round((day(now) - day(ms)) / 86_400_000);
-  if (days <= 0) return "Heute";
-  if (days === 1) return "Gestern";
-  if (days < 7) return `vor ${days} Tagen`;
-  return new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+/**
+ * Favorites used to be kept by the app window only; moves them into the books
+ * (buch.json) once, then forgets the old list.
+ */
+async function migrateFavorites(shelfPath: string | null, books: BookSummary[]): Promise<BookSummary[]> {
+  const key = `folio.library.${shelfPath}.favorites`;
+  const old = readIds(key);
+  if (old.length === 0) return books;
+  let out = books;
+  for (const id of old) {
+    const book = out.find((b) => b.id === id);
+    if (!book || book.favorite) continue;
+    try {
+      const updated = await setFavorite(id, true);
+      if (!updated) return out;
+      out = out.map((b) => (b.id === id ? updated : b));
+    } catch {
+      return out; // try again next time
+    }
+  }
+  try {
+    localStorage.removeItem(key);
+    localStorage.removeItem(`folio.library.${shelfPath}.recent`);
+  } catch {
+    // only a convenience
+  }
+  return out;
 }
 
 function readIds(key: string): string[] {
@@ -116,25 +136,21 @@ export function ShelfView() {
       // only a convenience
     }
   };
-  const preferenceKey = "folio.library." + shelfPath;
-  const [favorites, setFavorites] = useState<string[]>(() => readIds(preferenceKey + ".favorites"));
-  const [recent, setRecent] = useState<string[]>(() => readIds(preferenceKey + ".recent"));
-  useEffect(() => {
-    setFavorites(readIds(preferenceKey + ".favorites"));
-    setRecent(readIds(preferenceKey + ".recent"));
-  }, [preferenceKey]);
-  function toggleFavorite(id: string) {
-    const next = favorites.includes(id) ? favorites.filter(v => v !== id) : [...favorites, id];
-    setFavorites(next);
-    try { localStorage.setItem(preferenceKey + ".favorites", JSON.stringify(next)); } catch {}
-  }
-  function visitBook(id: string) {
-    const next = [id, ...recent.filter(v => v !== id)].slice(0, 30);
-    setRecent(next);
-    try { localStorage.setItem(preferenceKey + ".recent", JSON.stringify(next)); } catch {}
-    openBook(id);
-  }
+  const visitBook = (id: string) => openBook(id);
   const [books, setBooks] = useState<BookSummary[]>([]);
+  // Favorites live in each book's buch.json, so they travel with the shelf.
+  const favorites = books.filter((b) => b.favorite).map((b) => b.id);
+  function toggleFavorite(id: string) {
+    const on = !favorites.includes(id);
+    setBooks((bs) => bs.map((b) => (b.id === id ? { ...b, favorite: on } : b)));
+    setFavorite(id, on).then(
+      (updated) => replaceBook(id, updated),
+      (e) => {
+        setBooks((bs) => bs.map((b) => (b.id === id ? { ...b, favorite: !on } : b)));
+        setError(`Favorit konnte nicht gespeichert werden: ${errText(e)}`);
+      },
+    );
+  }
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -155,11 +171,11 @@ export function ShelfView() {
 
   const refresh = useCallback(async () => {
     try {
-      setBooks(await scanShelf());
+      setBooks(await migrateFavorites(shelfPath, await scanShelf()));
     } catch (e) {
       setError(errText(e));
     }
-  }, []);
+  }, [shelfPath]);
 
   useEffect(() => {
     void refresh();

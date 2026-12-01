@@ -20,6 +20,9 @@ struct BuchJson {
     regal: Option<String>,
     untertitel: Option<String>,
     symbol: Option<String>,
+    favorit: Option<bool>,
+    /// Page paths relative to the book, e.g. "01 Einstieg/02 Installation.md".
+    lesezeichen: Option<Vec<String>>,
 }
 
 pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
@@ -70,9 +73,17 @@ fn read_book(dir: &Path, name: &str) -> Result<Book> {
         regal: meta.regal.map(|r| r.trim().to_string()).filter(|r| !r.is_empty()),
         subtitle: meta.untertitel.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         icon: meta.symbol.filter(|s| valid_icon(s)),
-        modified: last_modified(dir, &chapters),
+        modified: chapters.iter().flat_map(|c| &c.pages).filter_map(|p| p.modified).max(),
+        favorite: meta.favorit.unwrap_or(false),
     };
-    Ok(Book { summary, chapters })
+    let bookmarks = meta
+        .lesezeichen
+        .unwrap_or_default()
+        .into_iter()
+        .map(|rel| format!("{name}/{rel}"))
+        .filter(|id| chapters.iter().any(|c| c.pages.iter().any(|p| &p.id == id)))
+        .collect();
+    Ok(Book { summary, chapters, bookmarks })
 }
 
 /// Symbol names are short lowercase words like `terminal` or `book-open`.
@@ -82,16 +93,10 @@ pub(super) fn valid_icon(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// Newest modification time of the book's pages, in ms since 1970.
-fn last_modified(book_dir: &Path, chapters: &[Chapter]) -> Option<u64> {
-    let root = book_dir.parent()?;
-    chapters
-        .iter()
-        .flat_map(|c| &c.pages)
-        .filter_map(|p| fs::metadata(root.join(&p.id)).ok()?.modified().ok())
-        .filter_map(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
-        .max()
+/// Modification time of a file in ms since 1970.
+pub(super) fn modified_ms(path: &Path) -> Option<u64> {
+    let t = fs::metadata(path).ok()?.modified().ok()?;
+    Some(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
 fn find_cover(dir: &Path) -> Option<String> {
@@ -143,6 +148,7 @@ fn read_pages(chapter_dir: &Path, chapter_id: &str) -> Result<Vec<Page>> {
     Ok(list_pages(chapter_dir)?
         .into_iter()
         .map(|(stem, name, kind)| Page {
+            modified: modified_ms(&chapter_dir.join(&name)),
             id: format!("{chapter_id}/{name}"),
             title: split_prefix(&stem).1.to_string(),
             kind,

@@ -5,7 +5,6 @@ export type Theme = "system" | "light" | "dark";
 const KEY = "folio.theme";
 const ORDER: Theme[] = ["system", "light", "dark"];
 const NAME: Record<Theme, string> = { system: "Automatisch", light: "Hell", dark: "Dunkel" };
-const ICON: Record<Theme, string> = { system: "🖥", light: "☀", dark: "🌙" };
 
 /** The chosen look; "system" follows the Windows setting. */
 export function getTheme(): Theme {
@@ -50,24 +49,7 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   return [theme, setTheme];
 }
 
-/** Switches between Automatisch, Hell and Dunkel. */
-export function ThemeButton({ className }: { className?: string }) {
-  const [theme, set] = useTheme();
-  const next = () => set(ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]);
-  return (
-    <button
-      type="button"
-      className={className}
-      aria-label={`Darstellung: ${NAME[theme]} (klicken zum Wechseln)`}
-      title="Darstellung wechseln: Automatisch (wie Windows), Hell, Dunkel"
-      onClick={next}
-    >
-      {ICON[theme]} {NAME[theme]}
-    </button>
-  );
-}
-
-/** The same switch as a small symbol button (title bar). */
+/** Switches between Automatisch, Hell and Dunkel (title bar); `children` draws the symbol. */
 export function ThemeIconButton({ className, children }: { className?: string; children(theme: Theme): ReactNode }) {
   const [theme, set] = useTheme();
   const next = () => set(ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]);

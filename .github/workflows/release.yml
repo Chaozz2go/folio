@@ -32,8 +32,27 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
 
+  # The part that reads and writes the files: tested on Windows, where Folio runs.
+  rust-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      # tauri-build checks that the web build exists.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: cargo test --lib
+        working-directory: src-tauri
+
   build:
-    needs: test
+    needs: [test, rust-test]
     strategy:
       fail-fast: false
       matrix:

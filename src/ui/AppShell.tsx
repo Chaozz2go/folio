@@ -24,6 +24,9 @@ import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
 import "./shell.css";
+import "./dialog.css";
+import "./dialogs.css";
+import "../search/search.css";
 
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "shelf", label: "Bücherregal", Icon: BookOpen },
