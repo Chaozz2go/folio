@@ -16,6 +16,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren.
 - **Schreiben wie auf Papier:**
   - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
+  - Codeblöcke mit Sprachauswahl und farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr).
   - Bilder einfügen, Audio und Video abspielen, Dateien anhängen.
 - **Verweise zwischen Seiten:** Mit `[[` auf eine andere Seite verlinken. Jede Seite zeigt, wo sie erwähnt wird.
 - **Gliederung:** Eine Leiste mit den Überschriften der Seite zum schnellen Springen.

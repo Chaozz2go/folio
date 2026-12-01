@@ -5,6 +5,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Markdown } from "@tiptap/markdown";
 import { BookImage } from "./BookImage";
+import { CodeBlock } from "./CodeBlock";
 
 // The stock table serializer wraps its output in newlines, which leaves an extra
 // blank line around every table. Trim them so a table is separated from its
@@ -28,7 +29,10 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
       link: { openOnClick: false, autolink: true },
+      // Replaced by the highlighting code block below.
+      codeBlock: false,
     }),
+    CodeBlock,
     TaskList,
     TaskItem.configure({ nested: true }),
     GfmTable.configure({ resizable: false }),

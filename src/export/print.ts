@@ -1,10 +1,23 @@
 import { generateHTML } from "@tiptap/core";
 import { createExtensions } from "../editor/extensions";
+import { highlightHtml } from "../editor/codeLanguages";
 import type { ExportDoc } from "./collect";
 import "./print.css";
 
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** Colors the code blocks of generated HTML like in the editor. */
+function highlightCode(html: string): string {
+  if (!html.includes("<pre")) return html;
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  for (const code of t.content.querySelectorAll("pre > code")) {
+    const lang = [...code.classList].find((c) => c.startsWith("language-"))?.slice("language-".length);
+    if (lang) code.innerHTML = highlightHtml(code.textContent ?? "", lang);
+  }
+  return t.innerHTML;
+}
 
 /** The export as one HTML document body (for printing / saving as PDF). */
 export function renderHtml(doc: ExportDoc, resolveImage: (src: string) => string): string {
@@ -15,7 +28,7 @@ export function renderHtml(doc: ExportDoc, resolveImage: (src: string) => string
     if (b.kind === "chapter") parts.push(`<h1 class="ex-chapter">${esc(b.text)}</h1>`);
     else if (b.kind === "page") parts.push(`<h2 class="ex-page-title">${esc(b.text)}</h2>`);
     else if (b.kind === "doc")
-      parts.push(`<div class="ex-content paper-content">${generateHTML(b.doc, extensions)}</div>`);
+      parts.push(`<div class="ex-content paper-content">${highlightCode(generateHTML(b.doc, extensions))}</div>`);
     else
       for (const img of b.images)
         parts.push(`<img class="ex-pdf-page" src="${esc(img.src)}" alt="" />`);

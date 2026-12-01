@@ -18,6 +18,7 @@ import {
   type ParagraphChild,
 } from "docx";
 import type { ExportDoc } from "./collect";
+import { highlightSegments, tokenColor } from "../editor/codeLanguages";
 
 /** An image ready for Word. */
 export interface ImageData {
@@ -165,10 +166,19 @@ async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
     case "blockquote":
       return blocks(n.content, ctx, { ...w, quote: true });
     case "codeBlock": {
-      const lines = (n.content ?? []).map((t) => t.text ?? "").join("").split("\n");
+      const code = (n.content ?? []).map((t) => t.text ?? "").join("");
+      // One run per token, colored like in the editor; a line break starts a new run.
+      const runs: TextRun[] = [];
+      for (const seg of highlightSegments(code, n.attrs?.language as string | undefined)) {
+        const color = tokenColor(seg.classes);
+        seg.text.split("\n").forEach((part, i) => {
+          if (part === "" && i === 0) return;
+          runs.push(new TextRun({ text: part, font: "Consolas", size: 19, color, break: i > 0 ? 1 : 0 }));
+        });
+      }
       return [
         para(
-          lines.map((l, i) => new TextRun({ text: l, font: "Consolas", size: 19, break: i > 0 ? 1 : 0 })),
+          runs,
           { shading: { type: ShadingType.CLEAR, fill: "F3F3F3", color: "auto" } },
         ),
       ];
