@@ -1224,3 +1224,7 @@
   content: " •";
   color: var(--accent-fill);
 }
+
+.lib-card p.lib-people {
+  margin: 8px 0 0;
+}

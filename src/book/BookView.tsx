@@ -16,6 +16,7 @@ import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
 import { rememberPage } from "../ui/recent";
 import { markVisited } from "../team/visits";
+import { usePeople } from "../team/people";
 
 const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
@@ -35,6 +36,7 @@ export function BookView() {
   const { view, openBook, openShelf, shelfPath, setLeaveGuard, team } = useApp();
   /** A shared shelf: pages are locked while someone edits them. */
   const shared = team?.area === "team";
+  const people = usePeople(team?.teamPath, team?.userName);
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
   const [loadedBook, setBook] = useState<Book | null>(null);
@@ -538,6 +540,7 @@ export function BookView() {
               readOnly={busy}
               editing={canEdit}
               warnSecrets={shared}
+              people={people}
               onEditingChange={setEditing}
               onFollowLink={(href) => void followLink(href)}
               panel={panelFor}
@@ -554,6 +557,7 @@ export function BookView() {
                         userName={team?.userName ?? ""}
                         blockedBy={editedByOther?.user}
                         readOnly={readOnlyArea}
+                        people={people}
                         onError={setError}
                       />
                     )

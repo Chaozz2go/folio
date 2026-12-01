@@ -11,6 +11,8 @@ Nenne die Person mit `@` oder mit einem langen Strich am Ende:
 - [ ] Firewall-Regeln prüfen — Anna bis 15.12.2026
 ```
 
+Beim Tippen von `@` schlägt Folio die Namen aller vor, die den Team-Ordner benutzen; Pfeiltasten und Enter übernehmen einen.
+
 Steht ein Datum dabei (`bis 15.12.2026` oder `bis 15.12.`), sortiert Folio danach: **Überfällig**, **Heute**, **Nächste 7 Tage**, **Später** und **Ohne Datum**. In deinen privaten Büchern erscheinen auch Aufgaben mit Datum, die niemanden nennen.
 
 ## Abhaken

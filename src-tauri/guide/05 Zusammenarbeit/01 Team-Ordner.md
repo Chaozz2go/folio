@@ -8,7 +8,7 @@ Folio hat zwei Bereiche: **Privat** für deine eigenen Bücher und **Team** für
 2. **Einstellungen → Team-Ordner:** Den gemeinsamen Ordner eintragen, zum Beispiel `\\server\freigabe\Folio`, oder über **Durchsuchen…** wählen und **Übernehmen** klicken.
 3. Oben links erscheint der Schalter **Privat | Team**. Ein Klick wechselt den Bereich.
 
-Alle im Team tragen denselben Ordner ein.
+Alle im Team tragen denselben Ordner ein. Wer den Team-Ordner öffnet, hinterlässt dort seinen Namen. So kennt Folio alle im Team und schlägt die Namen bei `@` und bei den Rollen eines Incidents vor. Unter **Einstellungen** siehst du, wer schon bekannt ist.
 
 ## Wer bearbeitet gerade?
 

@@ -31,7 +31,16 @@ import { HistoryDialog } from "./HistoryDialog";
 import type { LinkTarget } from "../api/types";
 import { usePageView } from "./pageView";
 import { onSpellcheckChange, spellcheckOn } from "../ui/prefs";
-import { SlashCommands, filterSlashItems, slashItems, type SlashActions, type SlashMenuState } from "../editor/SlashCommands";
+import {
+  Mentions,
+  SlashCommands,
+  filterSlashItems,
+  mentionItems,
+  mentionPluginKey,
+  slashItems,
+  type SlashActions,
+  type SlashMenuState,
+} from "../editor/SlashCommands";
 import { SlashMenu } from "./SlashMenu";
 import { FindReplace } from "../editor/FindReplace";
 import { FindBar } from "./FindBar";
@@ -87,6 +96,8 @@ interface Props {
   editing?: boolean;
   /** Switches between reading and editing ("Bearbeiten" / "Fertig", Ctrl+E). */
   onEditingChange?(editing: boolean): void;
+  /** Names offered after "@" (the people of the team). */
+  people?: string[];
   /** Warns when the text looks like it holds a password or key (shared shelf). */
   warnSecrets?: boolean;
   /** Drawn on the paper above the text (e.g. the fields of an incident). */
@@ -142,6 +153,7 @@ export function PaperEditor({
   panel,
   header,
   warnSecrets = false,
+  people = [],
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -238,6 +250,8 @@ export function PaperEditor({
   // "/" menu: its state lives here, the editor hands it the keys while it is open.
   const [slash, setSlash] = useState<SlashMenuState | null>(null);
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  const peopleRef = useRef(people);
+  peopleRef.current = people;
   const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {} });
 
   const extensions = useMemo(
@@ -246,6 +260,13 @@ export function PaperEditor({
       FindReplace,
       TimelineView,
       CommentMarks,
+      Mentions.configure({
+        char: "@",
+        pluginKey: mentionPluginKey,
+        items: (query: string) => mentionItems(peopleRef.current, query),
+        onState: setSlash,
+        onKey: (e) => slashKeys.current(e),
+      }),
       SlashCommands.configure({
         items: (query) => filterSlashItems(slashItems(slashActions.current), query),
         onState: setSlash,

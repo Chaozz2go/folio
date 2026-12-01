@@ -38,7 +38,7 @@ const diagram = vi.mocked(await import("../editor/diagram"));
 const api = vi.mocked(shelfApi);
 const PAGE = "B/01 K/01 Seite.md";
 
-async function renderEditor(md: string, extra: { warnSecrets?: boolean } = {}) {
+async function renderEditor(md: string, extra: { warnSecrets?: boolean; people?: string[] } = {}) {
   api.readPage.mockResolvedValue(md);
   const ref = createRef<PaperEditorHandle>();
   const onDirtyChange = vi.fn();
@@ -57,6 +57,7 @@ async function renderEditor(md: string, extra: { warnSecrets?: boolean } = {}) {
       onPageGone={onPageGone}
       onFollowLink={onFollowLink}
       warnSecrets={extra.warnSecrets}
+      people={extra.people}
     />
   );
   const view = render(ui);
@@ -108,6 +109,21 @@ describe("PaperEditor", () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(700));
     expect(screen.queryByText("Ist kein Geheimnis")).toBeNull();
+  });
+
+  it("suggests the people of the team after @", async () => {
+    const { ref } = await renderEditor("Aufgabe \n", { people: ["Anna Müller", "Tom"] });
+    act(() => {
+      ref.current!.editor!.chain().focus("end").insertContent(" @An").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const option = screen.getByRole("option", { name: /Anna Müller/ });
+    expect(screen.queryByRole("option", { name: /Tom/ })).toBeNull();
+    act(() => {
+      fireEvent.mouseDown(option);
+      fireEvent.click(option);
+    });
+    expect(ref.current!.editor!.getText()).toContain("@Anna Müller ");
   });
 
   it("checks spelling in German unless switched off in the settings", async () => {

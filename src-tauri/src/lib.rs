@@ -69,6 +69,7 @@ pub fn run() {
             commands::delete_comment,
             commands::comment_counts,
             commands::team_changes,
+            commands::team_members,
             commands::my_tasks,
             commands::complete_task,
             commands::create_incident_book,

@@ -184,6 +184,8 @@ export const readWordFile = (path: string) => invoke<ArrayBuffer>("read_word_fil
 export const myTasks = () => invoke<MyTask[]>("my_tasks");
 export const completeTask = (t: Pick<MyTask, "area" | "pageId" | "line" | "text">) =>
   invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text });
+/** Names of everybody who uses the team folder (for `@` and roles). */
+export const teamMembers = () => invoke<string[]>("team_members");
 /** Pages the others changed in the team's shelf within the last `days` days. */
 export const teamChanges = (days = 7) => invoke<TeamChange[]>("team_changes", { days });
 

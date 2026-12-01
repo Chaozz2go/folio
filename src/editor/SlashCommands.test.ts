@@ -29,3 +29,14 @@ describe("slash menu entries", () => {
     expect(labels("xyzzy")).toEqual([]);
   });
 });
+
+describe("mentionItems", () => {
+  it("finds people by first or last name, without accents", async () => {
+    const { mentionItems } = await import("./SlashCommands");
+    const people = ["Anna Müller", "Max Mustermann", "Tom", "Jana"];
+    expect(mentionItems(people, "").map((i) => i.label)).toEqual(people);
+    expect(mentionItems(people, "mu").map((i) => i.label)).toEqual(["Anna Müller", "Max Mustermann"]);
+    expect(mentionItems(people, "an").map((i) => i.label)).toEqual(["Anna Müller", "Max Mustermann", "Jana"]);
+    expect(mentionItems(people, "x")).toHaveLength(1);
+  });
+});
