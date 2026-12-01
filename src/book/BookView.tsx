@@ -42,6 +42,7 @@ export function BookView() {
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
   const [showExport, setShowExport] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
 
   const flushAll = useCallback(async () => {
     await editorRef.current?.flush();
@@ -160,7 +161,7 @@ export function BookView() {
   }
 
   return (
-    <div className="book-view">
+    <div className={`book-view${focusMode ? " folio-focus" : ""}`}>
       {book && (
         <Sidebar
           book={book}
@@ -188,6 +189,13 @@ export function BookView() {
         />
       )}
       <main className="book-main">
+        <header className="folio-book-header">
+          <button type="button" onClick={() => void leave(openShelf)} title="Zur Bibliothek">Folio</button>
+          <span className="folio-breadcrumb">{book?.summary.title}{page ? ` › ${page.title}` : ""}</span>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}>Suche · Strg + K</button>
+          <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)}>{focusMode ? "Fokus beenden" : "Fokus"}</button>
+          <span className="folio-save-state" role="status">{dirty ? "Ungespeicherte Änderungen" : "Lokal"}</span>
+        </header>
         {error && (
           <div className="book-error" role="alert">
             <span>{error}</span>
