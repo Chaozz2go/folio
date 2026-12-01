@@ -108,6 +108,15 @@ export const importPdf = (chapterId: string, src: string) =>
 export const importPdfBytes = (chapterId: string, fileName: string, bytes: Uint8Array) =>
   upload<Page>("import_pdf_bytes", bytes, { "x-chapter-id": chapterId, "x-file-name": fileName });
 
+/** Puts files the user picked into a chapter (any kind; PDFs become PDF pages). */
+export const importFiles = (chapterId: string, paths: string[]) => invoke<Page[]>("import_files", { chapterId, paths });
+/** Puts a dropped file into a chapter. */
+export const importFileBytes = (chapterId: string, fileName: string, bytes: Uint8Array) =>
+  upload<Page>("import_file_bytes", bytes, { "x-chapter-id": chapterId, "x-file-name": fileName });
+/** Opens a file of a chapter with its program. */
+export const openPageFile = (pageId: string) => invoke<void>("open_page_file", { pageId });
+export const pageFileInfo = (pageId: string) => invoke<{ path: string; size: number }>("page_file_info", { pageId });
+
 export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
 export const linkTargets = () => invoke<LinkTarget[]>("link_targets");
 export const resolveLink = (pageId: string, href: string) =>

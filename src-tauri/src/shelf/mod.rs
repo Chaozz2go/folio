@@ -59,6 +59,8 @@ pub struct Chapter {
 pub enum PageKind {
     Markdown,
     Pdf,
+    /// Any other file kept in the chapter (Excel, ZIP, pictures …), opened with its program.
+    File,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

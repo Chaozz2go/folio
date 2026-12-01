@@ -15,6 +15,8 @@ vi.mock("../api/shelf", () => ({
   movePage: vi.fn(),
   movePageToBook: vi.fn(),
   readWordFile: vi.fn(),
+  importFiles: vi.fn(),
+  importFileBytes: vi.fn(),
   saveFile: vi.fn(),
   scanShelf: vi.fn(),
   loadBook: vi.fn(),
@@ -456,9 +458,10 @@ describe("Sidebar", () => {
     });
   });
 
-  it("dropping files on a chapter imports only the pdfs", async () => {
+  it("dropping files on a chapter: pdfs become pdf pages, everything else is kept as a file", async () => {
     const created = { id: "B/02 Variablen/02 Skript.pdf", title: "Skript", kind: "pdf" as const };
     api.importPdfBytes.mockResolvedValue(created);
+    api.importFileBytes.mockResolvedValue({ id: "B/02 Variablen/03 notiz.txt", title: "notiz", kind: "file" });
     api.loadBook.mockResolvedValue(book);
     const p = renderSidebar();
     const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
@@ -467,12 +470,53 @@ describe("Sidebar", () => {
     await act(async () => {
       fireEvent.drop(chapter, { dataTransfer: { files: [txt, pdf], types: ["Files"] } });
     });
-    expect(api.importPdfBytes).toHaveBeenCalledTimes(1);
-    expect(api.importPdfBytes).toHaveBeenCalledWith(
-      "B/02 Variablen",
-      "Skript.PDF",
-      expect.any(Uint8Array),
-    );
+    expect(api.importPdfBytes).toHaveBeenCalledWith("B/02 Variablen", "Skript.PDF", expect.any(Uint8Array));
+    expect(api.importFileBytes).toHaveBeenCalledWith("B/02 Variablen", "notiz.txt", expect.any(Uint8Array));
     expect(p.onBookChanged).toHaveBeenCalledWith(book, created.id);
+  });
+
+  it("asks whether a dropped Word file becomes a page or stays a file", async () => {
+    api.importFileBytes.mockResolvedValue({ id: "B/02 Variablen/02 Angebot.docx", title: "Angebot", kind: "file" });
+    api.loadBook.mockResolvedValue(book);
+    renderSidebar();
+    const chapter = screen.getByText("Variablen").closest(".sb-chapter") as HTMLElement;
+    const docx = new File(["x"], "Angebot.docx");
+    await act(async () => {
+      fireEvent.drop(chapter, { dataTransfer: { files: [docx], types: ["Files"] } });
+    });
+    const dialog = screen.getByRole("dialog", { name: "Word-Datei" });
+    expect(dialog).toHaveTextContent("„Angebot.docx“ als Seite übernehmen oder als Datei ablegen?");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Als Datei ablegen"));
+    });
+    expect(api.importFileBytes).toHaveBeenCalledWith("B/02 Variablen", "Angebot.docx", expect.any(Uint8Array));
+    expect(api.createPage).not.toHaveBeenCalled();
+  });
+
+  it("keeps any files from the file dialog in the chapter and shows them with their kind", async () => {
+    vi.mocked(openDialog).mockResolvedValue(["C:\\Ablage\\Angebot.xlsx", "C:\\Ablage\\Backup.zip"]);
+    const fresh: Book = {
+      ...book,
+      chapters: [
+        book.chapters[0],
+        {
+          ...book.chapters[1],
+          pages: [...book.chapters[1].pages, { id: "B/02 Variablen/02 Angebot.xlsx", title: "Angebot", kind: "file" }],
+        },
+      ],
+    };
+    api.importFiles.mockResolvedValue([{ id: "B/02 Variablen/02 Angebot.xlsx", title: "Angebot", kind: "file" }]);
+    api.loadBook.mockResolvedValue(fresh);
+    const p = renderSidebar();
+    await act(async () => {
+      fireEvent.click(screen.getAllByText("Datei ablegen…")[1]);
+    });
+    expect(api.importFiles).toHaveBeenCalledWith("B/02 Variablen", ["C:\\Ablage\\Angebot.xlsx", "C:\\Ablage\\Backup.zip"]);
+    expect(p.onBookChanged).toHaveBeenCalledWith(fresh, "B/02 Variablen/02 Angebot.xlsx");
+    cleanup();
+    renderSidebar({ book: fresh });
+    const row = screen.getByText("Angebot").closest(".sb-page")!;
+    expect(row.querySelector('[aria-label="Datei"]')).not.toBeNull();
+    expect(row).toHaveTextContent("Angebot.xlsx");
   });
 });

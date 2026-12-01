@@ -990,10 +990,60 @@ fn append_pdf(
     stem: &str,
     write: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<Page> {
+    append_entry(root, chapter_id, stem, "pdf", PageKind::Pdf, write)
+}
+
+/// Puts any file into a chapter (at its end): it shows in the chapter tree and opens
+/// with its program. PDFs become PDF pages.
+pub fn import_into_chapter(root: &Path, chapter_id: &str, src: &Path) -> Result<Page> {
+    if !src.is_file() {
+        return Err(invalid("file", &src.to_string_lossy()));
+    }
+    let name = src.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let (stem, ext) = split_file_name(&name);
+    append_entry(root, chapter_id, &stem, &ext, kind_of(&ext), |path| fs::copy(src, path).map(|_| ()))
+}
+
+/// Like `import_into_chapter`, for a file without a path (dropped from the file manager).
+pub fn import_bytes_into_chapter(root: &Path, chapter_id: &str, file_name: &str, bytes: &[u8]) -> Result<Page> {
+    let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
+    if leaf.is_empty() {
+        return Err(invalid("file", file_name));
+    }
+    let (stem, ext) = split_file_name(leaf);
+    append_entry(root, chapter_id, &stem, &ext, kind_of(&ext), |path| fs::write(path, bytes))
+}
+
+fn split_file_name(name: &str) -> (String, String) {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), ext.to_string()),
+        _ => (name.to_string(), String::new()),
+    }
+}
+
+fn kind_of(ext: &str) -> PageKind {
+    match ext.to_lowercase().as_str() {
+        "md" => PageKind::Markdown,
+        "pdf" => PageKind::Pdf,
+        _ => PageKind::File,
+    }
+}
+
+/// Writes a new entry (via `write`) at the end of the chapter and renumbers.
+fn append_entry(
+    root: &Path,
+    chapter_id: &str,
+    stem: &str,
+    ext: &str,
+    kind: PageKind,
+    write: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<Page> {
     let dir = existing_dir(root, chapter_id, 2)?;
-    let title = sanitize_name(stem);
+    // An existing order number of the file ("03 Angebot.xlsx") is not part of its title.
+    let title = sanitize_name(split_prefix(stem).1);
     let names = page_names(&dir)?;
-    let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), "pdf");
+    let ext = if ext.trim().is_empty() { String::new() } else { sanitize_name(ext).replace(' ', "") };
+    let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
     let path = dir.join(&placeholder);
     if let Err(e) = write(&path) {
         let _ = fs::remove_file(&path);
@@ -1003,7 +1053,7 @@ fn append_pdf(
         Ok(name) => Ok(Page {
             id: format!("{chapter_id}/{name}"),
             title,
-            kind: PageKind::Pdf,
+            kind,
             modified: None,
         }),
         Err(e) => {
@@ -1653,5 +1703,45 @@ mod tests {
         assert!(b.join(format!("Netz (2)/{}", router.pages[0].id.split_once('/').unwrap().1)).is_file());
         assert!(!a.join("Netz").exists());
         assert!(fs::read_dir(b).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".buchapp-tmp")));
+    }
+
+    #[test]
+    fn any_file_can_live_in_a_chapter() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let book = create_book(root, "Ablage").unwrap();
+        let chapter = load_book(root, &book.id).unwrap().chapters[0].id.clone();
+        let src = root.join("Angebot Q4.xlsx");
+        fs::write(&src, "xlsx").unwrap();
+        let page = import_into_chapter(root, &chapter, &src).unwrap();
+        assert_eq!(page.kind, PageKind::File);
+        assert_eq!(page.title, "Angebot Q4");
+        assert!(page.id.ends_with("/02 Angebot Q4.xlsx"), "{}", page.id);
+        let zip = import_bytes_into_chapter(root, &chapter, "C:\\Temp\\03 Backup.zip", b"zip").unwrap();
+        assert!(zip.id.ends_with("/03 Backup.zip"), "{}", zip.id);
+        let pdf = import_bytes_into_chapter(root, &chapter, "Handbuch.pdf", b"%PDF").unwrap();
+        assert_eq!(pdf.kind, PageKind::Pdf);
+        let noext = import_bytes_into_chapter(root, &chapter, "Makefile", b"all:").unwrap();
+        assert!(noext.id.ends_with("/05 Makefile"), "{}", noext.id);
+        // junk and files copied in by hand (without a number) are not listed
+        let dir = root.join(&chapter);
+        fs::write(dir.join("~$Angebot Q4.xlsx"), "").unwrap();
+        fs::write(dir.join("Thumbs.db"), "").unwrap();
+        fs::write(dir.join("notiz.txt"), "").unwrap();
+        let loaded = load_book(root, &book.id).unwrap();
+        let kinds: Vec<(String, PageKind)> = loaded.chapters[0].pages.iter().map(|p| (p.title.clone(), p.kind)).collect();
+        assert_eq!(
+            kinds,
+            [
+                ("Seite 1".to_string(), PageKind::Markdown),
+                ("Angebot Q4".to_string(), PageKind::File),
+                ("Backup".to_string(), PageKind::File),
+                ("Handbuch".to_string(), PageKind::Pdf),
+                ("Makefile".to_string(), PageKind::File),
+            ]
+        );
+        // renaming keeps the extension, deleting renumbers like pages
+        let renamed = rename_entry(root, &page.id, "Angebot 2027").unwrap();
+        assert!(renamed.ends_with("/02 Angebot 2027.xlsx"));
     }
 }

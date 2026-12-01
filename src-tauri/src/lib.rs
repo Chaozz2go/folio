@@ -139,6 +139,10 @@ pub fn run() {
             commands::restore_version,
             commands::save_export,
             commands::read_word_file,
+            commands::import_files,
+            commands::import_file_bytes,
+            commands::open_page_file,
+            commands::page_file_info,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

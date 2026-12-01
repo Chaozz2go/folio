@@ -1309,6 +1309,73 @@ pub async fn import_pdf_bytes(
     indexed(&state, &[book_of(&chapter_id)], result)
 }
 
+/// Puts files the user picked into a chapter (any kind; PDFs become PDF pages).
+#[tauri::command]
+pub async fn import_files(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    chapter_id: String,
+    paths: Vec<String>,
+) -> Result<Vec<Page>, String> {
+    // Added at the end of the chapter: nobody's page is renamed, so no lock matters.
+    mark_own(&state, book_of(&chapter_id));
+    let mut pages = Vec::new();
+    for path in &paths {
+        let page = with_links(&app, &state, |root| shelf::ops::import_into_chapter(root, &chapter_id, Path::new(path)))?;
+        note_change(&state, &page.id, "neu");
+        pages.push(page);
+    }
+    mark_own(&state, book_of(&chapter_id));
+    indexed(&state, &[book_of(&chapter_id)], Ok(pages))
+}
+
+/// Puts a dropped file into a chapter (raw bytes, `x-chapter-id` and `x-file-name` headers).
+#[tauri::command]
+pub async fn import_file_bytes(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: Request<'_>,
+) -> Result<Page, String> {
+    let (bytes, [chapter_id, file_name]) =
+        raw_upload(request.body(), request.headers(), ["x-chapter-id", "x-file-name"])?;
+    mark_own(&state, book_of(&chapter_id));
+    let result = marked(
+        &state,
+        book_of(&chapter_id),
+        with_links(&app, &state, |root| shelf::ops::import_bytes_into_chapter(root, &chapter_id, &file_name, bytes)),
+    );
+    if let Ok(page) = &result {
+        note_change(&state, &page.id, "neu");
+    }
+    indexed(&state, &[book_of(&chapter_id)], result)
+}
+
+/// Opens a file of a chapter with its program.
+#[tauri::command]
+pub async fn open_page_file(app: AppHandle, state: State<'_, AppState>, page_id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = s(shelf::fsutil::resolve(&root_of(&state)?, &page_id))?;
+    if !path.is_file() {
+        return Err(format!("Die Datei gibt es nicht mehr: {page_id}"));
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Size and absolute path of a chapter file (for its card).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileInfo {
+    path: String,
+    size: u64,
+}
+
+#[tauri::command]
+pub async fn page_file_info(state: State<'_, AppState>, page_id: String) -> Result<FileInfo, String> {
+    let path = s(shelf::fsutil::resolve(&root_of(&state)?, &page_id))?;
+    let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    Ok(FileInfo { path: path.to_string_lossy().into_owned(), size: meta.len() })
+}
+
 /// Puts the introduction book "Willkommen bei Folio" on the shelf.
 #[tauri::command]
 pub async fn create_guide_book(state: State<'_, AppState>) -> Result<BookSummary, String> {

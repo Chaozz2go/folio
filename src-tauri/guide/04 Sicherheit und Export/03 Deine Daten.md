@@ -17,6 +17,8 @@ Bücherregal/
 
 Daneben liegt der versteckte Ordner `.buchapp`. Darin merkt sich Folio, was nicht in die Seiten selbst gehört: frühere Fassungen (`verlauf`), Seitenvorlagen (`vorlagen`), Kommentare (`kommentare`) und im Team-Ordner die Sperren (`sperren`) und wer was geändert hat (`aenderungen`). Auch das sind normale Textdateien.
 
+Über Folio abgelegte Dateien (Excel, ZIP …) liegen ebenfalls im Kapitelordner, mit einer Nummer vorne: `03 Lizenzen.xlsx`. Dateien, die du selbst mit dem Explorer in einen Kapitelordner kopierst, zeigt Folio nicht an und fasst sie auch nie an; leg sie lieber über Folio ab.
+
 Du kannst jederzeit alles mit dem Explorer, einem Texteditor oder einem anderen Programm öffnen. Änderungen außerhalb von Folio erkennt die App sofort.
 
 ## Portabel

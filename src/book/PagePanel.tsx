@@ -134,7 +134,7 @@ export function PagePanel({
       <div className="panel-body" role="tabpanel">
         {tab === "outline" && (
           <>
-            {editor ? <Outline editor={editor} /> : <p className="panel-empty">PDF-Seiten haben keine Gliederung.</p>}
+            {editor ? <Outline editor={editor} /> : <p className="panel-empty">PDFs und Dateien haben keine Gliederung.</p>}
             {editor && <WordCount editor={editor} />}
             <div className="panel-sep" />
             <Backlinks pageId={pageId} onOpen={onOpen} />
