@@ -68,6 +68,7 @@ interface Props {
   onFollowLink?(href: string): void;
   ref?: Ref<PaperEditorHandle>;
   outlineHost?: HTMLElement | null;
+  historyHost?: HTMLElement | null;
 }
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"];
@@ -112,6 +113,7 @@ export function PaperEditor({
   editing = true,
   onEditingChange,
   outlineHost,
+  historyHost,
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -562,6 +564,7 @@ export function PaperEditor({
           onShowHistory={() => setShowHistory(true)}
         />
       )}
+      {historyHost && createPortal(<button type="button" className="tb-btn" onClick={() => setShowHistory(true)}>Versionsverlauf öffnen</button>, historyHost)}
       {showHistory && (
         <HistoryDialog
           pageId={pageId}
