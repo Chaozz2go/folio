@@ -545,6 +545,119 @@ pub fn move_page(
     load_book(root, book_id)
 }
 
+/// Where deleted entries wait a few seconds for "Rückgängig" (hidden, inside the shelf).
+const HELD_DIR: &str = ".buchapp/geloescht";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Held {
+    /// The id the entry had.
+    id: String,
+    /// Its position among its siblings (0-based).
+    index: usize,
+}
+
+/// Deletes a book, chapter or page so that it can still be brought back: it moves
+/// into a hidden holding folder and the siblings are renumbered. Returns a token
+/// for [`restore_deleted`]; [`finish_deleted`] sends it on to the trash.
+pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
+    let depth = id.split('/').count();
+    if !(1..=3).contains(&depth) {
+        return Err(invalid("id", id));
+    }
+    let path = existing(root, id, depth)?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let parent = path.parent().ok_or_else(|| invalid("id", id))?.to_path_buf();
+    let siblings = match depth {
+        1 => Vec::new(),
+        2 => chapter_names(&parent)?,
+        _ => page_names(&parent)?,
+    };
+    let index = siblings.iter().position(|n| *n == name).unwrap_or(siblings.len());
+    let token = fsutil::temp_token();
+    let hold = root.join(HELD_DIR).join(&token);
+    fs::create_dir_all(&hold)?;
+    let info = serde_json::to_vec(&Held { id: id.to_string(), index })
+        .map_err(|e| ShelfError::Invalid(e.to_string()))?;
+    atomic_write(&hold.join("info.json"), &info)?;
+    // A plain move: the entry leaves the shelf, nothing to rewrite or follow.
+    if let Err(e) = fs::rename(&path, hold.join(&name)) {
+        let _ = fs::remove_dir_all(&hold);
+        return Err(e.into());
+    }
+    if depth > 1 {
+        let remaining: Vec<String> = siblings.into_iter().filter(|n| *n != name).collect();
+        renumber(&parent, &remaining)?;
+    }
+    Ok(token)
+}
+
+/// Puts a held entry back where it was (same position among its siblings).
+/// Returns its id now. Fails if its book or chapter is gone meanwhile.
+pub fn restore_deleted(root: &Path, token: &str) -> Result<String> {
+    let hold = held_dir(root, token)?;
+    let info: Held = fs::read(hold.join("info.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .ok_or_else(|| ShelfError::NotFound(token.to_string()))?;
+    let entry = fs::read_dir(&hold)?
+        .filter_map(|e| e.ok())
+        .find(|e| e.file_name() != "info.json")
+        .ok_or_else(|| ShelfError::NotFound(info.id.clone()))?;
+    let name = entry.file_name().to_string_lossy().into_owned();
+    let depth = info.id.split('/').count();
+    let id = if depth == 1 {
+        let folder = unique_name(root, &name, "");
+        fs::rename(entry.path(), root.join(&folder))?;
+        folder
+    } else {
+        let parent_id = info.id.rsplit_once('/').map(|(p, _)| p).unwrap_or_default();
+        let parent = existing_dir(root, parent_id, depth - 1).map_err(|_| {
+            ShelfError::Invalid(format!("„{parent_id}“ gibt es nicht mehr, deshalb kann nichts zurückgeholt werden."))
+        })?;
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((s, e)) if depth == 3 => (s.to_string(), e.to_string()),
+            _ => (name.clone(), String::new()),
+        };
+        let title = split_prefix(&stem).1.to_string();
+        let placeholder = unique_name(&parent, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
+        fs::rename(entry.path(), parent.join(&placeholder))?;
+        let names = if depth == 2 { chapter_names(&parent)? } else { page_names(&parent)? };
+        let others: Vec<String> = names.into_iter().filter(|n| *n != placeholder).collect();
+        let final_name = insert_and_renumber(&parent, others, info.index, &placeholder)?;
+        format!("{parent_id}/{final_name}")
+    };
+    let _ = fs::remove_dir_all(&hold);
+    Ok(id)
+}
+
+/// Sends a held entry on to the trash (the undo time is over).
+pub fn finish_deleted(root: &Path, token: &str) -> Result<()> {
+    let hold = held_dir(root, token)?;
+    for e in fs::read_dir(&hold)?.filter_map(|e| e.ok()) {
+        if e.file_name() != "info.json" {
+            to_trash(&e.path())?;
+        }
+    }
+    fs::remove_dir_all(&hold)?;
+    Ok(())
+}
+
+/// Sends everything still held (e.g. the app was closed during the undo time) to the trash.
+pub fn finish_all_deleted(root: &Path) {
+    let Ok(entries) = fs::read_dir(root.join(HELD_DIR)) else { return };
+    for e in entries.filter_map(|e| e.ok()) {
+        let _ = finish_deleted(root, &e.file_name().to_string_lossy());
+    }
+}
+
+fn held_dir(root: &Path, token: &str) -> Result<PathBuf> {
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid("token", token));
+    }
+    let dir = root.join(HELD_DIR).join(token);
+    if dir.is_dir() { Ok(dir) } else { Err(ShelfError::NotFound(token.to_string())) }
+}
+
 /// Sends a book, chapter or page to the trash; chapters and pages leave the
 /// parent folder renumbered.
 pub fn delete_entry(root: &Path, id: &str) -> Result<()> {
@@ -773,6 +886,55 @@ mod tests {
         assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("regal").is_none());
+    }
+
+    #[test]
+    fn a_deleted_page_comes_back_to_its_place() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_page(root, "Rust/01 Kapitel 1", "Zwei", None, "zwei").unwrap();
+        create_page(root, "Rust/01 Kapitel 1", "Drei", None, "drei").unwrap();
+        let token = delete_entry_undoable(root, "Rust/01 Kapitel 1/02 Zwei.md").unwrap();
+        // Gone from the book, the rest renumbered, the book still scans.
+        assert_eq!(page_names(&root.join("Rust/01 Kapitel 1")).unwrap(), ["01 Seite 1.md", "02 Drei.md"]);
+        assert_eq!(scan_shelf(root).unwrap().len(), 1);
+        let id = restore_deleted(root, &token).unwrap();
+        assert_eq!(id, "Rust/01 Kapitel 1/02 Zwei.md");
+        assert_eq!(page_names(&root.join("Rust/01 Kapitel 1")).unwrap(), ["01 Seite 1.md", "02 Zwei.md", "03 Drei.md"]);
+        assert_eq!(fs::read_to_string(root.join(&id)).unwrap(), "zwei");
+        assert!(restore_deleted(root, &token).is_err(), "only once");
+    }
+
+    #[test]
+    fn deleted_chapters_and_books_come_back_too() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_chapter(root, "Rust", "Zwei").unwrap();
+        let token = delete_entry_undoable(root, "Rust/01 Kapitel 1").unwrap();
+        assert_eq!(chapter_names(&root.join("Rust")).unwrap(), ["01 Zwei"]);
+        assert_eq!(restore_deleted(root, &token).unwrap(), "Rust/01 Kapitel 1");
+        assert_eq!(chapter_names(&root.join("Rust")).unwrap(), ["01 Kapitel 1", "02 Zwei"]);
+
+        let token = delete_entry_undoable(root, "Rust").unwrap();
+        assert!(scan_shelf(root).unwrap().is_empty());
+        assert_eq!(restore_deleted(root, &token).unwrap(), "Rust");
+        assert_eq!(load_book(root, "Rust").unwrap().chapters.len(), 2);
+    }
+
+    #[test]
+    fn a_page_cannot_come_back_without_its_chapter_and_tokens_are_checked() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_chapter(root, "Rust", "Zwei").unwrap();
+        let page = delete_entry_undoable(root, "Rust/01 Kapitel 1/01 Seite 1.md").unwrap();
+        let chapter = delete_entry_undoable(root, "Rust/01 Kapitel 1").unwrap();
+        assert!(restore_deleted(root, &page).is_err());
+        assert!(restore_deleted(root, &chapter).is_ok());
+        assert!(restore_deleted(root, "../../etc").is_err());
+        assert!(finish_deleted(root, "zz").is_err());
     }
 
     #[test]

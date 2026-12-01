@@ -287,3 +287,43 @@
   flex: 1;
   overflow: auto;
 }
+
+/* "„Seite“ gelöscht · Rückgängig" */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  font-size: 13.5px;
+  transform: translateX(-50%);
+  animation: undo-in 0.18s ease-out;
+}
+
+.undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--c-active);
+  color: var(--c-text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+@keyframes undo-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}

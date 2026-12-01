@@ -45,6 +45,7 @@ import {
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay } from "../ui/time";
 import { readFlag, writeFlag } from "../ui/prefs";
+import { useOfferUndo } from "../ui/Undo";
 
 export { relativeDay };
 import { BackupsPage, LibraryHeader, SettingsPage, TemplatesPage } from "./LibraryPages";
@@ -141,6 +142,7 @@ export function ShelfView() {
     }
   };
   const visitBook = (id: string) => openBook(id);
+  const offerUndo = useOfferUndo();
   const [books, setBooks] = useState<BookSummary[]>([]);
   // Favorites live in each book's buch.json, so they travel with the shelf.
   const favorites = books.filter((b) => b.favorite).map((b) => b.id);
@@ -584,8 +586,14 @@ export function ShelfView() {
             const book = dialog.book;
             setDialog(null);
             void run(async () => {
-              await deleteEntry(book.id);
+              const token = await deleteEntry(book.id);
               setBooks((bs) => bs.filter((b) => b.id !== book.id));
+              offerUndo({
+                token,
+                message: `„${book.title}“ gelöscht`,
+                onRestored: () => void refresh(),
+                onError: setError,
+              });
             });
           }}
         />

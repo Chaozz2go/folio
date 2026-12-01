@@ -288,7 +288,7 @@ describe("Sidebar", () => {
   });
 
   it("deletes a page after confirming", async () => {
-    api.deleteEntry.mockResolvedValue(undefined);
+    api.deleteEntry.mockResolvedValue("ab12");
     api.loadBook.mockResolvedValue(book);
     renderSidebar();
     fireEvent.contextMenu(screen.getByText("Erstes Programm"));
@@ -352,7 +352,7 @@ describe("Sidebar", () => {
     });
 
     it("deleting a page before the open one follows it down", async () => {
-      api.deleteEntry.mockResolvedValue(undefined);
+      api.deleteEntry.mockResolvedValue("ab12");
       const fresh = mkBook([chapter("01 Neu", ["01 Neue Seite", "02 X"]), dupes.chapters[1]]);
       api.loadBook.mockResolvedValue(fresh);
       const p = renderSidebar({ book: dupes, activePageId: OPEN });
@@ -367,7 +367,7 @@ describe("Sidebar", () => {
     });
 
     it("deleting the open page opens the first page", async () => {
-      api.deleteEntry.mockResolvedValue(undefined);
+      api.deleteEntry.mockResolvedValue("ab12");
       const fresh = mkBook([chapter("01 Neu", ["01 Neue Seite", "02 X"]), dupes.chapters[1]]);
       api.loadBook.mockResolvedValue(fresh);
       const p = renderSidebar({ book: dupes, activePageId: OPEN });

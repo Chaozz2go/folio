@@ -54,7 +54,12 @@ export const reorderChapters = (bookId: string, ordered: string[]) =>
   invoke<Book>("reorder_chapters", { bookId, ordered });
 export const movePage = (pageId: string, targetChapterId: string, index: number) =>
   invoke<Book>("move_page", { pageId, targetChapterId, index });
-export const deleteEntry = (id: string) => invoke<void>("delete_entry", { id });
+/** Deletes a book, chapter or page; returns a token to take it back (see `restoreDeleted`). */
+export const deleteEntry = (id: string) => invoke<string>("delete_entry", { id });
+/** Brings a just deleted entry back to its place; returns its id. */
+export const restoreDeleted = (token: string) => invoke<string>("restore_deleted", { token });
+/** The undo time is over: the deleted entry goes to the trash. */
+export const finishDeleted = (token: string) => invoke<void>("finish_deleted", { token });
 
 export const readPage = (pageId: string) => invoke<string>("read_page", { pageId });
 export const writePage = (pageId: string, content: string) =>

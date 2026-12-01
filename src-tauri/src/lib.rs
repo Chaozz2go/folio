@@ -49,6 +49,8 @@ pub fn run() {
             commands::set_book_style,
             commands::set_favorite,
             commands::create_guide_book,
+            commands::restore_deleted,
+            commands::finish_deleted,
             commands::set_bookmark,
             commands::set_cover,
             commands::remove_cover,

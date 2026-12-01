@@ -4,6 +4,7 @@ import { deleteTemplate, listTemplates, readTemplate } from "../api/shelf";
 import { splitFrontMatter } from "../editor/markdown";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useTheme, type Theme } from "../ui/theme";
+import { setSpellcheck, spellcheckOn } from "../ui/prefs";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -153,6 +154,7 @@ export function SettingsPage({
   onCreateGuide(): void;
 }) {
   const [theme, setTheme] = useTheme();
+  const [spell, setSpell] = useState(spellcheckOn);
   return (
     <div className="lib-page">
       <LibraryHeader
@@ -186,6 +188,14 @@ export function SettingsPage({
               </button>
             ))}
           </div>
+        </section>
+        <section className="lib-card">
+          <h2>Rechtschreibprüfung</h2>
+          <p>Unterstreicht Tippfehler beim Bearbeiten rot; ein Rechtsklick zeigt Vorschläge. In Codeblöcken ist sie immer aus.</p>
+          <label className="switch-row">
+            <input type="checkbox" checked={spell} onChange={(e) => { setSpellcheck(e.target.checked); setSpell(e.target.checked); }} />
+            <span>Rechtschreibung prüfen</span>
+          </label>
         </section>
         <section className="lib-card">
           <h2>Einführung</h2>

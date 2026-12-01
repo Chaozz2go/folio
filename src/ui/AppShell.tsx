@@ -23,6 +23,7 @@ import { scanShelf } from "../api/shelf";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
+import { UndoProvider } from "./Undo";
 import "./shell.css";
 import "./dialog.css";
 import "./dialogs.css";
@@ -183,7 +184,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <WindowButtons />
           </div>
         </header>
-        <div className="app-content">{children}</div>
+        <div className="app-content">
+          <UndoProvider>{children}</UndoProvider>
+        </div>
       </div>
     </div>
   );

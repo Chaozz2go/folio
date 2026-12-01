@@ -45,6 +45,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PromptDialog } from "../ui/PromptDialog";
 import { splitFrontMatter } from "../editor/markdown";
 import { TemplatePicker } from "./TemplatePicker";
+import { useOfferUndo } from "../ui/Undo";
 import "../shelf/shelf.css";
 
 interface Props {
@@ -323,6 +324,7 @@ export function Sidebar(props: Props) {
   const { book, activePageId } = props;
   const bookId = book.summary.id;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const offerUndo = useOfferUndo();
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [bookMenu, setBookMenu] = useState<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
@@ -480,7 +482,18 @@ export function Sidebar(props: Props) {
   function remove(entry: Entry) {
     void change(
       async () => {
-        await deleteEntry(entry.id);
+        const token = await deleteEntry(entry.id);
+        offerUndo({
+          token,
+          message: `„${entry.title}“ gelöscht`,
+          onRestored: (id) =>
+            void change(
+              () => loadBook(bookId),
+              // A restored page opens again.
+              (fresh) => (fresh.chapters.some((c) => c.pages.some((p) => p.id === id)) ? id : activePageId),
+            ),
+          onError: props.onError,
+        });
         return loadBook(bookId);
       },
       atPosition(removeFromLayout(layoutOf(book), entry.id)),

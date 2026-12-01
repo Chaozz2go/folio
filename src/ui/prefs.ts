@@ -14,3 +14,26 @@ export function writeFlag(key: string, on: boolean) {
     // only a convenience
   }
 }
+
+const SPELL_KEY = "folio.spellcheck";
+const SPELL_EVENT = "folio:spellcheck";
+
+/** Red wavy lines under typos while editing (on unless switched off). */
+export function spellcheckOn(): boolean {
+  try {
+    return localStorage.getItem(SPELL_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setSpellcheck(on: boolean) {
+  writeFlag(SPELL_KEY, on);
+  window.dispatchEvent(new CustomEvent(SPELL_EVENT));
+}
+
+/** Calls `fn` whenever the spellcheck setting changes; returns the unsubscribe. */
+export function onSpellcheckChange(fn: () => void): () => void {
+  window.addEventListener(SPELL_EVENT, fn);
+  return () => window.removeEventListener(SPELL_EVENT, fn);
+}

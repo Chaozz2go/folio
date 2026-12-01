@@ -60,6 +60,8 @@ export const CodeBlock = CodeBlockLowlight.extend({
       gutter.setAttribute("aria-hidden", "true");
       const pre = document.createElement("pre");
       const code = document.createElement("code");
+      // Code is no prose: no red lines under commands and variable names.
+      pre.spellcheck = false;
       pre.append(code);
       body.append(gutter, pre);
       // Mermaid blocks: the drawn diagram under the code.

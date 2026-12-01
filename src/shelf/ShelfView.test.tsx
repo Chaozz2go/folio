@@ -119,7 +119,7 @@ describe("ShelfView", () => {
   });
 
   it("deletes via the context menu after confirmation", async () => {
-    api.deleteEntry.mockResolvedValue(undefined);
+    api.deleteEntry.mockResolvedValue("ab12");
     render(<ShelfView />);
     fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
     fireEvent.click(screen.getByText("Löschen"));
