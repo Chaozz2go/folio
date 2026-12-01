@@ -921,3 +921,20 @@
  .folio-tab button:last-child {flex-shrink:0;padding:5px 8px}
  .folio-tab button:disabled {opacity:.3;cursor:default}
 }
+
+@media screen {
+ .folio-details {width:220px;flex-shrink:0;overflow:auto;padding:20px 14px;background:var(--c-panel);border-left:1px solid var(--c-border);display:flex;flex-direction:column;gap:8px;font-size:13px}
+ .folio-details h2 {font-size:14px;margin:0 0 8px}
+ .folio-details h3 {font-size:12px;margin:20px 0 4px;color:var(--c-muted)}
+ .folio-details p {margin:0;overflow-wrap:anywhere;font-weight:600}
+ .folio-details small {color:var(--c-muted)}
+ .folio-details button {text-align:left;overflow-wrap:anywhere;padding:8px}
+ .folio-details button[aria-pressed=true] {background:var(--c-active)}
+ .folio-details .backlinks {display:flex;flex-direction:column;align-items:stretch;padding:12px 0;border-top:1px solid var(--c-border);gap:6px;margin-top:12px}
+ .folio-details .backlinks button {white-space:normal}
+ .folio-book-header {flex-wrap:wrap}
+ .paper-editor.reading .reading-bar {background:var(--c-surface)}
+ .paper-editor.reading .paper-grip {opacity:0}
+ .paper-editor.reading .paper:hover .paper-grip {opacity:1}
+ @media(max-width:1000px) {.folio-details {width:170px}}
+}
