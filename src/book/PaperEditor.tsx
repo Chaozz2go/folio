@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
+import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -66,6 +67,7 @@ interface Props {
   /** Ctrl+click on a link (a plain click while reading): `href` exactly as stored in the Markdown. */
   onFollowLink?(href: string): void;
   ref?: Ref<PaperEditorHandle>;
+  outlineHost?: HTMLElement | null;
 }
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"];
@@ -109,6 +111,7 @@ export function PaperEditor({
   readOnly = false,
   editing = true,
   onEditingChange,
+  outlineHost,
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -518,9 +521,9 @@ export function PaperEditor({
     <div className={reading ? "paper-editor reading" : "paper-editor"}>
       {editor && reading && (
         <div className="reading-bar" role="toolbar" aria-label="Lesen">
-          <span className="reading-label">📖 Lesemodus</span>
+          <span className="reading-label"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 5v16M3 4h5l4 2 4-2h5v15h-5l-4 2-4-2H3Z"/></svg> Lesemodus</span>
           <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={() => setShowHistory(true)}>
-            🕘 Verlauf
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg> Verlauf
           </button>
           <button
             type="button"
@@ -529,7 +532,7 @@ export function PaperEditor({
             disabled={readOnly}
             onClick={() => onEditingChange(true)}
           >
-            ✏️ Bearbeiten
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m4 16 13-13 4 4L8 20l-5 1Z M14 6l4 4"/></svg> Bearbeiten
           </button>
         </div>
       )}
@@ -602,7 +605,7 @@ export function PaperEditor({
             </button>
           )}
         </div>
-        {editor && <Outline editor={editor} />}
+        {editor && (outlineHost === undefined ? <Outline editor={editor} /> : outlineHost ? createPortal(<Outline editor={editor} />, outlineHost) : null)}
       </div>
       {picker && (
         <LinkPicker
