@@ -61,6 +61,8 @@ function groupByRegal(books: BookSummary[]): Group[] {
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath } = useApp();
   const [filter, setFilter] = useState<string>("");
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [navHidden, setNavHidden] = useState(false);
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
@@ -139,7 +141,7 @@ export function ShelfView() {
   const menuBook = menu?.book;
 
   return (
-    <div className="shelf folio-library">
+    <div className={`shelf folio-library${navHidden ? " folio-nav-hidden" : ""}${layout === "list" ? " folio-list" : ""}`}>
       <aside className="folio-nav" aria-label="Bibliothek">
         <div className="folio-brand"><span aria-hidden="true">▤</span> Folio</div>
         <button className={!filter ? "folio-nav-active" : ""} onClick={() => setFilter("")}>Bücherregal</button>
@@ -163,6 +165,9 @@ export function ShelfView() {
       <header className="shelf-header">
         <div><h1>Bücherregal</h1><p>Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort.</p></div>
         <div className="shelf-header-actions">
+          <button type="button" aria-expanded={!navHidden} onClick={() => setNavHidden(v => !v)}>Navigation</button>
+          <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Raster</button>
+          <button type="button" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Liste</button>
           <button
             type="button"
             className="shelf-search"
