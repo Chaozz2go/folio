@@ -5,6 +5,8 @@ import { splitFrontMatter } from "../editor/markdown";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useTheme, type Theme } from "../ui/theme";
 import { setSpellcheck, spellcheckOn } from "../ui/prefs";
+import { TeamSettings } from "./TeamSettings";
+import { useApp } from "../state/AppState";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -155,6 +157,7 @@ export function SettingsPage({
 }) {
   const [theme, setTheme] = useTheme();
   const [spell, setSpell] = useState(spellcheckOn);
+  const inTeam = useApp().team?.area === "team";
   return (
     <div className="lib-page">
       <LibraryHeader
@@ -164,13 +167,15 @@ export function SettingsPage({
       />
       <div className="lib-cards">
         <section className="lib-card">
-          <h2>Bücherregal-Ordner</h2>
+          <h2>{inTeam ? "Geöffneter Ordner (Team)" : "Bücherregal-Ordner"}</h2>
           <p className="lib-path">{shelfPath}</p>
+          {inTeam && <p>Ein anderer eigener Ordner bringt dich zurück zu „Privat“.</p>}
           <button type="button" onClick={onChangeFolder}>
             <FolderOpen size={16} />
             Regal-Ordner ändern…
           </button>
         </section>
+        <TeamSettings />
         <section className="lib-card">
           <h2>Darstellung</h2>
           <p>„Automatisch“ folgt der Einstellung des Betriebssystems.</p>

@@ -6,6 +6,8 @@ import {
   backupNow,
   bookAbsPath,
   createBook,
+  createIncidentBook,
+  moveBookToArea,
   openBackups,
   deleteEntry,
   loadBook,
@@ -59,6 +61,7 @@ type Dialog =
   | { kind: "rename"; book: BookSummary }
   | { kind: "style"; book: BookSummary }
   | { kind: "delete"; book: BookSummary }
+  | { kind: "moveArea"; book: BookSummary }
   | { kind: "export"; book: Book };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -128,7 +131,7 @@ function readIds(key: string): string[] {
 }
 
 export function ShelfView() {
-  const { shelfPath, openBook, setShelfPath, view } = useApp();
+  const { shelfPath, openBook, setShelfPath, view, team } = useApp();
   const section = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
   const [filter, setFilter] = useState<string>("");
   const [layout, setLayoutState] = useState<"grid" | "list">(() =>
@@ -180,7 +183,8 @@ export function ShelfView() {
     try {
       let found = await scanShelf();
       // A new, empty shelf starts with the introduction book (once per shelf).
-      if (found.length === 0 && shelfPath && !readFlag(GUIDE_KEY + shelfPath)) {
+      // Not in the team's shelf: there it would land for everybody.
+      if (found.length === 0 && shelfPath && team?.area !== "team" && !readFlag(GUIDE_KEY + shelfPath)) {
         writeFlag(GUIDE_KEY + shelfPath, true);
         found = [await createGuideBook()];
       }
@@ -188,7 +192,7 @@ export function ShelfView() {
     } catch (e) {
       setError(errText(e));
     }
-  }, [shelfPath]);
+  }, [shelfPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void refresh();
@@ -282,10 +286,16 @@ export function ShelfView() {
             <span className="folio-book-caption">{b.title}</span>
             {layout === "list" && b.subtitle && <span className="shelf-book-sub">{b.subtitle}</span>}
             <span className="folio-book-meta">
-              <span>
-                <FileText size={13} strokeWidth={1.6} />
-                {b.pageCount === 1 ? "1 Seite" : `${b.pageCount} Seiten`}
-              </span>
+              {b.kind === "incident" && b.openIncidents != null ? (
+                <span className={`open-badge${b.openIncidents === 0 ? " none" : ""}`}>
+                  {b.openIncidents === 0 ? "alles gelöst" : `${b.openIncidents} offen`}
+                </span>
+              ) : (
+                <span>
+                  <FileText size={13} strokeWidth={1.6} />
+                  {b.pageCount === 1 ? "1 Seite" : `${b.pageCount} Seiten`}
+                </span>
+              )}
               {b.modified ? (
                 <span title={new Date(b.modified).toLocaleString("de-DE")}>
                   <CalendarDays size={13} strokeWidth={1.6} />
@@ -324,10 +334,13 @@ export function ShelfView() {
     .slice(0, 4);
 
   const headerFor = {
-    shelf: ["Bücherregal", "Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort."],
+    shelf:
+      team?.area === "team"
+        ? ["Team-Regal", "Gemeinsame Bücher aller im Team. Wer eine Seite bearbeitet, sperrt sie so lange für die anderen."]
+        : ["Bücherregal", "Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort."],
     recent: ["Zuletzt bearbeitet", "Die Bücher, in denen zuletzt etwas geändert wurde."],
     favorites: ["Favoriten", "Deine markierten Bücher. Markieren: Lesezeichen oben rechts auf dem Einband."],
-  } as const;
+  };
 
   const library = (sec: "shelf" | "recent" | "favorites") => (
     <>
@@ -500,6 +513,8 @@ export function ShelfView() {
           onClose={() => setMenu(null)}
           onRename={() => setDialog({ kind: "rename", book: menuBook })}
           onRegal={() => setDialog({ kind: "regal", book: menuBook })}
+          onMoveArea={team?.teamPath && team.teamReachable ? () => setDialog({ kind: "moveArea", book: menuBook }) : undefined}
+          moveAreaLabel={team?.area === "team" ? "In Privat verschieben…" : "Ins Team verschieben…"}
           onChangeCover={() => void changeCover(menuBook)}
           onRemoveCover={() =>
             void run(async () => replaceBook(menuBook.id, await removeCover(menuBook.id)))
@@ -526,11 +541,13 @@ export function ShelfView() {
         <NewBookDialog
           heading="Neues Buch"
           submitLabel="Anlegen"
+          offerKinds
           onCancel={() => setDialog(null)}
-          onSubmit={(title) => {
+          onSubmit={(title, kind) => {
             setDialog(null);
             void run(async () => {
-              const created = await createBook(title, dialog.regal);
+              const created =
+                kind === "incident" ? await createIncidentBook(title, dialog.regal) : await createBook(title, dialog.regal);
               setBooks((bs) => [...bs, created]);
               // A new book comes with an empty first page: start writing right away.
               openBook(created.id);
@@ -595,6 +612,27 @@ export function ShelfView() {
             void run(async () => {
               const changed = await renameRegal(old, name);
               setBooks((bs) => bs.map((b) => changed.find((c) => c.id === b.id) ?? b));
+            });
+          }}
+        />
+      )}
+      {dialog?.kind === "moveArea" && (
+        <ConfirmDialog
+          label={team?.area === "team" ? "In Privat verschieben" : "Ins Team verschieben"}
+          message={
+            team?.area === "team"
+              ? `„${dialog.book.title}“ zu deinen eigenen Büchern holen? Die anderen sehen es dann nicht mehr.`
+              : `„${dialog.book.title}“ ins Team verschieben? Dann sehen und bearbeiten es alle mit Zugriff auf den Team-Ordner.`
+          }
+          detail="Verweise aus anderen Büchern auf dieses Buch funktionieren danach nicht mehr."
+          confirmLabel="Verschieben"
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const book = dialog.book;
+            setDialog(null);
+            void run(async () => {
+              await moveBookToArea(book.id, team?.area === "team" ? "privat" : "team");
+              setBooks((bs) => bs.filter((b) => b.id !== book.id));
             });
           }}
         />

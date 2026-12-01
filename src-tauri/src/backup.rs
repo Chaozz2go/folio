@@ -55,6 +55,36 @@ pub fn daily(root: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
     if done_today {
         return Ok(None);
     }
+    // On a shared shelf several people start Folio in the morning: whoever creates
+    // the day's marker first makes the backup, the others skip it.
+    fs::create_dir_all(&dir)?;
+    let claim = dir.join(format!(".{day}.claim"));
+    match fs::OpenOptions::new().write(true).create_new(true).open(&claim) {
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            let fresh = fs::metadata(&claim)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age < std::time::Duration::from_secs(3600));
+            if fresh {
+                return Ok(None);
+            }
+            // The other program gave up (closed mid-backup): try again.
+            let _ = fs::remove_file(&claim);
+            let _ = fs::OpenOptions::new().write(true).create_new(true).open(&claim);
+        }
+        Err(e) => return Err(e),
+    }
+    // Old markers of earlier days go.
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for e in entries.filter_map(|e| e.ok()) {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.ends_with(".claim") && n != format!(".{day}.claim") {
+                let _ = fs::remove_file(e.path());
+            }
+        }
+    }
     create(root, stamp).map(Some)
 }
 

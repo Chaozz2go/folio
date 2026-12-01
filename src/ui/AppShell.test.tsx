@@ -8,12 +8,14 @@ const app = vi.hoisted(() => ({
   openShelf: vi.fn(),
   openBook: vi.fn(),
   requestLeave: vi.fn(),
+  switchArea: vi.fn(),
+  team: null as null | { userName: string; loginName: string; teamPath: string | null; teamReachable: boolean; area: string },
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
 vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn() }));
 vi.mock("../state/AppState", () => ({
-  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave }),
+  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea }),
   useShelfChanged: () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
@@ -24,6 +26,7 @@ describe("AppShell", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     app.view = { kind: "shelf" };
+    app.team = null;
     app.win.isMaximized.mockResolvedValue(false);
     app.win.onResized.mockResolvedValue(() => {});
     api.scanShelf.mockResolvedValue([
@@ -86,7 +89,7 @@ describe("AppShell", () => {
 
   it("writes a quick note into the inbox book, by button or Ctrl+Alt+N", async () => {
     app.requestLeave.mockImplementation((go: () => void) => go());
-    api.quickNote.mockResolvedValue("Eingang/01 Notizen/02 Notiz.md");
+    api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/02 Notiz.md", area: "privat" });
     render(<AppShell>x</AppShell>);
     await act(async () => {});
     await act(async () => {
@@ -108,5 +111,57 @@ describe("AppShell", () => {
       fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
     });
     expect(screen.getByRole("alert")).toHaveTextContent("kein Platz");
+  });
+
+  it("switches between the own and the team's books once a team folder is set", async () => {
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.queryByRole("group", { name: "Bereich" })).toBeNull();
+    cleanup();
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "\\\\srv\\folio", teamReachable: true, area: "privat" };
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    app.switchArea.mockResolvedValue(undefined);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: /Privat/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Privat/ }));
+    expect(app.switchArea).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Team/ }));
+    expect(app.switchArea).toHaveBeenCalledWith("team");
+  });
+
+  it("says when the team folder cannot be reached", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "\\\\srv\\folio", teamReachable: false, area: "privat" };
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    app.switchArea.mockRejectedValue(new Error("Der Team-Ordner ist gerade nicht erreichbar"));
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    const btn = screen.getByRole("button", { name: /Team/ });
+    expect(btn.title).toMatch(/nicht erreichbar/);
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("nicht erreichbar");
+  });
+
+  it("puts a quick note from the team area into the own books and goes there", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team" };
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    app.switchArea.mockResolvedValue(undefined);
+    api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/01 Notiz.md", area: "privat" });
+    render(<AppShell>x</AppShell>);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+    });
+    expect(app.switchArea).toHaveBeenCalledWith("privat");
+    expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/01 Notiz.md");
+  });
+
+  it("warns about a read-only team folder and a newer Folio there", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team", readOnly: true, newerVersion: "0.9.0" } as typeof app.team;
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.getByText(/keine Schreibrechte/)).toBeInTheDocument();
+    expect(screen.getByText(/schon Folio 0.9.0 benutzt/)).toBeInTheDocument();
   });
 });

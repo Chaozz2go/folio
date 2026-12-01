@@ -61,6 +61,14 @@ Folio läuft unter **Windows** und **Linux**.
 - **Seitenvorlagen:** Eine Seite als Vorlage speichern und neue Seiten daraus anlegen.
 - **Heller und dunkler Modus:** Wahlweise automatisch wie das Betriebssystem.
 - **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
+- **Im Team arbeiten:**
+  - Jeder hat Folio auf seinem Rechner; dazu kommt ein gemeinsamer **Team-Ordner** (z. B. auf einem Netzlaufwerk).
+  - Oben links zwischen **Privat** und **Team** wechseln; Bücher und Seiten lassen sich zwischen beiden verschieben.
+  - Wer eine Team-Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Nach 15 Minuten ohne Eingabe endet das Bearbeiten von selbst, abgestürzte Rechner geben ihre Sperren nach zwei Minuten frei, und im Notfall lässt sich eine Sperre aufheben.
+  - Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
+  - Schnellnotizen landen immer in den privaten Büchern.
+  - Dein Name und der Team-Ordner stehen unter **Einstellungen**.
+- **Incident-Buch:** Störungen mit fortlaufender Nummer, Status, Priorität (P1–P4), betroffenen Systemen und Verantwortlichen. Eine Übersicht mit Filtern, eine Zeitlinie mit Uhrzeit und Namen (auch während jemand anderes den Incident bearbeitet) und ein Bericht als PDF oder Word.
 
 ### Deine Daten gehören dir
 

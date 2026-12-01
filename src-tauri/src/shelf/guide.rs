@@ -32,6 +32,8 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("04 Sicherheit und Export", "01 Verlauf und Backups.md", include_str!("../../guide/04 Sicherheit und Export/01 Verlauf und Backups.md")),
     ("04 Sicherheit und Export", "02 Export als PDF und Word.md", include_str!("../../guide/04 Sicherheit und Export/02 Export als PDF und Word.md")),
     ("04 Sicherheit und Export", "03 Deine Daten.md", include_str!("../../guide/04 Sicherheit und Export/03 Deine Daten.md")),
+    ("05 Zusammenarbeit", "01 Team-Ordner.md", include_str!("../../guide/05 Zusammenarbeit/01 Team-Ordner.md")),
+    ("05 Zusammenarbeit", "02 Incident-Buch.md", include_str!("../../guide/05 Zusammenarbeit/02 Incident-Buch.md")),
 ];
 
 /// Writes the guide as a new book (a new folder if the name is taken) and

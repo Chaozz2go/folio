@@ -349,3 +349,64 @@
 .app-error {
   margin: 10px 16px 0;
 }
+
+/* Own books / team books */
+.area-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 0 12px 14px;
+  padding: 3px;
+  border: 1px solid var(--c-border);
+  border-radius: 9px;
+  background: var(--c-surface);
+}
+
+.area-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.area-switch button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.area-switch button:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.area-switch button.active {
+  background: var(--c-active);
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.area-switch button.unreachable {
+  color: var(--c-text-3);
+}
+
+.nav-collapsed .area-switch {
+  grid-template-columns: 1fr;
+  margin: 0 8px 12px;
+}
+
+.nav-collapsed .area-switch span {
+  display: none;
+}
+
+.app-info {
+  background: var(--c-surface);
+}

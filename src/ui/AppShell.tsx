@@ -14,6 +14,9 @@ import {
   Search,
   Settings,
   Square,
+  User,
+  Users,
+  WifiOff,
   SquarePen,
   Star,
   Sun,
@@ -110,7 +113,14 @@ export function WindowButtons() {
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { view, shelfPath, openShelf, openBook, requestLeave } = useApp();
+  const { view, shelfPath, openShelf, openBook, requestLeave, team, switchArea } = useApp();
+  const area = team?.area ?? "privat";
+  const toArea = (a: "privat" | "team") => {
+    if (a === area || !switchArea) return;
+    requestLeave(() => {
+      switchArea(a).catch((e) => setNoteError(e instanceof Error ? e.message : String(e)));
+    });
+  };
   const stats = useLibraryStats(shelfPath);
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
@@ -120,12 +130,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const newNote = useCallback(
     () =>
       requestLeave(() => {
-        quickNote(noteTitle()).then(
-          (pageId) => openBook(pageId.split("/")[0], pageId),
-          (e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`),
-        );
+        quickNote(noteTitle())
+          .then(async ({ pageId, area: where }) => {
+            // Notes are private: from the team area, Folio changes over to them.
+            if (team && where !== team.area && switchArea) await switchArea(where);
+            openBook(pageId.split("/")[0], pageId);
+          })
+          .catch((e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`));
       }),
-    [requestLeave, openBook],
+    [requestLeave, openBook, team, switchArea],
   );
   // Ctrl+Alt+N: a quick note from anywhere in the app.
   useEffect(() => {
@@ -176,13 +189,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
         </div>
+        {team?.teamPath && (
+          <div className="area-switch" role="group" aria-label="Bereich">
+            <button
+              type="button"
+              className={area === "privat" ? "active" : ""}
+              aria-pressed={area === "privat"}
+              title="Privat: deine eigenen Bücher, nur auf diesem Rechner"
+              onClick={() => toArea("privat")}
+            >
+              <User size={16} strokeWidth={1.7} />
+              <span>Privat</span>
+            </button>
+            <button
+              type="button"
+              className={`${area === "team" ? "active" : ""}${team.teamReachable ? "" : " unreachable"}`}
+              aria-pressed={area === "team"}
+              title={team.teamReachable ? `Gemeinsame Bücher: ${team.teamPath}` : `Team-Ordner nicht erreichbar: ${team.teamPath}`}
+              onClick={() => toArea("team")}
+            >
+              {team.teamReachable ? <Users size={16} strokeWidth={1.7} /> : <WifiOff size={16} strokeWidth={1.7} />}
+              <span>Team</span>
+            </button>
+          </div>
+        )}
         <nav className="nav-group">{NAV.map(item)}</nav>
         <div className="nav-sep" />
         <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
         <div className="nav-footer" title={collapsed && stats ? `${stats.books} Bücher · ${stats.pages} Seiten` : undefined}>
           <Database size={20} strokeWidth={1.4} />
           <div>
-            <div>Bibliothek</div>
+            <div>{area === "team" ? "Team-Bibliothek" : "Bibliothek"}</div>
             <small>
               {stats ? `${stats.books} ${stats.books === 1 ? "Buch" : "Bücher"} · ${stats.pages} Seiten` : " "}
             </small>
@@ -212,6 +249,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             <WindowButtons />
           </div>
         </header>
+        {area === "team" && team?.readOnly && (
+          <div className="shelf-error app-error app-info" role="status">
+            <span>Nur lesen: Du hast im Team-Ordner keine Schreibrechte. Bücher lassen sich ansehen, aber nicht ändern.</span>
+          </div>
+        )}
+        {area === "team" && team?.newerVersion && (
+          <div className="shelf-error app-error" role="alert">
+            <span>
+              Im Team-Ordner wurde schon Folio {team.newerVersion} benutzt. Bitte aktualisiere Folio, bevor du hier etwas änderst;
+              eine ältere Version kann Neues falsch lesen.
+            </span>
+          </div>
+        )}
         {noteError && (
           <div className="shelf-error app-error" role="alert">
             <span>{noteError}</span>

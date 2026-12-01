@@ -1,5 +1,9 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import type {
+  Area,
+  Incident,
+  LockInfo,
+  TeamInfo,
   Backlink,
   Book,
   BookSummary,
@@ -27,7 +31,8 @@ export const renameRegal = (old: string, newName: string) =>
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
 /** A new, empty note in the book "Eingang" (created on first use); returns the page id. */
-export const quickNote = (title: string) => invoke<string>("quick_note", { title });
+/** Notes always go to the own books: `area` says where the page is. */
+export const quickNote = (title: string) => invoke<{ pageId: string; area: Area }>("quick_note", { title });
 /** Moves a page to the end of a chapter in another book (pictures are copied); returns the new id. */
 export const movePageToBook = (pageId: string, targetChapterId: string) =>
   invoke<string>("move_page_to_book", { pageId, targetChapterId });
@@ -132,3 +137,36 @@ export const readTemplate = (name: string) => invoke<string>("read_template", { 
 export const saveTemplate = (name: string, content: string) =>
   invoke<void>("save_template", { name, content });
 export const deleteTemplate = (name: string) => invoke<void>("delete_template", { name });
+
+// --- Team area and edit locks ---
+export const teamInfo = () => invoke<TeamInfo>("team_info");
+/** Stores the name others see; returns the name in use (the login name when blank). */
+export const setUserName = (name: string) => invoke<string>("set_user_name", { name });
+export const setTeamPath = (path: string | null) => invoke<void>("set_team_path", { path });
+/** Opens the own shelf or the team's; returns its folder. */
+export const switchArea = (area: Area) => invoke<string>("switch_area", { area });
+/** null: the page is ours to edit; else who edits it right now. */
+export const lockPage = (pageId: string) => invoke<LockInfo | null>("lock_page", { pageId });
+/** Lifts someone else's lock (they left the page open) and takes it; like `lockPage`. */
+export const breakLock = (pageId: string) => invoke<LockInfo | null>("break_lock", { pageId });
+/** false: the lock was lost (someone took it over). */
+export const refreshLock = (pageId: string) => invoke<boolean>("refresh_lock", { pageId });
+export const unlockPage = (pageId: string) => invoke<void>("unlock_page", { pageId });
+/** Pages other people edit right now. */
+export const pageLocks = () => invoke<LockInfo[]>("page_locks");
+export const scanArea = (area: Area) => invoke<BookSummary[]>("scan_area", { area });
+export const loadBookIn = (area: Area, bookId: string) => invoke<Book>("load_book_in", { area, bookId });
+export const moveBookToArea = (bookId: string, area: Area) =>
+  invoke<string>("move_book_to_area", { bookId, area });
+export const movePageToArea = (pageId: string, area: Area, targetChapterId: string) =>
+  invoke<string>("move_page_to_area", { pageId, area, targetChapterId });
+
+// --- Incident books ---
+export const createIncidentBook = (title: string, regal: string | null = null) =>
+  invoke<BookSummary>("create_incident_book", { title, regal });
+export const createIncident = (bookId: string, title: string, priority: string, systems: string) =>
+  invoke<string>("create_incident", { bookId, title, priority, systems });
+export const listIncidents = (bookId: string) => invoke<Incident[]>("list_incidents", { bookId });
+/** Adds an entry with time and name to the timeline on disk. */
+export const appendTimeline = (pageId: string, text: string) =>
+  invoke<void>("append_timeline", { pageId, text });

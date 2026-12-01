@@ -8,6 +8,8 @@ import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 vi.mock("../api/shelf", () => ({
   scanShelf: vi.fn(),
   createBook: vi.fn(),
+  createIncidentBook: vi.fn(),
+  moveBookToArea: vi.fn(),
   setRegal: vi.fn(),
   renameRegal: vi.fn(),
   updateBook: vi.fn(),
@@ -94,6 +96,20 @@ describe("ShelfView", () => {
     expect(api.createBook).toHaveBeenCalledWith("Kochen", null);
     // The new book opens right away on its first (empty) page.
     await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Kochen"));
+  });
+
+  it("creates an incident book and shows how many incidents are open", async () => {
+    api.createIncidentBook.mockResolvedValue(mk("Incidents", { kind: "incident", openIncidents: 0 }));
+    api.scanShelf.mockResolvedValue([mk("Rust"), mk("Störungen", { kind: "incident", openIncidents: 3 })]);
+    render(<ShelfView />);
+    expect(await screen.findByText("3 offen")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Neues Buch"));
+    fireEvent.click(screen.getByRole("radio", { name: /Incident-Buch/ }));
+    expect(screen.getByPlaceholderText("Titel")).toHaveValue("Incidents");
+    fireEvent.click(screen.getByText("Anlegen"));
+    expect(api.createIncidentBook).toHaveBeenCalledWith("Incidents", null);
+    expect(api.createBook).not.toHaveBeenCalled();
+    expect(await screen.findByText("alles gelöst")).toBeInTheDocument();
   });
 
   it("disables submit for blank titles", async () => {

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { getShelfPath, setShelfPath as saveShelfPath } from "../api/shelf";
+import { getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, teamInfo } from "../api/shelf";
+import type { Area, TeamInfo } from "../api/types";
 
 /** The areas of the library in the navigation. */
 export type ShelfSection = "shelf" | "recent" | "favorites" | "templates" | "backups" | "settings";
@@ -26,6 +27,12 @@ interface AppContextValue {
   setLeaveGuard(guard: LeaveGuard | null): void;
   /** Runs `next` after the leave guard, if any (used by the navigation). */
   requestLeave(next: () => void): void;
+  /** Name, team folder and the open area (null while loading). */
+  team?: TeamInfo | null;
+  /** Reads `team` again (after changing the settings). */
+  refreshTeam?(): Promise<void>;
+  /** Opens the own shelf or the team's. */
+  switchArea?(area: Area): Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -34,6 +41,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [shelfPath, setShelfPathState] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<View>({ kind: "shelf" });
+  const [team, setTeam] = useState<TeamInfo | null>(null);
+  const refreshTeam = useCallback(async () => {
+    try {
+      setTeam(await teamInfo());
+    } catch {
+      // no backend (tests, browser preview): no team features
+    }
+  }, []);
+  useEffect(() => {
+    void refreshTeam();
+  }, [refreshTeam]);
+  const switchArea = useCallback(
+    async (area: Area) => {
+      const path = await openArea(area);
+      setShelfPathState(path);
+      setView({ kind: "shelf" });
+      await refreshTeam();
+    },
+    [refreshTeam],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -70,11 +97,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     await saveShelfPath(path);
     setShelfPathState(path);
     setView({ kind: "shelf" });
-  }, []);
+    void refreshTeam();
+  }, [refreshTeam]);
 
   const value = useMemo(
-    () => ({ shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave }),
-    [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave],
+    () => ({ shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea }),
+    [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
@@ -83,6 +111,11 @@ export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("useApp must be used inside AppStateProvider");
   return ctx;
+}
+
+/** Like `useApp`, but null outside the provider (for dialogs that also work alone). */
+export function useAppMaybe(): AppContextValue | null {
+  return useContext(AppContext);
 }
 
 /** Calls `cb` with the changed ids whenever the backend emits `shelf-changed`. */

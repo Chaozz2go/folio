@@ -2000,3 +2000,42 @@
     opacity: 0.7;
   }
 }
+
+/* Someone else edits this page (shared shelf) */
+.sb-locked {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--c-warn-text);
+}
+
+.lock-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 24px 0;
+  padding: 9px 14px;
+  border: 1px solid var(--c-border);
+  border-radius: 9px;
+  background: var(--c-warn-bg);
+  color: var(--c-text);
+  font-size: 13px;
+}
+
+.lock-banner.info {
+  background: var(--c-surface);
+}
+
+.lock-banner svg {
+  flex: none;
+  color: var(--c-warn-text);
+}
+
+.lock-banner span {
+  flex: 1;
+}
+
+.lock-banner button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
