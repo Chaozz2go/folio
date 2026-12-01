@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
 import { UnresolvedConflictError } from "./ConflictDialog";
@@ -509,5 +509,115 @@ describe("PaperEditor", () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(api.writePage).not.toHaveBeenCalled();
+  });
+
+  describe("reading and editing", () => {
+    function Switchable({ start = false, onFollowLink = vi.fn() }: { start?: boolean; onFollowLink?(h: string): void }) {
+      const [editing, setEditing] = useState(start);
+      return (
+        <PaperEditor
+          pageId={PAGE}
+          bookId="B"
+          onDirtyChange={vi.fn()}
+          onSaveError={vi.fn()}
+          onError={vi.fn()}
+          onPageGone={vi.fn()}
+          onFollowLink={onFollowLink}
+          editing={editing}
+          onEditingChange={setEditing}
+        />
+      );
+    }
+
+    async function show(md: string, props: { start?: boolean; onFollowLink?(h: string): void } = {}) {
+      api.readPage.mockResolvedValue(md);
+      render(<Switchable {...props} />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+    }
+
+    const pageEl = () => document.querySelector(".ProseMirror") as HTMLElement;
+
+    it("opens a page for reading only, without the formatting toolbar", async () => {
+      await show("# Hallo\n");
+      expect(pageEl()).toHaveAttribute("contenteditable", "false");
+      expect(screen.queryByRole("toolbar", { name: "Formatierung" })).toBeNull();
+      expect(screen.getByRole("button", { name: /Bearbeiten/ })).toBeInTheDocument();
+    });
+
+    it("switches to editing with the button and back with Fertig", async () => {
+      await show("# Hallo\n");
+      fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(pageEl()).toHaveAttribute("contenteditable", "true");
+      expect(screen.getByRole("toolbar", { name: "Formatierung" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Fertig/ }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(pageEl()).toHaveAttribute("contenteditable", "false");
+    });
+
+    it("toggles with Ctrl+E", async () => {
+      await show("# Hallo\n");
+      fireEvent.keyDown(window, { key: "e", ctrlKey: true });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(pageEl()).toHaveAttribute("contenteditable", "true");
+      fireEvent.keyDown(window, { key: "e", ctrlKey: true });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(pageEl()).toHaveAttribute("contenteditable", "false");
+    });
+
+    it("opens an empty page straight in edit mode", async () => {
+      await show("");
+      expect(pageEl()).toHaveAttribute("contenteditable", "true");
+    });
+
+    it("follows a link with a plain click while reading", async () => {
+      const onFollowLink = vi.fn();
+      await show("[Ziel](../02%20S.md)\n", { onFollowLink });
+      fireEvent.click(document.querySelector(".ProseMirror a")!);
+      expect(onFollowLink).toHaveBeenCalledWith("../02%20S.md");
+    });
+
+    it("does not show the lock notice until the user wants to edit", async () => {
+      await show("<details>x</details>\n");
+      expect(screen.queryByText(/nicht\s+verlustfrei/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText(/nicht\s+verlustfrei/)).toBeInTheDocument();
+      expect(pageEl()).toHaveAttribute("contenteditable", "false");
+    });
+  });
+
+  describe("sheet width and text size", () => {
+    beforeEach(() => localStorage.clear());
+
+    const sheet = () => document.querySelector(".paper") as HTMLElement;
+
+    it("widens the sheet by dragging its edge and remembers it", async () => {
+      await renderEditor("Text\n");
+      expect(sheet().style.maxWidth).toBe("800px");
+      const grip = document.querySelector(".paper-grip-right")!;
+      fireEvent.pointerDown(grip, { clientX: 500, pointerId: 1 });
+      fireEvent.pointerMove(grip, { clientX: 600, pointerId: 1 });
+      fireEvent.pointerUp(grip, { clientX: 600, pointerId: 1 });
+      expect(sheet().style.maxWidth).toBe("1000px");
+      expect(localStorage.getItem("folio.paperWidth")).toBe("1000");
+      fireEvent.doubleClick(grip);
+      expect(sheet().style.maxWidth).toBe("800px");
+    });
+
+    it("zooms the text with Ctrl+wheel and Ctrl +/-/0", async () => {
+      await renderEditor("Text\n");
+      const desk = document.querySelector(".paper-bg")!;
+      act(() => {
+        desk.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }));
+      });
+      expect(sheet().style.getPropertyValue("--page-zoom")).toBe("1.1");
+      fireEvent.keyDown(window, { key: "+", ctrlKey: true });
+      expect(sheet().style.getPropertyValue("--page-zoom")).toBe("1.2");
+      expect(screen.getByRole("button", { name: "120 %" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "0", ctrlKey: true });
+      expect(sheet().style.getPropertyValue("--page-zoom")).toBe("1");
+      expect(localStorage.getItem("folio.textZoom")).toBe("1");
+    });
   });
 });

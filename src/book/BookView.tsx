@@ -29,6 +29,15 @@ export function BookView() {
   const [dirty, setDirty] = useState(false);
   /** A structural sidebar operation is running: the editor must not take input. */
   const [busy, setBusy] = useState(false);
+  /**
+   * A book opens for reading; "Bearbeiten" switches to editing until "Fertig".
+   * Edit mode stays across the pages of the book and ends when another book opens.
+   */
+  const [editingBook, setEditingBook] = useState<string | null>(null);
+  // Another book was opened: it starts in reading mode, and so does this one when it returns.
+  if (editingBook !== null && editingBook !== bookId) setEditingBook(null);
+  const editing = editingBook === bookId;
+  const setEditing = (on: boolean) => setEditingBook(on ? bookId : null);
   /** Set when saving failed while the window was closing. */
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
@@ -201,6 +210,8 @@ export function BookView() {
               void reload();
             }}
             readOnly={busy}
+            editing={editing}
+            onEditingChange={setEditing}
             onFollowLink={(href) => void followLink(href)}
           />
         )}

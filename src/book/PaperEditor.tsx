@@ -30,6 +30,7 @@ import { LinkPicker } from "./LinkPicker";
 import { HistoryDialog } from "./HistoryDialog";
 import { Outline } from "./Outline";
 import type { LinkTarget } from "../api/types";
+import { DEFAULT_WIDTH, usePageView } from "./pageView";
 
 export interface PaperEditorHandle {
   /**
@@ -55,7 +56,14 @@ interface Props {
   onPageGone(): void;
   /** Makes the editor non-editable, e.g. while a sidebar operation runs. */
   readOnly?: boolean;
-  /** Ctrl+click on a link: `href` exactly as stored in the Markdown. */
+  /**
+   * Edit mode. Off, the page can only be read: no toolbar, links open with a plain
+   * click. Without `onEditingChange` the editor is always in edit mode.
+   */
+  editing?: boolean;
+  /** Switches between reading and editing ("Bearbeiten" / "Fertig", Ctrl+E). */
+  onEditingChange?(editing: boolean): void;
+  /** Ctrl+click on a link (a plain click while reading): `href` exactly as stored in the Markdown. */
   onFollowLink?(href: string): void;
   ref?: Ref<PaperEditorHandle>;
 }
@@ -99,6 +107,8 @@ export function PaperEditor({
   onPageGone,
   onFollowLink,
   readOnly = false,
+  editing = true,
+  onEditingChange,
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -114,15 +124,19 @@ export function PaperEditor({
   const openPickerRef = useRef(setPicker);
   openPickerRef.current = setPicker;
 
-  const callbacks = useRef({ onSaveError, onError, onPageGone, onFollowLink });
-  callbacks.current = { onSaveError, onError, onPageGone, onFollowLink };
+  const callbacks = useRef({ onSaveError, onError, onPageGone, onFollowLink, onEditingChange });
+  callbacks.current = { onSaveError, onError, onPageGone, onFollowLink, onEditingChange };
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const pageView = usePageView();
   /** The page has content the editor would change on save (see `hasLossyContent`)... */
   const [lossy, setLossy] = useState(false);
   /** ...unless the user chose to edit it anyway, for this page view. */
   const [unlocked, setUnlocked] = useState(false);
   const unlockedRef = useRef(false);
   const locked = lossy && !unlocked;
-  const effectiveReadOnly = readOnly || locked;
+  // A locked page only matters once the user wants to edit it.
+  const effectiveReadOnly = readOnly || !editing || locked;
   const readOnlyRef = useRef(effectiveReadOnly);
   readOnlyRef.current = effectiveReadOnly;
   const frontMatter = useRef("");
@@ -210,8 +224,9 @@ export function PaperEditor({
         },
         handleDOMEvents: {
           // Like Word: Ctrl+click follows a link, a plain click places the cursor.
-          click: (_view, event) => {
-            if (!(event.ctrlKey || event.metaKey)) return false;
+          // While reading there is no cursor, so a plain click follows it too.
+          click: (view, event) => {
+            if (!(event.ctrlKey || event.metaKey) && view.editable) return false;
             const a = (event.target as HTMLElement | null)?.closest?.("a");
             const href = a?.getAttribute("href");
             if (!href) return false;
@@ -294,7 +309,11 @@ export function PaperEditor({
         applyContent(raw);
         // An empty page (e.g. the first page of a new book): ready to type right away.
         const ed = editorRef.current;
-        if (ed && !ed.isDestroyed && ed.isEditable && ed.isEmpty) ed.commands.focus("end");
+        if (ed && !ed.isDestroyed && ed.isEmpty && !editingRef.current) {
+          callbacks.current.onEditingChange?.(true);
+        } else if (ed && !ed.isDestroyed && ed.isEditable && ed.isEmpty) {
+          ed.commands.focus("end");
+        }
         jumpToMatch();
       })
       .catch((e) => {
@@ -310,6 +329,55 @@ export function PaperEditor({
       editor.setEditable(!effectiveReadOnly, false);
     }
   }, [editor, effectiveReadOnly]);
+
+  // Switching to edit mode puts the cursor into the page, ready to type.
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    const started = editing && !wasEditing.current;
+    wasEditing.current = editing;
+    if (started && editor && !editor.isDestroyed && editor.isEditable && !loading.current) {
+      editor.commands.focus(editor.isEmpty ? "end" : null);
+    }
+  }, [editor, editing, effectiveReadOnly]);
+
+  /** Leaves edit mode after writing pending edits. */
+  async function finishEditing() {
+    try {
+      await guardedFlush();
+    } catch (e) {
+      // The conflict dialog (or the error message) is up; stay in edit mode.
+      if (!(e instanceof UnresolvedConflictError)) callbacks.current.onSaveError(errText(e));
+      return;
+    }
+    callbacks.current.onEditingChange?.(false);
+  }
+  const finishRef = useRef(finishEditing);
+  finishRef.current = finishEditing;
+
+  // Ctrl+E switches between reading and editing; Ctrl +/-/0 and Ctrl+wheel zoom the text.
+  const { zoomBy, setZoom } = pageView;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "e" && callbacks.current.onEditingChange) {
+        e.preventDefault();
+        if (editingRef.current) void finishRef.current();
+        else callbacks.current.onEditingChange(true);
+      } else if (k === "+" || k === "=") {
+        e.preventDefault();
+        zoomBy(1);
+      } else if (k === "-") {
+        e.preventDefault();
+        zoomBy(-1);
+      } else if (k === "0") {
+        e.preventDefault();
+        setZoom(1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomBy, setZoom]);
   function unlock() {
     unlockedRef.current = true;
     setUnlocked(true);
@@ -429,11 +497,58 @@ export function PaperEditor({
     setShowHistory(false);
   }
 
+  // Ctrl+wheel zooms; a native listener, since React's wheel events cannot cancel scrolling.
+  const deskRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = deskRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomBy]);
+
+  const canSwitch = !!onEditingChange;
+  const reading = canSwitch && !editing;
+
   return (
-    <div className="paper-editor">
-      {editor && (
+    <div className={reading ? "paper-editor reading" : "paper-editor"}>
+      {editor && reading && (
+        <div className="reading-bar" role="toolbar" aria-label="Lesen">
+          <span className="reading-label">📖 Lesemodus</span>
+          <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={() => setShowHistory(true)}>
+            🕘 Verlauf
+          </button>
+          <button
+            type="button"
+            className="tb-btn tb-primary"
+            title="Seite bearbeiten (Strg+E)"
+            disabled={readOnly}
+            onClick={() => onEditingChange(true)}
+          >
+            ✏️ Bearbeiten
+          </button>
+        </div>
+      )}
+      {editor && !reading && (
         <Toolbar
           editor={editor}
+          trailing={
+            canSwitch && (
+              <button
+                type="button"
+                className="tb-btn tb-primary"
+                title="Bearbeiten beenden und nur lesen (Strg+E)"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void finishEditing()}
+              >
+                ✓ Fertig
+              </button>
+            )
+          }
           disabled={effectiveReadOnly}
           onInsertImage={() => void pickImage()}
           onInsertFile={() => void pickFile()}
@@ -451,7 +566,7 @@ export function PaperEditor({
           onClose={() => setShowHistory(false)}
         />
       )}
-      {locked && (
+      {locked && editing && (
         <div className="paper-locked" role="status">
           <span>
             Diese Seite enthält Inhalte (HTML, Kommentare oder Fußnoten), die der Editor nicht
@@ -463,16 +578,29 @@ export function PaperEditor({
         </div>
       )}
       <div className="paper-area">
-        <div className="paper-bg">
+        <div className="paper-bg" ref={deskRef}>
           <div
             className="paper"
+            style={{ maxWidth: pageView.width, ["--page-zoom" as string]: pageView.zoom }}
             onClick={(e) => {
               // Clicking the empty part of the sheet puts the cursor at the end.
-              if (e.target === e.currentTarget) editor?.commands.focus("end");
+              if (e.target === e.currentTarget && editor?.isEditable) editor.commands.focus("end");
             }}
           >
+            <WidthHandle side="left" width={pageView.width} onWidth={pageView.setWidth} />
             <EditorContent editor={editor} />
+            <WidthHandle side="right" width={pageView.width} onWidth={pageView.setWidth} />
           </div>
+          {pageView.zoom !== 1 && (
+            <button
+              type="button"
+              className="zoom-badge"
+              title="Schriftgröße zurücksetzen (Strg+0)"
+              onClick={() => pageView.setZoom(1)}
+            >
+              {Math.round(pageView.zoom * 100)} %
+            </button>
+          )}
         </div>
         {editor && <Outline editor={editor} />}
       </div>
@@ -489,5 +617,47 @@ export function PaperEditor({
         <ConflictDialog onKeepMine={keepMine} onLoadOther={() => void loadOther()} />
       )}
     </div>
+  );
+}
+
+/**
+ * Grip on one edge of the sheet: dragging it makes the sheet wider or narrower.
+ * The sheet stays centered, so it grows on both sides. Double-click: default width.
+ */
+function WidthHandle({
+  side,
+  width,
+  onWidth,
+}: {
+  side: "left" | "right";
+  width: number;
+  onWidth(width: number): void;
+}) {
+  const start = useRef<{ x: number; width: number } | null>(null);
+  return (
+    <div
+      className={`paper-grip paper-grip-${side}`}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Seitenbreite ändern"
+      title="Ziehen: Seite breiter oder schmaler. Doppelklick: Standardbreite"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        // Start from the width actually shown (a narrow window caps it).
+        const shown = (e.currentTarget.parentElement as HTMLElement | null)?.getBoundingClientRect().width;
+        start.current = { x: e.clientX, width: shown && shown > 0 ? Math.min(shown, width) : width };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (!start.current) return;
+        const dx = (e.clientX - start.current.x) * (side === "right" ? 1 : -1);
+        onWidth(start.current.width + 2 * dx);
+      }}
+      onPointerUp={(e) => {
+        start.current = null;
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      }}
+      onDoubleClick={() => onWidth(DEFAULT_WIDTH)}
+    />
   );
 }
