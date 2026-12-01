@@ -19,7 +19,7 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf } = useApp();
+  const { view, openBook, openShelf, shelfPath } = useApp();
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
   const [loadedBook, setBook] = useState<Book | null>(null);
@@ -94,13 +94,20 @@ export function BookView() {
   }, [page?.id, bookId]);
   const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
 
+  const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
+  useEffect(() => {
+    if (page) { try { localStorage.setItem(positionKey, page.id); } catch {} }
+  }, [page?.id, positionKey]);
+
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
     if (!book || page) return;
-    const first = allPages(book)[0];
+    let remembered: string | null = null;
+    try { remembered = localStorage.getItem(positionKey); } catch {}
+    const first = allPages(book).find(p => p.id === remembered) ?? allPages(book)[0];
     if (first) openBook(bookId, first.id);
     else if (pageId !== null) openBook(bookId, null);
-  }, [book, page, pageId, bookId, openBook]);
+  }, [book, page, pageId, bookId, openBook, positionKey]);
 
   // Write pending edits before the window closes.
   useEffect(() => {
