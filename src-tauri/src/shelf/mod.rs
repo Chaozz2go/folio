@@ -20,6 +20,12 @@ pub struct BookSummary {
     pub page_count: usize,
     /// The shelf ("Regal") the book stands on; `None` = unsorted.
     pub regal: Option<String>,
+    /// Second line on the cover, e.g. "Systeme, Dienste und Anleitungen".
+    pub subtitle: Option<String>,
+    /// Name of the symbol on the cover (e.g. "terminal"); `None` = default.
+    pub icon: Option<String>,
+    /// When a page of the book last changed (ms since 1970), if it has pages.
+    pub modified: Option<u64>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

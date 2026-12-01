@@ -6,7 +6,7 @@ use std::path::Path;
 
 /// Colors for books without an explicit `farbe`, in order.
 pub const PALETTE: [&str; 8] = [
-    "#c0392b", "#2980b9", "#27ae60", "#f39c12", "#8e44ad", "#16a085", "#d35400", "#2c3e50",
+    "#2f5d4a", "#2b3442", "#e8e1d3", "#7a2e3a", "#24555e", "#b5853f", "#4b3d5e", "#8fa58a",
 ];
 
 /// Splits a leading order prefix ("01 Einstieg") into its number and the rest.

@@ -3,7 +3,15 @@ import type { ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getShelfPath, setShelfPath as saveShelfPath } from "../api/shelf";
 
-export type View = { kind: "shelf" } | { kind: "book"; bookId: string; pageId: string | null };
+/** The areas of the library in the navigation. */
+export type ShelfSection = "shelf" | "recent" | "favorites" | "templates" | "backups" | "settings";
+
+export type View =
+  | { kind: "shelf"; section?: ShelfSection }
+  | { kind: "book"; bookId: string; pageId: string | null };
+
+/** Runs `next` once the open page is saved (or keeps the user there if it cannot be). */
+export type LeaveGuard = (next: () => void) => void;
 
 interface AppContextValue {
   /** null until a folder is chosen (also while the stored path is still loading, see `loaded`). */
@@ -11,9 +19,13 @@ interface AppContextValue {
   /** false while the stored shelf path is still being read. */
   loaded: boolean;
   view: View;
-  openShelf(): void;
+  openShelf(section?: ShelfSection): void;
   openBook(bookId: string, pageId?: string | null): void;
   setShelfPath(path: string): Promise<void>;
+  /** The open book registers how to leave it safely (saving first); null when closed. */
+  setLeaveGuard(guard: LeaveGuard | null): void;
+  /** Runs `next` after the leave guard, if any (used by the navigation). */
+  requestLeave(next: () => void): void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -38,7 +50,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const openShelf = useCallback(() => setView({ kind: "shelf" }), []);
+  const openShelf = useCallback(
+    (section: ShelfSection = "shelf") => setView({ kind: "shelf", section }),
+    [],
+  );
+  const guard = useRef<LeaveGuard | null>(null);
+  const setLeaveGuard = useCallback((g: LeaveGuard | null) => {
+    guard.current = g;
+  }, []);
+  const requestLeave = useCallback((next: () => void) => {
+    if (guard.current) guard.current(next);
+    else next();
+  }, []);
   const openBook = useCallback(
     (bookId: string, pageId: string | null = null) => setView({ kind: "book", bookId, pageId }),
     [],
@@ -50,8 +73,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ shelfPath, loaded, view, openShelf, openBook, setShelfPath }),
-    [shelfPath, loaded, view, openShelf, openBook, setShelfPath],
+    () => ({ shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave }),
+    [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

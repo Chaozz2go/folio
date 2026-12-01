@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -28,9 +28,8 @@ import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
 import { LinkPicker } from "./LinkPicker";
 import { HistoryDialog } from "./HistoryDialog";
-import { Outline } from "./Outline";
 import type { LinkTarget } from "../api/types";
-import { DEFAULT_WIDTH, usePageView } from "./pageView";
+import { usePageView } from "./pageView";
 
 export interface PaperEditorHandle {
   /**
@@ -42,6 +41,8 @@ export interface PaperEditorHandle {
   readonly editor: Editor | null;
   /** Drops unsaved edits without writing them (the page was deleted). */
   discard(): void;
+  /** Opens the earlier versions, at `versionId` if given. */
+  showHistory(versionId?: string): void;
 }
 
 interface Props {
@@ -63,6 +64,8 @@ interface Props {
   editing?: boolean;
   /** Switches between reading and editing ("Bearbeiten" / "Fertig", Ctrl+E). */
   onEditingChange?(editing: boolean): void;
+  /** The page's side panel (outline, backlinks, versions), drawn beside the page. */
+  panel?(editor: Editor): ReactNode;
   /** Ctrl+click on a link (a plain click while reading): `href` exactly as stored in the Markdown. */
   onFollowLink?(href: string): void;
   ref?: Ref<PaperEditorHandle>;
@@ -109,6 +112,7 @@ export function PaperEditor({
   readOnly = false,
   editing = true,
   onEditingChange,
+  panel,
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -120,7 +124,8 @@ export function PaperEditor({
   };
   /** Where the picked reference goes: replaces `from..to` (a selection becomes the link text). */
   const [picker, setPicker] = useState<{ from: number; to: number } | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  /** The history dialog: closed, open, or open at a version id. */
+  const [showHistory, setShowHistory] = useState<boolean | string>(false);
   const openPickerRef = useRef(setPicker);
   openPickerRef.current = setPicker;
 
@@ -440,6 +445,7 @@ export function PaperEditor({
     () => ({
       flush: guardedFlush,
       discard,
+      showHistory: (versionId?: string) => setShowHistory(versionId ?? true),
       get editor() {
         return editorRef.current;
       },
@@ -516,39 +522,9 @@ export function PaperEditor({
 
   return (
     <div className={reading ? "paper-editor reading" : "paper-editor"}>
-      {editor && reading && (
-        <div className="reading-bar" role="toolbar" aria-label="Lesen">
-          <span className="reading-label">📖 Lesemodus</span>
-          <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={() => setShowHistory(true)}>
-            🕘 Verlauf
-          </button>
-          <button
-            type="button"
-            className="tb-btn tb-primary"
-            title="Seite bearbeiten (Strg+E)"
-            disabled={readOnly}
-            onClick={() => onEditingChange(true)}
-          >
-            ✏️ Bearbeiten
-          </button>
-        </div>
-      )}
       {editor && !reading && (
         <Toolbar
           editor={editor}
-          trailing={
-            canSwitch && (
-              <button
-                type="button"
-                className="tb-btn tb-primary"
-                title="Bearbeiten beenden und nur lesen (Strg+E)"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void finishEditing()}
-              >
-                ✓ Fertig
-              </button>
-            )
-          }
           disabled={effectiveReadOnly}
           onInsertImage={() => void pickImage()}
           onInsertFile={() => void pickFile()}
@@ -559,9 +535,10 @@ export function PaperEditor({
           onShowHistory={() => setShowHistory(true)}
         />
       )}
-      {showHistory && (
+      {showHistory !== false && (
         <HistoryDialog
           pageId={pageId}
+          initial={showHistory === true ? null : showHistory}
           onRestore={restoreVersionNow}
           onClose={() => setShowHistory(false)}
         />
@@ -581,15 +558,13 @@ export function PaperEditor({
         <div className="paper-bg" ref={deskRef}>
           <div
             className="paper"
-            style={{ maxWidth: pageView.width, ["--page-zoom" as string]: pageView.zoom }}
+            style={{ ["--page-zoom" as string]: pageView.zoom }}
             onClick={(e) => {
-              // Clicking the empty part of the sheet puts the cursor at the end.
+              // Clicking the empty part of the page puts the cursor at the end.
               if (e.target === e.currentTarget && editor?.isEditable) editor.commands.focus("end");
             }}
           >
-            <WidthHandle side="left" width={pageView.width} onWidth={pageView.setWidth} />
             <EditorContent editor={editor} />
-            <WidthHandle side="right" width={pageView.width} onWidth={pageView.setWidth} />
           </div>
           {pageView.zoom !== 1 && (
             <button
@@ -602,7 +577,7 @@ export function PaperEditor({
             </button>
           )}
         </div>
-        {editor && <Outline editor={editor} />}
+        {editor && panel?.(editor)}
       </div>
       {picker && (
         <LinkPicker
@@ -617,47 +592,5 @@ export function PaperEditor({
         <ConflictDialog onKeepMine={keepMine} onLoadOther={() => void loadOther()} />
       )}
     </div>
-  );
-}
-
-/**
- * Grip on one edge of the sheet: dragging it makes the sheet wider or narrower.
- * The sheet stays centered, so it grows on both sides. Double-click: default width.
- */
-function WidthHandle({
-  side,
-  width,
-  onWidth,
-}: {
-  side: "left" | "right";
-  width: number;
-  onWidth(width: number): void;
-}) {
-  const start = useRef<{ x: number; width: number } | null>(null);
-  return (
-    <div
-      className={`paper-grip paper-grip-${side}`}
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Seitenbreite ändern"
-      title="Ziehen: Seite breiter oder schmaler. Doppelklick: Standardbreite"
-      onPointerDown={(e) => {
-        e.preventDefault();
-        // Start from the width actually shown (a narrow window caps it).
-        const shown = (e.currentTarget.parentElement as HTMLElement | null)?.getBoundingClientRect().width;
-        start.current = { x: e.clientX, width: shown && shown > 0 ? Math.min(shown, width) : width };
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (!start.current) return;
-        const dx = (e.clientX - start.current.x) * (side === "right" ? 1 : -1);
-        onWidth(start.current.width + 2 * dx);
-      }}
-      onPointerUp={(e) => {
-        start.current = null;
-        e.currentTarget.releasePointerCapture?.(e.pointerId);
-      }}
-      onDoubleClick={() => onWidth(DEFAULT_WIDTH)}
-    />
   );
 }

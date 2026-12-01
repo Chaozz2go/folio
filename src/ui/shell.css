@@ -1,0 +1,241 @@
+/* The frame: navigation on the left, title bar on top, content below. */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  height: 100vh;
+  background: var(--bg);
+  color: var(--c-text);
+  font-family: var(--ui-font);
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 12px 14px;
+  border-right: 1px solid var(--c-border);
+  background: var(--c-sidebar);
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 14px;
+  margin-bottom: 4px;
+  color: var(--accent);
+  user-select: none;
+}
+
+.app-brand span {
+  color: var(--c-text);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 14px;
+  text-align: left;
+}
+
+.nav-item svg {
+  flex: none;
+  color: var(--c-text-3);
+}
+
+.nav-item:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.nav-item.active {
+  background: var(--c-active);
+  color: var(--c-text);
+  font-weight: 500;
+}
+
+.nav-item.active svg {
+  color: var(--c-text);
+}
+
+.nav-sep {
+  height: 1px;
+  margin: 14px 10px;
+  background: var(--c-border);
+}
+
+.nav-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding: 16px 12px 2px;
+  border-top: 1px solid var(--c-border);
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.nav-footer svg {
+  color: var(--c-text-3);
+}
+
+.nav-footer small {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-muted);
+  font-size: 11px;
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- Title bar ---------- */
+
+.titlebar {
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 430px) 1fr;
+  align-items: center;
+  height: 56px;
+  flex: none;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--bg);
+  user-select: none;
+}
+
+.titlebar-spacer {
+  height: 100%;
+}
+
+.titlebar-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-muted);
+  font-size: 14px;
+  text-align: left;
+}
+
+.titlebar-search span {
+  flex: 1;
+}
+
+.titlebar-search:hover {
+  border-color: var(--c-border-strong);
+  background: var(--c-surface);
+}
+
+.titlebar-search kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--c-border);
+  border-radius: 5px;
+  background: var(--c-panel);
+  color: var(--c-text-3);
+  font: 11px var(--ui-font);
+}
+
+.titlebar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100%;
+}
+
+.win-buttons {
+  display: flex;
+  height: 100%;
+}
+
+.win-buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--c-text-2);
+}
+
+.win-buttons button:hover {
+  background: var(--c-hover);
+}
+
+.win-buttons .win-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.app-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@media (max-width: 860px) {
+  .app-shell {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .app-brand span,
+  .nav-item span,
+  .nav-footer div {
+    display: none;
+  }
+  .app-brand,
+  .nav-item {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.bare-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--bg);
+  color: var(--c-text);
+}
+
+.titlebar.bare {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 4px;
+}
+
+.bare-content {
+  flex: 1;
+  overflow: auto;
+}

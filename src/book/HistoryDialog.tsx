@@ -8,6 +8,8 @@ interface Props {
   /** Puts the version back; the dialog closes when it resolves. */
   onRestore(versionId: string): Promise<void>;
   onClose(): void;
+  /** The version to show first (default: the newest). */
+  initial?: string | null;
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -22,7 +24,7 @@ const when = (ms: number) =>
   });
 
 /** Earlier versions of a page: pick one, read it, put it back. */
-export function HistoryDialog({ pageId, onRestore, onClose }: Props) {
+export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Props) {
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function HistoryDialog({ pageId, onRestore, onClose }: Props) {
     listVersions(pageId).then(
       (list) => {
         setVersions(list);
-        setChosen(list[0]?.id ?? null);
+        setChosen(list.find((v) => v.id === initial)?.id ?? list[0]?.id ?? null);
       },
       (e) => setError(errText(e)),
     );

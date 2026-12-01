@@ -254,6 +254,37 @@ pub fn update_book(
     summary(root, &new_id)
 }
 
+/// Sets the cover's subtitle and symbol (blank or `None`: removed). Keeps other keys.
+pub fn set_book_style(
+    root: &Path,
+    book_id: &str,
+    subtitle: Option<&str>,
+    icon: Option<&str>,
+) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let icon = icon.map(str::trim).filter(|i| !i.is_empty());
+    if let Some(i) = icon {
+        if !super::scan::valid_icon(i) {
+            return Err(invalid("icon", i));
+        }
+    }
+    let subtitle = subtitle.map(str::trim).filter(|s| !s.is_empty());
+    if subtitle.is_some_and(|s| s.chars().count() > 120) {
+        return Err(ShelfError::Invalid("Untertitel: höchstens 120 Zeichen".into()));
+    }
+    let mut meta = read_meta(&dir)?;
+    match subtitle {
+        Some(s) => meta.insert("untertitel".into(), Value::String(s.to_string())),
+        None => meta.remove("untertitel"),
+    };
+    match icon {
+        Some(i) => meta.insert("symbol".into(), Value::String(i.to_string())),
+        None => meta.remove("symbol"),
+    };
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    summary(root, book_id)
+}
+
 pub fn set_cover(root: &Path, book_id: &str, src: &Path) -> Result<BookSummary> {
     let dir = existing_dir(root, book_id, 1)?;
     let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -655,6 +686,29 @@ mod tests {
         assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("regal").is_none());
+    }
+
+    #[test]
+    fn book_style_is_stored_in_buch_json_and_keeps_other_keys() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Rust").unwrap();
+        set_regal(tmp.path(), "Rust", Some("Code")).unwrap();
+        let b = set_book_style(tmp.path(), "Rust", Some(" Sicher und schnell "), Some("terminal")).unwrap();
+        assert_eq!(b.subtitle.as_deref(), Some("Sicher und schnell"));
+        assert_eq!(b.icon.as_deref(), Some("terminal"));
+        assert_eq!(b.regal.as_deref(), Some("Code"));
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert_eq!(v["untertitel"], "Sicher und schnell");
+        assert_eq!(v["symbol"], "terminal");
+
+        let b = set_book_style(tmp.path(), "Rust", Some(""), None).unwrap();
+        assert_eq!((b.subtitle, b.icon), (None, None));
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert!(v.get("untertitel").is_none() && v.get("symbol").is_none());
+        assert_eq!(v["regal"], "Code");
+
+        assert!(set_book_style(tmp.path(), "Rust", None, Some("../x")).is_err());
+        assert!(set_book_style(tmp.path(), "Rust", Some(&"x".repeat(121)), None).is_err());
     }
 
     #[test]

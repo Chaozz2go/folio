@@ -30,7 +30,7 @@ function headingElement(editor: Editor, pos: number): HTMLElement | null {
 }
 
 /** The headings of the page beside it: click to jump, the current section is highlighted. */
-export function Outline({ editor }: { editor: Editor }) {
+export function Outline({ editor, embedded = false }: { editor: Editor; embedded?: boolean }) {
   const headings = useEditorState({ editor, selector: ({ editor: e }) => headingsOf(e) }) ?? [];
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORE_KEY) === "1");
   const [active, setActive] = useState(0);
@@ -52,6 +52,31 @@ export function Outline({ editor }: { editor: Editor }) {
     scroller.addEventListener("scroll", update, { passive: true });
     return () => scroller.removeEventListener("scroll", update);
   }, [editor, headings]);
+
+  if (embedded) {
+    if (headings.length === 0) return <p className="panel-empty">Keine Überschriften auf dieser Seite.</p>;
+    return (
+      <nav className="outline-tree" aria-label="Gliederung">
+        <ul>
+          {headings.map((h, i) => (
+            <li key={`${h.pos}-${h.text}`} data-level={h.level} style={{ ["--level" as string]: h.level - 1 }}>
+              <button
+                type="button"
+                title={h.text}
+                className={i === active ? "on" : undefined}
+                onClick={() => {
+                  headingElement(editor, h.pos)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                  setActive(i);
+                }}
+              >
+                {h.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    );
+  }
 
   if (headings.length < 2) return null;
 

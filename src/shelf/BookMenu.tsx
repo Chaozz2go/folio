@@ -1,20 +1,26 @@
 import { useEffect } from "react";
 
+/** Muted book colors, the same as new books get (see names.rs). */
 export const PALETTE = [
-  "#c0392b",
-  "#2980b9",
-  "#27ae60",
-  "#f39c12",
-  "#8e44ad",
-  "#16a085",
-  "#d35400",
-  "#2c3e50",
+  "#2f5d4a",
+  "#2b3442",
+  "#e8e1d3",
+  "#7a2e3a",
+  "#24555e",
+  "#b5853f",
+  "#4b3d5e",
+  "#8fa58a",
 ];
 
 interface Props {
   x: number;
   y: number;
   hasCover: boolean;
+  /** Offers "Einband gestalten…" (symbol and subtitle). */
+  onStyle?(): void;
+  /** The book is a favorite: the entry removes it, else adds it. */
+  favorite?: boolean;
+  onToggleFavorite?(): void;
   onRename(): void;
   onRegal(): void;
   onChangeCover(): void;
@@ -53,6 +59,16 @@ export function BookMenu(p: Props) {
         <button type="button" role="menuitem" onClick={act(p.onRename)}>
           Umbenennen
         </button>
+        {p.onStyle && (
+          <button type="button" role="menuitem" onClick={act(p.onStyle)}>
+            Einband gestalten…
+          </button>
+        )}
+        {p.onToggleFavorite && (
+          <button type="button" role="menuitem" onClick={act(p.onToggleFavorite)}>
+            {p.favorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}
+          </button>
+        )}
         <button type="button" role="menuitem" onClick={act(p.onRegal)}>
           In Regal stellen…
         </button>

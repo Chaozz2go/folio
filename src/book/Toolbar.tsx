@@ -1,4 +1,26 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Bold,
+  BookMarked,
+  ChevronDown,
+  Code2,
+  History,
+  Image,
+  Italic,
+  Link,
+  List,
+  ListChecks,
+  ListOrdered,
+  Minus,
+  MoreHorizontal,
+  Paperclip,
+  Quote,
+  Redo2,
+  Strikethrough,
+  Table,
+  Underline,
+  Undo2,
+} from "lucide-react";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { PromptDialog } from "../ui/PromptDialog";
@@ -16,11 +38,6 @@ interface Props {
   disabled?: boolean;
   /** Shown at the right end of the bar (e.g. the "Fertig" button). */
   trailing?: ReactNode;
-}
-
-const iconPaths = {"image":"M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M15 7h.01","clip":"M8 13l7-7a4 4 0 0 1 6 6L10 23a6 6 0 0 1-8-8L13 4 M6 17l9-9","link":"M10 13l4-4 M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0 M13 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0","clock":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2","table":"M3 4h18v16H3z M3 10h18 M9 4v16 M15 4v16","ref":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5"};
-function ToolIcon({ name }: { name: keyof typeof iconPaths }) {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[name]} /></svg>;
 }
 
 type Block = "p" | "h1" | "h2" | "h3";
@@ -56,6 +73,8 @@ export function Toolbar({
       blockquote: e.isActive("blockquote"),
       codeBlock: e.isActive("codeBlock"),
       link: e.isActive("link"),
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
     }),
   });
 
@@ -79,13 +98,13 @@ export function Toolbar({
     }
   };
 
-  const btn = (label: ReactNode, title: string, active: boolean, onClick: () => void) => (
+  const btn = (label: ReactNode, title: string, active: boolean, onClick: () => void, off = false) => (
     <button
       type="button"
       title={title}
       aria-label={title}
       aria-pressed={active}
-      disabled={disabled}
+      disabled={disabled || off}
       className={active ? "tb-btn on" : "tb-btn"}
       // Keep the editor selection while clicking.
       onMouseDown={(e) => e.preventDefault()}
@@ -94,47 +113,56 @@ export function Toolbar({
       {label}
     </button>
   );
+  const I = { size: 17, strokeWidth: 1.7 };
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Formatierung">
-      <select
-        className="tb-select"
-        aria-label="Absatzformat"
-        disabled={disabled}
-        value={s.block}
-        onChange={(e) => setBlock(e.target.value as Block)}
-      >
-        <option value="p">Text</option>
-        <option value="h1">Überschrift 1</option>
-        <option value="h2">Überschrift 2</option>
-        <option value="h3">Überschrift 3</option>
-      </select>
+      {btn(<Undo2 {...I} />, "Rückgängig (Strg+Z)", false, () => chain().undo().run(), !s.canUndo)}
+      {btn(<Redo2 {...I} />, "Wiederholen (Strg+Y)", false, () => chain().redo().run(), !s.canRedo)}
       <span className="tb-sep" />
-      {btn(<b>F</b>, "Fett (Strg+B)", s.bold, () => chain().toggleBold().run())}
-      {btn(<i>K</i>, "Kursiv (Strg+I)", s.italic, () => chain().toggleItalic().run())}
-      {btn(<u>U</u>, "Unterstrichen (Strg+U)", s.underline, () => chain().toggleUnderline().run())}
-      {btn(<s>S</s>, "Durchgestrichen", s.strike, () => chain().toggleStrike().run())}
+      <span className="tb-select-wrap">
+        <select
+          className="tb-select"
+          aria-label="Absatzformat"
+          disabled={disabled}
+          value={s.block}
+          onChange={(e) => setBlock(e.target.value as Block)}
+        >
+          <option value="p">Text</option>
+          <option value="h1">Überschrift 1</option>
+          <option value="h2">Überschrift 2</option>
+          <option value="h3">Überschrift 3</option>
+        </select>
+        <ChevronDown size={15} className="tb-select-arrow" />
+      </span>
       <span className="tb-sep" />
-      {btn("• Liste", "Aufzählung", s.bulletList, () => chain().toggleBulletList().run())}
-      {btn("1. Liste", "Nummerierte Liste", s.orderedList, () => chain().toggleOrderedList().run())}
-      {btn("☑", "Aufgabenliste", s.taskList, () => chain().toggleTaskList().run())}
-      {btn("❝", "Zitat", s.blockquote, () => chain().toggleBlockquote().run())}
+      {btn(<Bold {...I} />, "Fett (Strg+B)", s.bold, () => chain().toggleBold().run())}
+      {btn(<Italic {...I} />, "Kursiv (Strg+I)", s.italic, () => chain().toggleItalic().run())}
+      {btn(<Underline {...I} />, "Unterstrichen (Strg+U)", s.underline, () => chain().toggleUnderline().run())}
+      {btn(<Strikethrough {...I} />, "Durchgestrichen", s.strike, () => chain().toggleStrike().run())}
       <span className="tb-sep" />
-      {btn(<ToolIcon name="image" />, "Bild einfügen", false, onInsertImage)}
-      {btn(<ToolIcon name="clip" />, "Musik, Video oder andere Datei einfügen", false, onInsertFile)}
-      {btn(<ToolIcon name="table" />, "Tabelle einfügen", false, () =>
-        chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-      )}
-      {btn("</> Code", "Codeblock", s.codeBlock, () => chain().toggleCodeBlock().run())}
-      {btn(<ToolIcon name="ref" />, "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", false, onInsertReference)}
-      {btn(<ToolIcon name="link" />, "Link", s.link, () =>
+      {btn(<Code2 {...I} />, "Codeblock", s.codeBlock, () => chain().toggleCodeBlock().run())}
+      {btn(<Link {...I} />, "Link", s.link, () =>
         setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""),
       )}
-      <span className="tb-sep" />
-      {/* Also on locked pages: looking back never changes the page by itself. */}
-      <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={onShowHistory}>
-        <ToolIcon name="clock" /> Verlauf
-      </button>
+      {btn(<Image {...I} />, "Bild einfügen", false, onInsertImage)}
+      {btn(<Table {...I} />, "Tabelle einfügen", false, () =>
+        chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+      )}
+      {btn(<ListChecks {...I} />, "Aufgabenliste", s.taskList, () => chain().toggleTaskList().run())}
+      {btn(<List {...I} />, "Aufzählung", s.bulletList, () => chain().toggleBulletList().run())}
+      {btn(<ListOrdered {...I} />, "Nummerierte Liste", s.orderedList, () => chain().toggleOrderedList().run())}
+      <MoreMenu
+        disabled={disabled}
+        items={[
+          { icon: <Quote size={16} />, label: "Zitat", active: s.blockquote, run: () => chain().toggleBlockquote().run() },
+          { icon: <Minus size={16} />, label: "Trennlinie", run: () => chain().setHorizontalRule().run() },
+          { icon: <BookMarked size={16} />, label: "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", run: onInsertReference },
+          { icon: <Paperclip size={16} />, label: "Musik, Video oder andere Datei einfügen", run: onInsertFile },
+          // Also on locked pages: looking back never changes the page by itself.
+          { icon: <History size={16} />, label: "Verlauf", run: onShowHistory, always: true },
+        ]}
+      />
       {trailing && <span className="tb-trailing">{trailing}</span>}
       {linkPrompt !== null && (
         <PromptDialog
@@ -151,5 +179,71 @@ export function Toolbar({
         />
       )}
     </div>
+  );
+}
+
+interface MoreItem {
+  icon: ReactNode;
+  label: string;
+  run(): void;
+  active?: boolean;
+  /** Stays usable while the toolbar is disabled. */
+  always?: boolean;
+}
+
+/** The "…" button with the less common commands. */
+function MoreMenu({ items, disabled }: { items: MoreItem[]; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <span className="tb-more" ref={box}>
+      <button
+        type="button"
+        className="tb-btn"
+        title="Weitere Befehle"
+        aria-label="Weitere Befehle"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreHorizontal size={17} strokeWidth={1.7} />
+      </button>
+      {open && (
+        <div className="tb-menu" role="menu">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              aria-label={it.label}
+              className={it.active ? "on" : undefined}
+              disabled={disabled && !it.always}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setOpen(false);
+                it.run();
+              }}
+            >
+              {it.icon}
+              <span>{it.label.replace(/ \(.*\)$/, "")}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }

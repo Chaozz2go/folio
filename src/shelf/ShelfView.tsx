@@ -13,6 +13,7 @@ import {
   renameRegal,
   scanShelf,
   setRegal,
+  setBookStyle,
   setCover,
   updateBook,
 } from "../api/shelf";
@@ -24,7 +25,23 @@ import { NewBookDialog } from "./NewBookDialog";
 import { RegalDialog } from "./RegalDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { ThemeButton } from "../ui/theme";
+import {
+  Bookmark,
+  BookOpen,
+  CalendarDays,
+  ChevronDown,
+  Clock,
+  FileText,
+  Layers,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Star,
+} from "lucide-react";
+import { BookStyleDialog } from "./BookStyleDialog";
+import { BackupsPage, LibraryHeader, SettingsPage, TemplatesPage } from "./LibraryPages";
 import "./shelf.css";
 
 type Dialog =
@@ -32,6 +49,7 @@ type Dialog =
   | { kind: "regal"; book: BookSummary }
   | { kind: "renameRegal"; regal: string }
   | { kind: "rename"; book: BookSummary }
+  | { kind: "style"; book: BookSummary }
   | { kind: "delete"; book: BookSummary }
   | { kind: "export"; book: Book };
 
@@ -58,23 +76,52 @@ function groupByRegal(books: BookSummary[]): Group[] {
   return groups;
 }
 
+function readPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** "Heute", "Gestern", "vor 3 Tagen" or the date. */
+export function relativeDay(ms: number, now = Date.now()): string {
+  const day = (t: number) => {
+    const d = new Date(t);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const days = Math.round((day(now) - day(ms)) / 86_400_000);
+  if (days <= 0) return "Heute";
+  if (days === 1) return "Gestern";
+  if (days < 7) return `vor ${days} Tagen`;
+  return new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
 function readIds(key: string): string[] {
   try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
 }
 
 export function ShelfView() {
-  const { shelfPath, openBook, setShelfPath } = useApp();
+  const { shelfPath, openBook, setShelfPath, view } = useApp();
+  const section = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
   const [filter, setFilter] = useState<string>("");
-  const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const [navHidden, setNavHidden] = useState(false);
+  const [layout, setLayoutState] = useState<"grid" | "list">(() =>
+    readPref("folio.shelfLayout") === "list" ? "list" : "grid",
+  );
+  const setLayout = (l: "grid" | "list") => {
+    setLayoutState(l);
+    try {
+      localStorage.setItem("folio.shelfLayout", l);
+    } catch {
+      // only a convenience
+    }
+  };
   const preferenceKey = "folio.library." + shelfPath;
   const [favorites, setFavorites] = useState<string[]>(() => readIds(preferenceKey + ".favorites"));
   const [recent, setRecent] = useState<string[]>(() => readIds(preferenceKey + ".recent"));
-  const [collection, setCollection] = useState<"all" | "favorites" | "recent">("all");
   useEffect(() => {
     setFavorites(readIds(preferenceKey + ".favorites"));
     setRecent(readIds(preferenceKey + ".recent"));
-    setCollection("all");
   }, [preferenceKey]);
   function toggleFavorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter(v => v !== id) : [...favorites, id];
@@ -163,132 +210,231 @@ export function ShelfView() {
   }
 
   const menuBook = menu?.book;
-  const visibleBooks = collection === "favorites" ? books.filter(b => favorites.includes(b.id)) : collection === "recent" ? recent.flatMap(id => books.filter(b => b.id === id)) : books;
+  const regale = groupByRegal(books).flatMap((g) => (g.regal ? [g.regal] : []));
+  const hasLoose = books.some((b) => !b.regal);
+  // A shelf that vanished (renamed elsewhere, last book moved) falls back to "all".
+  const regalFilter = filter && (filter === "__loose" ? hasLoose : regale.includes(filter)) ? filter : "";
 
-  return (
-    <div className={`shelf folio-library${navHidden ? " folio-nav-hidden" : ""}${layout === "list" ? " folio-list" : ""}`}>
-      <aside className="folio-nav" aria-label="Bibliothek">
-        <div className="folio-brand"><span aria-hidden="true">▤</span> Folio</div>
-        <button className={!filter && collection === "all" ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(""); }}>Bücherregal</button>
-        <button className={collection === "favorites" ? "folio-nav-active" : ""} onClick={() => { setCollection("favorites"); setFilter(""); }}>Favoriten</button>
-        <button className={collection === "recent" ? "folio-nav-active" : ""} onClick={() => { setCollection("recent"); setFilter(""); }}>Zuletzt geöffnet</button>
-        <div className="folio-nav-label">REGALE</div>
-        {groupByRegal(books).map(g => <button key={g.regal ?? ""} className={filter === (g.regal ?? "__loose") ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(g.regal ?? "__loose"); }}>{g.regal ?? UNSORTED}</button>)}
-        <div className="folio-nav-label">VERWALTUNG</div>
-        <button onClick={() => void backup()} disabled={backingUp}>{backingUp ? "Sichere…" : "Jetzt sichern"}</button>
-        <button onClick={() => void run(() => openBackups())}>Sicherungen öffnen</button>
-        <button onClick={changeFolder}>Regal-Ordner ändern…</button>
-        <div className="folio-nav-footer">Lokale Bibliothek<br />{books.length} Bücher · {books.reduce((n,b) => n+b.pageCount,0)} Seiten</div>
-      </aside>
-      <div className="folio-library-main">
-      {error && (
-        <div className="shelf-error" role="alert">
-          <span>{error}</span>
-          <button type="button" aria-label="Meldung schließen" onClick={() => setError(null)}>
-            ×
-          </button>
-        </div>
-      )}
-      <header className="shelf-header">
-        <div><h1>Bücherregal</h1><p>Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort.</p></div>
-        <div className="shelf-header-actions">
-          <button type="button" aria-expanded={!navHidden} onClick={() => setNavHidden(v => !v)}>Navigation</button>
-          <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Raster</button>
-          <button type="button" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Liste</button>
+  const visibleBooks =
+    section === "favorites"
+      ? books.filter((b) => favorites.includes(b.id))
+      : section === "recent"
+        ? books.filter((b) => b.modified).sort((x, y) => (y.modified ?? 0) - (x.modified ?? 0))
+        : books;
+  const groups: Group[] =
+    section !== "shelf"
+      ? [{ regal: null, books: visibleBooks }]
+      : groupByRegal(visibleBooks).filter((g) => !regalFilter || (g.regal ?? "__loose") === regalFilter);
+  const withHeadings = section === "shelf" && !regalFilter && groups.some((g) => g.regal !== null);
+
+  const openMenuAt = (book: BookSummary, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setMenu({ book, x: Math.min(r.left, window.innerWidth - 240), y: r.bottom + 4 });
+  };
+
+  const tile = (b: BookSummary) => {
+    const fav = favorites.includes(b.id);
+    return (
+      <div className="shelf-slot" key={b.id}>
+        <button
+          type="button"
+          className="shelf-book"
+          onClick={() => visitBook(b.id)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ book: b, x: e.clientX, y: e.clientY });
+          }}
+        >
+          <span className="shelf-book-cover">
+            <BookCover book={b} size={layout === "list" ? "mini" : "large"} version={coverStamp} favorite={fav} />
+          </span>
+          {layout === "grid" && <span className="shelf-plank" aria-hidden="true" />}
+          <span className="shelf-book-text">
+            <span className="folio-book-caption">{b.title}</span>
+            {layout === "list" && b.subtitle && <span className="shelf-book-sub">{b.subtitle}</span>}
+            <span className="folio-book-meta">
+              <span>
+                <FileText size={13} strokeWidth={1.6} />
+                {b.pageCount === 1 ? "1 Seite" : `${b.pageCount} Seiten`}
+              </span>
+              {b.modified ? (
+                <span title={new Date(b.modified).toLocaleString("de-DE")}>
+                  <CalendarDays size={13} strokeWidth={1.6} />
+                  Zuletzt: {relativeDay(b.modified)}
+                </span>
+              ) : null}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className={`cover-fav${fav ? " on" : ""}`}
+          aria-label={fav ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}
+          aria-pressed={fav}
+          title={fav ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}
+          onClick={() => toggleFavorite(b.id)}
+        >
+          <Bookmark size={16} strokeWidth={1.8} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn shelf-more"
+          aria-label={`Aktionen für ${b.title}`}
+          title="Weitere Aktionen"
+          onClick={(e) => openMenuAt(b, e.currentTarget)}
+        >
+          <MoreHorizontal size={18} />
+        </button>
+      </div>
+    );
+  };
+
+  const headerFor = {
+    shelf: ["Bücherregal", "Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort."],
+    recent: ["Zuletzt bearbeitet", "Die Bücher, in denen zuletzt etwas geändert wurde."],
+    favorites: ["Favoriten", "Deine markierten Bücher. Markieren: Lesezeichen oben rechts auf dem Einband."],
+  } as const;
+
+  const library = (sec: "shelf" | "recent" | "favorites") => (
+    <>
+      <LibraryHeader
+        icon={sec === "recent" ? <Clock size={30} strokeWidth={1.4} /> : sec === "favorites" ? <Star size={30} strokeWidth={1.4} /> : <BookOpen size={32} strokeWidth={1.4} />}
+        title={headerFor[sec][0]}
+        subtitle={headerFor[sec][1]}
+      />
+      <div className="lib-toolbar">
+        {sec === "shelf" ? (
+          <label className="regal-select">
+            <Layers size={16} strokeWidth={1.6} />
+            <select aria-label="Regal" value={regalFilter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="">Alle Regale</option>
+              {regale.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+              {hasLoose && <option value="__loose">{UNSORTED}</option>}
+            </select>
+            <ChevronDown size={15} className="regal-select-arrow" />
+          </label>
+        ) : (
+          <span />
+        )}
+        <div className="lib-toolbar-right">
+          <div className="view-toggle" role="group" aria-label="Ansicht">
+            <button type="button" className="icon-btn" aria-label="Raster" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
+              <LayoutGrid size={17} />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Liste" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>
+              <List size={17} />
+            </button>
+          </div>
           <button
             type="button"
-            className="shelf-search"
-            onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}
+            className="btn-primary"
+            aria-label="Neues Buch"
+            onClick={() => setDialog({ kind: "new", regal: regalFilter && regalFilter !== "__loose" ? regalFilter : null })}
           >
-            Alles durchsuchen…  ·  Strg + K
+            <Plus size={18} />
+            Neues Buch
           </button>
-          <button className="folio-primary" type="button" onClick={() => setDialog({ kind: "new", regal: filter && filter !== "__loose" ? filter : null })}>+ Neues Buch</button>
-          <ThemeButton />
         </div>
-      </header>
-      {notice && (
-        <div className="shelf-notice" role="status">
-          <span>{notice}</span>
-          <button type="button" aria-label="Hinweis schließen" onClick={() => setNotice(null)}>
-            ×
-          </button>
+      </div>
+      {visibleBooks.length === 0 && (
+        <div className="lib-empty">
+          {sec === "favorites" ? <Star size={28} strokeWidth={1.3} /> : <BookOpen size={28} strokeWidth={1.3} />}
+          <p>
+            {sec === "favorites"
+              ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
+              : sec === "recent"
+                ? "Noch nichts bearbeitet."
+                : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
+          </p>
         </div>
       )}
-      {groupByRegal(visibleBooks).filter(g => !filter || (g.regal ?? "__loose") === filter).map(({ regal, books: shelfBooks }, _i, groups) => {
-        const name = regal ?? UNSORTED;
-        const withHeadings = groups.some((g) => g.regal !== null);
-        const isCollapsed = collapsed.has(name);
-        return (
-          <section
-            key={name}
-            className="shelf-section"
-            aria-label={withHeadings ? name : undefined}
-          >
-            {withHeadings && (
-              <div className="shelf-section-head">
-                <h2>
-                  <button type="button" aria-expanded={!isCollapsed} onClick={() => toggleShelf(name)}>
-                    <span className="shelf-section-arrow" aria-hidden="true">
-                      {isCollapsed ? "▸" : "▾"}
-                    </span>
-                    {name}
-                    <span className="shelf-section-count">{shelfBooks.length}</span>
-                  </button>
-                </h2>
-                {regal !== null && (
+      {visibleBooks.length > 0 &&
+        groups.map(({ regal, books: shelfBooks }) => {
+          const name = regal ?? UNSORTED;
+          const isCollapsed = withHeadings && collapsed.has(name);
+          return (
+            <section key={name} className="shelf-section" aria-label={withHeadings ? name : undefined}>
+              {withHeadings && (
+                <div className="shelf-section-head">
+                  <h2>
+                    <button type="button" aria-expanded={!isCollapsed} onClick={() => toggleShelf(name)}>
+                      <ChevronDown size={16} className={`shelf-section-arrow${isCollapsed ? " closed" : ""}`} aria-hidden="true" />
+                      {name}
+                      <span className="shelf-section-count">{shelfBooks.length}</span>
+                    </button>
+                  </h2>
+                  {regal !== null && (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Regal ${regal} umbenennen`}
+                      title="Regal umbenennen"
+                      onClick={() => setDialog({ kind: "renameRegal", regal })}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="shelf-section-rename"
-                    aria-label={`Regal ${regal} umbenennen`}
-                    title="Regal umbenennen"
-                    onClick={() => setDialog({ kind: "renameRegal", regal })}
+                    className="icon-btn"
+                    aria-label={regal ? `Neues Buch in ${regal}` : "Neues Buch ohne Regal"}
+                    title="Neues Buch in diesem Regal"
+                    onClick={() => setDialog({ kind: "new", regal })}
                   >
-                    ✎
+                    <Plus size={16} />
                   </button>
-                )}
-              </div>
-            )}
-            {!isCollapsed && (
-              <div className="shelf-grid">
-                {shelfBooks.map((b) => (
-                  <div className="folio-book-tile" key={b.id}>
-                  <button
-                    key={b.id}
-                    type="button"
-                    className="shelf-book"
-                    onClick={() => visitBook(b.id)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setMenu({ book: b, x: e.clientX, y: e.clientY });
-                    }}
-                  >
-                    <BookCover book={b} size="large" version={coverStamp} />
-                    <span className="folio-book-caption">{b.title}</span>
-                    <small className="folio-book-meta">{b.pageCount} Seiten · {b.chapterCount} Kapitel</small>
-                  </button>
-                  <button type="button" className="folio-favorite" aria-label={favorites.includes(b.id) ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"} aria-pressed={favorites.includes(b.id)} onClick={() => toggleFavorite(b.id)}>{favorites.includes(b.id) ? "★" : "☆"}</button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className="shelf-add"
-                  aria-label={regal ? `Neues Buch in ${regal}` : "Neues Buch"}
-                  onClick={() => setDialog({ kind: "new", regal })}
-                >
-                  +
-                </button>
-              </div>
-            )}
-          </section>
-        );
-      })}
+                </div>
+              )}
+              {!isCollapsed && (
+                <div className={layout === "list" ? "shelf-list" : "shelf-grid"}>{shelfBooks.map(tile)}</div>
+              )}
+            </section>
+          );
+        })}
+    </>
+  );
 
+  return (
+    <div className="library">
+      <div className="library-scroll">
+        {error && (
+          <div className="shelf-error" role="alert">
+            <span>{error}</span>
+            <button type="button" aria-label="Meldung schließen" onClick={() => setError(null)}>
+              ×
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div className="shelf-notice" role="status">
+            <span>{notice}</span>
+            <button type="button" aria-label="Hinweis schließen" onClick={() => setNotice(null)}>
+              ×
+            </button>
+          </div>
+        )}
+        {section === "templates" ? (
+          <TemplatesPage onError={setError} />
+        ) : section === "backups" ? (
+          <BackupsPage backingUp={backingUp} onBackup={() => void backup()} onOpenBackups={() => void run(() => openBackups())} />
+        ) : section === "settings" ? (
+          <SettingsPage shelfPath={shelfPath} onChangeFolder={() => void changeFolder()} />
+        ) : (
+          library(section)
+        )}
       </div>
       {menu && menuBook && (
         <BookMenu
           x={menu.x}
           y={menu.y}
           hasCover={!!menuBook.cover}
+          favorite={favorites.includes(menuBook.id)}
+          onToggleFavorite={() => toggleFavorite(menuBook.id)}
+          onStyle={() => setDialog({ kind: "style", book: menuBook })}
           onClose={() => setMenu(null)}
           onRename={() => setDialog({ kind: "rename", book: menuBook })}
           onRegal={() => setDialog({ kind: "regal", book: menuBook })}
@@ -343,6 +489,20 @@ export function ShelfView() {
               replaceBook(book.id, await updateBook(book.id, title, null));
               // A new folder name changes every page id, the key of the stored PDF text.
               void runBackgroundExtraction();
+            });
+          }}
+        />
+      )}
+      {dialog?.kind === "style" && (
+        <BookStyleDialog
+          book={dialog.book}
+          onCancel={() => setDialog(null)}
+          onSubmit={(subtitle, icon, color) => {
+            const book = dialog.book;
+            setDialog(null);
+            void run(async () => {
+              if (color) await updateBook(book.id, null, color);
+              replaceBook(book.id, await setBookStyle(book.id, subtitle || null, icon));
             });
           }}
         />

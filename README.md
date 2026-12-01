@@ -12,13 +12,14 @@ Folio läuft unter **Windows** und **Linux**.
 
 ## Was Folio kann
 
-- **Bücherregal:** Bücher mit Farbe oder eigenem Titelbild, gruppiert in mehrere Regale.
+- **Bücherregal:** Bücher stehen als Einbände auf einem Regalbrett, mit Symbol, Untertitel und einem Motiv passend zur Farbe („Einband gestalten…“) oder eigenem Titelbild. Gruppiert in mehrere Regale, dazu „Zuletzt bearbeitet“ und „Favoriten“.
 - **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren.
 - **Lesemodus:** Bücher öffnen sich zum Lesen. Erst „✏️ Bearbeiten“ (oder `Strg + E`) erlaubt Änderungen, „✓ Fertig“ beendet sie.
-- **Seite nach Wunsch:** Das Papier am Rand breiter oder schmaler ziehen, die Schrift mit `Strg + Mausrad` oder `Strg + +/−` vergrößern.
+- **Schriftgröße nach Wunsch:** mit `Strg + Mausrad` oder `Strg + +/−`.
+- **Seitenleiste:** Gliederung, Backlinks und frühere Versionen der Seite auf einen Blick.
 - **Schreiben wie auf Papier:**
   - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
-  - Codeblöcke mit Sprachauswahl und farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr).
+  - Codeblöcke mit Sprachauswahl, farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr), Zeilennummern und Kopieren-Knopf.
   - Bilder einfügen, Audio und Video abspielen, Dateien anhängen.
 - **Verweise zwischen Seiten:** Mit `[[` auf eine andere Seite verlinken. Jede Seite zeigt, wo sie erwähnt wird.
 - **Gliederung:** Eine Leiste mit den Überschriften der Seite zum schnellen Springen.

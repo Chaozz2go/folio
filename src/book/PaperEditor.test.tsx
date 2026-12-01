@@ -108,7 +108,8 @@ describe("PaperEditor", () => {
     api.readVersion.mockResolvedValue("Alte Fassung\n");
     api.restoreVersion.mockResolvedValue("Alte Fassung\n");
     const { ref } = await renderEditor("Neue Fassung\n");
-    fireEvent.click(screen.getByRole("button", { name: "Verlauf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weitere Befehle" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Verlauf" }));
     await act(() => vi.advanceTimersByTimeAsync(0));
     fireEvent.click(screen.getByRole("button", { name: "Diese Fassung wiederherstellen" }));
     await act(() => vi.advanceTimersByTimeAsync(0));
@@ -211,6 +212,23 @@ describe("PaperEditor", () => {
     expect(api.writePage).toHaveBeenCalledTimes(1);
     expect(api.writePage.mock.calls[0][1]).toBe("```python\nprint(1)\n```\n");
     expect(document.querySelector(".code-block .hljs-built_in")?.textContent).toBe("print");
+  });
+
+  it("numbers the lines of a code block and copies its text", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { ref } = await renderEditor("```python\na = 1\nb = 2\n```\n");
+    expect(document.querySelector(".code-gutter")!.textContent).toBe("1\n2");
+    act(() => {
+      const ed = ref.current!.editor!;
+      // End of the code block's text (the editor keeps an empty paragraph after it).
+      ed.view.dispatch(ed.state.tr.insertText("\nc = 3", 1 + ed.state.doc.firstChild!.content.size));
+    });
+    expect(document.querySelector(".code-gutter")!.textContent).toBe("1\n2\n3");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Code kopieren" }));
+    });
+    expect(writeText).toHaveBeenCalledWith("a = 1\nb = 2\nc = 3");
   });
 
   it("shows an unlisted fence language without changing it", async () => {
@@ -512,20 +530,26 @@ describe("PaperEditor", () => {
   });
 
   describe("reading and editing", () => {
+    // The switch itself ("Bearbeiten" / "Fertig") sits in the book view; here a stand-in.
     function Switchable({ start = false, onFollowLink = vi.fn() }: { start?: boolean; onFollowLink?(h: string): void }) {
       const [editing, setEditing] = useState(start);
       return (
-        <PaperEditor
-          pageId={PAGE}
-          bookId="B"
-          onDirtyChange={vi.fn()}
-          onSaveError={vi.fn()}
-          onError={vi.fn()}
-          onPageGone={vi.fn()}
-          onFollowLink={onFollowLink}
-          editing={editing}
-          onEditingChange={setEditing}
-        />
+        <>
+          <button type="button" onClick={() => setEditing((e) => !e)}>
+            Umschalten
+          </button>
+          <PaperEditor
+            pageId={PAGE}
+            bookId="B"
+            onDirtyChange={vi.fn()}
+            onSaveError={vi.fn()}
+            onError={vi.fn()}
+            onPageGone={vi.fn()}
+            onFollowLink={onFollowLink}
+            editing={editing}
+            onEditingChange={setEditing}
+          />
+        </>
       );
     }
 
@@ -541,18 +565,18 @@ describe("PaperEditor", () => {
       await show("# Hallo\n");
       expect(pageEl()).toHaveAttribute("contenteditable", "false");
       expect(screen.queryByRole("toolbar", { name: "Formatierung" })).toBeNull();
-      expect(screen.getByRole("button", { name: /Bearbeiten/ })).toBeInTheDocument();
     });
 
-    it("switches to editing with the button and back with Fertig", async () => {
+    it("shows the toolbar and takes input while editing", async () => {
       await show("# Hallo\n");
-      fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Umschalten" }));
       await act(() => vi.advanceTimersByTimeAsync(0));
       expect(pageEl()).toHaveAttribute("contenteditable", "true");
       expect(screen.getByRole("toolbar", { name: "Formatierung" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: /Fertig/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Umschalten" }));
       await act(() => vi.advanceTimersByTimeAsync(0));
       expect(pageEl()).toHaveAttribute("contenteditable", "false");
+      expect(screen.queryByRole("toolbar", { name: "Formatierung" })).toBeNull();
     });
 
     it("toggles with Ctrl+E", async () => {
@@ -580,30 +604,17 @@ describe("PaperEditor", () => {
     it("does not show the lock notice until the user wants to edit", async () => {
       await show("<details>x</details>\n");
       expect(screen.queryByText(/nicht\s+verlustfrei/)).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Umschalten" }));
       await act(() => vi.advanceTimersByTimeAsync(0));
       expect(screen.getByText(/nicht\s+verlustfrei/)).toBeInTheDocument();
       expect(pageEl()).toHaveAttribute("contenteditable", "false");
     });
   });
 
-  describe("sheet width and text size", () => {
+  describe("text size", () => {
     beforeEach(() => localStorage.clear());
 
     const sheet = () => document.querySelector(".paper") as HTMLElement;
-
-    it("widens the sheet by dragging its edge and remembers it", async () => {
-      await renderEditor("Text\n");
-      expect(sheet().style.maxWidth).toBe("800px");
-      const grip = document.querySelector(".paper-grip-right")!;
-      fireEvent.pointerDown(grip, { clientX: 500, pointerId: 1 });
-      fireEvent.pointerMove(grip, { clientX: 600, pointerId: 1 });
-      fireEvent.pointerUp(grip, { clientX: 600, pointerId: 1 });
-      expect(sheet().style.maxWidth).toBe("1000px");
-      expect(localStorage.getItem("folio.paperWidth")).toBe("1000");
-      fireEvent.doubleClick(grip);
-      expect(sheet().style.maxWidth).toBe("800px");
-    });
 
     it("zooms the text with Ctrl+wheel and Ctrl +/-/0", async () => {
       await renderEditor("Text\n");

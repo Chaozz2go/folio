@@ -50,66 +50,117 @@
   color: inherit;
 }
 
-.shelf-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 26px 22px;
-  padding: 1rem 1.5rem;
-}
-
-.shelf-book {
-  padding: 0;
-  border: none;
-  background: transparent;
-  border-radius: 2px 6px 6px 2px;
-  text-align: left;
-  display: block;
-}
-
-.shelf-book:hover {
-  background: transparent;
-}
+/* ---------- Book covers ---------- */
 
 .book-cover {
   position: relative;
   overflow: hidden;
   color: #fff;
-  border-radius: 2px 6px 6px 2px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.15),
-    0 6px 14px rgba(0, 0, 0, 0.18),
-    inset 5px 0 0 rgba(0, 0, 0, 0.18),
-    inset 6px 0 0 rgba(255, 255, 255, 0.12);
-  transition: transform 0.15s;
+  border-radius: 3px 6px 6px 3px;
+}
+
+.book-cover.cover-light {
+  color: #2b2a26;
 }
 
 .book-cover-large {
-  aspect-ratio: 2 / 2.9;
-  padding: 10px 10px 10px 14px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  font-weight: 700;
-  font-size: 13px;
+  aspect-ratio: 1 / 1.07;
+  padding: 18px 18px 16px 30px;
+  box-shadow:
+    inset 9px 0 0 var(--cover-spine),
+    inset 11px 0 0 rgba(255, 255, 255, 0.16),
+    inset 12px 0 0 rgba(0, 0, 0, 0.12),
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    1px 0 0 #e9e4d8,
+    2px 0 0 #cfc8b8,
+    3px 0 0 #e9e4d8,
+    4px 1px 0 #bdb5a3,
+    0 14px 24px -6px rgba(0, 0, 0, 0.45),
+    -2px 4px 10px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+  transform-origin: bottom center;
 }
 
-.shelf-book:hover .book-cover-large {
-  transform: translateY(-4px);
+/* Light from the left: a soft sheen over the front. */
+.book-cover-large::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.1), transparent 30%, transparent 75%, rgba(0, 0, 0, 0.12));
+  pointer-events: none;
 }
 
-.book-cover-large .book-cover-text {
+.book-cover-text {
   position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  flex: 1;
-  z-index: 2;
+  min-width: 0;
+}
+
+.cover-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  opacity: 0.85;
+}
+
+.book-cover-large .book-cover-title {
+  font: 600 clamp(17px, 1.75vw, 24px) / 1.15 Georgia, "Times New Roman", serif;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.01em;
+}
+
+.cover-subtitle {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
 }
 
 .book-cover small {
-  font-weight: 400;
+  margin-top: 6px;
   font-size: 10px;
   opacity: 0.85;
+}
+
+.cover-motif {
+  position: absolute;
+  left: 9px;
+  right: 0;
+  bottom: 0;
+  width: calc(100% - 9px);
+  height: 46%;
+  z-index: 0;
+}
+
+.cover-motif-leaf {
+  left: auto;
+  right: -6px;
+  bottom: -6px;
+  width: 58%;
+  height: 58%;
+}
+
+.cover-ribbon {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  z-index: 3;
+  width: 16px;
+  height: 34px;
+  background: #79b37c;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 .book-cover-img {
@@ -124,32 +175,39 @@
 .book-cover-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  background: linear-gradient(transparent 35%, rgba(0, 0, 0, 0.7));
   z-index: 1;
+}
+
+.book-cover.has-image {
+  color: #fff;
+}
+
+.book-cover.has-image .book-cover-text {
+  margin-top: auto;
 }
 
 .book-cover-mini {
   width: 28px;
-  aspect-ratio: 2 / 2.9;
+  aspect-ratio: 2 / 2.7;
   border-radius: 1px 3px 3px 1px;
-  box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.18);
+  box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .book-cover-mini .book-cover-text {
   display: none;
 }
 
-.shelf-add {
-  aspect-ratio: 2 / 2.9;
-  border: 2px dashed var(--c-border, #ccc);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--c-muted, #aaa);
-  font: 300 34px system-ui;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.shelf-book {
   padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  display: block;
+}
+
+.shelf-book:hover {
+  background: transparent;
 }
 
 .shelf-add:hover {
@@ -180,8 +238,17 @@
 .book-menu > button {
   border: none;
   text-align: left;
-  padding: 0.4rem 0.7rem;
-  border-radius: 4px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.book-menu {
+  min-width: 220px;
+  padding: 5px;
+  border-radius: 9px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
 }
 
 .book-menu .danger,
@@ -352,4 +419,557 @@
   background: transparent;
   padding: 0 0.4rem;
   color: inherit;
+}
+
+/* ---------- Library (shelf and its pages) ---------- */
+
+.library {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.library-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 44px 40px;
+}
+
+.library .shelf-error,
+.library .shelf-notice {
+  margin: 16px 0 0;
+}
+
+.lib-header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 26px 0 22px;
+}
+
+.lib-header-icon {
+  display: flex;
+  color: var(--accent);
+}
+
+.lib-header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lib-header p {
+  margin: 4px 0 0;
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+
+.lib-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.lib-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.regal-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 250px;
+  color: var(--c-text-2);
+}
+
+.regal-select > svg:first-child {
+  position: absolute;
+  left: 13px;
+  pointer-events: none;
+}
+
+.regal-select select {
+  width: 100%;
+  height: 36px;
+  padding: 0 34px 0 40px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 14px var(--ui-font);
+  appearance: none;
+  cursor: pointer;
+}
+
+.regal-select-arrow {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+
+.view-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-border);
+}
+
+.view-toggle .icon-btn {
+  width: 34px;
+  height: 30px;
+}
+
+.view-toggle .icon-btn[aria-pressed="true"] {
+  background: var(--c-active);
+}
+
+.library .shelf-section + .shelf-section {
+  border-top: 0;
+  margin-top: 14px;
+}
+
+.library .shelf-section-head {
+  padding: 0 0 18px;
+}
+
+.library .shelf-section-head h2 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.shelf-section-arrow {
+  transition: transform 0.15s;
+}
+
+.shelf-section-arrow.closed {
+  transform: rotate(-90deg);
+}
+
+/* Grid: covers stand on a wooden board that runs under each row. */
+.library .shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 40px 48px;
+  padding: 0 24px;
+}
+
+.shelf-slot {
+  position: relative;
+  min-width: 0;
+}
+
+.shelf-grid .shelf-book {
+  width: 100%;
+}
+
+.shelf-book-cover {
+  display: block;
+  position: relative;
+  z-index: 1;
+  max-width: 210px;
+  margin: 0 auto;
+}
+
+.shelf-grid .shelf-book:hover .book-cover-large {
+  transform: translateY(-5px);
+}
+
+/* The board: a lit top face the books stand on, then its darker front edge. */
+.shelf-plank {
+  position: relative;
+  display: block;
+  height: 14px;
+  margin: -4px -48px 0;
+  background:
+    linear-gradient(var(--plank-top), color-mix(in srgb, var(--plank-top) 80%, var(--plank)) 6px, var(--plank) 6px,
+      color-mix(in srgb, var(--plank) 75%, #000));
+  box-shadow: 0 10px 16px -8px rgba(0, 0, 0, 0.6);
+}
+
+.shelf-grid .shelf-slot:first-child .shelf-plank {
+  margin-left: -24px;
+  border-radius: 3px 0 0 3px;
+}
+
+.shelf-grid .shelf-slot:last-child .shelf-plank {
+  margin-right: -24px;
+  border-radius: 0 3px 3px 0;
+}
+
+.shelf-book-text {
+  display: block;
+  padding: 14px 30px 0 0;
+  max-width: 250px;
+  margin: 0 auto;
+}
+
+.folio-book-caption {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.folio-book-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 7px;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+
+.folio-book-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.shelf-more {
+  position: absolute;
+  right: max(0px, calc(50% - 115px));
+  bottom: 8px;
+}
+
+.shelf-grid .shelf-more {
+  right: max(0px, calc(50% - 128px));
+  bottom: -6px;
+}
+
+/* The bookmark on the cover: shown on hover, filled for favorites (the ribbon). */
+.cover-fav {
+  position: absolute;
+  top: 6px;
+  right: max(8px, calc(50% - 97px));
+  z-index: 4;
+  display: flex;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.shelf-slot:hover .cover-fav,
+.cover-fav:focus-visible {
+  opacity: 1;
+}
+
+.cover-fav.on {
+  opacity: 0;
+}
+
+.shelf-slot:hover .cover-fav.on {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* List view */
+.shelf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shelf-list .shelf-slot {
+  border: 1px solid var(--c-border);
+  border-radius: 9px;
+  background: var(--c-surface);
+}
+
+.shelf-list .shelf-book {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 56px 10px 14px;
+}
+
+.shelf-list .shelf-book-cover {
+  margin: 0;
+}
+
+.shelf-list .book-cover-mini {
+  width: 34px;
+}
+
+.shelf-list .shelf-book-text {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shelf-book-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+
+.shelf-list .folio-book-meta {
+  margin-top: 4px;
+}
+
+.shelf-list .shelf-more {
+  top: 50%;
+  bottom: auto;
+  right: 12px;
+  transform: translateY(-50%);
+}
+
+.shelf-list .cover-fav {
+  display: none;
+}
+
+.lib-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  margin: 60px auto;
+  color: var(--c-text-3);
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Templates, backups, settings */
+.lib-page .lib-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px;
+  max-width: 1000px;
+}
+
+.lib-card {
+  padding: 20px 22px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+}
+
+.lib-card h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lib-card p {
+  margin: 0 0 16px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lib-card button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.lib-path {
+  font-family: Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-panel);
+}
+
+.segmented button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.segmented button[aria-checked="true"] {
+  background: var(--c-active);
+  font-weight: 500;
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.shortcuts dt {
+  color: var(--c-text);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+.shortcuts dd {
+  margin: 0;
+  color: var(--c-text-3);
+}
+
+.templates {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 18px;
+  max-width: 1100px;
+}
+
+.template-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+  align-self: start;
+}
+
+.template-list li {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+
+.template-list li.on {
+  background: var(--c-active);
+}
+
+.template-list li > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.template-preview {
+  margin: 0;
+  min-height: 240px;
+  padding: 18px 20px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font: 13px/1.6 Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+/* Dialog: cover style */
+.shelf-dialog {
+  border: 1px solid var(--c-border);
+  color: var(--c-text);
+}
+
+.style-dialog {
+  width: min(680px, 94vw);
+}
+
+.style-dialog-body {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.style-preview .book-cover-large {
+  font-size: 13px;
+}
+
+.style-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.field input {
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 36px);
+  gap: 6px;
+}
+
+.icon-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 7px;
+  background: var(--c-panel);
+}
+
+.icon-grid button.on {
+  border-color: var(--accent);
+  background: var(--c-active);
+}
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lib-page button {
+  font-size: 13.5px;
+}
+
+.lib-page .lib-cards {
+  align-items: start;
 }

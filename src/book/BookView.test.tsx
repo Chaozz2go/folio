@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useImperativeHandle, type Ref } from "react";
+import { useImperativeHandle, type ReactNode, type Ref } from "react";
 import { BookView } from "./BookView";
 import * as shelfApi from "../api/shelf";
 import type { Book } from "../api/types";
@@ -23,6 +23,7 @@ vi.mock("../api/shelf", () => ({
   resolveLink: vi.fn(),
   backlinks: vi.fn(),
   openAttachment: vi.fn(),
+  listVersions: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -39,6 +40,7 @@ vi.mock("../state/AppState", () => ({
     view: mocks.view,
     openBook: mocks.openBook,
     openShelf: mocks.openShelf,
+    setLeaveGuard: () => {},
   }),
   useShelfChanged: () => {},
 }));
@@ -52,11 +54,18 @@ vi.mock("./PaperEditor", () => ({
   PaperEditor: (props: {
     ref?: Ref<{ flush(): Promise<void>; editor: null }>;
     onFollowLink?(href: string): void;
+    panel?(editor: null): ReactNode;
   }) => {
     const { ref } = props;
     mocks.editorProps = props;
     useImperativeHandle(ref, () => ({ flush: mocks.flush, editor: null }));
-    return <div>Editor</div>;
+    // The real editor draws the side panel beside the page.
+    return (
+      <>
+        <div>Editor</div>
+        {props.panel?.(null)}
+      </>
+    );
   },
 }));
 
@@ -251,5 +260,57 @@ describe("BookView references", () => {
     fireEvent.click(await screen.findByText("Q › K › S"));
     await act(async () => {});
     expect(mocks.openBook).toHaveBeenCalledWith("Q", "Q/01 K/01 S.md");
+  });
+});
+
+describe("BookView status and side panel", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.view = { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" };
+    api.loadBook.mockResolvedValue(book);
+    api.backlinks.mockResolvedValue([]);
+    api.listVersions.mockResolvedValue([{ id: "1", time: new Date(2026, 0, 2, 9, 30).getTime() }]);
+    mocks.flush.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("switches to editing and back; Fertig saves first", async () => {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    expect(screen.getByRole("status")).toHaveTextContent("Lokal gespeichert");
+    fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+    expect(mocks.editorProps!.editing).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Fertig/ }));
+    await act(async () => {});
+    expect(mocks.flush).toHaveBeenCalled();
+    expect(mocks.editorProps!.editing).toBe(false);
+  });
+
+  it("stays in edit mode when saving fails on Fertig", async () => {
+    mocks.flush.mockRejectedValue(new Error("Platte voll"));
+    render(<BookView />);
+    await screen.findByText("Editor");
+    fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Fertig/ }));
+    await act(async () => {});
+    expect(mocks.editorProps!.editing).toBe(true);
+    expect(screen.getByRole("alert")).toHaveTextContent("Platte voll");
+  });
+
+  it("shows earlier versions in the side panel from the history button", async () => {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    expect(screen.getByRole("tab", { name: "Gliederung" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Verlauf" }));
+    expect(screen.getByRole("tab", { name: "Versionen" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("02.01.2026, 09:30")).toBeInTheDocument();
+  });
+
+  it("hides the side panel from the more menu", async () => {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Seitenleiste ausblenden/ }));
+    expect(screen.queryByRole("tab", { name: "Gliederung" })).toBeNull();
   });
 });

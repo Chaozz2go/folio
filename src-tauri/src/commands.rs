@@ -676,6 +676,21 @@ pub async fn import_pdf_bytes(
 }
 
 #[tauri::command]
+pub async fn set_book_style(
+    state: State<'_, AppState>,
+    book_id: String,
+    subtitle: Option<String>,
+    icon: Option<String>,
+) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
+    marked(
+        &state,
+        &book_id,
+        s(shelf::ops::set_book_style(&root_of(&state)?, &book_id, subtitle.as_deref(), icon.as_deref())),
+    )
+}
+
+#[tauri::command]
 pub async fn set_regal(
     state: State<'_, AppState>,
     book_id: String,
