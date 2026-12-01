@@ -54,6 +54,36 @@ async function files() {
 }
 
 describe("buildDocx", () => {
+  it("colors code by language and keeps its lines", async () => {
+    const bytes = await buildDocx(
+      {
+        title: "T",
+        bookId: "B",
+        titlePage: false,
+        blocks: [
+          {
+            kind: "doc",
+            doc: {
+              type: "doc",
+              content: [
+                {
+                  type: "codeBlock",
+                  attrs: { language: "python" },
+                  content: [{ type: "text", text: "def f():\n\n    return 1" }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+      async () => null,
+    );
+    const xml = strFromU8(unzipSync(bytes)["word/document.xml"]);
+    expect(xml).toContain('w:color w:val="D73A49"'); // keyword "def"
+    expect(xml).toMatch(/<w:t[^>]*>def<\/w:t>/);
+    expect((xml.match(/<w:br\/>/g) ?? []).length).toBe(2);
+  });
+
   it("writes text, headings, list, table, link and images", async () => {
     const zip = await files();
     const xml = strFromU8(zip["word/document.xml"]);

@@ -202,6 +202,25 @@ describe("PaperEditor", () => {
     expect(api.writePage).not.toHaveBeenCalled();
   });
 
+  it("lets the language of a code block be chosen and saves it after the fence", async () => {
+    await renderEditor("```\nprint(1)\n```\n");
+    const select = screen.getByRole("combobox", { name: "Programmiersprache" }) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    fireEvent.change(select, { target: { value: "python" } });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(api.writePage).toHaveBeenCalledTimes(1);
+    expect(api.writePage.mock.calls[0][1]).toBe("```python\nprint(1)\n```\n");
+    expect(document.querySelector(".code-block .hljs-built_in")?.textContent).toBe("print");
+  });
+
+  it("shows an unlisted fence language without changing it", async () => {
+    await renderEditor("```brainfuck\n+\n```\n");
+    const select = screen.getByRole("combobox", { name: "Programmiersprache" }) as HTMLSelectElement;
+    expect(select.value).toBe("brainfuck");
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(api.writePage).not.toHaveBeenCalled();
+  });
+
   it("saves once after a user edit, keeping the front matter", async () => {
     const { ref, onDirtyChange } = await renderEditor("---\ntitle: x\n---\n# Hallo\n");
     act(() => {

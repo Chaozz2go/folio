@@ -348,6 +348,110 @@
   background: none;
 }
 
+/* Code block in the editor: the language picker sits in the top right corner. */
+.paper-content .code-block {
+  position: relative;
+}
+
+.paper-content .code-block pre {
+  padding-top: 26px;
+}
+
+.code-lang {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  max-width: 45%;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--c-muted, #888);
+  font: 12px var(--ui-font);
+  cursor: pointer;
+}
+
+.code-lang:hover,
+.code-lang:focus {
+  border-color: var(--c-border, #ccc);
+  background: var(--c-surface, #fff);
+  color: var(--c-text, #222);
+}
+
+.code-lang:disabled {
+  cursor: default;
+  border-color: transparent;
+  background: transparent;
+  color: var(--c-muted, #888);
+  opacity: 1;
+}
+
+/* Syntax colors (highlight.js classes). Light colors also apply to print and PDF. */
+.paper-content .hljs-comment { color: #6a737d; font-style: italic; }
+.paper-content .hljs-keyword,
+.paper-content .hljs-doctag,
+.paper-content .hljs-template-tag,
+.paper-content .hljs-template-variable,
+.paper-content .hljs-type { color: #d73a49; }
+.paper-content .hljs-title { color: #6f42c1; }
+.paper-content .hljs-attr,
+.paper-content .hljs-attribute,
+.paper-content .hljs-literal,
+.paper-content .hljs-meta,
+.paper-content .hljs-number,
+.paper-content .hljs-operator,
+.paper-content .hljs-variable,
+.paper-content .hljs-selector-attr,
+.paper-content .hljs-selector-class,
+.paper-content .hljs-selector-id,
+.paper-content .hljs-section { color: #005cc5; }
+.paper-content .hljs-string,
+.paper-content .hljs-regexp { color: #032f62; }
+.paper-content .hljs-built_in,
+.paper-content .hljs-symbol { color: #e36209; }
+.paper-content .hljs-name,
+.paper-content .hljs-quote,
+.paper-content .hljs-selector-tag,
+.paper-content .hljs-selector-pseudo,
+.paper-content .hljs-addition { color: #22863a; }
+.paper-content .hljs-deletion { color: #b31d28; }
+.paper-content .hljs-bullet { color: #735c0f; }
+.paper-content .hljs-section,
+.paper-content .hljs-strong { font-weight: bold; }
+.paper-content .hljs-emphasis { font-style: italic; }
+
+@media screen {
+  :root[data-theme="dark"] .paper-content .hljs-comment { color: #8b949e; }
+  :root[data-theme="dark"] .paper-content .hljs-keyword,
+  :root[data-theme="dark"] .paper-content .hljs-doctag,
+  :root[data-theme="dark"] .paper-content .hljs-template-tag,
+  :root[data-theme="dark"] .paper-content .hljs-template-variable,
+  :root[data-theme="dark"] .paper-content .hljs-type { color: #ff7b72; }
+  :root[data-theme="dark"] .paper-content .hljs-title { color: #d2a8ff; }
+  :root[data-theme="dark"] .paper-content .hljs-attr,
+  :root[data-theme="dark"] .paper-content .hljs-attribute,
+  :root[data-theme="dark"] .paper-content .hljs-literal,
+  :root[data-theme="dark"] .paper-content .hljs-meta,
+  :root[data-theme="dark"] .paper-content .hljs-number,
+  :root[data-theme="dark"] .paper-content .hljs-operator,
+  :root[data-theme="dark"] .paper-content .hljs-variable,
+  :root[data-theme="dark"] .paper-content .hljs-selector-attr,
+  :root[data-theme="dark"] .paper-content .hljs-selector-class,
+  :root[data-theme="dark"] .paper-content .hljs-selector-id,
+  :root[data-theme="dark"] .paper-content .hljs-section { color: #79c0ff; }
+  :root[data-theme="dark"] .paper-content .hljs-string,
+  :root[data-theme="dark"] .paper-content .hljs-regexp { color: #a5d6ff; }
+  :root[data-theme="dark"] .paper-content .hljs-built_in,
+  :root[data-theme="dark"] .paper-content .hljs-symbol { color: #ffa657; }
+  :root[data-theme="dark"] .paper-content .hljs-name,
+  :root[data-theme="dark"] .paper-content .hljs-quote,
+  :root[data-theme="dark"] .paper-content .hljs-selector-tag,
+  :root[data-theme="dark"] .paper-content .hljs-selector-pseudo,
+  :root[data-theme="dark"] .paper-content .hljs-addition { color: #7ee787; }
+  :root[data-theme="dark"] .paper-content .hljs-deletion { color: #ffa198; }
+  :root[data-theme="dark"] .paper-content .hljs-bullet { color: #f2cc60; }
+}
+
 .paper-content table {
   border-collapse: collapse;
   margin: 0.8em 0;

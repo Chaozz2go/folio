@@ -37,6 +37,30 @@ describe("renderHtml", () => {
     expect(box.querySelector(".ex-content img")?.getAttribute("src")).toBe("asset://B/bilder/a.png");
     expect(box.querySelector("img.ex-pdf-page")?.getAttribute("src")).toBe("data:image/jpeg;base64,AA");
   });
+
+  it("colors code blocks with a language and leaves plain ones alone", () => {
+    const code = (language: string | null, text: string) => ({
+      type: "codeBlock",
+      attrs: { language },
+      content: [{ type: "text", text }],
+    });
+    const html = renderHtml(
+      {
+        title: "T",
+        bookId: "B",
+        titlePage: false,
+        blocks: [{ kind: "doc", doc: { type: "doc", content: [code("python", "def f(): return 1 < 2"), code(null, "def x")] } }],
+      },
+      resolve,
+    );
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    const [py, plain] = box.querySelectorAll("pre code");
+    expect(py.querySelector(".hljs-keyword")?.textContent).toBe("def");
+    expect(py.textContent).toBe("def f(): return 1 < 2");
+    expect(plain.querySelector("span")).toBeNull();
+    expect(plain.textContent).toBe("def x");
+  });
 });
 
 describe("printExport", () => {
