@@ -5,7 +5,10 @@ import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Editor } from "@tiptap/core";
-import { BookOpen, ChevronRight, PanelLeftOpen } from "lucide-react";
+import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
+import { IncidentBar } from "../incident/IncidentBar";
+import { IncidentBoard } from "../incident/IncidentBoard";
+import { OtherLocksContext, lockMessage, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
@@ -26,7 +29,9 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf, shelfPath, setLeaveGuard } = useApp();
+  const { view, openBook, openShelf, shelfPath, setLeaveGuard, team } = useApp();
+  /** A shared shelf: pages are locked while someone edits them. */
+  const shared = team?.area === "team";
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
   const [loadedBook, setBook] = useState<Book | null>(null);
@@ -157,6 +162,11 @@ export function BookView() {
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
     if (!book || page) return;
+    // An incident book starts with its overview.
+    if (book.summary.kind === "incident") {
+      if (pageId !== null) openBook(bookId, null);
+      return;
+    }
     let remembered: string | null = null;
     try { remembered = localStorage.getItem(positionKey); } catch {}
     const first = allPages(book).find(p => p.id === remembered) ?? allPages(book)[0];
@@ -254,8 +264,14 @@ export function BookView() {
     writeFlag(TREE_KEY, on);
     setTreeHiddenState(on);
   };
+  // Shared shelf: editing needs the page's lock.
+  const { state: lock, retry: retryLock } = usePageLock(page?.kind === "markdown" ? page.id : null, shared && editing);
+  const otherLocks = useOtherLocks(shared);
+  const canEdit = editing && (!shared || lock.kind === "mine");
+  const editedByOther = page ? (lock.kind === "taken" ? lock.by : otherLocks.get(page.id)) : undefined;
+  const incidentBook = book?.summary.kind === "incident";
   // Reading: a calm page without the tools that only serve editing.
-  const reading = page?.kind === "markdown" && !editing;
+  const reading = page?.kind === "markdown" && !canEdit;
   const showVersions = () => {
     setDetailsOpen(true);
     setFocusMode(false);
@@ -304,6 +320,18 @@ export function BookView() {
         <button type="button" onClick={() => void leave(() => openShelf())} title="Zum Bücherregal">
           {book?.summary.title ?? ""}
         </button>
+        {incidentBook && (
+          <>
+            <ChevronRight size={15} strokeWidth={1.6} />
+            {page ? (
+              <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title="Alle Incidents">
+                Übersicht
+              </button>
+            ) : (
+              <span>Übersicht</span>
+            )}
+          </>
+        )}
         {page && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
@@ -313,6 +341,7 @@ export function BookView() {
       </nav>
       <div className="book-body">
         {book && !focusMode && !treeHidden && (
+          <OtherLocksContext.Provider value={otherLocks}>
           <Sidebar
             book={book}
             onHide={() => setTreeHidden(true)}
@@ -339,6 +368,7 @@ export function BookView() {
               setError(msg);
             }}
           />
+          </OtherLocksContext.Provider>
         )}
         <main className="book-main">
           <TabBar
@@ -351,9 +381,9 @@ export function BookView() {
             dirty={dirty}
             savedAt={savedAt}
             editable={page?.kind === "markdown"}
-            editing={editing}
+            editing={canEdit}
             busy={busy}
-            onEdit={() => setEditing(true)}
+            onEdit={() => (editing ? retryLock() : setEditing(true))}
             onDone={() => void leave(() => setEditing(false))}
             onShowVersions={showVersions}
             onExport={() => void leave(() => setShowExport(true))}
@@ -372,6 +402,37 @@ export function BookView() {
               </button>
             </div>
           )}
+          {shared && page?.kind === "markdown" && editing && lock.kind === "taken" && (
+            <div className="lock-banner" role="status">
+              <Lock size={16} />
+              <span>{lockMessage(lock.by)} Du kannst sie lesen; bearbeiten geht, sobald sie fertig ist.</span>
+              <button type="button" onClick={retryLock}>
+                Erneut versuchen
+              </button>
+              <button type="button" onClick={() => setEditing(false)}>
+                Nur lesen
+              </button>
+            </div>
+          )}
+          {shared && page?.kind === "markdown" && editing && (lock.kind === "lost" || lock.kind === "error") && (
+            <div className="lock-banner" role="alert">
+              <Lock size={16} />
+              <span>
+                {lock.kind === "lost"
+                  ? "Die Sperre dieser Seite ist abgelaufen und jemand anderes bearbeitet sie jetzt. Deine letzten Änderungen findest du im Verlauf."
+                  : `Die Seite konnte nicht gesperrt werden: ${lock.message}`}
+              </span>
+              <button type="button" onClick={retryLock}>
+                Erneut versuchen
+              </button>
+            </div>
+          )}
+          {shared && page?.kind === "markdown" && !editing && editedByOther && (
+            <div className="lock-banner info" role="status">
+              <PencilLine size={16} />
+              <span>{lockMessage(editedByOther)} Änderungen erscheinen hier von selbst.</span>
+            </div>
+          )}
           {page?.kind === "markdown" && (
             <PaperEditor
               key={page.id}
@@ -386,10 +447,37 @@ export function BookView() {
                 void reload();
               }}
               readOnly={busy}
-              editing={editing}
+              editing={canEdit}
               onEditingChange={setEditing}
               onFollowLink={(href) => void followLink(href)}
               panel={panelFor}
+              header={
+                incidentBook
+                  ? (ctx) => (
+                      <IncidentBar
+                        ctx={ctx}
+                        pageId={page.id}
+                        userName={team?.userName ?? ""}
+                        blockedBy={editedByOther?.user}
+                        onError={setError}
+                      />
+                    )
+                  : undefined
+              }
+            />
+          )}
+          {incidentBook && !page && (
+            <IncidentBoard
+              bookId={bookId}
+              title={book.summary.title}
+              onOpen={(id) => openBook(bookId, id)}
+              onCreated={(id) => {
+                void reload().then(() => {
+                  openBook(bookId, id);
+                  setEditing(true);
+                });
+              }}
+              onError={setError}
             />
           )}
           {page?.kind === "pdf" && (
@@ -406,7 +494,7 @@ export function BookView() {
               {panelFor(null)}
             </div>
           )}
-          {book && !page && allPages(book).length === 0 && (
+          {book && !page && !incidentBook && allPages(book).length === 0 && (
             <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
           )}
         </main>

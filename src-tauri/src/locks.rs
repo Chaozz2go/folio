@@ -1,0 +1,225 @@
+//! Edit locks for shared shelves: whoever edits a page holds a small file in
+//! `.buchapp/sperren`, so other people (other program starts) only read it.
+//!
+//! A lock carries the session (a random id per program start), the user's name
+//! and a heartbeat. The holder refreshes it while editing; a lock whose heartbeat
+//! is older than [`STALE_MS`] belongs to a crashed or disconnected program and
+//! may be taken over.
+
+use crate::shelf::fsutil::atomic_write;
+use crate::shelf::{Result, ShelfError};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub const LOCK_DIR: &str = ".buchapp/sperren";
+/// A lock not refreshed for this long is considered abandoned.
+pub const STALE_MS: u64 = 2 * 60 * 1000;
+
+/// Who edits which page since when.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LockInfo {
+    pub page_id: String,
+    pub user: String,
+    pub session: String,
+    /// When editing started (ms since 1970).
+    pub since: u64,
+    /// The last heartbeat (ms since 1970).
+    pub beat: u64,
+}
+
+/// This program start.
+#[derive(Debug, Clone)]
+pub struct Me {
+    pub session: String,
+    pub user: String,
+}
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn fnv1a(s: &str) -> u64 {
+    s.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+}
+
+fn file(root: &Path, page_id: &str) -> PathBuf {
+    root.join(LOCK_DIR).join(format!("{:016x}.json", fnv1a(page_id)))
+}
+
+fn read(path: &Path) -> Option<LockInfo> {
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+}
+
+fn is_stale(info: &LockInfo, now: u64) -> bool {
+    now.saturating_sub(info.beat) > STALE_MS
+}
+
+/// A broken lock file (half written, from an old version): stale once old enough.
+fn broken_and_old(path: &Path, now: u64) -> bool {
+    let modified = fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64);
+    modified.is_none_or(|m| now.saturating_sub(m) > STALE_MS)
+}
+
+fn serialize(info: &LockInfo) -> Vec<u8> {
+    serde_json::to_vec_pretty(info).unwrap_or_default()
+}
+
+/// Locks `page_id` for `me`. Returns `None` when the lock is ours now, or the
+/// other person's lock when someone else edits the page.
+pub fn acquire(root: &Path, page_id: &str, me: &Me, now: u64) -> Result<Option<LockInfo>> {
+    let path = file(root, page_id);
+    fs::create_dir_all(path.parent().unwrap_or(root))?;
+    let mine = LockInfo {
+        page_id: page_id.to_string(),
+        user: me.user.clone(),
+        session: me.session.clone(),
+        since: now,
+        beat: now,
+    };
+    for _ in 0..3 {
+        // `create_new` is atomic, also on network shares: of two people only one wins.
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut f) => {
+                f.write_all(&serialize(&mine))?;
+                return Ok(None);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.into()),
+        }
+        match read(&path) {
+            Some(other) if other.page_id == page_id && other.session == me.session => {
+                // Ours already (edited again): just refresh.
+                atomic_write(&path, &serialize(&LockInfo { beat: now, ..other }))?;
+                return Ok(None);
+            }
+            Some(other) if other.page_id == page_id && !is_stale(&other, now) => return Ok(Some(other)),
+            Some(_) => {}
+            None if !broken_and_old(&path, now) => {
+                // Being written right now by someone else: count it as theirs.
+                return Ok(Some(LockInfo { user: "jemand anderes".into(), session: String::new(), ..mine }));
+            }
+            None => {}
+        }
+        // Abandoned (or a hash collision with an abandoned page): remove and try again.
+        let _ = fs::remove_file(&path);
+    }
+    Err(ShelfError::Io(std::io::Error::other("Die Sperre der Seite lässt sich nicht anlegen")))
+}
+
+/// Keeps our lock alive. `false`: the lock is gone or someone else took it over.
+pub fn refresh(root: &Path, page_id: &str, me: &Me, now: u64) -> Result<bool> {
+    let path = file(root, page_id);
+    match read(&path) {
+        Some(info) if info.page_id == page_id && info.session == me.session => {
+            atomic_write(&path, &serialize(&LockInfo { beat: now, ..info }))?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// Gives our lock on `page_id` up (someone else's stays).
+pub fn release(root: &Path, page_id: &str, me: &Me) {
+    let path = file(root, page_id);
+    if read(&path).is_some_and(|i| i.page_id == page_id && i.session == me.session) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Gives every lock of this program start up (when closing).
+pub fn release_all(root: &Path, me: &Me) {
+    for info in all(root) {
+        if info.session == me.session {
+            let _ = fs::remove_file(file(root, &info.page_id));
+        }
+    }
+}
+
+fn all(root: &Path) -> Vec<LockInfo> {
+    let Ok(entries) = fs::read_dir(root.join(LOCK_DIR)) else { return vec![] };
+    entries.filter_map(|e| e.ok()).filter_map(|e| read(&e.path())).collect()
+}
+
+/// Someone else's live lock on `page_id`, if any.
+pub fn holder(root: &Path, page_id: &str, me: &Me, now: u64) -> Option<LockInfo> {
+    read(&file(root, page_id)).filter(|i| i.page_id == page_id && i.session != me.session && !is_stale(i, now))
+}
+
+/// Every live lock of other people (for the chapter tree).
+pub fn others(root: &Path, me: &Me, now: u64) -> Vec<LockInfo> {
+    all(root).into_iter().filter(|i| i.session != me.session && !is_stale(i, now)).collect()
+}
+
+/// Someone else's live lock on a page inside `prefix` (a book or chapter id), if any.
+pub fn held_inside(root: &Path, prefixes: &[&str], me: &Me, now: u64) -> Option<LockInfo> {
+    others(root, me, now).into_iter().find(|i| {
+        prefixes
+            .iter()
+            .any(|p| i.page_id == *p || i.page_id.starts_with(&format!("{p}/")))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn me(s: &str) -> Me {
+        Me { session: s.into(), user: format!("Nutzer {s}") }
+    }
+    const P: &str = "B/01 K/01 Seite.md";
+
+    #[test]
+    fn only_one_person_edits_a_page() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (me("a"), me("b"));
+        assert_eq!(acquire(tmp.path(), P, &a, 1000).unwrap(), None);
+        // again by a: still ours
+        assert_eq!(acquire(tmp.path(), P, &a, 2000).unwrap(), None);
+        let theirs = acquire(tmp.path(), P, &b, 3000).unwrap().unwrap();
+        assert_eq!(theirs.user, "Nutzer a");
+        assert_eq!(theirs.since, 1000);
+        assert_eq!(holder(tmp.path(), P, &b, 3000).unwrap().session, "a");
+        assert_eq!(holder(tmp.path(), P, &a, 3000), None);
+        // b cannot release a's lock
+        release(tmp.path(), P, &b);
+        assert!(holder(tmp.path(), P, &b, 3000).is_some());
+        release(tmp.path(), P, &a);
+        assert_eq!(acquire(tmp.path(), P, &b, 4000).unwrap(), None);
+    }
+
+    #[test]
+    fn an_abandoned_lock_can_be_taken_over() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (me("a"), me("b"));
+        acquire(tmp.path(), P, &a, 1000).unwrap();
+        assert!(refresh(tmp.path(), P, &a, 60_000).unwrap());
+        // still alive thanks to the heartbeat
+        assert!(acquire(tmp.path(), P, &b, 60_000 + STALE_MS - 1).unwrap().is_some());
+        assert_eq!(acquire(tmp.path(), P, &b, 60_000 + STALE_MS + 1).unwrap(), None);
+        // a notices it lost the lock
+        assert!(!refresh(tmp.path(), P, &a, 60_000 + STALE_MS + 2).unwrap());
+    }
+
+    #[test]
+    fn locks_inside_a_book_or_chapter_are_found() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (me("a"), me("b"));
+        acquire(tmp.path(), P, &a, 1000).unwrap();
+        assert!(held_inside(tmp.path(), &["B"], &b, 1000).is_some());
+        assert!(held_inside(tmp.path(), &["B/01 K"], &b, 1000).is_some());
+        assert!(held_inside(tmp.path(), &["B/02 L", "C"], &b, 1000).is_none());
+        assert!(held_inside(tmp.path(), &["B"], &a, 1000).is_none());
+        release_all(tmp.path(), &a);
+        assert!(others(tmp.path(), &b, 1000).is_empty());
+    }
+}

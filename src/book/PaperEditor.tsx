@@ -35,6 +35,7 @@ import { SlashCommands, filterSlashItems, slashItems, type SlashActions, type Sl
 import { SlashMenu } from "./SlashMenu";
 import { FindReplace } from "../editor/FindReplace";
 import { FindBar } from "./FindBar";
+import { insertTimelineEntries, timelineAdditions } from "../incident/incident";
 
 export interface PaperEditorHandle {
   /**
@@ -48,6 +49,19 @@ export interface PaperEditorHandle {
   discard(): void;
   /** Opens the earlier versions, at `versionId` if given. */
   showHistory(versionId?: string): void;
+  /** Reads the page from disk again (no-op while there are unsaved edits). */
+  reload(): Promise<void>;
+}
+
+/** What a page header (e.g. the incident fields) can do with the page. */
+export interface PageHeaderContext {
+  frontMatter: string;
+  /** Replaces the front matter block and saves the page. */
+  setFrontMatter(fm: string): void;
+  /** The page can be edited right now. */
+  editable: boolean;
+  editor: Editor;
+  reload(): Promise<void>;
 }
 
 interface Props {
@@ -69,6 +83,8 @@ interface Props {
   editing?: boolean;
   /** Switches between reading and editing ("Bearbeiten" / "Fertig", Ctrl+E). */
   onEditingChange?(editing: boolean): void;
+  /** Drawn on the paper above the text (e.g. the fields of an incident). */
+  header?(ctx: PageHeaderContext): ReactNode;
   /** The page's side panel (outline, backlinks, versions), drawn beside the page. */
   panel?(editor: Editor): ReactNode;
   /** Ctrl+click on a link (a plain click while reading): `href` exactly as stored in the Markdown. */
@@ -118,6 +134,7 @@ export function PaperEditor({
   editing = true,
   onEditingChange,
   panel,
+  header,
   ref,
 }: Props) {
   const { shelfPath } = useApp();
@@ -150,6 +167,8 @@ export function PaperEditor({
   const readOnlyRef = useRef(effectiveReadOnly);
   readOnlyRef.current = effectiveReadOnly;
   const frontMatter = useRef("");
+  /** The front matter for rendering the header (the ref is what saves use). */
+  const [fmState, setFmState] = useState("");
   /** What the file is known to contain (normalized): last loaded or saved. */
   const lastDisk = useRef<string | null>(null);
   /** Content of the save in progress: the file may already hold it before the save resolves. */
@@ -289,6 +308,7 @@ export function PaperEditor({
       const text = normalize(raw);
       const { frontMatter: fm, body } = splitFrontMatter(text);
       frontMatter.current = fm;
+      setFmState(fm);
       lastDisk.current = text;
       const isLossy = hasLossyContent(body);
       setLossy(isLossy);
@@ -433,6 +453,15 @@ export function PaperEditor({
       const text = normalize(raw);
       // Our own save (finished or still running) echoed by the watcher.
       if (text === lastDisk.current || text === inFlight.current) return;
+      // Someone only added timeline entries (an incident): take them over without
+      // disturbing the edits and the cursor here.
+      const added = lastDisk.current !== null ? timelineAdditions(lastDisk.current, text) : null;
+      const ed = editorRef.current;
+      if (added && ed && !ed.isDestroyed && (hasPending() || !readOnlyRef.current)) {
+        lastDisk.current = text;
+        insertTimelineEntries(ed, added);
+        return;
+      }
       if (hasPending()) {
         setPaused(true);
         setConflict(true);
@@ -466,17 +495,28 @@ export function PaperEditor({
     [flush],
   );
 
+  const reload = useCallback(async () => {
+    if (loading.current || conflictRef.current || hasPending()) return;
+    try {
+      const text = normalize(await readPage(pageId));
+      if (text !== lastDisk.current && !hasPending()) applyContent(text);
+    } catch {
+      // the watcher reports a deleted page
+    }
+  }, [pageId, applyContent, hasPending]);
+
   useImperativeHandle(
     ref,
     () => ({
       flush: guardedFlush,
       discard,
       showHistory: (versionId?: string) => setShowHistory(versionId ?? true),
+      reload,
       get editor() {
         return editorRef.current;
       },
     }),
-    [guardedFlush, discard],
+    [guardedFlush, discard, reload],
   );
 
   function insertReference(target: LinkTarget) {
@@ -564,6 +604,14 @@ export function PaperEditor({
     return () => el.removeEventListener("wheel", onWheel);
   }, [zoomBy]);
 
+  const setFrontMatter = (fm: string) => {
+    const ed = editorRef.current;
+    if (!ed || ed.isDestroyed || loading.current) return;
+    frontMatter.current = fm;
+    setFmState(fm);
+    schedule(fm + serializeEditor(ed));
+  };
+
   const canSwitch = !!onEditingChange;
   const reading = canSwitch && !editing;
 
@@ -621,6 +669,8 @@ export function PaperEditor({
               if (e.target === e.currentTarget && editor?.isEditable) editor.commands.focus("end");
             }}
           >
+            {editor &&
+              header?.({ frontMatter: fmState, setFrontMatter, editable: !effectiveReadOnly, editor, reload })}
             <EditorContent editor={editor} />
           </div>
           {pageView.zoom !== 1 && (

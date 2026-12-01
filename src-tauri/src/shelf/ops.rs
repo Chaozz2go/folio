@@ -107,7 +107,7 @@ fn dotted_ext(name: &str) -> String {
     name.rsplit_once('.').map(|(_, e)| format!(".{e}")).unwrap_or_default()
 }
 
-fn summary(root: &Path, book_id: &str) -> Result<BookSummary> {
+pub(crate) fn summary(root: &Path, book_id: &str) -> Result<BookSummary> {
     Ok(load_book(root, book_id)?.summary)
 }
 
@@ -155,6 +155,14 @@ pub fn create_book(root: &Path, title: &str) -> Result<BookSummary> {
         let _ = create_page(root, &chapter.id, "Seite 1", None, "");
     }
     summary(root, &folder)
+}
+
+/// Sets one key of buch.json (others kept).
+pub(crate) fn set_meta_key(root: &Path, book_id: &str, key: &str, value: Value) -> Result<()> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let mut meta = read_meta(&dir)?;
+    meta.insert(key.into(), value);
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)
 }
 
 /// The keys of an existing buch.json (unknown ones included); never one we cannot read.
@@ -617,6 +625,66 @@ pub fn move_page_to_book(root: &Path, page_id: &str, target_chapter_id: &str) ->
     Ok(format!("{target_chapter_id}/{final_name}"))
 }
 
+/// Moves a book into another shelf (the team's or the own one): it is copied
+/// there under a free name, then the original goes to the trash. Returns the new id.
+pub fn move_book_to_shelf(root: &Path, book_id: &str, other: &Path) -> Result<String> {
+    let src = existing(root, book_id, 1)?;
+    if !other.is_dir() {
+        return Err(ShelfError::NotFound(other.to_string_lossy().into_owned()));
+    }
+    let name = unique_name(other, book_id, "");
+    // Copy under a hidden name first, so the other side never sees half a book.
+    let part = other.join(format!("{name}.buchapp-tmp"));
+    if let Err(e) = copy_dir(&src, &part) {
+        let _ = fs::remove_dir_all(&part);
+        return Err(e);
+    }
+    fs::rename(&part, other.join(&name))?;
+    to_trash(&src)?;
+    Ok(name)
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<()> {
+    fs::create_dir_all(to)?;
+    for e in fs::read_dir(from)? {
+        let e = e?;
+        let target = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            copy_dir(&e.path(), &target)?;
+        } else {
+            fs::copy(e.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Moves a page into a chapter of a book in another shelf (at its end), with the
+/// pictures and files it uses. The original goes to the trash. Returns the new id.
+pub fn move_page_to_shelf(root: &Path, page_id: &str, other: &Path, target_chapter_id: &str) -> Result<String> {
+    let page_path = existing(root, page_id, 3)?;
+    let target_dir = existing_dir(other, target_chapter_id, 2)?;
+    let from_book = page_id.split('/').next().unwrap_or_default();
+    let to_book = target_chapter_id.split('/').next().unwrap_or_default();
+    let name = file_name(&page_path);
+    let (stem, ext) = name.rsplit_once('.').map_or((name.clone(), String::new()), |(s, e)| (s.to_string(), e.to_string()));
+    let title = split_prefix(&stem).1.to_string();
+    let placeholder = unique_name(&target_dir, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
+    if name.to_lowercase().ends_with(".md") {
+        let md = fs::read_to_string(&page_path)?;
+        let copied = copy_media(&root.join(from_book), &other.join(to_book), &md)?;
+        atomic_write(&target_dir.join(&placeholder), copied.as_bytes())?;
+    } else {
+        fs::copy(&page_path, target_dir.join(&placeholder))?;
+    }
+    let names: Vec<String> = page_names(&target_dir)?.into_iter().filter(|n| *n != placeholder).collect();
+    let final_name = insert_and_renumber(&target_dir, names, usize::MAX, &placeholder)?;
+    let source_dir = page_path.parent().ok_or_else(|| invalid("id", page_id))?.to_path_buf();
+    to_trash(&page_path)?;
+    let remaining = page_names(&source_dir)?;
+    renumber(&source_dir, &remaining)?;
+    Ok(format!("{target_chapter_id}/{final_name}"))
+}
+
 /// Copies `../bilder/…` and `../dateien/…` files used in `md` from one book to another
 /// (under a free name) and returns the text pointing to the copies.
 fn copy_media(from_book: &Path, to_book: &Path, md: &str) -> Result<String> {
@@ -757,7 +825,16 @@ pub fn finish_deleted(root: &Path, token: &str) -> Result<()> {
 /// Sends everything still held (e.g. the app was closed during the undo time) to the trash.
 pub fn finish_all_deleted(root: &Path) {
     let Ok(entries) = fs::read_dir(root.join(HELD_DIR)) else { return };
-    for e in entries.filter_map(|e| e.ok()) {
+    // On a shared shelf someone else may be within their "Rückgängig" time right now:
+    // only entries older than that are left over.
+    let old_enough = |e: &fs::DirEntry| {
+        e.metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_none_or(|age| age > std::time::Duration::from_secs(60))
+    };
+    for e in entries.filter_map(|e| e.ok()).filter(old_enough) {
         let _ = finish_deleted(root, &e.file_name().to_string_lossy());
     }
 }
@@ -1543,5 +1620,38 @@ mod tests {
         }
         delete_entry(tmp.path(), "B/01 K/02 b.md").unwrap();
         assert_eq!(list(tmp.path(), "B/01 K"), ["01 a.md", "02 c.md"]);
+    }
+
+    #[test]
+    fn books_and_pages_move_between_shelves() {
+        let own = tempfile::tempdir().unwrap();
+        let team = tempfile::tempdir().unwrap();
+        let (a, b) = (own.path(), team.path());
+        let book = create_book(a, "Netz").unwrap();
+        let ch = create_chapter(a, &book.id, "Router").unwrap();
+        let page = create_page(a, &ch.id, "Fritzbox", None, "![Bild](../bilder/fritz.png)\n").unwrap();
+        create_page(a, &ch.id, "Zweite", None, "").unwrap();
+        fs::create_dir_all(a.join("Netz/bilder")).unwrap();
+        fs::write(a.join("Netz/bilder/fritz.png"), "png").unwrap();
+        // a book with the same name is in the team shelf already
+        create_book(b, "Netz").unwrap();
+        let target = create_book(b, "Team").unwrap();
+        let tch = create_chapter(b, &target.id, "Allgemein").unwrap();
+
+        let moved = move_page_to_shelf(a, &page.id, b, &tch.id).unwrap();
+        assert!(moved.starts_with("Team/02 Allgemein/"), "{moved}");
+        assert!(fs::read_to_string(b.join(&moved)).unwrap().contains("../bilder/fritz.png"));
+        assert_eq!(fs::read(b.join("Team/bilder/fritz.png")).unwrap(), b"png");
+        // the rest of the chapter is renumbered
+        let left = crate::shelf::scan::load_book(a, &book.id).unwrap();
+        let router = left.chapters.iter().find(|c| c.title == "Router").unwrap();
+        assert_eq!(router.pages.len(), 1);
+        assert!(router.pages[0].id.ends_with("/01 Zweite.md"));
+
+        let id = move_book_to_shelf(a, &book.id, b).unwrap();
+        assert_eq!(id, "Netz (2)");
+        assert!(b.join(format!("Netz (2)/{}", router.pages[0].id.split_once('/').unwrap().1)).is_file());
+        assert!(!a.join("Netz").exists());
+        assert!(fs::read_dir(b).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".buchapp-tmp")));
     }
 }

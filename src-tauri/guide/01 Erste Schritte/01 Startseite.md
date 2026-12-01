@@ -34,6 +34,11 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 - [Export als PDF und Word](../04%20Sicherheit%20und%20Export/02%20Export%20als%20PDF%20und%20Word.md): Bücher, Kapitel oder Seiten weitergeben
 - [Deine Daten](../04%20Sicherheit%20und%20Export/03%20Deine%20Daten.md): Alles bleibt als normale Dateien auf deinem Rechner
 
+## Zusammenarbeit
+
+- [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Private und gemeinsame Bücher, Sperren beim Bearbeiten
+- [Incident-Buch](../05%20Zusammenarbeit/02%20Incident-Buch.md): Störungen mit Nummer, Status, Priorität und Zeitlinie
+
 ## Tastenkürzel
 
 | Kürzel           | Wirkung                                         |

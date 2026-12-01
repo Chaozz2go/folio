@@ -1,6 +1,7 @@
 pub mod backup;
 pub mod commands;
 pub mod history;
+pub mod locks;
 pub mod search;
 pub mod settings;
 pub mod shelf;
@@ -18,7 +19,18 @@ pub fn run() {
         .manage(AppState::default())
         .setup(|app| {
             let loc = commands::settings_location(app.handle())?;
+            let state = app.state::<AppState>();
+            if let Ok(mut me) = state.me.lock() {
+                me.user = settings::user_name(&loc.dir);
+            }
             let mut shelf = settings::load_shelf(&loc);
+            // Back in the team area when it was open last and the network drive is there.
+            let stored = settings::load(&loc.dir);
+            let team = settings::load_team(&loc).filter(|p| p.is_dir());
+            let start_team = settings::Area::parse(stored.area.as_deref()) == settings::Area::Team && team.is_some();
+            if let (true, Ok(mut area)) = (start_team, state.area.lock()) {
+                *area = settings::Area::Team;
+            }
             if shelf.is_none() && loc.portable {
                 // A portable app starts right away with its own shelf next to the exe.
                 let own = loc.dir.join(settings::PORTABLE_SHELF);
@@ -34,12 +46,35 @@ pub fn run() {
                 window = window.data_directory(loc.dir.join(".buchapp-webview"));
             }
             window.build()?;
+            let shelf = if start_team { team } else { shelf };
             if let Some(path) = shelf {
                 commands::open_shelf(app.handle(), &app.state::<AppState>(), path);
             }
             Ok(())
         })
+        .on_window_event(|window, event| {
+            // Closing gives this program's edit locks up, so nobody has to wait for them.
+            if let tauri::WindowEvent::Destroyed = event {
+                commands::leave_shelf(&window.state::<AppState>());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            commands::team_info,
+            commands::create_incident_book,
+            commands::create_incident,
+            commands::list_incidents,
+            commands::append_timeline,
+            commands::set_user_name,
+            commands::set_team_path,
+            commands::switch_area,
+            commands::lock_page,
+            commands::refresh_lock,
+            commands::unlock_page,
+            commands::page_locks,
+            commands::scan_area,
+            commands::load_book_in,
+            commands::move_book_to_area,
+            commands::move_page_to_area,
             commands::get_shelf_path,
             commands::set_shelf_path,
             commands::scan_shelf,

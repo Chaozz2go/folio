@@ -1,0 +1,336 @@
+/* Incident books: fields on the page and the overview */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.incident-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  --pill: #8a867f;
+  background: color-mix(in srgb, var(--pill) 18%, transparent);
+  color: color-mix(in srgb, var(--pill) 80%, var(--c-text));
+}
+
+.incident-pill select {
+  appearance: none;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.incident-pill select:disabled {
+  cursor: default;
+}
+
+.status-offen { --pill: #d9534f; }
+.status-in-Bearbeitung { --pill: #e0a030; }
+.status-gelöst { --pill: #3f9d58; }
+.status-geschlossen { --pill: #8a867f; }
+.prio-P1 { --pill: #d9534f; }
+.prio-P2 { --pill: #e07b30; }
+.prio-P3 { --pill: #4a86c5; }
+.prio-P4 { --pill: #8a867f; }
+
+/* On the page */
+.incident-bar {
+  margin: 0 0 22px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-panel);
+  font-family: var(--ui-font);
+  font-size: 13px;
+  user-select: none;
+}
+
+.incident-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.incident-number {
+  font-family: Consolas, monospace;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.incident-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+}
+
+.incident-field input {
+  width: 130px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 13px var(--ui-font);
+}
+
+.incident-field.wide input {
+  width: 180px;
+}
+
+.incident-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.incident-solve {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.incident-blocked {
+  margin: 8px 0 0;
+  color: var(--c-warn-text);
+}
+
+.incident-entry {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.incident-entry input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 7px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 13px var(--ui-font);
+}
+
+.incident-entry button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* Overview */
+.incident-board {
+  flex: 1;
+  overflow: auto;
+  padding: 28px 40px 48px;
+  background: var(--c-desk);
+}
+
+.incident-board-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.incident-board-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #d9534f 16%, transparent);
+  color: #d9534f;
+}
+
+.incident-board-head h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.incident-board-head p {
+  margin: 2px 0 0;
+  color: var(--c-text-3);
+  font-size: 13.5px;
+}
+
+.incident-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+
+.incident-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.incident-filters small {
+  color: var(--c-text-3);
+}
+
+.incident-filters select,
+.incident-search {
+  height: 34px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: 13px var(--ui-font);
+}
+
+.incident-filters select {
+  padding: 0 8px;
+}
+
+.incident-search {
+  display: inline-flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--c-text-3);
+}
+
+.incident-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+}
+
+.incident-empty {
+  margin: 40px 0;
+  color: var(--c-text-3);
+  text-align: center;
+}
+
+.incident-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+  font-size: 13.5px;
+}
+
+.incident-table th {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.incident-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: middle;
+}
+
+.incident-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.incident-table tbody tr {
+  cursor: pointer;
+}
+
+.incident-table tbody tr:hover,
+.incident-table tbody tr:focus {
+  background: var(--c-hover);
+  outline: 0;
+}
+
+.incident-table .mono {
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.incident-table .incident-title {
+  font-weight: 600;
+}
+
+.incident-table .nowrap {
+  white-space: nowrap;
+}
+
+.incident-table small {
+  color: var(--c-text-3);
+}
+
+.incident-dialog {
+  width: min(460px, 92vw);
+  max-width: none;
+}
+
+.incident-dialog .field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.incident-dialog .field > span {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.incident-prio-pick {
+  display: flex;
+  gap: 6px;
+}
+
+.incident-prio-pick button {
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.incident-prio-pick button.chosen {
+  border-color: var(--pill);
+}
+
+/* Printing and export: the fields bar is part of the screen only */
+@media print {
+  .incident-bar {
+    display: none;
+  }
+}

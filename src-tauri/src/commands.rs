@@ -1,7 +1,8 @@
 //! Tauri commands: thin async wrappers around `shelf` and `settings`.
 
 use crate::search::{self, SearchHit, SearchIndex};
-use crate::settings;
+use crate::locks::{self, LockInfo, Me};
+use crate::settings::{self, Area};
 use crate::shelf::{self, Book, BookSummary, Chapter, Page};
 use crate::watcher::ShelfWatcher;
 use serde::Serialize;
@@ -11,11 +12,68 @@ use tauri::http::HeaderMap;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-#[derive(Default)]
 pub struct AppState {
     pub root: Mutex<Option<PathBuf>>,
     pub watcher: Mutex<Option<ShelfWatcher>>,
     pub index: Mutex<SearchIndex>,
+    /// Which shelf is open: the own one or the team's.
+    pub area: Mutex<Area>,
+    /// This program start (for edit locks).
+    pub me: Mutex<Me>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        AppState {
+            root: Mutex::default(),
+            watcher: Mutex::default(),
+            index: Mutex::default(),
+            area: Mutex::new(Area::Privat),
+            me: Mutex::new(Me {
+                session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
+                user: settings::login_name(),
+            }),
+        }
+    }
+}
+
+pub fn me_of(state: &AppState) -> Me {
+    state.me.lock().map(|m| m.clone()).unwrap_or_else(|e| e.into_inner().clone())
+}
+
+fn area_of(state: &AppState) -> Area {
+    state.area.lock().map(|a| *a).unwrap_or(Area::Privat)
+}
+
+/// The part of the shelf a structural change renames: a page's chapter (its pages
+/// are renumbered), a chapter's book, a book itself.
+fn scope(id: &str) -> String {
+    let parts: Vec<&str> = id.split('/').collect();
+    match parts.len() {
+        3 => parts[..2].join("/"),
+        _ => parts[0].to_string(),
+    }
+}
+
+/// "Seite" from "B/01 K/02 Seite.md".
+fn title_of(page_id: &str) -> String {
+    let name = page_id.rsplit('/').next().unwrap_or(page_id);
+    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+    shelf::names::split_prefix(stem).1.to_string()
+}
+
+/// Refuses a change while someone else edits a page inside `prefixes`: the change
+/// would rename the page under their hands.
+fn guard(state: &AppState, prefixes: &[&str]) -> Result<(), String> {
+    let root = root_of(state)?;
+    match locks::held_inside(&root, prefixes, &me_of(state), locks::now_ms()) {
+        Some(l) => Err(format!(
+            "{} bearbeitet gerade „{}“. Das geht erst, wenn die Seite fertig ist.",
+            l.user,
+            title_of(&l.page_id)
+        )),
+        None => Ok(()),
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -32,7 +90,9 @@ fn on_shelf_changed(app: &AppHandle, ids: Vec<String>) {
 /// (Re)starts the watcher for `root`; dropping the previous one stops it.
 pub fn restart_watcher(app: &AppHandle, root: PathBuf) {
     let handle = app.clone();
-    let watcher = ShelfWatcher::start(root.clone(), move |ids| on_shelf_changed(&handle, ids))
+    // A shared shelf usually lies on a network drive: compare it regularly as well.
+    let poll = area_of(&app.state::<AppState>()) == Area::Team;
+    let watcher = ShelfWatcher::start_with(root.clone(), move |ids| on_shelf_changed(&handle, ids), poll)
         .map_err(|e| eprintln!("Dateiüberwachung für {} nicht gestartet: {e}", root.display()))
         .ok();
     if let Ok(mut slot) = app.state::<AppState>().watcher.lock() {
@@ -157,7 +217,11 @@ pub async fn set_shelf_path(
 ) -> Result<(), String> {
     let path = PathBuf::from(path);
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-    settings::save_shelf(&settings_location(&app)?, &path).map_err(|e| e.to_string())?;
+    let loc = settings_location(&app)?;
+    settings::save_shelf(&loc, &path).map_err(|e| e.to_string())?;
+    settings::update(&loc.dir, |s| s.area = None).map_err(|e| e.to_string())?;
+    leave_shelf(&state);
+    *state.area.lock().map_err(|e| e.to_string())? = Area::Privat;
     open_shelf(&app, &state, path);
     Ok(())
 }
@@ -172,6 +236,248 @@ pub fn settings_location(app: &AppHandle) -> Result<settings::Location, String> 
     }
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
     Ok(settings::Location { dir, portable: false })
+}
+
+/// Gives up this program's locks in the open shelf (before switching or closing).
+pub fn leave_shelf(state: &AppState) {
+    if let Ok(root) = root_of(state) {
+        locks::release_all(&root, &me_of(state));
+    }
+}
+
+/// Name, team folder and the open area, for the settings and the navigation.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamInfo {
+    user_name: String,
+    /// The name from the login, shown as a hint.
+    login_name: String,
+    team_path: Option<String>,
+    /// Whether the team folder can be reached right now.
+    team_reachable: bool,
+    area: Area,
+}
+
+#[tauri::command]
+pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<TeamInfo, String> {
+    let loc = settings_location(&app)?;
+    let team = settings::load_team(&loc);
+    Ok(TeamInfo {
+        user_name: me_of(&state).user,
+        login_name: settings::login_name(),
+        team_reachable: team.as_deref().is_some_and(Path::is_dir),
+        team_path: team.map(|p| p.to_string_lossy().into_owned()),
+        area: area_of(&state),
+    })
+}
+
+#[tauri::command]
+pub async fn set_user_name(app: AppHandle, state: State<'_, AppState>, name: String) -> Result<String, String> {
+    let loc = settings_location(&app)?;
+    let name = name.trim().to_string();
+    settings::update(&loc.dir, |s| s.user_name = (!name.is_empty()).then(|| name.clone())).map_err(|e| e.to_string())?;
+    let shown = settings::user_name(&loc.dir);
+    state.me.lock().map_err(|e| e.to_string())?.user = shown.clone();
+    Ok(shown)
+}
+
+/// Sets (or with `None` removes) the team folder. Removing it while the team area
+/// is open goes back to the own shelf.
+#[tauri::command]
+pub async fn set_team_path(app: AppHandle, state: State<'_, AppState>, path: Option<String>) -> Result<(), String> {
+    let loc = settings_location(&app)?;
+    let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).map(PathBuf::from);
+    if let Some(p) = path.as_ref().filter(|p| !p.is_dir()) {
+        return Err(format!("Der Ordner {} ist nicht erreichbar.", p.display()));
+    }
+    let was_team = area_of(&state) == Area::Team;
+    settings::update(&loc.dir, |s| {
+        s.team_path = path.clone();
+        if path.is_none() {
+            s.area = None;
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    if was_team {
+        // Reopen: the other team folder, or the own shelf.
+        let target = if path.is_some() { Area::Team } else { Area::Privat };
+        open_area(&app, &state, target)?;
+    }
+    Ok(())
+}
+
+/// The folder of `area`, when set (and, for the team, reachable).
+fn area_path(app: &AppHandle, area: Area) -> Result<PathBuf, String> {
+    let loc = settings_location(app)?;
+    match area {
+        Area::Privat => settings::load_shelf(&loc).ok_or_else(|| "Kein eigenes Regal gewählt".to_string()),
+        Area::Team => {
+            let p = settings::load_team(&loc).ok_or_else(|| "Kein Team-Ordner eingerichtet".to_string())?;
+            if p.is_dir() {
+                Ok(p)
+            } else {
+                Err(format!("Der Team-Ordner {} ist gerade nicht erreichbar (Netzwerk oder VPN?).", p.display()))
+            }
+        }
+    }
+}
+
+fn open_area(app: &AppHandle, state: &AppState, area: Area) -> Result<PathBuf, String> {
+    let path = area_path(app, area)?;
+    leave_shelf(state);
+    *state.area.lock().map_err(|e| e.to_string())? = area;
+    let loc = settings_location(app)?;
+    let _ = settings::update(&loc.dir, |s| s.area = (area == Area::Team).then(|| "team".to_string()));
+    open_shelf(app, state, path.clone());
+    Ok(path)
+}
+
+/// Opens the own shelf or the team's; returns its folder.
+#[tauri::command]
+pub async fn switch_area(app: AppHandle, state: State<'_, AppState>, area: Area) -> Result<String, String> {
+    Ok(open_area(&app, &state, area)?.to_string_lossy().into_owned())
+}
+
+/// Locks a page for editing. `None`: it is ours; else who edits it right now.
+#[tauri::command]
+pub async fn lock_page(state: State<'_, AppState>, page_id: String) -> Result<Option<LockInfo>, String> {
+    s(locks::acquire(&root_of(&state)?, &page_id, &me_of(&state), locks::now_ms()))
+}
+
+/// The heartbeat while editing; `false` when the lock was lost (taken over).
+#[tauri::command]
+pub async fn refresh_lock(state: State<'_, AppState>, page_id: String) -> Result<bool, String> {
+    s(locks::refresh(&root_of(&state)?, &page_id, &me_of(&state), locks::now_ms()))
+}
+
+#[tauri::command]
+pub async fn unlock_page(state: State<'_, AppState>, page_id: String) -> Result<(), String> {
+    locks::release(&root_of(&state)?, &page_id, &me_of(&state));
+    Ok(())
+}
+
+/// Pages other people edit right now.
+#[tauri::command]
+pub async fn page_locks(state: State<'_, AppState>) -> Result<Vec<LockInfo>, String> {
+    Ok(locks::others(&root_of(&state)?, &me_of(&state), locks::now_ms()))
+}
+
+/// The other area's books (for moving something there).
+#[tauri::command]
+pub async fn scan_area(app: AppHandle, area: Area) -> Result<Vec<BookSummary>, String> {
+    s(shelf::scan::scan_shelf(&area_path(&app, area)?))
+}
+
+#[tauri::command]
+pub async fn load_book_in(app: AppHandle, area: Area, book_id: String) -> Result<Book, String> {
+    s(shelf::scan::load_book(&area_path(&app, area)?, &book_id))
+}
+
+/// Moves a whole book into the other area; returns its id there.
+#[tauri::command]
+pub async fn move_book_to_area(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    book_id: String,
+    area: Area,
+) -> Result<String, String> {
+    if area == area_of(&state) {
+        return Err("Das Buch ist schon dort.".into());
+    }
+    guard(&state, &[&book_id])?;
+    let other = area_path(&app, area)?;
+    mark_own(&state, &book_id);
+    let result = s(shelf::ops::move_book_to_shelf(&root_of(&state)?, &book_id, &other));
+    indexed(&state, &[&book_id], marked(&state, &book_id, result))
+}
+
+/// Moves a page into a chapter of a book in the other area; returns its id there.
+#[tauri::command]
+pub async fn move_page_to_area(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    page_id: String,
+    area: Area,
+    target_chapter_id: String,
+) -> Result<String, String> {
+    if area == area_of(&state) {
+        return Err("Die Seite ist schon dort.".into());
+    }
+    guard(&state, &[&scope(&page_id)])?;
+    let other = area_path(&app, area)?;
+    if let Some(l) = locks::held_inside(&other, &[&target_chapter_id], &me_of(&state), locks::now_ms()) {
+        return Err(format!("{} bearbeitet gerade „{}“ im Zielkapitel. Bitte gleich noch einmal.", l.user, title_of(&l.page_id)));
+    }
+    let book = book_of(&page_id).to_string();
+    mark_own(&state, &book);
+    let result = s(shelf::ops::move_page_to_shelf(&root_of(&state)?, &page_id, &other, &target_chapter_id));
+    indexed(&state, &[&book], marked(&state, &book, result))
+}
+
+/// A timeline entry: `**01.12. 14:07** Anna: text` (same format as the frontend's).
+fn timeline_line(user: &str, text: &str) -> String {
+    format!("**{}** {}: {}", chrono::Local::now().format("%d.%m. %H:%M"), user, text.trim())
+}
+
+/// A new incident book (with a chapter for this year).
+#[tauri::command]
+pub async fn create_incident_book(
+    state: State<'_, AppState>,
+    title: String,
+    regal: Option<String>,
+) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let year = chrono::Local::now().format("%Y").to_string();
+    let mut book = s(shelf::incident::create_book_for_incidents(&root, &title, &year))?;
+    mark_own(&state, &book.id);
+    if regal.is_some() {
+        book = s(shelf::ops::set_regal(&root, &book.id, regal.as_deref()))?;
+    }
+    let id = book.id.clone();
+    indexed(&state, &[&id], Ok(book))
+}
+
+/// Opens a new incident; returns its page id.
+#[tauri::command]
+pub async fn create_incident(
+    state: State<'_, AppState>,
+    book_id: String,
+    title: String,
+    priority: String,
+    systems: String,
+) -> Result<String, String> {
+    let root = root_of(&state)?;
+    let user = me_of(&state).user;
+    let now = chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
+    let opened = timeline_line(&user, "Incident eröffnet");
+    mark_own(&state, &book_id);
+    let result = s(shelf::incident::create(
+        &root,
+        &book_id,
+        &shelf::incident::NewIncident { title: &title, priority: &priority, systems: &systems, owner: &user, now: &now, opened_line: &opened },
+    ));
+    indexed(&state, &[&book_id], marked(&state, &book_id, result))
+}
+
+#[tauri::command]
+pub async fn list_incidents(state: State<'_, AppState>, book_id: String) -> Result<Vec<shelf::incident::Incident>, String> {
+    s(shelf::incident::list(&root_of(&state)?, &book_id))
+}
+
+/// Adds an entry (with time and name) to an incident's timeline on disk.
+/// Deliberately allowed while someone else edits the page: their editor takes it over.
+#[tauri::command]
+pub async fn append_timeline(state: State<'_, AppState>, page_id: String, text: String) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return Ok(());
+    }
+    let root = root_of(&state)?;
+    let line = timeline_line(&me_of(&state).user, &text);
+    let old = s(shelf::ops::read_page(&root, &page_id))?.replace("\r\n", "\n");
+    let new = shelf::incident::add_timeline_line(&old, &line);
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms());
+    let result = s(shelf::ops::write_page(&root, &page_id, &new));
+    indexed(&state, &[&page_id], result)
 }
 
 /// Makes `path` the current shelf: asset access, search index and watcher.
@@ -250,6 +556,9 @@ pub async fn update_book(
     title: Option<String>,
     color: Option<String>,
 ) -> Result<BookSummary, String> {
+    if title.is_some() {
+        guard(&state, &[&book_id])?;
+    }
     mark_own(&state, &book_id);
     let result = with_links(&app, &state, |root| shelf::ops::update_book(
         root,
@@ -306,6 +615,7 @@ pub async fn create_chapter(
     book_id: String,
     title: String,
 ) -> Result<Chapter, String> {
+    guard(&state, &[&book_id])?;
     mark_own(&state, &book_id);
     let result = marked(
         &state,
@@ -328,6 +638,7 @@ pub async fn create_page(
     after: Option<String>,
     content: String,
 ) -> Result<Page, String> {
+    guard(&state, &[&chapter_id])?;
     mark_own(&state, book_of(&chapter_id));
     let result = marked(
         &state,
@@ -350,6 +661,7 @@ pub async fn rename_entry(
     id: String,
     title: String,
 ) -> Result<String, String> {
+    guard(&state, &[&id])?;
     mark_own(&state, book_of(&id));
     let result = marked(
         &state,
@@ -367,6 +679,7 @@ pub async fn reorder_chapters(
     book_id: String,
     ordered: Vec<String>,
 ) -> Result<Book, String> {
+    guard(&state, &[&book_id])?;
     mark_own(&state, &book_id);
     let result = marked(
         &state,
@@ -388,6 +701,7 @@ pub async fn move_page(
     target_chapter_id: String,
     index: usize,
 ) -> Result<Book, String> {
+    guard(&state, &[&scope(&page_id), &target_chapter_id])?;
     mark_own(&state, book_of(&page_id));
     let result = marked(
         &state,
@@ -420,6 +734,7 @@ pub async fn move_page_to_book(
     page_id: String,
     target_chapter_id: String,
 ) -> Result<String, String> {
+    guard(&state, &[&scope(&page_id), &target_chapter_id])?;
     let from = book_of(&page_id).to_string();
     let to = book_of(&target_chapter_id).to_string();
     mark_own(&state, &from);
@@ -435,6 +750,7 @@ pub async fn move_page_to_book(
 /// Deletes so that "Rückgängig" can bring it back; returns the token for that.
 #[tauri::command]
 pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<String, String> {
+    guard(&state, &[&scope(&id)])?;
     mark_own(&state, book_of(&id));
     let result = marked(
         &state,
@@ -478,6 +794,9 @@ pub async fn write_page(
 /// autosave. The editor recognizes the echo of its own save by content instead.
 fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), String> {
     let root = root_of(state)?;
+    if let Some(l) = locks::holder(&root, page_id, &me_of(state), locks::now_ms()) {
+        return Err(format!("{} bearbeitet die Seite gerade, deine Änderung wurde nicht gespeichert.", l.user));
+    }
     // The history is a safety net: a failure there must not block saving.
     if let Err(e) = crate::history::before_write(&root, page_id, content, crate::history::now_ms()) {
         eprintln!("Version von {page_id} nicht gesichert: {e}");

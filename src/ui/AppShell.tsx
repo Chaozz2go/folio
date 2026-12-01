@@ -14,6 +14,9 @@ import {
   Search,
   Settings,
   Square,
+  User,
+  Users,
+  WifiOff,
   SquarePen,
   Star,
   Sun,
@@ -110,7 +113,14 @@ export function WindowButtons() {
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { view, shelfPath, openShelf, openBook, requestLeave } = useApp();
+  const { view, shelfPath, openShelf, openBook, requestLeave, team, switchArea } = useApp();
+  const area = team?.area ?? "privat";
+  const toArea = (a: "privat" | "team") => {
+    if (a === area || !switchArea) return;
+    requestLeave(() => {
+      switchArea(a).catch((e) => setNoteError(e instanceof Error ? e.message : String(e)));
+    });
+  };
   const stats = useLibraryStats(shelfPath);
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
@@ -176,13 +186,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
         </div>
+        {team?.teamPath && (
+          <div className="area-switch" role="group" aria-label="Bereich">
+            <button
+              type="button"
+              className={area === "privat" ? "active" : ""}
+              aria-pressed={area === "privat"}
+              title="Privat: deine eigenen Bücher, nur auf diesem Rechner"
+              onClick={() => toArea("privat")}
+            >
+              <User size={16} strokeWidth={1.7} />
+              <span>Privat</span>
+            </button>
+            <button
+              type="button"
+              className={`${area === "team" ? "active" : ""}${team.teamReachable ? "" : " unreachable"}`}
+              aria-pressed={area === "team"}
+              title={team.teamReachable ? `Gemeinsame Bücher: ${team.teamPath}` : `Team-Ordner nicht erreichbar: ${team.teamPath}`}
+              onClick={() => toArea("team")}
+            >
+              {team.teamReachable ? <Users size={16} strokeWidth={1.7} /> : <WifiOff size={16} strokeWidth={1.7} />}
+              <span>Team</span>
+            </button>
+          </div>
+        )}
         <nav className="nav-group">{NAV.map(item)}</nav>
         <div className="nav-sep" />
         <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
         <div className="nav-footer" title={collapsed && stats ? `${stats.books} Bücher · ${stats.pages} Seiten` : undefined}>
           <Database size={20} strokeWidth={1.4} />
           <div>
-            <div>Bibliothek</div>
+            <div>{area === "team" ? "Team-Bibliothek" : "Bibliothek"}</div>
             <small>
               {stats ? `${stats.books} ${stats.books === 1 ? "Buch" : "Bücher"} · ${stats.pages} Seiten` : " "}
             </small>

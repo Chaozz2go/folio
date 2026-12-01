@@ -10,7 +10,63 @@ use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq, Clone)]
 pub struct Settings {
+    /// The own (private) shelf.
     pub shelf_path: Option<PathBuf>,
+    /// The name others see on locks and timeline entries (default: the login name).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_name: Option<String>,
+    /// The shared shelf for the team, usually on a network drive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_path: Option<PathBuf>,
+    /// The area open last: "team" or private (anything else).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+}
+
+/// The private shelf or the shared one of the team.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Area {
+    Privat,
+    Team,
+}
+
+impl Area {
+    pub fn parse(s: Option<&str>) -> Area {
+        if s == Some("team") { Area::Team } else { Area::Privat }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Area::Privat => "privat",
+            Area::Team => "team",
+        }
+    }
+}
+
+/// The login name of the user, as a default for `user_name`.
+pub fn login_name() -> String {
+    std::env::var("USERNAME")
+        .or_else(|_| std::env::var("USER"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Unbekannt".to_string())
+}
+
+/// The name to show for this user.
+pub fn user_name(dir: &Path) -> String {
+    load(dir)
+        .user_name
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(login_name)
+}
+
+/// Changes the settings file: reads it, applies `f`, writes it back.
+pub fn update(dir: &Path, f: impl FnOnce(&mut Settings)) -> io::Result<()> {
+    let mut s = load(dir);
+    f(&mut s);
+    save(dir, &s)
 }
 
 fn file(dir: &Path) -> PathBuf {
@@ -75,7 +131,12 @@ pub fn save_shelf(loc: &Location, shelf: &Path) -> io::Result<()> {
         Ok(rel) if loc.portable && !rel.as_os_str().is_empty() => rel.to_path_buf(),
         _ => shelf.to_path_buf(),
     };
-    save(&loc.dir, &Settings { shelf_path: Some(stored) })
+    update(&loc.dir, |s| s.shelf_path = Some(stored))
+}
+
+/// The team shelf from the settings (stored as given; network paths are absolute).
+pub fn load_team(loc: &Location) -> Option<PathBuf> {
+    load(&loc.dir).team_path
 }
 
 #[cfg(test)]
@@ -137,7 +198,7 @@ mod tests {
     #[test]
     fn settings_roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
-        let s = Settings { shelf_path: Some(PathBuf::from("C:/Buecher")) };
+        let s = Settings { shelf_path: Some(PathBuf::from("C:/Buecher")), ..Default::default() };
         save(tmp.path(), &s).unwrap();
         assert_eq!(load(tmp.path()), s);
     }
@@ -148,7 +209,7 @@ mod tests {
         fs::write(file(tmp.path()), "{\"shelf_path\":\"C:/Alt\"}").unwrap();
         // A stale temp file from a crashed save must not break the next one.
         fs::write(tmp.path().join("settings.json.buchapp-tmp"), "x").unwrap();
-        let s = Settings { shelf_path: Some(PathBuf::from("C:/Neu")) };
+        let s = Settings { shelf_path: Some(PathBuf::from("C:/Neu")), ..Default::default() };
         save(tmp.path(), &s).unwrap();
         assert_eq!(load(tmp.path()), s);
         let names: Vec<_> = fs::read_dir(tmp.path())
@@ -162,5 +223,25 @@ mod tests {
     fn missing_settings_is_default() {
         let tmp = tempfile::tempdir().unwrap();
         assert_eq!(load(&tmp.path().join("nope")), Settings::default());
+    }
+
+    #[test]
+    fn saving_the_shelf_keeps_name_and_team() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loc = Location { dir: tmp.path().to_path_buf(), portable: false };
+        update(&loc.dir, |s| {
+            s.user_name = Some("Anna".into());
+            s.team_path = Some(PathBuf::from("/srv/team"));
+        })
+        .unwrap();
+        save_shelf(&loc, &tmp.path().join("regal")).unwrap();
+        let s = load(&loc.dir);
+        assert_eq!(s.user_name.as_deref(), Some("Anna"));
+        assert_eq!(load_team(&loc), Some(PathBuf::from("/srv/team")));
+        assert_eq!(user_name(&loc.dir), "Anna");
+        // old files without the new fields still load
+        fs::write(file(&loc.dir), r#"{"shelf_path":"/x"}"#).unwrap();
+        assert_eq!(load(&loc.dir).team_path, None);
+        assert!(!user_name(&loc.dir).is_empty());
     }
 }

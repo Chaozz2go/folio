@@ -18,6 +18,44 @@ export interface BookSummary {
   modified?: number | null;
   /** Marked as a favorite (stored in buch.json). */
   favorite?: boolean;
+  /** A special kind of book, e.g. "incident". */
+  kind?: string | null;
+  /** Incident books: how many incidents are not solved yet. */
+  openIncidents?: number | null;
+}
+
+/** The own shelf or the team's shared one. */
+export type Area = "privat" | "team";
+
+export interface TeamInfo {
+  userName: string;
+  loginName: string;
+  teamPath: string | null;
+  teamReachable: boolean;
+  area: Area;
+}
+
+/** Someone edits a page. */
+export interface LockInfo {
+  pageId: string;
+  user: string;
+  session: string;
+  /** Since when (ms since 1970). */
+  since: number;
+  beat: number;
+}
+
+export interface Incident {
+  pageId: string;
+  number: string;
+  title: string;
+  status: string;
+  priority: string;
+  systems: string;
+  start: string;
+  end: string;
+  owner: string;
+  modified?: number | null;
 }
 
 export interface Page {

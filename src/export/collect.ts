@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Book, Page } from "../api/types";
 import { parseMarkdown, splitFrontMatter } from "../editor/markdown";
+import { withFieldTable } from "../incident/incident";
 import { mediaKind } from "../editor/media";
 
 /** What to export. */
@@ -61,8 +62,9 @@ function wrapLooseText(doc: JSONContent): JSONContent {
 
 async function pageBlocks(page: Page, deps: CollectDeps): Promise<Block[]> {
   if (page.kind === "pdf") return [{ kind: "images", images: await deps.pdfPages(page.id) }];
-  const { body } = splitFrontMatter(await deps.readPage(page.id));
-  return [{ kind: "doc", doc: wrapLooseText(withoutMedia(parseMarkdown(body))) }];
+  const { frontMatter, body } = splitFrontMatter(await deps.readPage(page.id));
+  const text = withFieldTable(frontMatter, body);
+  return [{ kind: "doc", doc: wrapLooseText(withoutMedia(parseMarkdown(text))) }];
 }
 
 /** Gathers the content to export, in reading order. */

@@ -387,6 +387,22 @@ describe("PaperEditor", () => {
     expect(api.writePage).not.toHaveBeenCalled();
   });
 
+  it("takes timeline entries of others over while I type, without a conflict", async () => {
+    const md = "---\nnummer: INC-2026-0001\n---\n# T\n\nText\n\n## Zeitlinie\n\n- **1** a\n";
+    const { ref } = await renderEditor(md);
+    act(() => {
+      ref.current!.editor!.chain().setTextSelection(6).insertContent("Mein ").run();
+    });
+    await externalChange([PAGE], md.replace("- **1** a\n", "- **1** a\n- **2** Anna: b\n"));
+    expect(screen.queryByText("Diese Seite wurde außerhalb der App geändert.")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    const calls = api.writePage.mock.calls;
+    const saved = calls[calls.length - 1][1];
+    expect(saved).toContain("nummer: INC-2026-0001");
+    expect(saved).toContain("Mein ");
+    expect(saved).toContain("- **1** a\n- **2** Anna: b\n");
+  });
+
   it("keeps my version on conflict by writing it", async () => {
     const { ref } = await renderEditor("Alt\n");
     act(() => {

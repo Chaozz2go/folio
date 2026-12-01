@@ -6,6 +6,8 @@
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,15 +18,116 @@ type OwnWrites = Arc<Mutex<Vec<(String, Instant)>>>;
 
 pub struct ShelfWatcher {
     // Dropping the watcher closes the event channel, which ends the worker thread.
-    _watcher: RecommendedWatcher,
+    _watcher: Option<RecommendedWatcher>,
     own_writes: OwnWrites,
+    /// Ends the polling thread (shared shelves) when the watcher is dropped.
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for ShelfWatcher {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// How often a shared shelf is compared with its last state.
+pub const POLL_EVERY: Duration = Duration::from_secs(10);
+
+/// Modification time and size of every file below `root` (shelf-relative ids).
+pub fn snapshot(root: &Path) -> HashMap<String, (u128, u64)> {
+    fn walk(root: &Path, dir: &Path, out: &mut HashMap<String, (u128, u64)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.filter_map(|e| e.ok()) {
+            let path = e.path();
+            let Some(id) = shelf_id(root, &path) else { continue };
+            let Ok(meta) = e.metadata() else { continue };
+            if meta.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let mtime = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_millis());
+                out.insert(id, (mtime, meta.len()));
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    walk(root, root, &mut out);
+    out
+}
+
+/// Ids whose files differ between two snapshots (changed, new or gone).
+pub fn changed_ids(old: &HashMap<String, (u128, u64)>, new: &HashMap<String, (u128, u64)>) -> Vec<String> {
+    let mut ids: Vec<String> = new
+        .iter()
+        .filter(|(id, v)| old.get(*id) != Some(v))
+        .map(|(id, _)| id.clone())
+        .chain(old.keys().filter(|id| !new.contains_key(*id)).cloned())
+        .collect();
+    ids.sort();
+    ids
 }
 
 impl ShelfWatcher {
     pub fn start(
         root: PathBuf,
-        on_change: impl Fn(Vec<String>) + Send + 'static,
+        on_change: impl Fn(Vec<String>) + Send + Sync + 'static,
     ) -> notify::Result<ShelfWatcher> {
+        Self::start_with(root, on_change, false)
+    }
+
+    /// Like `start`; with `poll` the shelf is also compared every [`POLL_EVERY`],
+    /// because change events from network drives are unreliable. Then a failing
+    /// event watcher is no error either.
+    pub fn start_with(
+        root: PathBuf,
+        on_change: impl Fn(Vec<String>) + Send + Sync + 'static,
+        poll: bool,
+    ) -> notify::Result<ShelfWatcher> {
+        let on_change = Arc::new(on_change);
+        let own_writes: OwnWrites = Arc::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let watcher = match Self::start_events(root.clone(), on_change.clone(), own_writes.clone()) {
+            Ok(w) => Some(w),
+            Err(e) if !poll => return Err(e),
+            Err(_) => None,
+        };
+        if poll {
+            let (root, own, stop, on_change) = (root.clone(), own_writes.clone(), stop.clone(), on_change.clone());
+            std::thread::spawn(move || {
+                let mut last = snapshot(&root);
+                loop {
+                    let mut waited = Duration::ZERO;
+                    while waited < POLL_EVERY {
+                        if stop.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_millis(250));
+                        waited += Duration::from_millis(250);
+                    }
+                    if !root.is_dir() {
+                        continue; // the network drive is away for now
+                    }
+                    let now = snapshot(&root);
+                    let ids: Vec<String> =
+                        changed_ids(&last, &now).into_iter().filter(|id| !is_own_write(&own, id)).collect();
+                    last = now;
+                    if !ids.is_empty() && !stop.load(Ordering::Relaxed) {
+                        on_change(ids);
+                    }
+                }
+            });
+        }
+        Ok(ShelfWatcher { _watcher: watcher, own_writes, stop })
+    }
+
+    fn start_events(
+        root: PathBuf,
+        on_change: Arc<impl Fn(Vec<String>) + Send + Sync + 'static>,
+        own_writes: OwnWrites,
+    ) -> notify::Result<RecommendedWatcher> {
         let (tx, rx) = mpsc::channel::<Event>();
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
             if let Ok(ev) = res {
@@ -33,8 +136,7 @@ impl ShelfWatcher {
         })?;
         watcher.watch(&root, RecursiveMode::Recursive)?;
 
-        let own_writes: OwnWrites = Arc::default();
-        let own = own_writes.clone();
+        let own = own_writes;
         std::thread::spawn(move || {
             let mut pending: Vec<String> = Vec::new();
             loop {
@@ -66,7 +168,7 @@ impl ShelfWatcher {
             }
         });
 
-        Ok(ShelfWatcher { _watcher: watcher, own_writes })
+        Ok(watcher)
     }
 
     /// Suppresses, for 2 s, changes to `prefix` and everything below it.
@@ -239,5 +341,24 @@ mod tests {
             all.extend(rx.recv_timeout(left).expect("sentinel not reported"));
         }
         assert!(all.iter().all(|i| !i.contains(".buchapp")), "{all:?}");
+    }
+
+    #[test]
+    fn snapshots_show_changed_new_and_removed_files() {
+        let dir = TempDir::new().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("B/01 K")).unwrap();
+        fs::create_dir_all(root.join(".buchapp/sperren")).unwrap();
+        fs::write(root.join("B/01 K/01 A.md"), "a").unwrap();
+        fs::write(root.join("B/01 K/02 B.md"), "b").unwrap();
+        fs::write(root.join(".buchapp/sperren/x.json"), "{}").unwrap();
+        let before = snapshot(root);
+        assert_eq!(before.len(), 2, "the app folder is ignored");
+        fs::write(root.join("B/01 K/01 A.md"), "anders").unwrap();
+        fs::remove_file(root.join("B/01 K/02 B.md")).unwrap();
+        fs::write(root.join("B/01 K/03 C.md"), "c").unwrap();
+        let after = snapshot(root);
+        assert_eq!(changed_ids(&before, &after), ["B/01 K/01 A.md", "B/01 K/02 B.md", "B/01 K/03 C.md"]);
+        assert!(changed_ids(&after, &after).is_empty());
     }
 }

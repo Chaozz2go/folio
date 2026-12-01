@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { loadBook, scanShelf } from "../api/shelf";
-import type { Book, BookSummary } from "../api/types";
+import { loadBook, loadBookIn, scanArea, scanShelf } from "../api/shelf";
+import type { Area, Book, BookSummary } from "../api/types";
+import { useAppMaybe } from "../state/AppState";
 import "../ui/dialog.css";
 
 interface Props {
@@ -8,13 +9,20 @@ interface Props {
   fromBookId: string;
   pageTitle: string;
   onCancel(): void;
-  onMove(targetChapterId: string): void;
+  /** `area`: set when the page goes to the other area (own books / team). */
+  onMove(targetChapterId: string, area: Area | null): void;
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Picks the book and chapter a page moves to. */
 export function MoveToBookDialog({ fromBookId, pageTitle, onCancel, onMove }: Props) {
+  const team = useAppMaybe()?.team;
+  const here: Area = team?.area ?? "privat";
+  const other: Area = here === "team" ? "privat" : "team";
+  const canSwitch = !!team?.teamPath && team.teamReachable;
+  const [area, setArea] = useState<Area>(here);
+  const elsewhere = area !== here;
   const [books, setBooks] = useState<BookSummary[] | null>(null);
   const [bookId, setBookId] = useState<string>("");
   const [book, setBook] = useState<Book | null>(null);
@@ -22,21 +30,24 @@ export function MoveToBookDialog({ fromBookId, pageTitle, onCancel, onMove }: Pr
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    scanShelf().then(
+    setBooks(null);
+    setBook(null);
+    setChapterId("");
+    (elsewhere ? scanArea(area) : scanShelf()).then(
       (all) => {
-        const others = all.filter((b) => b.id !== fromBookId);
+        const others = elsewhere ? all : all.filter((b) => b.id !== fromBookId);
         setBooks(others);
         setBookId(others[0]?.id ?? "");
       },
       (e) => setError(errText(e)),
     );
-  }, [fromBookId]);
+  }, [fromBookId, area]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!bookId) return;
     let cancelled = false;
     setBook(null);
-    loadBook(bookId).then(
+    (elsewhere ? loadBookIn(area, bookId) : loadBook(bookId)).then(
       (b) => {
         if (cancelled) return;
         setBook(b);
@@ -47,7 +58,7 @@ export function MoveToBookDialog({ fromBookId, pageTitle, onCancel, onMove }: Pr
     return () => {
       cancelled = true;
     };
-  }, [bookId]);
+  }, [bookId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="dialog-overlay" onClick={onCancel}>
@@ -64,7 +75,18 @@ export function MoveToBookDialog({ fromBookId, pageTitle, onCancel, onMove }: Pr
             {error}
           </p>
         )}
-        {books && books.length === 0 && <p>Es gibt kein anderes Buch. Lege zuerst ein zweites Buch an.</p>}
+        {canSwitch && (
+          <label className="field">
+            <span>Bereich</span>
+            <select aria-label="Bereich" value={area} onChange={(e) => setArea(e.target.value as Area)}>
+              <option value={here}>{here === "team" ? "Team (hier)" : "Privat (hier)"}</option>
+              <option value={other}>{other === "team" ? "Team" : "Privat"}</option>
+            </select>
+          </label>
+        )}
+        {books && books.length === 0 && (
+          <p>{elsewhere ? "Dort gibt es noch kein Buch." : "Es gibt kein anderes Buch. Lege zuerst ein zweites Buch an."}</p>
+        )}
         {books && books.length > 0 && (
           <>
             <label className="field">
@@ -93,14 +115,18 @@ export function MoveToBookDialog({ fromBookId, pageTitle, onCancel, onMove }: Pr
               </select>
             </label>
             {book && book.chapters.length === 0 && <p className="dialog-hint">Dieses Buch hat noch kein Kapitel.</p>}
-            <p className="dialog-hint">Bilder und Dateien der Seite werden in das andere Buch kopiert, Verweise darauf angepasst.</p>
+            <p className="dialog-hint">
+              {elsewhere
+                ? `Die Seite verlässt ${here === "team" ? "das Team" : "deine eigenen Bücher"}; Bilder und Dateien kommen mit. Verweise anderer Seiten auf sie funktionieren danach nicht mehr.`
+                : "Bilder und Dateien der Seite werden in das andere Buch kopiert, Verweise darauf angepasst."}
+            </p>
           </>
         )}
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>
             Abbrechen
           </button>
-          <button type="button" disabled={!chapterId} onClick={() => onMove(chapterId)}>
+          <button type="button" disabled={!chapterId} onClick={() => onMove(chapterId, elsewhere ? area : null)}>
             Verschieben
           </button>
         </div>

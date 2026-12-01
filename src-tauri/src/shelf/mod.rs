@@ -2,6 +2,7 @@
 
 pub mod fsutil;
 pub mod guide;
+pub mod incident;
 pub mod links;
 pub mod names;
 pub mod ops;
@@ -29,6 +30,10 @@ pub struct BookSummary {
     pub modified: Option<u64>,
     /// Marked as a favorite ("favorit" in buch.json).
     pub favorite: bool,
+    /// A special kind of book ("art" in buch.json), e.g. "incident".
+    pub kind: Option<String>,
+    /// Incident books: how many incidents are not solved yet.
+    pub open_incidents: Option<usize>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

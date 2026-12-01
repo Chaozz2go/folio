@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -26,14 +26,15 @@ import {
   loadBook,
   movePage,
   movePageToBook,
+  movePageToArea,
   readPage,
   renameEntry,
   reorderChapters,
   saveTemplate,
 } from "../api/shelf";
-import type { Book, Chapter, Page } from "../api/types";
+import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MoreVertical, PanelLeftClose, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MoreVertical, PanelLeftClose, PencilLine, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -48,6 +49,7 @@ import { splitFrontMatter } from "../editor/markdown";
 import { TemplatePicker } from "./TemplatePicker";
 import { useOfferUndo } from "../ui/Undo";
 import { MoveToBookDialog } from "./MoveToBookDialog";
+import { OtherLocksContext } from "./usePageLock";
 import "../shelf/shelf.css";
 
 interface Props {
@@ -145,6 +147,7 @@ function PageRow(p: PageRowProps) {
     id: p.page.id,
     data: { type: "page", chapterId: p.chapterId } satisfies DragData,
   });
+  const lockedBy = useContext(OtherLocksContext).get(p.page.id);
   return (
     <div
       ref={setNodeRef}
@@ -174,6 +177,11 @@ function PageRow(p: PageRowProps) {
           )}
           <span data-testid="page-title">{p.page.title}</span>
         </>
+      )}
+      {lockedBy && (
+        <span className="sb-locked" title={`${lockedBy.user} bearbeitet diese Seite gerade`} aria-label={`${lockedBy.user} bearbeitet`}>
+          <PencilLine size={13} strokeWidth={1.8} />
+        </span>
       )}
       {p.active && p.dirty && (
         <span className="sb-dirty" title="Ungespeicherte Änderungen">
@@ -485,10 +493,17 @@ export function Sidebar(props: Props) {
   }
 
   /** Moves a page into another book; the open page follows it there. */
-  async function moveToBook(entry: Entry, targetChapterId: string) {
+  async function moveToBook(entry: Entry, targetChapterId: string, area: Area | null) {
     setMoveFor(null);
     try {
       await props.onBeforeChange();
+      if (area) {
+        // Into the other area: the page leaves this shelf.
+        await movePageToArea(entry.id, area, targetChapterId);
+        const fresh = await loadBook(bookId);
+        props.onBookChanged(fresh, idAtPosition(fresh, removeFromLayout(layoutOf(book), entry.id), activePageId));
+        return;
+      }
       const newId = await movePageToBook(entry.id, targetChapterId);
       const fresh = await loadBook(bookId);
       void runBackgroundExtraction();
@@ -789,7 +804,7 @@ export function Sidebar(props: Props) {
           fromBookId={bookId}
           pageTitle={moveFor.title}
           onCancel={() => setMoveFor(null)}
-          onMove={(chapterId) => void moveToBook(moveFor, chapterId)}
+          onMove={(chapterId, area) => void moveToBook(moveFor, chapterId, area)}
         />
       )}
       {confirmDelete && (

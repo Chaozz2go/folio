@@ -21,6 +21,7 @@ struct BuchJson {
     untertitel: Option<String>,
     symbol: Option<String>,
     favorit: Option<bool>,
+    art: Option<String>,
     /// Page paths relative to the book, e.g. "01 Einstieg/02 Installation.md".
     lesezeichen: Option<Vec<String>>,
 }
@@ -75,6 +76,8 @@ fn read_book(dir: &Path, name: &str) -> Result<Book> {
         icon: meta.symbol.filter(|s| valid_icon(s)),
         modified: chapters.iter().flat_map(|c| &c.pages).filter_map(|p| p.modified).max(),
         favorite: meta.favorit.unwrap_or(false),
+        open_incidents: (meta.art.as_deref() == Some(super::incident::KIND)).then(|| super::incident::count_open(dir, &chapters)),
+        kind: meta.art.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
     };
     let bookmarks = meta
         .lesezeichen

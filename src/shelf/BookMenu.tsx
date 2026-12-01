@@ -23,6 +23,9 @@ interface Props {
   onToggleFavorite?(): void;
   onRename(): void;
   onRegal(): void;
+  /** Moves the book to the other area; its label says where. */
+  onMoveArea?(): void;
+  moveAreaLabel?: string;
   onChangeCover(): void;
   onRemoveCover(): void;
   onColor(color: string): void;
@@ -72,6 +75,11 @@ export function BookMenu(p: Props) {
         <button type="button" role="menuitem" onClick={act(p.onRegal)}>
           In Regal stellen…
         </button>
+        {p.onMoveArea && (
+          <button type="button" role="menuitem" onClick={act(p.onMoveArea)}>
+            {p.moveAreaLabel}
+          </button>
+        )}
         <button type="button" role="menuitem" onClick={act(p.onChangeCover)}>
           Cover ändern…
         </button>
