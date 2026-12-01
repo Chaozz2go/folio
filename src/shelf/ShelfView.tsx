@@ -62,6 +62,10 @@ function readIds(key: string): string[] {
   try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
 }
 
+const glyphs = {"book":"M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14M8 3v16","star":"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9Z","clock":"M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18","folder":"M3 7V5h7l2 3h9v12H3Z","backup":"M4 5h16v15H4Z M8 5v6h8V5 M8 20v-5h8v5","search":"M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6","grid":"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z","list":"M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1","panel":"M3 4h18v16H3Z M9 4v16","plus":"M12 5v14M5 12h14"} as const;
+function Glyph({name}: {name: keyof typeof glyphs}) {
+ return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={glyphs[name]}/></svg>;
+}
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath } = useApp();
   const [filter, setFilter] = useState<string>("");
@@ -168,16 +172,16 @@ export function ShelfView() {
   return (
     <div className={`shelf folio-library${navHidden ? " folio-nav-hidden" : ""}${layout === "list" ? " folio-list" : ""}`}>
       <aside className="folio-nav" aria-label="Bibliothek">
-        <div className="folio-brand"><span aria-hidden="true">▤</span> Folio</div>
-        <button className={!filter && collection === "all" ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(""); }}>Bücherregal</button>
-        <button className={collection === "favorites" ? "folio-nav-active" : ""} onClick={() => { setCollection("favorites"); setFilter(""); }}>Favoriten</button>
-        <button className={collection === "recent" ? "folio-nav-active" : ""} onClick={() => { setCollection("recent"); setFilter(""); }}>Zuletzt geöffnet</button>
+        <div className="folio-brand"><Glyph name="book"/> Folio</div>
+        <button className={!filter && collection === "all" ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(""); }}><Glyph name="book"/> Bücherregal</button>
+        <button className={collection === "favorites" ? "folio-nav-active" : ""} onClick={() => { setCollection("favorites"); setFilter(""); }}><Glyph name="star"/> Favoriten</button>
+        <button className={collection === "recent" ? "folio-nav-active" : ""} onClick={() => { setCollection("recent"); setFilter(""); }}><Glyph name="clock"/> Zuletzt geöffnet</button>
         <div className="folio-nav-label">REGALE</div>
-        {groupByRegal(books).map(g => <button key={g.regal ?? ""} className={filter === (g.regal ?? "__loose") ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(g.regal ?? "__loose"); }}>{g.regal ?? UNSORTED}</button>)}
+        {groupByRegal(books).map(g => <button key={g.regal ?? ""} className={filter === (g.regal ?? "__loose") ? "folio-nav-active" : ""} onClick={() => { setCollection("all"); setFilter(g.regal ?? "__loose"); }}><Glyph name="folder"/> {g.regal ?? UNSORTED}</button>)}
         <div className="folio-nav-label">VERWALTUNG</div>
-        <button onClick={() => void backup()} disabled={backingUp}>{backingUp ? "Sichere…" : "Jetzt sichern"}</button>
-        <button onClick={() => void run(() => openBackups())}>Sicherungen öffnen</button>
-        <button onClick={changeFolder}>Regal-Ordner ändern…</button>
+        <button onClick={() => void backup()} disabled={backingUp}><Glyph name="backup"/> {backingUp ? "Sichere…" : "Jetzt sichern"}</button>
+        <button onClick={() => void run(() => openBackups())}><Glyph name="folder"/> Sicherungen öffnen</button>
+        <button onClick={changeFolder}><Glyph name="folder"/> Regal-Ordner ändern…</button>
         <div className="folio-nav-footer">Lokale Bibliothek<br />{books.length} Bücher · {books.reduce((n,b) => n+b.pageCount,0)} Seiten</div>
       </aside>
       <div className="folio-library-main">
@@ -190,19 +194,19 @@ export function ShelfView() {
         </div>
       )}
       <header className="shelf-header">
-        <div><h1>Bücherregal</h1><p>Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort.</p></div>
+        <div><h1>{collection === "favorites" ? "Favoriten" : collection === "recent" ? "Zuletzt geöffnet" : filter ? (filter === "__loose" ? UNSORTED : filter) : "Bücherregal"}</h1><p>Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort.</p></div>
         <div className="shelf-header-actions">
-          <button type="button" aria-expanded={!navHidden} onClick={() => setNavHidden(v => !v)}>Navigation</button>
-          <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Raster</button>
-          <button type="button" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Liste</button>
+          <button type="button" aria-expanded={!navHidden} onClick={() => setNavHidden(v => !v)} title="Navigation" aria-label="Navigation"><Glyph name="panel"/></button>
+          <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")} title="Raster" aria-label="Raster"><Glyph name="grid"/></button>
+          <button type="button" aria-pressed={layout === "list"} onClick={() => setLayout("list")} title="Liste" aria-label="Liste"><Glyph name="list"/></button>
           <button
             type="button"
             className="shelf-search"
             onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}
           >
-            Alles durchsuchen…  ·  Strg + K
+            <Glyph name="search"/> <span>Alles durchsuchen…</span><kbd>Strg K</kbd>
           </button>
-          <button className="folio-primary" type="button" onClick={() => setDialog({ kind: "new", regal: filter && filter !== "__loose" ? filter : null })}>+ Neues Buch</button>
+          <button className="folio-primary" type="button" onClick={() => setDialog({ kind: "new", regal: filter && filter !== "__loose" ? filter : null })}><Glyph name="plus"/> Neues Buch</button>
           <ThemeButton />
         </div>
       </header>
