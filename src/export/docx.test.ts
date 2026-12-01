@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { buildDocx } from "./docx";
+
+vi.mock("../editor/diagram", async (orig) => ({
+  ...(await orig<typeof import("../editor/diagram")>()),
+  // No canvas in tests: drawing fails, so the code goes in instead.
+  renderDiagram: vi.fn(async () => {
+    throw new Error("kein Zeichnen im Test");
+  }),
+}));
 import type { ExportDoc } from "./collect";
 
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137]);
@@ -53,7 +61,40 @@ async function files() {
   return unzipSync(bytes);
 }
 
+const one = (content: object[]) => ({
+  title: "T",
+  bookId: "B",
+  titlePage: false,
+  blocks: [{ kind: "doc" as const, doc: { type: "doc", content } }],
+});
+
 describe("buildDocx", () => {
+  it("writes a notice box with its label, color and tint", async () => {
+    const bytes = await buildDocx(
+      one([
+        {
+          type: "blockquote",
+          attrs: { callout: "warning" },
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Vorher sichern" }] }],
+        },
+      ]),
+      async () => null,
+    );
+    const xml = strFromU8(unzipSync(bytes)["word/document.xml"]);
+    expect(xml).toMatch(/<w:t[^>]*>Warnung<\/w:t>/);
+    expect(xml).toContain("Vorher sichern");
+    expect(xml).toContain('w:fill="FDF6E7"');
+    expect(xml).toContain('w:color="B7791F"');
+  });
+
+  it("keeps a diagram as code when it cannot be drawn", async () => {
+    const bytes = await buildDocx(
+      one([{ type: "codeBlock", attrs: { language: "mermaid" }, content: [{ type: "text", text: "flowchart LR" }] }]),
+      async () => null,
+    );
+    expect(strFromU8(unzipSync(bytes)["word/document.xml"])).toContain("flowchart LR");
+  });
+
   it("colors code by language and keeps its lines", async () => {
     const bytes = await buildDocx(
       {

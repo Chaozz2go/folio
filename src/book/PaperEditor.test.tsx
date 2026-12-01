@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef, useState } from "react";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
@@ -29,6 +29,11 @@ vi.mock("../state/AppState", () => ({
   },
 }));
 
+vi.mock("../editor/diagram", async (orig) => ({
+  ...(await orig<typeof import("../editor/diagram")>()),
+  renderDiagram: vi.fn(() => new Promise(() => {})),
+}));
+const diagram = vi.mocked(await import("../editor/diagram"));
 const api = vi.mocked(shelfApi);
 const PAGE = "B/01 K/01 Seite.md";
 
@@ -229,6 +234,40 @@ describe("PaperEditor", () => {
       fireEvent.click(screen.getByRole("button", { name: "Code kopieren" }));
     });
     expect(writeText).toHaveBeenCalledWith("a = 1\nb = 2\nc = 3");
+  });
+
+  it("opens the block menu with / and inserts the chosen block", async () => {
+    const { ref } = await renderEditor("Hallo\n");
+    const ed = ref.current!.editor!;
+    act(() => {
+      ed.chain().focus("end").splitBlock().run();
+    });
+    act(() => {
+      ed.view.dispatch(ed.state.tr.insertText("/war"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const menu = screen.getByRole("listbox", { name: "Block einfügen" });
+    expect(within(menu).getByRole("option", { name: /Warnung/ })).toHaveAttribute("aria-selected", "true");
+    act(() => {
+      fireEvent.keyDown(ed.view.dom, { key: "Enter" });
+    });
+    expect(screen.queryByRole("listbox", { name: "Block einfügen" })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(api.writePage.mock.calls[api.writePage.mock.calls.length - 1][1]).toBe("Hallo\n\n> [!WARNING]\n>\n");
+  });
+
+  it("draws a Mermaid block as a diagram and shows errors in it", async () => {
+    diagram.renderDiagram.mockResolvedValueOnce('<svg data-testid="bild"></svg>');
+    await renderEditor("```mermaid\nflowchart LR\n  A --> B\n```\n");
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(diagram.renderDiagram).toHaveBeenCalledWith("flowchart LR\n  A --> B");
+    expect(document.querySelector(".code-diagram [data-testid=bild]")).not.toBeNull();
+    expect(document.querySelector(".code-block")).toHaveAttribute("data-language", "mermaid");
+    cleanup();
+    diagram.renderDiagram.mockRejectedValueOnce(new Error("Parse error on line 2\n----^"));
+    await renderEditor("```mermaid\nkaputt\n```\n");
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(document.querySelector(".code-diagram")).toHaveTextContent("Diagramm-Fehler: Parse error on line 2");
   });
 
   it("shows an unlisted fence language without changing it", async () => {

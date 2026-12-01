@@ -691,6 +691,151 @@
   outline-offset: 2px;
 }
 
+
+/* ---------- Notice boxes (> [!NOTE] …) — also in print and PDF export ---------- */
+
+.paper-content .callout {
+  margin: 0.9em 0;
+  padding: 10px 14px 10px 16px;
+  border-left: 4px solid var(--callout-bar);
+  border-radius: 6px;
+  background: var(--callout-fill);
+  break-inside: avoid;
+}
+
+.paper-content .callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  color: var(--callout-bar);
+  font: 600 0.9em var(--ui-font);
+  user-select: none;
+}
+
+.paper-content .callout-title::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--callout-icon) center / contain no-repeat;
+  mask: var(--callout-icon) center / contain no-repeat;
+}
+
+.paper-content .callout-body > :first-child {
+  margin-top: 0.2em;
+}
+
+.paper-content .callout-body > :last-child {
+  margin-bottom: 0.1em;
+}
+
+.paper-content .callout-note,
+.tb-callout-dot.callout-note {
+  --callout-bar: #2f6fb3;
+  --callout-fill: #eef4fb;
+  --callout-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Cpath%20d%3D%22M12%2016v-4M12%208h.01%22/%3E%3C/svg%3E");
+}
+
+.paper-content .callout-tip,
+.tb-callout-dot.callout-tip {
+  --callout-bar: #2f7d4a;
+  --callout-fill: #edf7f0;
+  --callout-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M15%2014c.2-1%20.7-1.7%201.5-2.5%201-.9%201.5-2.2%201.5-3.5A6%206%200%200%200%206%208c0%201%20.2%202.2%201.5%203.5.7.7%201.3%201.5%201.5%202.5M9%2018h6M10%2022h4%22/%3E%3C/svg%3E");
+}
+
+.paper-content .callout-important,
+.tb-callout-dot.callout-important {
+  --callout-bar: #7a4fb0;
+  --callout-fill: #f4effa;
+  --callout-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2015a2%202%200%200%201-2%202H7l-4%204V5a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202z%22/%3E%3Cpath%20d%3D%22M12%207v4M12%2015h.01%22/%3E%3C/svg%3E");
+}
+
+.paper-content .callout-warning,
+.tb-callout-dot.callout-warning {
+  --callout-bar: #b7791f;
+  --callout-fill: #fdf6e7;
+  --callout-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m21.7%2018-8-14a2%202%200%200%200-3.4%200l-8%2014A2%202%200%200%200%204%2021h16a2%202%200%200%200%201.7-3%22/%3E%3Cpath%20d%3D%22M12%209v4M12%2017h.01%22/%3E%3C/svg%3E");
+}
+
+.paper-content .callout-caution,
+.tb-callout-dot.callout-caution {
+  --callout-bar: #b3261e;
+  --callout-fill: #fceeee;
+  --callout-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.9%202h8.2L22%207.9v8.2L16.1%2022H7.9L2%2016.1V7.9z%22/%3E%3Cpath%20d%3D%22M12%208v4M12%2016h.01%22/%3E%3C/svg%3E");
+}
+@media screen {
+  :root[data-theme="dark"] .paper-content .callout-note,
+  :root[data-theme="dark"] .tb-callout-dot.callout-note {
+    --callout-bar: #5b9bdc;
+    --callout-fill: #18263a;
+  }
+  :root[data-theme="dark"] .paper-content .callout-tip,
+  :root[data-theme="dark"] .tb-callout-dot.callout-tip {
+    --callout-bar: #6cc28a;
+    --callout-fill: #17291e;
+  }
+  :root[data-theme="dark"] .paper-content .callout-important,
+  :root[data-theme="dark"] .tb-callout-dot.callout-important {
+    --callout-bar: #a885dc;
+    --callout-fill: #241c33;
+  }
+  :root[data-theme="dark"] .paper-content .callout-warning,
+  :root[data-theme="dark"] .tb-callout-dot.callout-warning {
+    --callout-bar: #e0a23c;
+    --callout-fill: #2e2412;
+  }
+  :root[data-theme="dark"] .paper-content .callout-caution,
+  :root[data-theme="dark"] .tb-callout-dot.callout-caution {
+    --callout-bar: #ef6b62;
+    --callout-fill: #331a19;
+  }
+}
+
+/* ---------- Diagrams (Mermaid code blocks) ---------- */
+
+.paper-content .code-diagram {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  border-top: 1px solid var(--c-border, #ddd);
+  background: var(--c-surface, #fff);
+  overflow-x: auto;
+}
+
+.paper-content .code-diagram[hidden] {
+  display: none;
+}
+
+.paper-content .code-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.paper-content .code-diagram.error,
+.paper-content .code-diagram.empty {
+  justify-content: flex-start;
+  color: var(--c-danger, #c0392b);
+  font: 12.5px var(--ui-font);
+}
+
+.paper-content .code-diagram.empty {
+  color: var(--c-muted, #888);
+}
+
+/* Exported diagrams (PDF) */
+.ex-content .ex-diagram {
+  margin: 0.8em 0;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.ex-content .ex-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
 /* ================= Book view (Folio design) ================= */
 
 @media screen {
@@ -1121,6 +1266,80 @@
 
   .tb-menu button.on {
     background: var(--c-active);
+  }
+
+  .slash-menu {
+    position: fixed;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    width: 280px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    background: var(--c-surface);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    font-family: var(--ui-font);
+  }
+
+  .slash-menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--c-text);
+    font-size: 13.5px;
+    text-align: left;
+  }
+
+  .slash-menu button.on {
+    background: var(--c-active);
+  }
+
+  .slash-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border: 1px solid var(--c-border);
+    border-radius: 7px;
+    background: var(--c-panel);
+    color: var(--c-text-2);
+  }
+
+  .slash-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .slash-hint {
+    color: var(--c-muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .slash-empty {
+    padding: 10px;
+    color: var(--c-muted);
+    font-size: 13px;
+  }
+
+  .tb-callout-dot {
+    width: 16px;
+    height: 16px;
+    border-left: 4px solid var(--callout-bar);
+    border-radius: 3px;
+    background: var(--callout-fill);
   }
 
   .book-view .book-error {
@@ -1625,6 +1844,22 @@
 
   .book-view.reading .code-gutter {
     opacity: 0.45;
+  }
+
+  /* Reading: a diagram shows as picture only. */
+  .book-view.reading .code-block[data-language="mermaid"] {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .book-view.reading .code-block[data-language="mermaid"] .code-head,
+  .book-view.reading .code-block[data-language="mermaid"] .code-body {
+    display: none;
+  }
+
+  .book-view.reading .code-block[data-language="mermaid"] .code-diagram {
+    border-top: 0;
+    background: transparent;
   }
 
   /* Quieter tabs bar: the status fades back until needed. */

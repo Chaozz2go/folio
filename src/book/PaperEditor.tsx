@@ -30,6 +30,8 @@ import { LinkPicker } from "./LinkPicker";
 import { HistoryDialog } from "./HistoryDialog";
 import type { LinkTarget } from "../api/types";
 import { usePageView } from "./pageView";
+import { SlashCommands, filterSlashItems, slashItems, type SlashActions, type SlashMenuState } from "../editor/SlashCommands";
+import { SlashMenu } from "./SlashMenu";
 
 export interface PaperEditorHandle {
   /**
@@ -201,8 +203,20 @@ export function PaperEditor({
   const insertImagesRef = useRef(insertImages);
   insertImagesRef.current = insertImages;
 
+  // "/" menu: its state lives here, the editor hands it the keys while it is open.
+  const [slash, setSlash] = useState<SlashMenuState | null>(null);
+  const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {} });
+
   const extensions = useMemo(
-    () => createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src) }),
+    () => [
+      ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src) }),
+      SlashCommands.configure({
+        items: (query) => filterSlashItems(slashItems(slashActions.current), query),
+        onState: setSlash,
+        onKey: (e) => slashKeys.current(e),
+      }),
+    ],
     [shelfPath, bookId],
   );
 
@@ -503,6 +517,17 @@ export function PaperEditor({
     setShowHistory(false);
   }
 
+  slashActions.current = {
+    insertImage: () => void pickImage(),
+    insertFile: () => void pickFile(),
+    insertReference: () => {
+      const ed = editorRef.current;
+      if (!ed) return;
+      const { from, to } = ed.state.selection;
+      setPicker({ from, to });
+    },
+  };
+
   // Ctrl+wheel zooms; a native listener, since React's wheel events cannot cancel scrolling.
   const deskRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -579,6 +604,7 @@ export function PaperEditor({
         </div>
         {editor && panel?.(editor)}
       </div>
+      {slash && <SlashMenu state={slash} keys={slashKeys} />}
       {picker && (
         <LinkPicker
           onPick={insertReference}

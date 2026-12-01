@@ -6,6 +6,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import { Markdown } from "@tiptap/markdown";
 import { BookImage } from "./BookImage";
 import { CodeBlock } from "./CodeBlock";
+import { QuoteOrCallout } from "./Callout";
 
 // The stock table serializer wraps its output in newlines, which leaves an extra
 // blank line around every table. Trim them so a table is separated from its
@@ -29,10 +30,12 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
       link: { openOnClick: false, autolink: true },
-      // Replaced by the highlighting code block below.
+      // Replaced by the highlighting code block and the quote that can be a notice box.
       codeBlock: false,
+      blockquote: false,
     }),
     CodeBlock,
+    QuoteOrCallout,
     TaskList,
     TaskItem.configure({ nested: true }),
     GfmTable.configure({ resizable: false }),

@@ -20,6 +20,9 @@ Folio läuft unter **Windows** und **Linux**.
 - **Schreiben wie auf Papier:**
   - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
   - Codeblöcke mit Sprachauswahl, farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr), Zeilennummern und Kopieren-Knopf.
+  - `/` tippen öffnet ein Menü für Überschriften, Listen, Code, Tabellen, Hinweisboxen und Diagramme.
+  - Hinweisboxen (Hinweis, Tipp, Wichtig, Warnung, Achtung), gespeichert wie auf GitHub: `> [!WARNING]`.
+  - Diagramme aus Text: einen Codeblock auf „Mermaid“ stellen, Folio zeichnet Abläufe, Netzwerkpläne oder Zeitleisten.
   - Bilder einfügen, Audio und Video abspielen, Dateien anhängen.
 - **Verweise zwischen Seiten:** Mit `[[` auf eine andere Seite verlinken. Jede Seite zeigt, wo sie erwähnt wird.
 - **Gliederung:** Eine Leiste mit den Überschriften der Seite zum schnellen Springen.
