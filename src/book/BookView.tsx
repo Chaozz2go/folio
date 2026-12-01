@@ -18,6 +18,11 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
+const workspaceIcons = {outline:"M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1",links:"M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2",bookmarks:"M6 3h12v18l-6-4-6 4Z",history:"M3 12a9 9 0 1 0 3-7M3 3v6h6M12 7v5l4 2",search:"M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6",focus:"M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5",panel:"M3 4h18v16H3ZM15 4v16",back:"M19 12H5m7-7-7 7 7 7"} as const;
+function WorkspaceIcon({name}: {name:keyof typeof workspaceIcons}) {
+ return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={workspaceIcons[name]}/></svg>;
+}
+
 export function BookView() {
   const { view, openBook, openShelf, shelfPath } = useApp();
   const bookId = view.kind === "book" ? view.bookId : "";
@@ -218,11 +223,11 @@ export function BookView() {
       )}
       <main className="book-main">
         <header className="folio-book-header">
-          <button type="button" onClick={() => void leave(openShelf)} title="Zur Bibliothek">Folio</button>
+          {(focusMode || !book) && <button type="button" onClick={() => void leave(openShelf)} title="Zur Bibliothek"><WorkspaceIcon name="back"/> Folio</button>}
           <span className="folio-breadcrumb">{book?.summary.title}{page ? ` › ${page.title}` : ""}</span>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}>Suche · Strg + K</button>
-          <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)}>{focusMode ? "Fokus beenden" : "Fokus"}</button>
-          <button type="button" aria-expanded={detailsOpen && !focusMode} onClick={() => setDetailsOpen(v => !v)} disabled={focusMode}>Details</button>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}><WorkspaceIcon name="search"/> Suche <kbd>Strg K</kbd></button>
+          <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)} title={focusMode ? "Fokus beenden" : "Fokus"} aria-label={focusMode ? "Fokus beenden" : "Fokus"}><WorkspaceIcon name="focus"/></button>
+          <button type="button" aria-expanded={detailsOpen && !focusMode} onClick={() => setDetailsOpen(v => !v)} disabled={focusMode} title="Details" aria-label="Details"><WorkspaceIcon name="panel"/></button>
           <span className="folio-save-state" role="status">{dirty ? "Ungespeicherte Änderungen" : "Lokal"}</span>
         </header>
         {!focusMode && openTabs.length > 0 && (
@@ -286,7 +291,7 @@ export function BookView() {
       {book && page && detailsOpen && !focusMode && (
         <aside className="folio-details" aria-label="Seitendetails">
           <div className="folio-inspector-tabs" aria-label="Seitendetails">
-            {([["outline","Gliederung"],["links","Verweise"],["bookmarks","Lesezeichen"],["history","Verlauf"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={inspectorTab === id} onClick={() => setInspectorTab(id)}>{label}</button>)}
+            {([["outline","Gliederung"],["links","Verweise"],["bookmarks","Lesezeichen"],["history","Verlauf"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={inspectorTab === id} onClick={() => setInspectorTab(id)}><WorkspaceIcon name={id}/>{label}</button>)}
           </div>
           <div ref={setOutlineHost} hidden={inspectorTab !== "outline"} className="folio-outline-host"/>
           {inspectorTab === "outline" && page.kind === "pdf" && <small>Keine Markdown-Gliederung</small>}
