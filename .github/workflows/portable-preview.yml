@@ -1,0 +1,48 @@
+name: Windows Portable Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, Tag oder Commit für den Testbuild"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Build portable executable
+        run: npm run tauri -- build --no-bundle
+      - name: Prepare portable files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item src-tauri/target/release/Folio.exe portable/ -ErrorAction Stop
+          New-Item -ItemType File -Force portable/portable.txt | Out-Null
+          git rev-parse HEAD | Set-Content portable/build-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Folio-Windows-Portable-Preview-${{ github.run_number }}
+          path: portable/
+          if-no-files-found: error
+          retention-days: 14
