@@ -17,11 +17,15 @@ import {
   Maximize2,
   MoreHorizontal,
   PanelRight,
+  PanelLeftOpen,
   Pencil,
   Share,
   X,
 } from "lucide-react";
 import { PagePanel, type PanelTab } from "./PagePanel";
+import { readFlag, writeFlag } from "../ui/prefs";
+
+const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
@@ -220,6 +224,13 @@ export function BookView() {
   };
 
   const [panelTab, setPanelTab] = useState<PanelTab>("outline");
+  const [treeHidden, setTreeHiddenState] = useState(() => readFlag(TREE_KEY));
+  const setTreeHidden = (on: boolean) => {
+    writeFlag(TREE_KEY, on);
+    setTreeHiddenState(on);
+  };
+  // Reading: a calm page without the tools that only serve editing.
+  const reading = page?.kind === "markdown" && !editing;
   const [moreOpen, setMoreOpen] = useState(false);
   const showVersions = () => {
     setDetailsOpen(true);
@@ -252,8 +263,19 @@ export function BookView() {
   };
 
   return (
-    <div className={`book-view${focusMode ? " folio-focus" : ""}`}>
+    <div className={`book-view${focusMode ? " folio-focus" : ""}${reading ? " reading" : ""}`}>
       <nav className="crumbs" aria-label="Pfad">
+        {treeHidden && !focusMode && (
+          <button
+            type="button"
+            className="icon-btn crumbs-tree"
+            aria-label="Kapitelleiste einblenden"
+            title="Kapitelleiste einblenden"
+            onClick={() => setTreeHidden(false)}
+          >
+            <PanelLeftOpen size={17} />
+          </button>
+        )}
         <BookOpen size={16} strokeWidth={1.6} />
         <button type="button" onClick={() => void leave(() => openShelf())} title="Zum Bücherregal">
           {book?.summary.title ?? ""}
@@ -266,9 +288,10 @@ export function BookView() {
         )}
       </nav>
       <div className="book-body">
-        {book && !focusMode && (
+        {book && !focusMode && !treeHidden && (
           <Sidebar
             book={book}
+            onHide={() => setTreeHidden(true)}
             activePageId={page?.id ?? null}
             activeDirty={dirty}
             onBack={() => void leave(() => openShelf())}

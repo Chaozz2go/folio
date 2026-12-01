@@ -1755,4 +1755,56 @@
       display: none;
     }
   }
+
+  .crumbs-tree {
+    margin-left: -8px;
+  }
+
+  /* ---------- Reading: calm, centered, no editing tools ---------- */
+
+  .book-view.reading .paper {
+    padding: 44px 48px 120px;
+  }
+
+  .book-view.reading .paper .ProseMirror {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .book-view.reading .paper-content {
+    line-height: 1.75;
+  }
+
+  .book-view.reading .paper-content h1 {
+    margin-bottom: 0.7em;
+  }
+
+  .book-view.reading .paper-content h2 {
+    margin-top: 1.6em;
+  }
+
+  .book-view.reading .sb-add-row,
+  .book-view.reading .sb-add-chapter,
+  .book-view.reading .sb-new-page {
+    display: none;
+  }
+
+  /* The language is just a label while reading. */
+  .book-view.reading .code-head {
+    border-bottom-color: transparent;
+  }
+
+  .book-view.reading .paper-content .code-lang {
+    padding-left: 10px;
+    pointer-events: none;
+  }
+
+  .book-view.reading .code-gutter {
+    opacity: 0.45;
+  }
+
+  /* Quieter tabs bar: the status fades back until needed. */
+  .book-view.reading .save-state {
+    opacity: 0.7;
+  }
 }

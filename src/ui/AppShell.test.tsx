@@ -66,4 +66,20 @@ describe("AppShell", () => {
     expect(app.win.toggleMaximize).toHaveBeenCalled();
     expect(app.win.close).toHaveBeenCalled();
   });
+
+  it("folds the navigation to symbols and remembers it", async () => {
+    localStorage.clear();
+    const { container, unmount } = render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Navigation einklappen" }));
+    expect(container.firstElementChild).toHaveClass("nav-collapsed");
+    expect(screen.getByRole("button", { name: "Favoriten" })).toHaveAttribute("title", "Favoriten");
+    unmount();
+    const again = render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(again.container.firstElementChild).toHaveClass("nav-collapsed");
+    fireEvent.click(screen.getByRole("button", { name: "Navigation ausklappen" }));
+    expect(again.container.firstElementChild).not.toHaveClass("nav-collapsed");
+    localStorage.clear();
+  });
 });

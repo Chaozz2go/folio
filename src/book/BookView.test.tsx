@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   openShelf: vi.fn(),
   closeHandler: null as null | ((e: { preventDefault(): void }) => Promise<void>),
   view: { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" as string | null },
-  sidebar: null as null | { onBack(): void },
+  sidebar: null as null | { onBack(): void; onHide?(): void },
   openBook: vi.fn(),
   openUrl: vi.fn(),
   editorProps: null as null | { onFollowLink?(href: string): void; editing?: boolean; onEditingChange?(on: boolean): void },
@@ -45,9 +45,9 @@ vi.mock("../state/AppState", () => ({
   useShelfChanged: () => {},
 }));
 vi.mock("./Sidebar", () => ({
-  Sidebar: (props: { onBack(): void }) => {
+  Sidebar: (props: { onBack(): void; onHide?(): void }) => {
     mocks.sidebar = props;
-    return null;
+    return <div>Kapitelleiste</div>;
   },
 }));
 vi.mock("./PaperEditor", () => ({
@@ -312,5 +312,25 @@ describe("BookView status and side panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Seitenleiste ausblenden/ }));
     expect(screen.queryByRole("tab", { name: "Gliederung" })).toBeNull();
+  });
+
+  it("reads calmly: the view is marked as reading until Bearbeiten", async () => {
+    const { container } = render(<BookView />);
+    await screen.findByText("Editor");
+    expect(container.firstElementChild).toHaveClass("reading");
+    fireEvent.click(screen.getByRole("button", { name: /Bearbeiten/ }));
+    expect(container.firstElementChild).not.toHaveClass("reading");
+  });
+
+  it("hides the chapter tree and brings it back from the path bar", async () => {
+    localStorage.clear();
+    render(<BookView />);
+    await screen.findByText("Editor");
+    expect(screen.getByText("Kapitelleiste")).toBeInTheDocument();
+    act(() => mocks.sidebar!.onHide!());
+    expect(screen.queryByText("Kapitelleiste")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Kapitelleiste einblenden" }));
+    expect(screen.getByText("Kapitelleiste")).toBeInTheDocument();
+    localStorage.clear();
   });
 });
