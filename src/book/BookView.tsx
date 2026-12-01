@@ -105,8 +105,9 @@ export function BookView() {
     try { localStorage.setItem(bookmarkKey, JSON.stringify(next)); } catch {}
   }
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
   const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<"outline" | "details">("outline");
+  const [inspectorTab, setInspectorTab] = useState<"outline" | "links" | "bookmarks" | "history">("outline");
   const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
   useEffect(() => {
     if (page) { try { localStorage.setItem(positionKey, page.id); } catch {} }
@@ -261,6 +262,7 @@ export function BookView() {
             }}
             readOnly={busy}
             outlineHost={outlineHost}
+            historyHost={historyHost}
             editing={editing}
             onEditingChange={setEditing}
             onFollowLink={(href) => void followLink(href)}
@@ -283,19 +285,19 @@ export function BookView() {
       </main>
       {book && page && detailsOpen && !focusMode && (
         <aside className="folio-details" aria-label="Seitendetails">
-          <div className="folio-inspector-tabs"><button type="button" aria-pressed={inspectorTab === "outline"} onClick={() => setInspectorTab("outline")}>Gliederung</button><button type="button" aria-pressed={inspectorTab === "details"} onClick={() => setInspectorTab("details")}>Details</button></div>
+          <div className="folio-inspector-tabs" aria-label="Seitendetails">
+            {([["outline","Gliederung"],["links","Verweise"],["bookmarks","Lesezeichen"],["history","Verlauf"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={inspectorTab === id} onClick={() => setInspectorTab(id)}>{label}</button>)}
+          </div>
           <div ref={setOutlineHost} hidden={inspectorTab !== "outline"} className="folio-outline-host"/>
           {inspectorTab === "outline" && page.kind === "pdf" && <small>Keine Markdown-Gliederung</small>}
-          <div className="folio-inspector-content" hidden={inspectorTab !== "details"}>
-          <h2>Seitendetails</h2>
-          <p>{page.title}</p>
-          <small>{page.kind === "pdf" ? "PDF-Dokument" : "Markdown"} · {editing ? "Bearbeiten" : "Lesen"}</small>
-          <button type="button" aria-pressed={bookmarks.includes(page.id)} onClick={() => toggleBookmark(page.id)}>{bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}</button>
-          <h3>Lesezeichen</h3>
-          {allPages(book).filter(p => bookmarks.includes(p.id)).map(p => <button key={p.id} type="button" onClick={() => void leave(() => openBook(bookId, p.id))}>{p.title}</button>)}
-          {!allPages(book).some(p => bookmarks.includes(p.id)) && <small>Keine Lesezeichen</small>}
-          <Backlinks key={page.id} pageId={page.id} onOpen={(b,p) => void leave(() => openBook(b,p))} />
+          <div hidden={inspectorTab !== "links"}><Backlinks key={page.id} pageId={page.id} onOpen={(b,p) => void leave(() => openBook(b,p))} /></div>
+          <div className="folio-inspector-content" hidden={inspectorTab !== "bookmarks"}>
+            <button type="button" aria-pressed={bookmarks.includes(page.id)} onClick={() => toggleBookmark(page.id)}>{bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}</button>
+            {allPages(book).filter(p => bookmarks.includes(p.id)).map(p => <button key={p.id} type="button" onClick={() => void leave(() => openBook(bookId, p.id))}>{p.title}</button>)}
+            {!allPages(book).some(p => bookmarks.includes(p.id)) && <small>Keine Lesezeichen</small>}
           </div>
+          <div ref={setHistoryHost} hidden={inspectorTab !== "history"}/>
+          {inspectorTab === "history" && page.kind === "pdf" && <small>Kein Markdown-Versionsverlauf</small>}
         </aside>
       )}
       {showExport && book && (
