@@ -14,6 +14,8 @@ interface Props {
   onShowHistory(): void;
   /** Disables every control (the page is locked, e.g. during a sidebar operation). */
   disabled?: boolean;
+  /** Shown at the right end of the bar (e.g. the "Fertig" button). */
+  trailing?: ReactNode;
 }
 
 type Block = "p" | "h1" | "h2" | "h3";
@@ -26,6 +28,7 @@ export function Toolbar({
   onInsertReference,
   onShowHistory,
   disabled = false,
+  trailing,
 }: Props) {
   const [linkPrompt, setLinkPrompt] = useState<string | null>(null);
   const s = useEditorState({
@@ -127,6 +130,7 @@ export function Toolbar({
       <button type="button" className="tb-btn" title="Frühere Fassungen dieser Seite" aria-label="Verlauf" onClick={onShowHistory}>
         🕘 Verlauf
       </button>
+      {trailing && <span className="tb-trailing">{trailing}</span>}
       {linkPrompt !== null && (
         <PromptDialog
           heading="Link"

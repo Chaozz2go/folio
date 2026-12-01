@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   sidebar: null as null | { onBack(): void },
   openBook: vi.fn(),
   openUrl: vi.fn(),
-  editorProps: null as null | { onFollowLink?(href: string): void },
+  editorProps: null as null | { onFollowLink?(href: string): void; editing?: boolean; onEditingChange?(on: boolean): void },
 }));
 
 vi.mock("../api/shelf", () => ({
@@ -226,6 +226,23 @@ describe("BookView references", () => {
     await follow("https://example.com/a");
     expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/a");
     expect(api.resolveLink).not.toHaveBeenCalled();
+  });
+
+  it("opens the book for reading and keeps edit mode until another book opens", async () => {
+    const view = render(<BookView />);
+    await screen.findByText("Editor");
+    expect(mocks.editorProps!.editing).toBe(false);
+    act(() => mocks.editorProps!.onEditingChange!(true));
+    expect(mocks.editorProps!.editing).toBe(true);
+    try {
+      mocks.view = { kind: "book", bookId: "Z", pageId: null };
+      view.rerender(<BookView />);
+    } finally {
+      mocks.view = { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" };
+    }
+    view.rerender(<BookView />);
+    await screen.findByText("Editor");
+    expect(mocks.editorProps!.editing).toBe(false);
   });
 
   it("lists the pages that refer to the open one", async () => {

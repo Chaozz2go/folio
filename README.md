@@ -14,6 +14,8 @@ Folio läuft unter **Windows** und **Linux**.
 
 - **Bücherregal:** Bücher mit Farbe oder eigenem Titelbild, gruppiert in mehrere Regale.
 - **Kapitel und Seiten:** Anlegen, umbenennen und per Drag & Drop umsortieren.
+- **Lesemodus:** Bücher öffnen sich zum Lesen. Erst „✏️ Bearbeiten“ (oder `Strg + E`) erlaubt Änderungen, „✓ Fertig“ beendet sie.
+- **Seite nach Wunsch:** Das Papier am Rand breiter oder schmaler ziehen, die Schrift mit `Strg + Mausrad` oder `Strg + +/−` vergrößern.
 - **Schreiben wie auf Papier:**
   - Überschriften, Listen, Checklisten, Tabellen, Zitate und Code.
   - Codeblöcke mit Sprachauswahl und farbiger Hervorhebung (Python, JavaScript, SQL, Bash und viele mehr).
@@ -130,7 +132,7 @@ Eine Mac-Version gibt es derzeit nicht.
 ## Tipps
 
 - **Suche:** `Strg + K` oder oben auf „Alles durchsuchen…“ klicken.
-- **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich mit `Strg + Klick`.
+- **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich beim Lesen mit einem Klick, beim Bearbeiten mit `Strg + Klick`.
 - **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal.
   Im Regal holst du sie über „Jetzt sichern“ und „Sicherungen öffnen“.
 - **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
