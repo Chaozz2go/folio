@@ -13,7 +13,7 @@ export function installDemo() {
       {id:summary.id+"/grundlagen/checkliste.md",title:"Checkliste",kind:"markdown"}]},
     {id:summary.id+"/praxis",title:"Praxis",pages:[{id:summary.id+"/praxis/notizen.md",title:"Notizen",kind:"markdown"}]}
   ]}));
-  const pages = new Map(books.flatMap(b=>b.chapters.flatMap(c=>c.pages.map(p=>[p.id,`# ${b.summary.title}
+  const pages = new Map<string, string>(books.flatMap(b=>b.chapters.flatMap(c=>c.pages.map(p=>[p.id,`# ${b.summary.title}
 
 ## ${p.title}
 
