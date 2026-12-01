@@ -94,6 +94,17 @@ export function BookView() {
   }, [page?.id, bookId]);
   const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
 
+  const bookmarkKey = "folio.bookmarks." + JSON.stringify([shelfPath, bookId]);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  useEffect(() => {
+    try { const v: unknown = JSON.parse(localStorage.getItem(bookmarkKey) ?? "[]"); setBookmarks(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []); } catch { setBookmarks([]); }
+  }, [bookmarkKey]);
+  function toggleBookmark(id: string) {
+    const next = bookmarks.includes(id) ? bookmarks.filter(x => x !== id) : [...bookmarks, id];
+    setBookmarks(next);
+    try { localStorage.setItem(bookmarkKey, JSON.stringify(next)); } catch {}
+  }
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
   useEffect(() => {
     if (page) { try { localStorage.setItem(positionKey, page.id); } catch {} }
@@ -208,6 +219,7 @@ export function BookView() {
           <span className="folio-breadcrumb">{book?.summary.title}{page ? ` › ${page.title}` : ""}</span>
           <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}>Suche · Strg + K</button>
           <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode(v => !v)}>{focusMode ? "Fokus beenden" : "Fokus"}</button>
+          <button type="button" aria-expanded={detailsOpen && !focusMode} onClick={() => setDetailsOpen(v => !v)} disabled={focusMode}>Details</button>
           <span className="folio-save-state" role="status">{dirty ? "Ungespeicherte Änderungen" : "Lokal"}</span>
         </header>
         {!focusMode && openTabs.length > 0 && (
@@ -262,19 +274,22 @@ export function BookView() {
             }}
           />
         )}
-        {page && (
-          <Backlinks
-            // Own key space: the editor next to it is keyed by the page id already, and
-            // duplicate sibling keys make React leave stale editors behind.
-            key={`backlinks:${page.id}`}
-            pageId={page.id}
-            onOpen={(b, p) => void leave(() => openBook(b, p))}
-          />
-        )}
         {book && !page && allPages(book).length === 0 && (
           <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
         )}
       </main>
+      {book && page && detailsOpen && !focusMode && (
+        <aside className="folio-details" aria-label="Seitendetails">
+          <h2>Seitendetails</h2>
+          <p>{page.title}</p>
+          <small>{page.kind === "pdf" ? "PDF-Dokument" : "Markdown"} · {editing ? "Bearbeiten" : "Lesen"}</small>
+          <button type="button" aria-pressed={bookmarks.includes(page.id)} onClick={() => toggleBookmark(page.id)}>{bookmarks.includes(page.id) ? "Lesezeichen entfernen" : "Lesezeichen setzen"}</button>
+          <h3>Lesezeichen</h3>
+          {allPages(book).filter(p => bookmarks.includes(p.id)).map(p => <button key={p.id} type="button" onClick={() => void leave(() => openBook(bookId, p.id))}>{p.title}</button>)}
+          {!allPages(book).some(p => bookmarks.includes(p.id)) && <small>Keine Lesezeichen</small>}
+          <Backlinks key={page.id} pageId={page.id} onOpen={(b,p) => void leave(() => openBook(b,p))} />
+        </aside>
+      )}
       {showExport && book && (
         <ExportDialog
           book={book}
