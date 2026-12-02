@@ -101,6 +101,37 @@ export interface DocList {
   types: DocType[];
 }
 
+/** A file in an Akte that is not filed yet. */
+export interface Loose {
+  /** Relative to the Akte folder (`scan.pdf`, `01 Akte/foo.pdf`). */
+  name: string;
+  path: string;
+  size: number;
+  /** Changed in the last seconds: probably still being copied. */
+  settling: boolean;
+  /** PDF or image: can be printed. */
+  printable: boolean;
+  /** The kind whose "Nr" the file name starts with. */
+  suggested: string | null;
+}
+
+/** A filed document of an Akte. */
+export interface Filed {
+  pageId: string;
+  name: string;
+  docType: string;
+  /** Its kind is on the list. */
+  known: boolean;
+  printable: boolean;
+  path: string;
+}
+
+export interface AkteView {
+  list: DocList | null;
+  loose: Loose[];
+  filed: Filed[];
+}
+
 /** A page marked as runbook (`art: runbook`). */
 export interface Runbook {
   pageId: string;

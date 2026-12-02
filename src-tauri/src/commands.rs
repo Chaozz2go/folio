@@ -1180,6 +1180,45 @@ pub async fn create_akte(
     indexed(&state, &[&id], Ok(book))
 }
 
+/// What an Akte holds (sorted by its list first, unless someone edits in it).
+#[tauri::command]
+pub async fn akte_view(app: AppHandle, state: State<'_, AppState>, book_id: String) -> Result<shelf::akte::AkteView, String> {
+    let root = root_of(&state)?;
+    if locks::held_inside(&root, &[&book_id], &me_of(&state), locks::now_ms()).is_none() {
+        mark_own(&state, &book_id);
+        let sorted = with_links(&app, &state, |root| shelf::akte::sort(root, &book_id));
+        if sorted.unwrap_or(false) {
+            reindex(&state, std::slice::from_ref(&book_id));
+        }
+    }
+    s(shelf::akte::view(&root, &book_id, crate::history::now_ms()))
+}
+
+/// Files a document of an Akte as `doc_type`; returns its page id.
+#[tauri::command]
+pub async fn akte_assign(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    book_id: String,
+    name: String,
+    doc_type: String,
+) -> Result<String, String> {
+    guard(&state, &[&book_id])?;
+    mark_own(&state, &book_id);
+    let result = with_links(&app, &state, |root| shelf::akte::assign(root, &book_id, &name, &doc_type));
+    indexed(&state, &[&book_id], marked(&state, &book_id, result))
+}
+
+/// Puts a filed document of an Akte back among the files to file.
+#[tauri::command]
+pub async fn akte_unassign(app: AppHandle, state: State<'_, AppState>, page_id: String) -> Result<(), String> {
+    let book = shelf::regal::book_of_page(&page_id).to_string();
+    guard(&state, &[&book])?;
+    mark_own(&state, &book);
+    let result = with_links(&app, &state, |root| shelf::akte::unassign(root, &page_id));
+    indexed(&state, &[&book], marked(&state, &book, result))
+}
+
 /// Puts an example document list into the book "Vorgaben"; returns its page id.
 #[tauri::command]
 pub async fn create_example_list(state: State<'_, AppState>) -> Result<String, String> {

@@ -20,6 +20,7 @@ import type {
   BackupInfo,
   Runbook,
   DocList,
+  AkteView,
 } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
@@ -160,6 +161,13 @@ export const createAkte = (title: string, regal: string | null, list: string | n
 export const createExampleList = () => invoke<string>("create_example_list");
 /** Marks a page as document list (`on`), or makes it an ordinary page again. */
 export const setDocList = (pageId: string, on: boolean) => invoke<void>("set_doc_list", { pageId, on });
+/** What an Akte holds (sorted by its document list first). */
+export const akteView = (bookId: string) => invoke<AkteView>("akte_view", { bookId });
+/** Files `name` (relative to the Akte folder) as a document of the kind `docType`; returns its page id. */
+export const akteAssign = (bookId: string, name: string, docType: string) =>
+  invoke<string>("akte_assign", { bookId, name, docType });
+/** Puts a filed document back among the files to file. */
+export const akteUnassign = (pageId: string) => invoke<void>("akte_unassign", { pageId });
 export const listRunbooks = () => invoke<Runbook[]>("list_runbooks");
 /** Makes a page a runbook (`on`), or an ordinary page again; `systems` for a new one. */
 export const setRunbook = (pageId: string, on: boolean, systems?: string) =>

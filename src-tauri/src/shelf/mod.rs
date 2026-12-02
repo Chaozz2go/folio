@@ -86,7 +86,8 @@ pub enum ShelfError {
     Io(#[from] std::io::Error),
     #[error("not found: {0}")]
     NotFound(String),
-    #[error("invalid: {0}")]
+    /// Shown to the user as it is (German sentences; technical ones say what was wrong).
+    #[error("{0}")]
     Invalid(String),
 }
 
