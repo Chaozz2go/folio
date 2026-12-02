@@ -191,6 +191,10 @@ fn read_meta(dir: &Path) -> Result<Map<String, Value>> {
 /// A book of that name outside any Regal is in the way: refused.
 fn ensure_regal(root: &Path, name: &str) -> Result<PathBuf> {
     let dir = root.join(name);
+    // Windows and macOS ignore letter case: "programmieren" is the Regal "Programmieren".
+    if let Some(existing) = regal::regale(root).into_iter().find(|r| r.to_lowercase() == name.to_lowercase()) {
+        return Ok(root.join(existing));
+    }
     if dir.exists() && !regal::is_regal(root, name) {
         return Err(ShelfError::Invalid(format!(
             "Es gibt schon ein Buch „{name}“ ohne Regal. Ein Regal kann nicht genauso heißen."
@@ -217,6 +221,8 @@ pub fn set_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<Book
         Some(r) => ensure_regal(root, r)?,
         None => root.to_path_buf(),
     };
+    // The Regal as it is spelled on disk.
+    let wanted = wanted.map(|r| target_dir.file_name().map_or(r, |n| n.to_string_lossy().into_owned()));
     let mut meta = read_meta(&dir)?;
     if meta.remove("regal").is_some() {
         atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
@@ -338,13 +344,20 @@ pub fn update_book(
     let mut new_dir = dir.clone();
     if let Some(title) = title {
         let base = sanitize_name(title);
-        if !is_name_or_uniquified(book_id, &base) {
-            new_id = if base.to_lowercase() == book_id.to_lowercase() {
+        // A book in a Regal stays there: names only clash within the Regal.
+        let folder = book_id.rsplit('/').next().unwrap_or(book_id);
+        let parent = dir.parent().ok_or_else(|| invalid("id", book_id))?.to_path_buf();
+        if !is_name_or_uniquified(folder, &base) {
+            let new_folder = if base.to_lowercase() == folder.to_lowercase() {
                 base // case-only change of our own folder
             } else {
-                unique_name(root, &base, "")
+                unique_name(&parent, &base, "")
             };
-            new_dir = root.join(&new_id);
+            new_id = match regal::regal_of(book_id) {
+                Some(r) => format!("{r}/{new_folder}"),
+                None => new_folder.clone(),
+            };
+            new_dir = parent.join(&new_folder);
             fsutil::rename(&dir, &new_dir)?;
         }
     }
@@ -738,6 +751,7 @@ pub fn move_book_to_shelf(root: &Path, book_id: &str, other: &Path) -> Result<St
         Some(r) => ensure_regal(other, r)?,
         None => other.to_path_buf(),
     };
+    let regal = regal.map(|r| target.file_name().and_then(|n| n.to_str()).unwrap_or(r));
     if let Some(r) = regal {
         regal::ensure_marker(root, r);
     }
@@ -2047,5 +2061,29 @@ mod tests {
         let moved = move_page_to_shelf(a, &page.id, b, &chapter).unwrap();
         assert!(moved.starts_with("2025/Max/01 Kapitel 1/"), "{moved}");
         assert_eq!(fs::read(b.join("2025/Max/bilder/fritz.png")).unwrap(), b"png");
+    }
+
+    #[test]
+    fn a_new_title_keeps_the_book_in_its_regal() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        let max = create_book(r, "Max").unwrap();
+        set_regal(r, &max.id, Some("2025")).unwrap();
+        assert_eq!(update_book(r, "2025/Max", Some("Max"), None).unwrap().id, "2025/Max");
+        let renamed = update_book(r, "2025/Max", Some("Moritz"), None).unwrap();
+        assert_eq!(renamed.id, "2025/Moritz");
+        assert!(r.join("2025/Moritz/buch.json").is_file());
+        create_book(r, "Anna").unwrap();
+        assert_eq!(update_book(r, "2025/Moritz", Some("Anna"), None).unwrap().id, "2025/Anna", "names clash only within the Regal");
+    }
+
+    #[test]
+    fn a_regal_name_in_other_letters_means_the_same_regal() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        let a = create_book(r, "A").unwrap();
+        set_regal(r, &a.id, Some("Programmieren")).unwrap();
+        let b = create_book(r, "B").unwrap();
+        assert_eq!(set_regal(r, &b.id, Some("programmieren")).unwrap().id, "Programmieren/B");
     }
 }

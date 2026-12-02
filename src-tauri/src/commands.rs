@@ -1085,10 +1085,15 @@ pub async fn move_page_to_book(
     indexed(&state, &[&from, &to], result)
 }
 
+/// Whether deleting `id` removes a page (only the pages behind it get renamed).
+fn deletes_a_page(root: &Path, id: &str) -> bool {
+    shelf::regal::level(root, id) == Some(shelf::regal::Level::Page)
+}
+
 /// Deletes so that "Rückgängig" can bring it back; returns the token for that.
 #[tauri::command]
 pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<String, String> {
-    if id.matches('/').count() == 2 {
+    if deletes_a_page(&root_of(&state)?, &id) {
         guard_after(&state, &id)?;
     } else {
         guard(&state, &[&scope(&root_of(&state)?, &id)])?;
@@ -1834,5 +1839,17 @@ mod lock_scope_tests {
         assert!(renamed_by_change_at("2025/B/01 K/03 Mitte.md", "2025/B/01 K/04 Danach.md"));
         assert!(!renamed_by_change_at("2025/B/01 K/03 Mitte.md", "B/01 K/04 Danach.md"));
         assert_eq!(title_of(at), "Mitte");
+    }
+
+    #[test]
+    fn deleting_a_chapter_in_a_regal_is_a_chapter_change() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        std::fs::create_dir_all(r.join("2025/B/01 K")).unwrap();
+        std::fs::write(r.join("2025/regal.json"), "{}").unwrap();
+        std::fs::write(r.join("2025/B/01 K/01 S.md"), "x").unwrap();
+        assert!(!deletes_a_page(r, "2025/B/01 K"));
+        assert!(deletes_a_page(r, "2025/B/01 K/01 S.md"));
+        assert!(deletes_a_page(r, "B/01 K/01 S.md") || !r.join("B").exists());
     }
 }
