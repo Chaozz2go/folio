@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forwardRecent, noteTitle, recentPages, rememberPage } from "./recent";
+import { forwardRecent, lastPageKey, noteTitle, recentPages, rememberPage } from "./recent";
 
 describe("recent pages", () => {
   beforeEach(() => localStorage.clear());
@@ -38,4 +38,12 @@ describe("recent pages", () => {
     ]);
   });
   });
+
+  it("the last page of a moved book follows it", () => {
+    localStorage.setItem(lastPageKey("C:/R", "Max"), "Max/01 K/03 S.md");
+    forwardRecent("C:/R", "Max", "2025/Max");
+    expect(localStorage.getItem(lastPageKey("C:/R", "2025/Max"))).toBe("2025/Max/01 K/03 S.md");
+    expect(localStorage.getItem(lastPageKey("C:/R", "Max"))).toBeNull();
+  });
 });
+

@@ -185,7 +185,7 @@ describe("ShelfView", () => {
     it("offers to turn older Regal marks into folders", async () => {
       api.scanShelf.mockResolvedValue([mk("Rust", { regal: "Code" }), mk("IT")]);
       api.listRegale.mockResolvedValue([]);
-      api.migrateRegale.mockResolvedValue(["Code/Rust"]);
+      api.migrateRegale.mockResolvedValue({ moved: [["Rust", "Code/Rust"]], skipped: [] });
       render(<ShelfView />);
       const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
       api.scanShelf.mockResolvedValue([mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }), mk("IT")]);
@@ -193,6 +193,16 @@ describe("ShelfView", () => {
       fireEvent.click(within(hint).getByRole("button", { name: "Regale als Ordner anlegen" }));
       await waitFor(() => expect(api.migrateRegale).toHaveBeenCalled());
       await waitFor(() => expect(screen.queryByRole("region", { name: "Regale als Ordner" })).toBeNull());
+    });
+
+    it("says which books had to stay", async () => {
+      api.scanShelf.mockResolvedValue([mk("Linux", { regal: "IT" }), mk("IT")]);
+      api.listRegale.mockResolvedValue([]);
+      api.migrateRegale.mockResolvedValue({ moved: [], skipped: [["Linux", "Es gibt schon ein Buch „IT“ ohne Regal."]] });
+      render(<ShelfView />);
+      const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
+      fireEvent.click(within(hint).getByRole("button", { name: "Regale als Ordner anlegen" }));
+      expect(await screen.findByText(/„Linux“ blieb, wo es war: Es gibt schon ein Buch „IT“ ohne Regal/)).toBeInTheDocument();
     });
 
     it("can put the hint off for this shelf", async () => {

@@ -47,7 +47,9 @@ pub fn is_regal(root: &Path, name: &str) -> bool {
     if dir.join(REGAL_FILE).is_file() {
         return true;
     }
-    !looks_like_book(&dir) && subdirs(&dir).iter().any(|(_, p)| looks_like_book(p))
+    // Only books Folio made (with their buch.json) turn an Explorer folder into a Regal:
+    // a book made elsewhere may well have plain folders holding numbered ones.
+    !looks_like_book(&dir) && subdirs(&dir).iter().any(|(_, p)| p.join("buch.json").is_file())
 }
 
 /// Writes the `regal.json` of a Regal made in the Explorer, so it stays a Regal
@@ -204,5 +206,16 @@ mod tests {
         assert_eq!(book_of_chapter("2025/Max/01 Akte"), "2025/Max");
         assert_eq!(regal_of("2025/Max"), Some("2025"));
         assert_eq!(regal_of("IT"), None);
+    }
+
+    #[test]
+    fn only_folio_books_make_an_explorer_folder_a_regal() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        // a book made outside Folio: no buch.json, a plain subfolder holding numbered ones
+        make(r, "Projekt/Unterlagen/01 Teil/");
+        assert!(!is_regal(r, "Projekt"));
+        make(r, "2027/Anna/buch.json");
+        assert!(is_regal(r, "2027"));
     }
 }

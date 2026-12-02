@@ -591,6 +591,23 @@ fn timeline_line(user: &str, text: &str, kind: Option<&str>, important: bool) ->
     format!("**{}** {}: {}", chrono::Local::now().format("%d.%m. %H:%M"), who.join(" · "), text.trim())
 }
 
+/// Puts a book just made into the Regal `regal`; a refused Regal leaves no book behind.
+fn into_regal(state: &AppState, root: &Path, book: BookSummary, regal: Option<&str>) -> Result<BookSummary, String> {
+    if !regal.is_some_and(|r| !r.trim().is_empty()) {
+        return Ok(book);
+    }
+    match shelf::ops::set_regal(root, &book.id, regal) {
+        Ok(moved) => {
+            mark_own(state, &moved.id);
+            Ok(moved)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(root.join(&book.id));
+            Err(e.to_string())
+        }
+    }
+}
+
 /// A new incident book (with a chapter for this year).
 #[tauri::command]
 pub async fn create_incident_book(
@@ -600,12 +617,9 @@ pub async fn create_incident_book(
 ) -> Result<BookSummary, String> {
     let root = root_of(&state)?;
     let year = chrono::Local::now().format("%Y").to_string();
-    let mut book = s(shelf::incident::create_book_for_incidents(&root, &title, &year))?;
+    let book = s(shelf::incident::create_book_for_incidents(&root, &title, &year))?;
     mark_own(&state, &book.id);
-    if regal.as_deref().is_some_and(|r| !r.trim().is_empty()) {
-        book = s(shelf::ops::set_regal(&root, &book.id, regal.as_deref()))?;
-        mark_own(&state, &book.id);
-    }
+    let book = into_regal(&state, &root, book, regal.as_deref())?;
     let id = book.id.clone();
     indexed(&state, &[&id], Ok(book))
 }
@@ -851,12 +865,9 @@ pub async fn create_book(
     regal: Option<String>,
 ) -> Result<BookSummary, String> {
     let root = root_of(&state)?;
-    let mut book = s(shelf::ops::create_book(&root, &title))?;
+    let book = s(shelf::ops::create_book(&root, &title))?;
     mark_own(&state, &book.id);
-    if regal.as_deref().is_some_and(|r| !r.trim().is_empty()) {
-        book = s(shelf::ops::set_regal(&root, &book.id, regal.as_deref()))?;
-        mark_own(&state, &book.id);
-    }
+    let book = into_regal(&state, &root, book, regal.as_deref())?;
     let id = book.id.clone();
     indexed(&state, &[&id], Ok(book))
 }
@@ -1171,12 +1182,9 @@ pub async fn create_akte(
     list: Option<String>,
 ) -> Result<BookSummary, String> {
     let root = root_of(&state)?;
-    let mut book = s(shelf::akte::create(&root, &title, list.as_deref()))?;
+    let book = s(shelf::akte::create(&root, &title, list.as_deref()))?;
     mark_own(&state, &book.id);
-    if regal.as_deref().is_some_and(|r| !r.trim().is_empty()) {
-        book = s(shelf::ops::set_regal(&root, &book.id, regal.as_deref()))?;
-        mark_own(&state, &book.id);
-    }
+    let book = into_regal(&state, &root, book, regal.as_deref())?;
     let id = book.id.clone();
     indexed(&state, &[&id], Ok(book))
 }
@@ -1185,14 +1193,23 @@ pub async fn create_akte(
 #[tauri::command]
 pub async fn akte_view(app: AppHandle, state: State<'_, AppState>, book_id: String) -> Result<shelf::akte::AkteView, String> {
     let root = root_of(&state)?;
-    if locks::held_inside(&root, &[&book_id], &me_of(&state), locks::now_ms()).is_none() {
-        mark_own(&state, &book_id);
-        let sorted = with_links(&app, &state, |root| shelf::akte::sort(root, &book_id));
-        if sorted.unwrap_or(false) {
-            reindex(&state, std::slice::from_ref(&book_id));
+    let note = match locks::held_inside(&root, &[&book_id], &me_of(&state), locks::now_ms()) {
+        Some(l) => Some(format!("{} arbeitet gerade in dieser Akte; die Reihenfolge wird danach angepasst.", l.user)),
+        None => {
+            mark_own(&state, &book_id);
+            match with_links(&app, &state, |root| shelf::akte::sort(root, &book_id)) {
+                Ok(true) => {
+                    reindex(&state, std::slice::from_ref(&book_id));
+                    None
+                }
+                Ok(false) => None,
+                Err(e) => Some(format!("Die Akte ließ sich gerade nicht neu ordnen ({e}). Beim nächsten Öffnen versucht Folio es wieder.")),
+            }
         }
-    }
-    s(shelf::akte::view(&root, &book_id))
+    };
+    let mut view = s(shelf::akte::view(&root, &book_id))?;
+    view.note = note;
+    Ok(view)
 }
 
 /// Files a document of an Akte as `doc_type`; returns its page id.
@@ -1775,9 +1792,9 @@ pub async fn remove_regal(state: State<'_, AppState>, name: String) -> Result<()
     s(shelf::ops::remove_regal(&root_of(&state)?, &name))
 }
 
-/// Turns the older Regal marks into Regal folders; returns the moved books' new ids.
+/// Turns the older Regal marks into Regal folders: which books moved where, and which stayed (why).
 #[tauri::command]
-pub async fn migrate_regale(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<String>, String> {
+pub async fn migrate_regale(app: AppHandle, state: State<'_, AppState>) -> Result<shelf::ops::MigrateResult, String> {
     let root = root_of(&state)?;
     let marked_books: Vec<String> = s(shelf::scan::scan_shelf(&root))?
         .into_iter()
@@ -1790,8 +1807,8 @@ pub async fn migrate_regale(app: AppHandle, state: State<'_, AppState>) -> Resul
         mark_own(&state, id);
     }
     let result = with_links(&app, &state, shelf::ops::migrate_regale);
-    if let Ok(moved) = &result {
-        for id in moved {
+    if let Ok(r) = &result {
+        for (_, id) in &r.moved {
             mark_own(&state, id);
         }
         rebuild_index(&state, &root);

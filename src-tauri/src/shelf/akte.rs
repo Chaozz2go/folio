@@ -255,6 +255,9 @@ pub struct AkteView {
     pub list: Option<DocList>,
     pub loose: Vec<Loose>,
     pub filed: Vec<Filed>,
+    /// Why the documents may not be in list order right now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// A file that changed this recently may still be copied over the network.
@@ -333,13 +336,19 @@ fn chapter_dir(root: &Path, book_id: &str) -> Result<(String, PathBuf)> {
     Ok((chapter.id.clone(), root.join(&chapter.id)))
 }
 
+/// Files that are no documents: Folio's own, the system's, Office lock files and
+/// leftovers of an interrupted renaming (any letter case: Windows ignores it).
 fn is_junk(name: &str) -> bool {
-    name.starts_with('.')
-        || name.ends_with(".buchapp-tmp")
-        || name == "buch.json"
-        || name == super::regal::REGAL_FILE
-        || super::scan::COVER_NAMES.contains(&name)
-        || ["desktop.ini", "Thumbs.db"].contains(&name)
+    let lower = name.to_lowercase();
+    lower.starts_with('.')
+        || lower.starts_with("~$")
+        || lower.starts_with("__buchapp_tmp_")
+        || lower.ends_with(".buchapp-tmp")
+        || lower == "buch.json"
+        || lower == super::regal::REGAL_FILE
+        || super::scan::COVER_NAMES.contains(&lower.as_str())
+        || lower == "desktop.ini"
+        || lower == "thumbs.db"
 }
 
 fn files_in(dir: &Path) -> Vec<String> {
@@ -407,7 +416,7 @@ pub fn view(root: &Path, book_id: &str) -> Result<AkteView> {
             }
         })
         .collect();
-    Ok(AkteView { list, loose, filed })
+    Ok(AkteView { list, loose, filed, note: None })
 }
 
 /// Files `loose_name` (relative to the Akte folder) as a document of the kind `doc_type`
@@ -438,8 +447,15 @@ pub fn assign(root: &Path, book_id: &str, loose_name: &str, doc_type: &str) -> R
     if doc_type.trim().is_empty() {
         return Err(ShelfError::Invalid("Bitte eine Dokumentart wählen.".into()));
     }
-    let same = filed_names(&ch_dir)?.iter().filter(|n| key(&doc_type_of(n).0) == key(&doc_type)).count();
-    let base = if same == 0 { doc_type.clone() } else { format!("{doc_type} ({})", same + 1) };
+    // The smallest free number: a document put back and filed again takes its old place.
+    let taken: Vec<u32> = filed_names(&ch_dir)?
+        .iter()
+        .map(|n| doc_type_of(n))
+        .filter(|(t, _)| key(t) == key(&doc_type))
+        .map(|(_, n)| n)
+        .collect();
+    let n = (1..).find(|k| !taken.contains(k)).unwrap_or(1);
+    let base = if n == 1 { doc_type.clone() } else { format!("{doc_type} ({n})") };
     let ext = match ext_of(loose_name).as_str() {
         "" => String::new(),
         e => format!(".{e}"),
@@ -537,7 +553,7 @@ fn folders_with_files(dir: &Path) -> Vec<(String, PathBuf)> {
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
-        .filter(|(n, p)| !n.starts_with('.') && !files_in(p).is_empty())
+        .filter(|(n, p)| !n.starts_with('.') && !p.join("buch.json").exists() && !files_in(p).is_empty())
         .collect();
     out.sort();
     out
@@ -546,10 +562,14 @@ fn folders_with_files(dir: &Path) -> Vec<(String, PathBuf)> {
 /// How many Akten the folder `book_id` would give: a top folder without buch.json and
 /// without chapters whose subfolders hold files (else 0).
 pub fn adoptable(root: &Path, book_id: &str) -> usize {
-    if book_id.contains('/') || super::regal::is_regal(root, book_id) {
+    if book_id.contains('/') || book_id.starts_with('.') || book_id.is_empty() {
         return 0;
     }
     let dir = root.join(book_id);
+    // Half adopted already (e.g. a write failed): the rest can still be adopted.
+    if super::regal::is_regal(root, book_id) {
+        return folders_with_files(&dir).len();
+    }
     let has_chapters = super::scan::chapter_names(&dir).is_ok_and(|c| c.iter().any(|n| split_prefix(n).0.is_some()));
     if !dir.is_dir() || dir.join("buch.json").exists() || has_chapters {
         return 0;
@@ -881,5 +901,46 @@ mod tests {
         assert!(import_loose(r, "../x", "a.pdf", b"x").is_err());
         assert!(import_loose(r, "2025", "a.pdf", b"x").is_err(), "a Regal is no Akte");
         assert!(view(r, "../x").is_err());
+    }
+
+    #[test]
+    fn refiled_documents_take_a_free_number() {
+        let (tmp, id, ch) = akte();
+        let r = tmp.path();
+        for f in ["a.pdf", "b.pdf"] {
+            put(r, &format!("{id}/{f}"), f);
+        }
+        assign(r, &id, "a.pdf", "Erstantrag").unwrap();
+        assign(r, &id, "b.pdf", "Erstantrag").unwrap();
+        unassign(r, &format!("{id}/01 Akte/01 Erstantrag.pdf")).unwrap();
+        age(&r.join(&id).join("Erstantrag.pdf"));
+        let page = assign(r, &id, "Erstantrag.pdf", "Erstantrag").unwrap();
+        assert_eq!(names(&ch), ["01 Erstantrag.pdf", "02 Erstantrag (2).pdf"]);
+        assert_eq!(page, format!("{id}/01 Akte/01 Erstantrag.pdf"), "the file just filed");
+        assert_eq!(fs::read_to_string(ch.join("01 Erstantrag.pdf")).unwrap(), "a.pdf");
+    }
+
+    #[test]
+    fn system_files_in_any_letter_case_are_no_documents() {
+        let (tmp, id, _) = akte();
+        let r = tmp.path();
+        for f in ["Cover.JPG", "Desktop.ini", "THUMBS.DB", "__buchapp_tmp_x_0", "~$Antrag.docx", "echt.pdf"] {
+            put(r, &format!("{id}/{f}"), "x");
+        }
+        let v = view(r, &id).unwrap();
+        assert_eq!(v.loose.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["echt.pdf"]);
+    }
+
+    #[test]
+    fn a_half_adopted_year_can_be_finished() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        write(r, "2025/regal.json", "{}");
+        write(r, "2025/A/buch.json", "{\"art\":\"akte\"}");
+        write(r, "2025/A/a.pdf", "a");
+        write(r, "2025/B/b.pdf", "b");
+        assert_eq!(adoptable(r, "2025"), 1);
+        assert_eq!(adopt(r, "2025", None).unwrap(), ["2025/B"]);
+        assert_eq!(adoptable(r, "2025"), 0);
     }
 }

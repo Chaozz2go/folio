@@ -17,10 +17,12 @@ export function FilePreview({ path, name }: { path: string; name: string }) {
     target.replaceChildren();
     setError(null);
     let cancelled = false;
+    let task: ReturnType<typeof pdfjs.getDocument> | null = null;
     void (async () => {
       try {
         const bytes = await (await fetch(fileUrl(path))).arrayBuffer();
-        const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+        task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
+        const doc = await task.promise;
         const width = target.clientWidth || 480;
         for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES) && !cancelled; n++) {
           const page = await doc.getPage(n);
@@ -48,6 +50,8 @@ export function FilePreview({ path, name }: { path: string; name: string }) {
     })();
     return () => {
       cancelled = true;
+      // Frees the document's memory (going through many scans one after another).
+      void task?.destroy();
     };
   }, [path, ext]);
 

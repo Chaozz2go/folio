@@ -130,6 +130,16 @@ export interface AkteView {
   list: DocList | null;
   loose: Loose[];
   filed: Filed[];
+  /** Why the documents may not be in list order right now. */
+  note?: string | null;
+}
+
+/** What turning the older Regal marks into folders did. */
+export interface MigrateResult {
+  /** [old id, new id] of every book moved. */
+  moved: [string, string][];
+  /** [id, why] of every book left where it was. */
+  skipped: [string, string][];
 }
 
 /** A page marked as runbook (`art: runbook`). */

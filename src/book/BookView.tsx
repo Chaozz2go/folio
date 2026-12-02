@@ -22,7 +22,7 @@ import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle,
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
-import { rememberPage } from "../ui/recent";
+import { lastPageKey, rememberPage } from "../ui/recent";
 import { markVisited } from "../team/visits";
 import { usePeople } from "../team/people";
 
@@ -174,7 +174,7 @@ export function BookView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.summary.id, legacyKey]);
   const [detailsOpen, setDetailsOpen] = useState(true);
-  const positionKey = "folio.lastPage." + JSON.stringify([shelfPath, bookId]);
+  const positionKey = lastPageKey(shelfPath, bookId);
   useEffect(() => {
     if (!page || !book) return;
     try { localStorage.setItem(positionKey, page.id); } catch {}

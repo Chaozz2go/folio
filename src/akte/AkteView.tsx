@@ -147,6 +147,11 @@ export function AkteView({ bookId, title, onOpenPage, onError }: Props) {
         </button>
       </header>
 
+      {view.note && (
+        <div className="akte-nolist" role="status">
+          <span>{view.note}</span>
+        </div>
+      )}
       {!view.list && lists.length > 1 && (
         <div className="akte-nolist" role="status">
           <span>Wähle oben, nach welcher Dokumentliste diese Akte geordnet wird.</span>

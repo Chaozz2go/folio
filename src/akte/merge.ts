@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 
 export interface PrintFile {
   name: string;
@@ -51,16 +51,57 @@ export async function mergeDocuments(files: PrintFile[], options: MergeOptions =
       } else {
         const image = f.kind === "png" ? await out.embedPng(f.bytes) : await out.embedJpg(f.bytes);
         const page = out.addPage(A4);
-        const scale = Math.min((A4[0] - 2 * MARGIN) / image.width, (A4[1] - 2 * MARGIN) / image.height);
+        // Phone photos say how to turn them; turned a quarter, width and height swap.
+        const turn = f.kind === "jpg" ? jpegOrientation(f.bytes) : 1;
+        const sideways = turn === 6 || turn === 8;
+        const shownW = sideways ? image.height : image.width;
+        const shownH = sideways ? image.width : image.height;
+        const scale = Math.min((A4[0] - 2 * MARGIN) / shownW, (A4[1] - 2 * MARGIN) / shownH);
         const width = image.width * scale;
         const height = image.height * scale;
-        page.drawImage(image, { x: (A4[0] - width) / 2, y: (A4[1] - height) / 2, width, height });
+        const bx = (A4[0] - shownW * scale) / 2;
+        const by = (A4[1] - shownH * scale) / 2;
+        // pdf-lib turns around the picture's lower left corner, counter-clockwise.
+        if (turn === 6) page.drawImage(image, { x: bx, y: by + width, width, height, rotate: degrees(-90) });
+        else if (turn === 8) page.drawImage(image, { x: bx + height, y: by, width, height, rotate: degrees(90) });
+        else if (turn === 3) page.drawImage(image, { x: bx + width, y: by + height, width, height, rotate: degrees(180) });
+        else page.drawImage(image, { x: bx, y: by, width, height });
       }
     } catch {
       skipped.push(f.name);
     }
   }
   return { pdf: await out.save(), skipped };
+}
+
+/**
+ * The EXIF orientation of a JPEG (1 = upright; 3 upside down, 6 turned right,
+ * 8 turned left), as phones write it instead of turning the picture.
+ */
+export function jpegOrientation(bytes: Uint8Array): number {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return 1;
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1];
+    const len = (bytes[at + 2] << 8) | bytes[at + 3];
+    if (marker === 0xda || marker === 0xd9) break;
+    const exif = String.fromCharCode(...bytes.slice(at + 4, at + 8));
+    if (marker === 0xe1 && exif === "Exif") {
+      const tiff = at + 10;
+      const little = bytes[tiff] === 0x49;
+      const u16 = (o: number) => (little ? bytes[o] | (bytes[o + 1] << 8) : (bytes[o] << 8) | bytes[o + 1]);
+      const u32 = (o: number) => (little ? u16(o) | (u16(o + 2) << 16) : (u16(o) << 16) | u16(o + 2));
+      const ifd = tiff + u32(tiff + 4);
+      const count = u16(ifd);
+      for (let i = 0; i < count; i++) {
+        const entry = ifd + 2 + i * 12;
+        if (u16(entry) === 0x0112) return u16(entry + 8) || 1;
+      }
+      return 1;
+    }
+    at += 2 + len;
+  }
+  return 1;
 }
 
 /** "pdf", "jpg" or "png" for a printable file name, else null. */

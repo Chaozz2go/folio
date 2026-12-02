@@ -130,5 +130,11 @@ describe("AkteView", () => {
     expect(merge.mergeDocuments.mock.calls[0][0].map((f) => f.name)).toEqual(["02 Einkommensnachweis.pdf"]);
     expect(within(dialog).getByRole("alert")).toHaveTextContent("01 Erstantrag.pdf");
   });
+
+  it("says why the order may be off", async () => {
+    api.akteView.mockResolvedValue({ ...VIEW, note: "Anna arbeitet gerade in dieser Akte; die Reihenfolge wird danach angepasst." });
+    await show();
+    expect(screen.getByText(/Anna arbeitet gerade in dieser Akte/)).toBeInTheDocument();
+  });
 });
 

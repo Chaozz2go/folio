@@ -30,10 +30,20 @@ export function rememberPage(shelf: string | null, page: Omit<RecentPage, "at">)
   }
 }
 
-/** A book moved (into or out of a Regal): its recent pages follow it. */
+/** Where a book's last opened page is remembered on this computer. */
+export const lastPageKey = (shelf: string | null, bookId: string) => "folio.lastPage." + JSON.stringify([shelf, bookId]);
+
+/** A book moved (into or out of a Regal): its recent pages and its last page follow it. */
 export function forwardRecent(shelf: string | null, oldBookId: string, newBookId: string) {
   if (oldBookId === newBookId) return;
   const below = `${oldBookId}/`;
+  try {
+    const last = localStorage.getItem(lastPageKey(shelf, oldBookId));
+    if (last?.startsWith(below)) localStorage.setItem(lastPageKey(shelf, newBookId), `${newBookId}/${last.slice(below.length)}`);
+    localStorage.removeItem(lastPageKey(shelf, oldBookId));
+  } catch {
+    // only a convenience
+  }
   const list = recentPages(shelf).map((p) =>
     p.bookId === oldBookId && p.pageId.startsWith(below)
       ? { ...p, bookId: newBookId, pageId: `${newBookId}/${p.pageId.slice(below.length)}` }

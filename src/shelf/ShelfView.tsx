@@ -592,12 +592,11 @@ export function ShelfView() {
               className="btn-primary"
               onClick={() =>
                 void run(async () => {
-                  const before = books;
-                  const moved = await migrateRegale();
-                  for (const id of moved ?? []) {
-                    const folder = id.split("/").pop() ?? id;
-                    const old = before.find((b) => b.id === folder);
-                    if (old) forwardRecent(shelfPath, old.id, id);
+                  const result = await migrateRegale();
+                  for (const [from, to] of result?.moved ?? []) forwardRecent(shelfPath, from, to);
+                  const stayed = result?.skipped ?? [];
+                  if (stayed.length > 0) {
+                    setNotice(stayed.map(([id, why]) => `„${books.find((b) => b.id === id)?.title ?? id}“ blieb, wo es war: ${why}`).join(" "));
                   }
                   await refresh();
                 })
