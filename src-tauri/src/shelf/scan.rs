@@ -27,15 +27,13 @@ struct BuchJson {
 }
 
 pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
+    if !root.is_dir() {
+        return Err(std::io::Error::from(std::io::ErrorKind::NotFound).into());
+    }
     let mut books = Vec::new();
-    for entry in fs::read_dir(root)? {
-        let Ok(entry) = entry else { continue };
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if is_hidden(&name) || !entry.file_type().is_ok_and(|t| t.is_dir()) {
-            continue;
-        }
+    for (id, dir) in super::regal::book_dirs(root) {
         // One unreadable book must not hide the whole shelf.
-        let Ok(book) = read_book(&entry.path(), &name) else { continue };
+        let Ok(book) = read_book(&dir, &id) else { continue };
         books.push(book.summary);
     }
     books.sort_by_key(|b| b.title.to_lowercase());
@@ -43,7 +41,7 @@ pub fn scan_shelf(root: &Path) -> Result<Vec<BookSummary>> {
 }
 
 pub fn load_book(root: &Path, book_id: &str) -> Result<Book> {
-    if book_id.contains('/') {
+    if super::regal::level(root, book_id) != Some(super::regal::Level::Book) {
         return Err(ShelfError::Invalid(format!("book id: {book_id}")));
     }
     let dir = resolve(root, book_id)?;
@@ -64,19 +62,24 @@ fn read_book(dir: &Path, name: &str) -> Result<Book> {
         .unwrap_or_default();
 
     let chapters = read_chapters(dir, name)?;
+    let folder = name.rsplit('/').next().unwrap_or(name);
+    let in_regal = super::regal::regal_of(name);
     let summary = BookSummary {
         id: name.to_string(),
-        title: meta.titel.unwrap_or_else(|| name.to_string()),
-        color: meta.farbe.unwrap_or_else(|| color_for(name).to_string()),
+        title: meta.titel.unwrap_or_else(|| folder.to_string()),
+        color: meta.farbe.unwrap_or_else(|| color_for(folder).to_string()),
         cover: find_cover(dir),
         chapter_count: chapters.len(),
         page_count: chapters.iter().map(|c| c.pages.len()).sum(),
-        regal: meta.regal.map(|r| r.trim().to_string()).filter(|r| !r.is_empty()),
+        regal: in_regal
+            .map(str::to_string)
+            .or_else(|| meta.regal.map(|r| r.trim().to_string()).filter(|r| !r.is_empty())),
+        regal_folder: in_regal.is_some(),
         subtitle: meta.untertitel.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         icon: meta.symbol.filter(|s| valid_icon(s)),
         modified: chapters.iter().flat_map(|c| &c.pages).filter_map(|p| p.modified).max(),
         favorite: meta.favorit.unwrap_or(false),
-        open_incidents: (meta.art.as_deref() == Some(super::incident::KIND)).then(|| super::incident::count_open(dir, &chapters)),
+        open_incidents: (meta.art.as_deref() == Some(super::incident::KIND)).then(|| super::incident::count_open(dir, name, &chapters)),
         kind: meta.art.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
     };
     let bookmarks = meta

@@ -50,11 +50,10 @@ fn area_of(state: &AppState) -> Area {
 
 /// The part of the shelf a structural change renames: a page's chapter (its pages
 /// are renumbered), a chapter's book, a book itself.
-fn scope(id: &str) -> String {
-    let parts: Vec<&str> = id.split('/').collect();
-    match parts.len() {
-        3 => parts[..2].join("/"),
-        _ => parts[0].to_string(),
+fn scope(root: &Path, id: &str) -> String {
+    match shelf::regal::level(root, id) {
+        Some(shelf::regal::Level::Page) => id.rsplit_once('/').map_or(id, |(c, _)| c).to_string(),
+        _ => shelf::regal::book_of(root, id).unwrap_or_else(|| id.to_string()),
     }
 }
 
@@ -73,11 +72,12 @@ fn page_number(page_id: &str) -> Option<u32> {
 /// Whether removing or inserting at `page_id` renumbers `other`: the page itself and
 /// every page after it in the same chapter get a new name.
 pub(crate) fn renamed_by_change_at(page_id: &str, other: &str) -> bool {
-    let chapter = scope(page_id);
+    let chapter = page_id.rsplit_once('/').map_or(page_id, |(c, _)| c);
     if other == page_id {
         return true;
     }
-    if !other.starts_with(&format!("{chapter}/")) || other.matches('/').count() != 2 {
+    let in_chapter = other.strip_prefix(chapter).and_then(|r| r.strip_prefix('/')).is_some_and(|name| !name.contains('/'));
+    if !in_chapter {
         return false;
     }
     match (page_number(page_id), page_number(other)) {
@@ -288,8 +288,12 @@ pub(crate) fn images_prefix(book_id: &str) -> String {
     format!("{book_id}/bilder")
 }
 
-fn book_of(id: &str) -> &str {
-    id.split('/').next().unwrap_or(id)
+/// The book of a book, chapter or page id (books may stand in a Regal folder).
+fn book_of(state: &AppState, id: &str) -> String {
+    root_of(state)
+        .ok()
+        .and_then(|root| shelf::regal::book_of(&root, id))
+        .unwrap_or_else(|| id.split('/').next().unwrap_or(id).to_string())
 }
 
 fn root_of(state: &AppState) -> Result<PathBuf, String> {
@@ -563,7 +567,7 @@ pub async fn move_page_to_area(
     if let Some(l) = locks::held_inside(&other, &[&target_chapter_id], &me_of(&state), locks::now_ms()) {
         return Err(format!("{} bearbeitet gerade „{}“ im Zielkapitel. Bitte gleich noch einmal.", l.user, title_of(&l.page_id)));
     }
-    let book = book_of(&page_id).to_string();
+    let book = &book_of(&state, &page_id).to_string();
     mark_own(&state, &book);
     let root = root_of(&state)?;
     let result = s(shelf::ops::move_page_to_shelf(&root, &page_id, &other, &target_chapter_id));
@@ -949,10 +953,10 @@ pub async fn create_page(
         let next = format!("{chapter_id}/{:02} \u{0}", page_number(after).unwrap_or(0));
         guard_after(&state, &next)?;
     }
-    mark_own(&state, book_of(&chapter_id));
+    mark_own(&state, &book_of(&state, &chapter_id));
     let result = marked(
         &state,
-        book_of(&chapter_id),
+        &book_of(&state, &chapter_id),
         with_links(&app, &state, |root| shelf::ops::create_page(
             root,
             &chapter_id,
@@ -964,7 +968,7 @@ pub async fn create_page(
     if let Ok(page) = &result {
         note_change(&state, &page.id, "neu");
     }
-    indexed(&state, &[book_of(&chapter_id)], result)
+    indexed(&state, &[&book_of(&state, &chapter_id)], result)
 }
 
 #[tauri::command]
@@ -975,10 +979,10 @@ pub async fn rename_entry(
     title: String,
 ) -> Result<String, String> {
     guard(&state, &[&id])?;
-    mark_own(&state, book_of(&id));
+    mark_own(&state, &book_of(&state, &id));
     let result = marked(
         &state,
-        book_of(&id),
+        &book_of(&state, &id),
         with_links(&app, &state, |root| shelf::ops::rename_entry(root, &id, &title)),
     );
     let new_id = result.as_deref().unwrap_or(&id).to_string();
@@ -1016,10 +1020,10 @@ pub async fn move_page(
 ) -> Result<Book, String> {
     guard_after(&state, &page_id)?;
     guard(&state, &[&target_chapter_id])?;
-    mark_own(&state, book_of(&page_id));
+    mark_own(&state, &book_of(&state, &page_id));
     let result = marked(
         &state,
-        book_of(&page_id),
+        &book_of(&state, &page_id),
         with_links(&app, &state, |root| shelf::ops::move_page(
             root,
             &page_id,
@@ -1027,7 +1031,7 @@ pub async fn move_page(
             index,
         )),
     );
-    indexed(&state, &[book_of(&page_id)], result)
+    indexed(&state, &[&book_of(&state, &page_id)], result)
 }
 
 /// Where a quick note went.
@@ -1052,7 +1056,7 @@ pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: Strin
     }
     mark_own(&state, shelf::ops::INBOX);
     let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title))?;
-    let book = book_of(&id).to_string();
+    let book = &book_of(&state, &id).to_string();
     mark_own(&state, &book);
     indexed(&state, &[&book], Ok(QuickNote { page_id: id, area: Area::Privat }))
 }
@@ -1067,8 +1071,8 @@ pub async fn move_page_to_book(
 ) -> Result<String, String> {
     // The page leaves its chapter (the pages behind it move up); it is added at the end of the target.
     guard_after(&state, &page_id)?;
-    let from = book_of(&page_id).to_string();
-    let to = book_of(&target_chapter_id).to_string();
+    let from = &book_of(&state, &page_id).to_string();
+    let to = &book_of(&state, &target_chapter_id).to_string();
     mark_own(&state, &from);
     mark_own(&state, &to);
     let result = with_links(&app, &state, |root| {
@@ -1085,12 +1089,12 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
     if id.matches('/').count() == 2 {
         guard_after(&state, &id)?;
     } else {
-        guard(&state, &[&scope(&id)])?;
+        guard(&state, &[&scope(&root_of(&state)?, &id)])?;
     }
-    mark_own(&state, book_of(&id));
+    mark_own(&state, &book_of(&state, &id));
     let result = marked(
         &state,
-        book_of(&id),
+        &book_of(&state, &id),
         with_links(&app, &state, |root| shelf::ops::delete_entry_undoable(root, &id)),
     );
     indexed(&state, &[&id], result)
@@ -1100,7 +1104,7 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
 #[tauri::command]
 pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: String) -> Result<String, String> {
     let result = with_links(&app, &state, |root| shelf::ops::restore_deleted(root, &token))?;
-    let book = book_of(&result).to_string();
+    let book = &book_of(&state, &result).to_string();
     mark_own(&state, &book);
     indexed(&state, &[&book], Ok(result))
 }
@@ -1409,17 +1413,17 @@ pub async fn import_pdf(
     chapter_id: String,
     src: String,
 ) -> Result<Page, String> {
-    mark_own(&state, book_of(&chapter_id));
+    mark_own(&state, &book_of(&state, &chapter_id));
     let result = marked(
         &state,
-        book_of(&chapter_id),
+        &book_of(&state, &chapter_id),
         with_links(&app, &state, |root| shelf::ops::import_pdf(
             root,
             &chapter_id,
             Path::new(&src),
         )),
     );
-    indexed(&state, &[book_of(&chapter_id)], result)
+    indexed(&state, &[&book_of(&state, &chapter_id)], result)
 }
 
 /// Like `save_image`: raw bytes, `x-chapter-id` / `x-file-name` headers.
@@ -1431,10 +1435,10 @@ pub async fn import_pdf_bytes(
 ) -> Result<Page, String> {
     let (bytes, [chapter_id, file_name]) =
         raw_upload(request.body(), request.headers(), ["x-chapter-id", "x-file-name"])?;
-    mark_own(&state, book_of(&chapter_id));
+    mark_own(&state, &book_of(&state, &chapter_id));
     let result = marked(
         &state,
-        book_of(&chapter_id),
+        &book_of(&state, &chapter_id),
         with_links(&app, &state, |root| shelf::ops::import_pdf_bytes(
             root,
             &chapter_id,
@@ -1442,7 +1446,7 @@ pub async fn import_pdf_bytes(
             bytes,
         )),
     );
-    indexed(&state, &[book_of(&chapter_id)], result)
+    indexed(&state, &[&book_of(&state, &chapter_id)], result)
 }
 
 /// Puts files the user picked into a chapter (any kind; PDFs become PDF pages).
@@ -1454,15 +1458,15 @@ pub async fn import_files(
     paths: Vec<String>,
 ) -> Result<Vec<Page>, String> {
     // Added at the end of the chapter: nobody's page is renamed, so no lock matters.
-    mark_own(&state, book_of(&chapter_id));
+    mark_own(&state, &book_of(&state, &chapter_id));
     let mut pages = Vec::new();
     for path in &paths {
         let page = with_links(&app, &state, |root| shelf::ops::import_into_chapter(root, &chapter_id, Path::new(path)))?;
         note_change(&state, &page.id, "neu");
         pages.push(page);
     }
-    mark_own(&state, book_of(&chapter_id));
-    indexed(&state, &[book_of(&chapter_id)], Ok(pages))
+    mark_own(&state, &book_of(&state, &chapter_id));
+    indexed(&state, &[&book_of(&state, &chapter_id)], Ok(pages))
 }
 
 /// Puts a dropped file into a chapter (raw bytes, `x-chapter-id` and `x-file-name` headers).
@@ -1474,16 +1478,16 @@ pub async fn import_file_bytes(
 ) -> Result<Page, String> {
     let (bytes, [chapter_id, file_name]) =
         raw_upload(request.body(), request.headers(), ["x-chapter-id", "x-file-name"])?;
-    mark_own(&state, book_of(&chapter_id));
+    mark_own(&state, &book_of(&state, &chapter_id));
     let result = marked(
         &state,
-        book_of(&chapter_id),
+        &book_of(&state, &chapter_id),
         with_links(&app, &state, |root| shelf::ops::import_bytes_into_chapter(root, &chapter_id, &file_name, bytes)),
     );
     if let Ok(page) = &result {
         note_change(&state, &page.id, "neu");
     }
-    indexed(&state, &[book_of(&chapter_id)], result)
+    indexed(&state, &[&book_of(&state, &chapter_id)], result)
 }
 
 /// Opens a file of a chapter with its program.
@@ -1538,7 +1542,7 @@ pub async fn set_bookmark(
     page_id: String,
     on: bool,
 ) -> Result<Vec<String>, String> {
-    let book = book_of(&page_id).to_string();
+    let book = &book_of(&state, &page_id).to_string();
     mark_own(&state, &book);
     marked(&state, &book, s(shelf::ops::set_bookmark(&root_of(&state)?, &page_id, on)))
 }
@@ -1764,7 +1768,8 @@ mod lock_scope_tests {
         assert!(!renamed_by_change_at(at, "B/01 K/02 Davor.md"));
         assert!(!renamed_by_change_at(at, "B/02 L/09 Anderes Kapitel.md"));
         assert!(!renamed_by_change_at(at, "C/01 K/09 Anderes Buch.md"));
-        assert_eq!(scope(at), "B/01 K");
+        assert!(renamed_by_change_at("2025/B/01 K/03 Mitte.md", "2025/B/01 K/04 Danach.md"));
+        assert!(!renamed_by_change_at("2025/B/01 K/03 Mitte.md", "B/01 K/04 Danach.md"));
         assert_eq!(title_of(at), "Mitte");
     }
 }

@@ -75,9 +75,19 @@ impl SearchIndex {
             let below = format!("{id}/");
             self.entries
                 .retain(|e| e.page_id != *id && !e.page_id.starts_with(&below));
-            let book_id = id.split('/').next().unwrap_or(id);
-            if let Ok(book) = scan::load_book(root, book_id) {
-                self.entries.extend(book_entries(root, &book, Some(id)));
+            // A whole Regal (renamed in the Explorer): every book in it.
+            let books = match crate::shelf::regal::book_of(root, id) {
+                Some(b) => vec![b],
+                None => crate::shelf::regal::book_dirs(root)
+                    .into_iter()
+                    .map(|(b, _)| b)
+                    .filter(|b| b.starts_with(&below))
+                    .collect(),
+            };
+            for book_id in books {
+                if let Ok(book) = scan::load_book(root, &book_id) {
+                    self.entries.extend(book_entries(root, &book, Some(id)));
+                }
             }
         }
     }
@@ -845,5 +855,24 @@ mod tests {
         fs::remove_dir_all(tmp.path().join("B")).unwrap();
         idx.update(tmp.path(), &["B".to_string()]);
         assert!(idx.query("beta", 50).is_empty());
+    }
+
+    #[test]
+    fn finds_pages_of_books_in_regale_and_updates_them() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        for (rel, text) in [("2025/regal.json", "{}"), ("2025/Max/01 K/01 S.md", "Zebrastreifen")] {
+            let p = r.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let mut idx = SearchIndex::default();
+        idx.rebuild(r).unwrap();
+        assert_eq!(idx.query("Zebrastreifen", 5)[0].page_id, "2025/Max/01 K/01 S.md");
+        std::fs::write(r.join("2025/Max/01 K/01 S.md"), "Giraffenhals").unwrap();
+        idx.update(r, &["2025/Max/01 K/01 S.md".to_string()]);
+        assert_eq!(idx.query("Giraffenhals", 5).len(), 1);
+        idx.update(r, &["2025".to_string()]);
+        assert_eq!(idx.query("Giraffenhals", 5).len(), 1, "a whole Regal reported as changed");
     }
 }

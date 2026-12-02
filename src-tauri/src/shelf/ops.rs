@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use super::fsutil::{self, atomic_write, renumber, resolve, to_trash};
+use super::regal;
 use super::names::{PALETTE, sanitize_name, split_prefix, unique_image_name, unique_name};
 use super::scan::{COVER_NAMES, chapter_names, load_book, page_names, scan_shelf};
 use super::{Book, BookSummary, Chapter, Page, PageKind, Result, ShelfError};
@@ -26,10 +27,10 @@ fn invalid(what: &str, id: &str) -> ShelfError {
     ShelfError::Invalid(format!("{what}: {id}"))
 }
 
-/// Resolves an id with exactly `depth` segments (1 book, 2 chapter, 3 page)
-/// that must already exist.
+/// Resolves an id of level `depth` (1 book, 2 chapter, 3 page; a book may stand
+/// in a Regal, `Regal/Buch/…`) that must already exist.
 fn existing(root: &Path, id: &str, depth: usize) -> Result<PathBuf> {
-    if id.split('/').count() != depth {
+    if regal::level_no(root, id) != Some(depth) {
         return Err(invalid("id", id));
     }
     let path = resolve(root, id)?;
@@ -38,15 +39,19 @@ fn existing(root: &Path, id: &str, depth: usize) -> Result<PathBuf> {
     }
     // Only real books, chapters and pages are addressable; everything else
     // (bilder/, buch.json, unknown files and folders) is never touched.
-    let segments: Vec<&str> = id.split('/').collect();
+    let book = match depth {
+        1 => id,
+        2 => regal::book_of_chapter(id),
+        _ => regal::book_of_page(id),
+    };
+    let book_dir = root.join(book);
+    let rest: Vec<&str> = id[book.len()..].split('/').filter(|s| !s.is_empty()).collect();
     let is_entry = match depth {
         1 => path.is_dir(),
-        2 => chapter_names(&root.join(segments[0]))?.iter().any(|n| n == segments[1]),
+        2 => chapter_names(&book_dir)?.iter().any(|n| n == rest[0]),
         _ => {
-            chapter_names(&root.join(segments[0]))?.iter().any(|n| n == segments[1])
-                && page_names(&root.join(segments[0]).join(segments[1]))?
-                    .iter()
-                    .any(|n| n == segments[2])
+            chapter_names(&book_dir)?.iter().any(|n| n == rest[0])
+                && page_names(&book_dir.join(rest[0]))?.iter().any(|n| n == rest[1])
         }
     };
     if !is_entry {
@@ -277,7 +282,12 @@ pub fn set_favorite(root: &Path, book_id: &str, on: bool) -> Result<BookSummary>
 
 /// Adds or removes the bookmark of a page; returns the book's bookmarks (page ids).
 pub fn set_bookmark(root: &Path, page_id: &str, on: bool) -> Result<Vec<String>> {
-    let (book_id, rel) = page_id.split_once('/').ok_or_else(|| invalid("page id", page_id))?;
+    let book_id = regal::book_of_page(page_id);
+    let rel = page_id
+        .strip_prefix(book_id)
+        .and_then(|r| r.strip_prefix('/'))
+        .filter(|_| !book_id.is_empty())
+        .ok_or_else(|| invalid("page id", page_id))?;
     let dir = existing_dir(root, book_id, 1)?;
     if on && !resolve(root, page_id)?.is_file() {
         return Err(ShelfError::NotFound(page_id.to_string()));
@@ -463,7 +473,7 @@ pub fn create_page(
 /// Renames a chapter or page, keeping its order prefix and extension.
 /// Returns the new id.
 pub fn rename_entry(root: &Path, id: &str, title: &str) -> Result<String> {
-    let depth = id.split('/').count();
+    let depth = regal::level_no(root, id).unwrap_or(0);
     if !(2..=3).contains(&depth) {
         return Err(invalid("only chapters and pages can be renamed", id));
     }
@@ -517,8 +527,8 @@ pub fn move_page(
 ) -> Result<Book> {
     let page_path = existing(root, page_id, 3)?;
     let target_dir = existing_dir(root, target_chapter_id, 2)?;
-    let book_id = page_id.split('/').next().unwrap_or_default();
-    if target_chapter_id.split('/').next() != Some(book_id) {
+    let book_id = regal::book_of_page(page_id);
+    if regal::book_of_chapter(target_chapter_id) != book_id {
         // Images are referenced relative to the book, so pages stay in their book.
         return Err(invalid("target chapter is in another book", target_chapter_id));
     }
@@ -590,8 +600,8 @@ pub fn quick_note(root: &Path, title: &str) -> Result<String> {
 pub fn move_page_to_book(root: &Path, page_id: &str, target_chapter_id: &str) -> Result<String> {
     let page_path = existing(root, page_id, 3)?;
     let target_dir = existing_dir(root, target_chapter_id, 2)?;
-    let from_book = page_id.split('/').next().unwrap_or_default();
-    let to_book = target_chapter_id.split('/').next().unwrap_or_default();
+    let from_book = regal::book_of_page(page_id);
+    let to_book = regal::book_of_chapter(target_chapter_id);
     if from_book == to_book {
         let book = move_page(root, page_id, target_chapter_id, usize::MAX)?;
         let name = file_name(&page_path);
@@ -663,8 +673,8 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 pub fn move_page_to_shelf(root: &Path, page_id: &str, other: &Path, target_chapter_id: &str) -> Result<String> {
     let page_path = existing(root, page_id, 3)?;
     let target_dir = existing_dir(other, target_chapter_id, 2)?;
-    let from_book = page_id.split('/').next().unwrap_or_default();
-    let to_book = target_chapter_id.split('/').next().unwrap_or_default();
+    let from_book = regal::book_of_page(page_id);
+    let to_book = regal::book_of_chapter(target_chapter_id);
     let name = file_name(&page_path);
     let (stem, ext) = name.rsplit_once('.').map_or((name.clone(), String::new()), |(s, e)| (s.to_string(), e.to_string()));
     let title = split_prefix(&stem).1.to_string();
@@ -734,13 +744,16 @@ struct Held {
     id: String,
     /// Its position among its siblings (0-based).
     index: usize,
+    /// 1 book, 2 chapter, 3 page (0 in entries from before Regal folders: count the parts).
+    #[serde(default)]
+    level: usize,
 }
 
 /// Deletes a book, chapter or page so that it can still be brought back: it moves
 /// into a hidden holding folder and the siblings are renumbered. Returns a token
 /// for [`restore_deleted`]; [`finish_deleted`] sends it on to the trash.
 pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
-    let depth = id.split('/').count();
+    let depth = regal::level_no(root, id).unwrap_or(0);
     if !(1..=3).contains(&depth) {
         return Err(invalid("id", id));
     }
@@ -756,7 +769,12 @@ pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
     let token = fsutil::temp_token();
     let hold = root.join(HELD_DIR).join(&token);
     fs::create_dir_all(&hold)?;
-    let info = serde_json::to_vec(&Held { id: id.to_string(), index })
+    if depth == 1 {
+        if let Some(r) = regal::regal_of(id) {
+            regal::ensure_marker(root, r);
+        }
+    }
+    let info = serde_json::to_vec(&Held { id: id.to_string(), index, level: depth })
         .map_err(|e| ShelfError::Invalid(e.to_string()))?;
     atomic_write(&hold.join("info.json"), &info)?;
     // A plain move: the entry leaves the shelf, nothing to rewrite or follow.
@@ -784,11 +802,20 @@ pub fn restore_deleted(root: &Path, token: &str) -> Result<String> {
         .find(|e| e.file_name() != "info.json")
         .ok_or_else(|| ShelfError::NotFound(info.id.clone()))?;
     let name = entry.file_name().to_string_lossy().into_owned();
-    let depth = info.id.split('/').count();
+    let depth = if info.level > 0 { info.level } else { info.id.split('/').count() };
     let id = if depth == 1 {
-        let folder = unique_name(root, &name, "");
-        fs::rename(entry.path(), root.join(&folder))?;
-        folder
+        // Back into its Regal (made again if it went meanwhile).
+        let (dir, prefix) = match regal::regal_of(&info.id) {
+            Some(r) => {
+                fs::create_dir_all(root.join(r))?;
+                regal::ensure_marker(root, r);
+                (root.join(r), format!("{r}/"))
+            }
+            None => (root.to_path_buf(), String::new()),
+        };
+        let folder = unique_name(&dir, &name, "");
+        fs::rename(entry.path(), dir.join(&folder))?;
+        format!("{prefix}{folder}")
     } else {
         let parent_id = info.id.rsplit_once('/').map(|(p, _)| p).unwrap_or_default();
         let parent = existing_dir(root, parent_id, depth - 1).map_err(|_| {
@@ -850,7 +877,7 @@ fn held_dir(root: &Path, token: &str) -> Result<PathBuf> {
 /// Sends a book, chapter or page to the trash; chapters and pages leave the
 /// parent folder renumbered.
 pub fn delete_entry(root: &Path, id: &str) -> Result<()> {
-    let depth = id.split('/').count();
+    let depth = regal::level_no(root, id).unwrap_or(0);
     if !(1..=3).contains(&depth) {
         return Err(invalid("id", id));
     }
@@ -1743,5 +1770,72 @@ mod tests {
         // renaming keeps the extension, deleting renumbers like pages
         let renamed = rename_entry(root, &page.id, "Angebot 2027").unwrap();
         assert!(renamed.ends_with("/02 Angebot 2027.xlsx"));
+    }
+
+    /// A Regal `2025` with the book `Max` (one chapter, one page).
+    fn regal_shelf() -> TempDir {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        write(r, "2025/regal.json", "{}");
+        write(r, "2025/Max/buch.json", r#"{"titel":"Max"}"#);
+        write(r, "2025/Max/01 Akte/01 Antrag.md", "# Antrag");
+        tmp
+    }
+
+    #[test]
+    fn everything_works_inside_a_regal() {
+        let tmp = regal_shelf();
+        let r = tmp.path();
+        let books = scan_shelf(r).unwrap();
+        assert_eq!(books.len(), 1);
+        assert_eq!(books[0].id, "2025/Max");
+        assert_eq!(books[0].regal.as_deref(), Some("2025"));
+        assert!(books[0].regal_folder);
+        let book = load_book(r, "2025/Max").unwrap();
+        assert_eq!(book.chapters[0].pages[0].id, "2025/Max/01 Akte/01 Antrag.md");
+
+        let ch = create_chapter(r, "2025/Max", "Nachweise").unwrap();
+        assert_eq!(ch.id, "2025/Max/02 Nachweise");
+        let p = create_page(r, &ch.id, "Einkommen", None, "x").unwrap();
+        assert_eq!(p.id, "2025/Max/02 Nachweise/01 Einkommen.md");
+        let renamed = rename_entry(r, &p.id, "Einkommen Eltern").unwrap();
+        assert_eq!(renamed, "2025/Max/02 Nachweise/01 Einkommen Eltern.md");
+        let moved = move_page(r, &renamed, "2025/Max/01 Akte", 0).unwrap();
+        assert_eq!(moved.chapters[0].pages[0].id, "2025/Max/01 Akte/01 Einkommen Eltern.md");
+        let reordered = reorder_chapters(r, "2025/Max", &["2025/Max/02 Nachweise".into(), "2025/Max/01 Akte".into()]).unwrap();
+        assert_eq!(reordered.chapters[0].id, "2025/Max/01 Nachweise");
+        assert_eq!(read_page(r, "2025/Max/02 Akte/02 Antrag.md").unwrap(), "# Antrag");
+
+        let token = delete_entry_undoable(r, "2025/Max").unwrap();
+        assert!(scan_shelf(r).unwrap().is_empty());
+        assert_eq!(restore_deleted(r, &token).unwrap(), "2025/Max");
+        let token = delete_entry_undoable(r, "2025/Max/02 Akte/02 Antrag.md").unwrap();
+        assert_eq!(restore_deleted(r, &token).unwrap(), "2025/Max/02 Akte/02 Antrag.md");
+    }
+
+    #[test]
+    fn bookmarks_work_in_a_regal() {
+        let tmp = regal_shelf();
+        let r = tmp.path();
+        let marks = set_bookmark(r, "2025/Max/01 Akte/01 Antrag.md", true).unwrap();
+        assert_eq!(marks, ["2025/Max/01 Akte/01 Antrag.md"]);
+    }
+
+    #[test]
+    fn a_hand_made_regal_keeps_being_one_after_its_last_book_left() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        write(r, "2026/Anna/buch.json", "{}");
+        let token = delete_entry_undoable(r, "2026/Anna").unwrap();
+        assert!(r.join("2026/regal.json").is_file(), "Folio marks the Regal before it empties");
+        assert_eq!(restore_deleted(r, &token).unwrap(), "2026/Anna");
+    }
+
+    #[test]
+    fn ids_with_too_many_parts_are_refused() {
+        let tmp = regal_shelf();
+        assert!(load_book(tmp.path(), "2025/Max/01 Akte").is_err());
+        assert!(load_book(tmp.path(), "Max").is_err());
+        assert!(read_page(tmp.path(), "2025/Max/01 Akte/01 Antrag.md/x").is_err());
     }
 }

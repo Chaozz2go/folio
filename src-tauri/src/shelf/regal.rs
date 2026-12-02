@@ -50,6 +50,25 @@ pub fn is_regal(root: &Path, name: &str) -> bool {
     !looks_like_book(&dir) && subdirs(&dir).iter().any(|(_, p)| looks_like_book(p))
 }
 
+/// Writes the `regal.json` of a Regal made in the Explorer, so it stays a Regal
+/// even when its last book leaves.
+pub fn ensure_marker(root: &Path, name: &str) {
+    let marker = root.join(name).join(REGAL_FILE);
+    if root.join(name).is_dir() && !marker.exists() {
+        let _ = fs::write(marker, "{}\n");
+    }
+}
+
+/// 1 for a book, 2 for a chapter, 3 for a page (the levels the shelf operations use).
+pub fn level_no(root: &Path, id: &str) -> Option<usize> {
+    match level(root, id)? {
+        Level::Regal => None,
+        Level::Book => Some(1),
+        Level::Chapter => Some(2),
+        Level::Page => Some(3),
+    }
+}
+
 /// The Regale of the shelf, by name.
 pub fn regale(root: &Path) -> Vec<String> {
     let mut names: Vec<String> = subdirs(root).into_iter().map(|(n, _)| n).filter(|n| is_regal(root, n)).collect();

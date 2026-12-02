@@ -24,6 +24,9 @@ pub struct BookSummary {
     pub page_count: usize,
     /// The shelf ("Regal") the book stands on; `None` = unsorted.
     pub regal: Option<String>,
+    /// The book lies in a Regal folder (`regal` is that folder); else `regal` is the
+    /// older mark in `buch.json`.
+    pub regal_folder: bool,
     /// Second line on the cover, e.g. "Systeme, Dienste und Anleitungen".
     pub subtitle: Option<String>,
     /// Name of the symbol on the cover (e.g. "terminal"); `None` = default.

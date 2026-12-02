@@ -125,14 +125,14 @@ pub fn follow_ups(md: &str) -> Vec<FollowUp> {
         .collect()
 }
 
-/// Open incidents of an incident book (`dir` is the book folder).
-pub fn count_open(dir: &Path, chapters: &[Chapter]) -> usize {
-    let Some(root) = dir.parent() else { return 0 };
+/// Open incidents of an incident book (`dir` is the folder of the book `book_id`).
+pub fn count_open(dir: &Path, book_id: &str, chapters: &[Chapter]) -> usize {
     chapters
         .iter()
         .flat_map(|c| &c.pages)
         .filter(|p| p.id.ends_with(".md"))
-        .filter_map(|p| fs::read_to_string(root.join(&p.id)).ok())
+        .filter_map(|p| p.id.strip_prefix(book_id).map(|rest| dir.join(rest.trim_start_matches('/'))))
+        .filter_map(|path| fs::read_to_string(path).ok())
         .filter(|md| {
             let fm = front_matter(md);
             !field(&fm, "nummer").is_empty() && is_open(field(&fm, "status"))
@@ -470,5 +470,19 @@ mod tests {
         assert_eq!(add_timeline_line("# T\n", "a\nb"), "# T\n\n## Zeitlinie\n\n- a b\n");
         // the section is last
         assert_eq!(add_timeline_line("## Zeitlinie\n\n- a\n", "b"), "## Zeitlinie\n\n- a\n- b\n");
+    }
+
+    #[test]
+    fn counts_open_incidents_of_a_book_in_a_regal() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        std::fs::create_dir_all(r.join("2025")).unwrap();
+        std::fs::write(r.join("2025/regal.json"), "{}").unwrap();
+        let book = create_book_for_incidents(r, "Incidents", "2026").unwrap();
+        std::fs::rename(r.join(&book.id), r.join("2025").join(&book.id)).unwrap();
+        let id = format!("2025/{}", book.id);
+        create(r, &id, &new("X", "P2", "2026-03-04 10:00")).unwrap();
+        let summary = crate::shelf::ops::summary(r, &id).unwrap();
+        assert_eq!(summary.open_incidents, Some(1));
     }
 }

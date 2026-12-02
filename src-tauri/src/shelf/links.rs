@@ -303,7 +303,7 @@ pub fn markdown_pages(root: &Path) -> Vec<(String, PathBuf)> {
             })
             .unwrap_or_default()
     };
-    for book in dirs(root) {
+    for (_, book) in super::regal::book_dirs(root) {
         for chapter in dirs(&book) {
             let Ok(rd) = std::fs::read_dir(&chapter) else { continue };
             for e in rd.flatten() {
@@ -692,5 +692,19 @@ mod tests {
             let (_, log) = track_renames(|| ops::update_book(root, &ziel.id, None, Some("#123456")));
             assert!(after_renames(root, &log).is_empty());
         }
+    }
+
+    #[test]
+    fn markdown_pages_include_books_in_regale() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        for rel in ["2025/regal.json", "2025/Max/01 K/01 S.md", "IT/01 K/01 T.md"] {
+            let p = r.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "x").unwrap();
+        }
+        let mut ids: Vec<String> = markdown_pages(r).into_iter().map(|(id, _)| id).collect();
+        ids.sort();
+        assert_eq!(ids, ["2025/Max/01 K/01 S.md", "IT/01 K/01 T.md"]);
     }
 }

@@ -114,7 +114,7 @@ pub fn others(root: &Path, me: &str, since: u64) -> Vec<ShownChange> {
             let name = c.page_id.rsplit('/').next().unwrap_or(&c.page_id);
             let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
             ShownChange {
-                book_id: c.page_id.split('/').next().unwrap_or_default().to_string(),
+                book_id: crate::shelf::regal::book_of_page(&c.page_id).to_string(),
                 page_title: split_prefix(stem).1.to_string(),
                 page_id: c.page_id,
                 user: c.user,
