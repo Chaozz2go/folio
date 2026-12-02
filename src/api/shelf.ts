@@ -33,6 +33,13 @@ export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId }
 
 export const createBook = (title: string, regal: string | null = null) =>
   invoke<BookSummary>("create_book", { title, regal });
+/** The Regale of the open shelf (folders, also empty ones). */
+export const listRegale = () => invoke<string[]>("list_regale");
+/** Removes an empty Regal folder. */
+export const removeRegal = (name: string) => invoke<void>("remove_regal", { name });
+/** Turns the older Regal marks into folders; returns the moved books' new ids. */
+export const migrateRegale = () => invoke<string[]>("migrate_regale");
+/** Moves a book into the Regal folder `regal` (or out of it); returns it under its new id. */
 export const setRegal = (bookId: string, regal: string | null) =>
   invoke<BookSummary>("set_regal", { bookId, regal });
 export const renameRegal = (old: string, newName: string) =>

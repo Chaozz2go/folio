@@ -187,27 +187,117 @@ fn read_meta(dir: &Path) -> Result<Map<String, Value>> {
         })
 }
 
-/// Puts the book on the shelf `regal` (blank or `None`: unsorted).
-pub fn set_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<BookSummary> {
-    let dir = existing_dir(root, book_id, 1)?;
-    let mut meta = read_meta(&dir)?;
-    match regal.map(str::trim).filter(|r| !r.is_empty()) {
-        Some(r) => meta.insert("regal".into(), Value::String(r.to_string())),
-        None => meta.remove("regal"),
-    };
-    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
-    summary(root, book_id)
+/// The folder of the Regal `name`, made (with its `regal.json`) when missing.
+/// A book of that name outside any Regal is in the way: refused.
+fn ensure_regal(root: &Path, name: &str) -> Result<PathBuf> {
+    let dir = root.join(name);
+    if dir.exists() && !regal::is_regal(root, name) {
+        return Err(ShelfError::Invalid(format!(
+            "Es gibt schon ein Buch „{name}“ ohne Regal. Ein Regal kann nicht genauso heißen."
+        )));
+    }
+    fs::create_dir_all(&dir)?;
+    regal::ensure_marker(root, name);
+    Ok(dir)
 }
 
-/// Renames a shelf: every book on `old` moves to `new`. Returns the changed books.
+/// A Regal name as a folder name; blank means none.
+fn regal_name(name: Option<&str>) -> Option<String> {
+    name.map(str::trim).filter(|r| !r.is_empty()).map(sanitize_name)
+}
+
+/// Puts the book into the Regal folder `regal` (blank or `None`: out of any Regal).
+/// Its folder moves; a book of the same name there makes it `Name (2)`. An older
+/// `regal` mark in buch.json goes. Returns the book under its new id.
+pub fn set_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let current = regal::regal_of(book_id);
+    let wanted = regal_name(regal);
+    let target_dir = match &wanted {
+        Some(r) => ensure_regal(root, r)?,
+        None => root.to_path_buf(),
+    };
+    let mut meta = read_meta(&dir)?;
+    if meta.remove("regal").is_some() {
+        atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    }
+    if wanted.as_deref() == current {
+        return summary(root, book_id);
+    }
+    if let Some(c) = current {
+        regal::ensure_marker(root, c);
+    }
+    let folder = book_id.rsplit('/').next().unwrap_or(book_id);
+    let new_folder = unique_name(&target_dir, folder, "");
+    fsutil::rename(&dir, &target_dir.join(&new_folder))?;
+    let new_id = match &wanted {
+        Some(r) => format!("{r}/{new_folder}"),
+        None => new_folder,
+    };
+    summary(root, &new_id)
+}
+
+/// Renames a Regal: its folder, and the older marks of books not yet in a folder.
+/// Returns the changed books.
 pub fn rename_regal(root: &Path, old: &str, new: &str) -> Result<Vec<BookSummary>> {
+    let old = old.trim();
+    let new = regal_name(Some(new)).ok_or_else(|| invalid("regal", new))?;
     let mut changed = Vec::new();
+    if regal::is_regal(root, old) && old != new {
+        let target = root.join(&new);
+        let same_but_case = old.to_lowercase() == new.to_lowercase();
+        if target.exists() && !same_but_case {
+            return Err(ShelfError::Invalid(if regal::is_regal(root, &new) {
+                format!("Es gibt schon ein Regal „{new}“.")
+            } else {
+                format!("Es gibt schon ein Buch „{new}“ ohne Regal. Ein Regal kann nicht genauso heißen.")
+            }));
+        }
+        regal::ensure_marker(root, old);
+        fsutil::rename(&root.join(old), &target)?;
+        changed.extend(scan_shelf(root)?.into_iter().filter(|b| regal::regal_of(&b.id) == Some(new.as_str())));
+    }
     for book in scan_shelf(root)? {
-        if book.regal.as_deref() == Some(old.trim()) {
-            changed.push(set_regal(root, &book.id, Some(new))?);
+        if !book.regal_folder && book.regal.as_deref() == Some(old) {
+            set_meta_key(root, &book.id, "regal", Value::String(new.clone()))?;
+            changed.push(summary(root, &book.id)?);
         }
     }
     Ok(changed)
+}
+
+/// Files the system leaves in folders; they do not make a Regal "not empty".
+const SYSTEM_FILES: [&str; 4] = [regal::REGAL_FILE, "desktop.ini", "Thumbs.db", ".DS_Store"];
+
+/// Removes an empty Regal folder.
+pub fn remove_regal(root: &Path, name: &str) -> Result<()> {
+    if !regal::is_regal(root, name) {
+        return Err(invalid("regal", name));
+    }
+    let dir = root.join(name);
+    let busy = fs::read_dir(&dir)?
+        .flatten()
+        .any(|e| !SYSTEM_FILES.contains(&e.file_name().to_string_lossy().as_ref()));
+    if busy {
+        return Err(ShelfError::Invalid(format!("Das Regal „{name}“ ist nicht leer.")));
+    }
+    fs::remove_dir_all(&dir)?;
+    Ok(())
+}
+
+/// Turns the older Regal marks into Regal folders; returns the moved books' new ids.
+/// A book whose mark names a book outside any Regal stays where it is.
+pub fn migrate_regale(root: &Path) -> Result<Vec<String>> {
+    let mut moved = Vec::new();
+    for book in scan_shelf(root)? {
+        if book.regal_folder {
+            continue;
+        }
+        if let Some(Ok(b)) = book.regal.as_deref().map(|r| set_regal(root, &book.id, Some(r))) {
+            moved.push(b.id);
+        }
+    }
+    Ok(moved)
 }
 
 pub fn update_book(
@@ -1139,17 +1229,16 @@ mod tests {
     }
 
     #[test]
-    fn regal_is_stored_in_buch_json_and_keeps_other_keys() {
+    fn regal_is_a_folder_and_buch_json_keeps_its_other_keys() {
         let tmp = TempDir::new().unwrap();
         create_book(tmp.path(), "Rust").unwrap();
         let b = set_regal(tmp.path(), "Rust", Some("  Programmieren ")).unwrap();
-        assert_eq!(b.regal.as_deref(), Some("Programmieren"));
-        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
-        assert_eq!(v["regal"], "Programmieren");
-        assert_eq!(v["titel"], "Rust");
-        assert_eq!(set_regal(tmp.path(), "Rust", Some("")).unwrap().regal, None);
-        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
+        assert_eq!((b.id.as_str(), b.regal.as_deref()), ("Programmieren/Rust", Some("Programmieren")));
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Programmieren/Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("regal").is_none());
+        assert_eq!(v["titel"], "Rust");
+        assert_eq!(set_regal(tmp.path(), "Programmieren/Rust", Some("")).unwrap().regal, None);
+        assert!(tmp.path().join("Rust/buch.json").is_file());
     }
 
     #[test]
@@ -1301,7 +1390,7 @@ mod tests {
     fn book_style_is_stored_in_buch_json_and_keeps_other_keys() {
         let tmp = TempDir::new().unwrap();
         create_book(tmp.path(), "Rust").unwrap();
-        set_regal(tmp.path(), "Rust", Some("Code")).unwrap();
+        set_meta_key(tmp.path(), "Rust", "regal", Value::String("Code".into())).unwrap();
         let b = set_book_style(tmp.path(), "Rust", Some(" Sicher und schnell "), Some("terminal")).unwrap();
         assert_eq!(b.subtitle.as_deref(), Some("Sicher und schnell"));
         assert_eq!(b.icon.as_deref(), Some("terminal"));
@@ -1835,5 +1924,82 @@ mod tests {
         assert!(load_book(tmp.path(), "2025/Max/01 Akte").is_err());
         assert!(load_book(tmp.path(), "Max").is_err());
         assert!(read_page(tmp.path(), "2025/Max/01 Akte/01 Antrag.md/x").is_err());
+    }
+
+    #[test]
+    fn set_regal_moves_the_folder() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        let max = create_book(r, "Max").unwrap();
+        let moved = set_regal(r, &max.id, Some("2025")).unwrap();
+        assert_eq!(moved.id, "2025/Max");
+        assert!(moved.regal_folder);
+        assert!(r.join("2025/regal.json").is_file());
+        assert!(r.join("2025/Max/buch.json").is_file());
+        assert!(!r.join("Max").exists());
+        let back = set_regal(r, "2025/Max", None).unwrap();
+        assert_eq!(back.id, "Max");
+        assert!(!back.regal_folder && back.regal.is_none());
+        assert!(r.join("2025").is_dir(), "an empty Regal stays");
+        assert_eq!(super::regal::regale(r), ["2025"]);
+    }
+
+    #[test]
+    fn same_name_in_target_gets_a_number() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        let a = create_book(r, "Max").unwrap();
+        set_regal(r, &a.id, Some("2025")).unwrap();
+        let b = create_book(r, "Max").unwrap();
+        assert_eq!(set_regal(r, &b.id, Some("2025")).unwrap().id, "2025/Max (2)");
+    }
+
+    #[test]
+    fn regal_and_book_names_do_not_clash() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        create_book(r, "IT").unwrap();
+        let max = create_book(r, "Max").unwrap();
+        let err = set_regal(r, &max.id, Some("IT")).unwrap_err().to_string();
+        assert!(err.contains("Es gibt schon ein Buch „IT“ ohne Regal"), "{err}");
+        assert!(r.join("Max/buch.json").is_file(), "nothing moved");
+        set_regal(r, &max.id, Some("2025")).unwrap();
+        let err = rename_regal(r, "2025", "IT").unwrap_err().to_string();
+        assert!(err.contains("Es gibt schon ein Buch „IT“ ohne Regal"), "{err}");
+    }
+
+    #[test]
+    fn rename_and_remove_regal() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        let max = create_book(r, "Max").unwrap();
+        set_regal(r, &max.id, Some("2025")).unwrap();
+        let changed = rename_regal(r, "2025", "Jahr 2025").unwrap();
+        assert_eq!(changed[0].id, "Jahr 2025/Max");
+        assert!(r.join("Jahr 2025/regal.json").is_file());
+        let err = remove_regal(r, "Jahr 2025").unwrap_err().to_string();
+        assert!(err.contains("Das Regal „Jahr 2025“ ist nicht leer"), "{err}");
+        set_regal(r, "Jahr 2025/Max", None).unwrap();
+        remove_regal(r, "Jahr 2025").unwrap();
+        assert!(!r.join("Jahr 2025").exists());
+        assert!(remove_regal(r, "Max").is_err(), "a book is no Regal");
+    }
+
+    #[test]
+    fn migrate_turns_labels_into_folders() {
+        let tmp = TempDir::new().unwrap();
+        let r = tmp.path();
+        for t in ["Linux", "Windows", "Notizen"] {
+            create_book(r, t).unwrap();
+        }
+        for t in ["Linux", "Windows"] {
+            set_meta_key(r, t, "regal", Value::String("Handbücher".into())).unwrap();
+        }
+        let moved = migrate_regale(r).unwrap();
+        assert_eq!(moved, ["Handbücher/Linux", "Handbücher/Windows"]);
+        let meta = fs::read_to_string(r.join("Handbücher/Linux/buch.json")).unwrap();
+        assert!(!meta.contains("regal"), "{meta}");
+        assert!(r.join("Notizen/buch.json").is_file());
+        assert!(migrate_regale(r).unwrap().is_empty(), "nothing left to do");
     }
 }
