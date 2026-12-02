@@ -567,7 +567,7 @@ pub async fn move_page_to_area(
     if let Some(l) = locks::held_inside(&other, &[&target_chapter_id], &me_of(&state), locks::now_ms()) {
         return Err(format!("{} bearbeitet gerade „{}“ im Zielkapitel. Bitte gleich noch einmal.", l.user, title_of(&l.page_id)));
     }
-    let book = &book_of(&state, &page_id).to_string();
+    let book = book_of(&state, &page_id).to_string();
     mark_own(&state, &book);
     let root = root_of(&state)?;
     let result = s(shelf::ops::move_page_to_shelf(&root, &page_id, &other, &target_chapter_id));
@@ -1056,7 +1056,7 @@ pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: Strin
     }
     mark_own(&state, shelf::ops::INBOX);
     let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title))?;
-    let book = &book_of(&state, &id).to_string();
+    let book = book_of(&state, &id).to_string();
     mark_own(&state, &book);
     indexed(&state, &[&book], Ok(QuickNote { page_id: id, area: Area::Privat }))
 }
@@ -1071,8 +1071,8 @@ pub async fn move_page_to_book(
 ) -> Result<String, String> {
     // The page leaves its chapter (the pages behind it move up); it is added at the end of the target.
     guard_after(&state, &page_id)?;
-    let from = &book_of(&state, &page_id).to_string();
-    let to = &book_of(&state, &target_chapter_id).to_string();
+    let from = book_of(&state, &page_id).to_string();
+    let to = book_of(&state, &target_chapter_id).to_string();
     mark_own(&state, &from);
     mark_own(&state, &to);
     let result = with_links(&app, &state, |root| {
@@ -1104,7 +1104,7 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
 #[tauri::command]
 pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: String) -> Result<String, String> {
     let result = with_links(&app, &state, |root| shelf::ops::restore_deleted(root, &token))?;
-    let book = &book_of(&state, &result).to_string();
+    let book = book_of(&state, &result).to_string();
     mark_own(&state, &book);
     indexed(&state, &[&book], Ok(result))
 }
@@ -1542,7 +1542,7 @@ pub async fn set_bookmark(
     page_id: String,
     on: bool,
 ) -> Result<Vec<String>, String> {
-    let book = &book_of(&state, &page_id).to_string();
+    let book = book_of(&state, &page_id).to_string();
     mark_own(&state, &book);
     marked(&state, &book, s(shelf::ops::set_bookmark(&root_of(&state)?, &page_id, on)))
 }

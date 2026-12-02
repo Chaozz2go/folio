@@ -769,10 +769,8 @@ pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
     let token = fsutil::temp_token();
     let hold = root.join(HELD_DIR).join(&token);
     fs::create_dir_all(&hold)?;
-    if depth == 1 {
-        if let Some(r) = regal::regal_of(id) {
-            regal::ensure_marker(root, r);
-        }
+    if let Some(r) = regal::regal_of(id).filter(|_| depth == 1) {
+        regal::ensure_marker(root, r);
     }
     let info = serde_json::to_vec(&Held { id: id.to_string(), index, level: depth })
         .map_err(|e| ShelfError::Invalid(e.to_string()))?;
