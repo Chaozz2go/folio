@@ -732,16 +732,29 @@ pub fn move_book_to_shelf(root: &Path, book_id: &str, other: &Path) -> Result<St
     if !other.is_dir() {
         return Err(ShelfError::NotFound(other.to_string_lossy().into_owned()));
     }
-    let name = unique_name(other, book_id, "");
+    // A book in a Regal lands in the Regal of the same name over there.
+    let regal = regal::regal_of(book_id);
+    let target = match regal {
+        Some(r) => ensure_regal(other, r)?,
+        None => other.to_path_buf(),
+    };
+    if let Some(r) = regal {
+        regal::ensure_marker(root, r);
+    }
+    let folder = book_id.rsplit('/').next().unwrap_or(book_id);
+    let name = unique_name(&target, folder, "");
     // Copy under a hidden name first, so the other side never sees half a book.
-    let part = other.join(format!("{name}.buchapp-tmp"));
+    let part = target.join(format!("{name}.buchapp-tmp"));
     if let Err(e) = copy_dir(&src, &part) {
         let _ = fs::remove_dir_all(&part);
         return Err(e);
     }
-    fs::rename(&part, other.join(&name))?;
+    fs::rename(&part, target.join(&name))?;
     to_trash(&src)?;
-    Ok(name)
+    Ok(match regal {
+        Some(r) => format!("{r}/{name}"),
+        None => name,
+    })
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<()> {
@@ -2001,5 +2014,38 @@ mod tests {
         assert!(!meta.contains("regal"), "{meta}");
         assert!(r.join("Notizen/buch.json").is_file());
         assert!(migrate_regale(r).unwrap().is_empty(), "nothing left to do");
+    }
+
+    #[test]
+    fn moves_keep_their_regal() {
+        let own = tempfile::tempdir().unwrap();
+        let team = tempfile::tempdir().unwrap();
+        let (a, b) = (own.path(), team.path());
+        let book = create_book(a, "Max").unwrap();
+        let book = set_regal(a, &book.id, Some("2025")).unwrap();
+        let id = move_book_to_shelf(a, &book.id, b).unwrap();
+        assert_eq!(id, "2025/Max");
+        assert!(b.join("2025/regal.json").is_file());
+        assert!(b.join("2025/Max/buch.json").is_file());
+        assert!(!a.join("2025/Max").exists());
+        assert!(a.join("2025").is_dir(), "the emptied Regal stays at home");
+    }
+
+    #[test]
+    fn page_into_regal_book_of_other_shelf() {
+        let own = tempfile::tempdir().unwrap();
+        let team = tempfile::tempdir().unwrap();
+        let (a, b) = (own.path(), team.path());
+        let src = create_book(a, "Netz").unwrap();
+        let ch = create_chapter(a, &src.id, "Router").unwrap();
+        let page = create_page(a, &ch.id, "Fritzbox", None, "![Bild](../bilder/fritz.png)\n").unwrap();
+        fs::create_dir_all(a.join("Netz/bilder")).unwrap();
+        fs::write(a.join("Netz/bilder/fritz.png"), "png").unwrap();
+        let max = create_book(b, "Max").unwrap();
+        let max = set_regal(b, &max.id, Some("2025")).unwrap();
+        let chapter = load_book(b, &max.id).unwrap().chapters[0].id.clone();
+        let moved = move_page_to_shelf(a, &page.id, b, &chapter).unwrap();
+        assert!(moved.starts_with("2025/Max/01 Kapitel 1/"), "{moved}");
+        assert_eq!(fs::read(b.join("2025/Max/bilder/fritz.png")).unwrap(), b"png");
     }
 }
