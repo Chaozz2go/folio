@@ -18,6 +18,7 @@ import type {
   Version,
   Edit,
   BackupInfo,
+  Runbook,
 } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
@@ -142,6 +143,13 @@ export const pageAbsPath = (root: string, id: string): string => join(root, id);
 export const bookAbsPath = (root: string, bookId: string): string => join(root, bookId);
 
 /** Earlier versions of a page, newest first. */
+export const listRunbooks = () => invoke<Runbook[]>("list_runbooks");
+/** Makes a page a runbook (`on`), or an ordinary page again; `systems` for a new one. */
+export const setRunbook = (pageId: string, on: boolean, systems?: string) =>
+  invoke<void>("set_runbook", { pageId, on, systems: systems ?? null });
+/** Notes in a runbook that it worked in the incident `incident` (its number) today. */
+export const markRunbookChecked = (pageId: string, incident: string) =>
+  invoke<void>("mark_runbook_checked", { pageId, incident });
 export const lastEdit = (pageId: string) => invoke<Edit | null>("last_edit", { pageId });
 export const listVersions = (pageId: string) => invoke<Version[]>("list_versions", { pageId });
 export const readVersion = (pageId: string, versionId: string) =>

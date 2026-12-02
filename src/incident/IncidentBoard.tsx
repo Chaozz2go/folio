@@ -29,7 +29,7 @@ function group(status: string): Exclude<Filter, "all"> {
 
 const COLUMNS: { title: string; phases: Phase[] }[] = [
   { title: "Untersuchen", phases: ["untersuchen"] },
-  { title: "Behoben · Beobachten", phases: ["behoben", "beobachten"] },
+  { title: "Beobachten", phases: ["beobachten"] },
   { title: "Nachbereitung", phases: ["nachbereitung"] },
   { title: "Abgeschlossen", phases: ["abgeschlossen"] },
 ];

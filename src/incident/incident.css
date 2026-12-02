@@ -37,7 +37,6 @@
 }
 
 .phase-pill-untersuchen { --pill: #d9534f; }
-.phase-pill-behoben { --pill: #3f9d58; }
 .phase-pill-beobachten { --pill: #2f9d95; }
 .phase-pill-nachbereitung { --pill: #8a63c7; }
 .phase-pill-abgeschlossen { --pill: #8a867f; }
@@ -156,7 +155,6 @@
 }
 
 .incident-bar.phase-untersuchen { --phase: #d9534f; }
-.incident-bar.phase-behoben { --phase: #3f9d58; }
 .incident-bar.phase-beobachten { --phase: #2f9d95; }
 .incident-bar.phase-nachbereitung { --phase: #8a63c7; }
 .incident-bar.phase-abgeschlossen { --phase: #8a867f; }

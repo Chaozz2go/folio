@@ -56,7 +56,7 @@ describe("IncidentBoard", () => {
     const p = await show();
     expect(screen.getByText("1 Störung läuft, 1 davon P1.")).toBeInTheDocument();
     expect(column("Untersuchen").getByText("Mail weg")).toBeInTheDocument();
-    expect(column("Behoben · Beobachten").getByText("VPN langsam")).toBeInTheDocument();
+    expect(column("Beobachten").getByText("VPN langsam")).toBeInTheDocument();
     expect(column("Nachbereitung").getByText("Drucker 2")).toBeInTheDocument();
     expect(column("Abgeschlossen").getByText("Drucker")).toBeInTheDocument();
     fireEvent.click(column("Untersuchen").getByText("Mail weg"));

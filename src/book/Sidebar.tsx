@@ -77,6 +77,10 @@ interface Props {
   /** The book after a change, and the (possibly renamed) page to keep open; null = none. */
   onBookChanged(book: Book, activePageId: string | null): void;
   onError(message: string): void;
+  /** Pages marked as runbook (for the menu's "Als Runbook markieren" / "Kein Runbook mehr"). */
+  runbookIds?: Set<string>;
+  /** Marks a page as runbook, or makes it an ordinary page again; without it the menu offers neither. */
+  onToggleRunbook?(pageId: string, on: boolean): void;
 }
 
 type DragData = { type: "chapter" } | { type: "page"; chapterId: string };
@@ -369,7 +373,7 @@ function ChapterBlock(p: ChapterBlockProps) {
 
 /** Book navigation: chapters and pages, with create, rename, delete and drag & drop. */
 export function Sidebar(props: Props) {
-  const { book, activePageId } = props;
+  const { book, activePageId, runbookIds, onToggleRunbook } = props;
   const bookId = book.summary.id;
   const [editing, setEditing] = useState<Editing | null>(null);
   const offerUndo = useOfferUndo();
@@ -852,6 +856,18 @@ export function Sidebar(props: Props) {
                 }}
               >
                 Als Vorlage speichern…
+              </button>
+            )}
+            {onToggleRunbook && menu.entry.id.toLowerCase().endsWith(".md") && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onToggleRunbook(menu.entry.id, !runbookIds?.has(menu.entry.id));
+                  setMenu(null);
+                }}
+              >
+                {runbookIds?.has(menu.entry.id) ? "Kein Runbook mehr" : "Als Runbook markieren"}
               </button>
             )}
             {menu.entry.id.split("/").length === 3 && (

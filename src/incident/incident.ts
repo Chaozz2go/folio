@@ -4,8 +4,7 @@ import { parseMarkdown } from "../editor/markdown";
 /** The phases of an incident, in order. */
 export const PHASES = [
   { id: "untersuchen", label: "Untersuchen", hint: "Die Störung läuft, es wird gesucht und behoben." },
-  { id: "behoben", label: "Behoben", hint: "Läuft wieder; noch nicht sicher, ob es hält." },
-  { id: "beobachten", label: "Beobachten", hint: "Behoben, wird eine Weile beobachtet." },
+  { id: "beobachten", label: "Beobachten", hint: "Der Dienst läuft wieder; es wird beobachtet, ob es hält." },
   { id: "nachbereitung", label: "Nachbereitung", hint: "Ursache, Lessons Learned und Folgeaufgaben klären." },
   { id: "abgeschlossen", label: "Abgeschlossen", hint: "Alles erledigt." },
 ] as const;
@@ -34,12 +33,14 @@ export const HIDDEN = "ausgeblendet";
 
 export const TIMELINE = "Zeitlinie";
 
-/** The phase of a status; older books used "offen", "in Bearbeitung", "gelöst", "geschlossen". */
+/**
+ * The phase of a status; older books used "offen", "in Bearbeitung", "gelöst", "geschlossen",
+ * and until 0.11 "behoben" (now part of "beobachten").
+ */
 export function phaseOf(status: string | undefined): Phase {
   switch ((status ?? "").trim().toLowerCase()) {
     case "behoben":
     case "gelöst":
-      return "behoben";
     case "beobachten":
       return "beobachten";
     case "nachbereitung":
@@ -214,7 +215,7 @@ function sectionTarget(editor: Editor, title: string, listType: string): { listE
 }
 
 /** Appends list items (parsed from Markdown lines) to the list of a section, creating what is missing. */
-function appendToSection(editor: Editor, title: string, lines: string[]): boolean {
+export function appendToSection(editor: Editor, title: string, lines: string[]): boolean {
   if (lines.length === 0 || editor.isDestroyed) return false;
   const parsed = parseMarkdown(lines.join("\n") + "\n") as JSONContent;
   const list = parsed.content?.find((n) => n.type === "bulletList" || n.type === "taskList");

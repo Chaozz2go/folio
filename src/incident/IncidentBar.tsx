@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpenText, Clock, Megaphone, Plus, Star, UserCheck } from "lucide-react";
-import { appendTimeline, incidentChecklist } from "../api/shelf";
+import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Plus, Star, UserCheck } from "lucide-react";
+import { appendTimeline, incidentChecklist, markRunbookChecked, readPage } from "../api/shelf";
+import type { Runbook } from "../api/types";
+import { hrefFor, runbookTasks, runbooksFor } from "../runbook/runbook";
+import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
+import { runbooksChanged } from "../runbook/useRunbooks";
+import "../runbook/runbook.css";
 import type { PageHeaderContext } from "../book/PaperEditor";
 import { serializeEditor } from "../editor/markdown";
 import {
   KINDS,
+  appendToSection,
   PHASES,
   PRIORITIES,
   PRIORITY_HINT,
@@ -45,6 +51,12 @@ interface Props {
   /** Names to suggest for the roles. */
   people?: string[];
   onOpenRunbook?(href: string): void;
+  /** Runbook pages of the shelf (`art: runbook`); those of the chosen systems show up here. */
+  runbooks?: Runbook[];
+  /** Opens a page (a runbook) by its id. */
+  onOpenPage?(pageId: string): void;
+  /** Starts a new runbook for a system that has none. */
+  onCreateRunbook?(system: string): void;
   onError(message: string): void;
 }
 
@@ -52,8 +64,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** What the button for the next phase says and does. */
 const NEXT: Record<Phase, { to: Phase; label: string } | null> = {
-  untersuchen: { to: "behoben", label: "Behoben" },
-  behoben: { to: "beobachten", label: "Beobachten" },
+  untersuchen: { to: "beobachten", label: "Dienst wiederhergestellt" },
   beobachten: { to: "nachbereitung", label: "Nachbereitung starten" },
   nachbereitung: { to: "abgeschlossen", label: "Abschließen" },
   abgeschlossen: null,
@@ -66,7 +77,22 @@ const ROLES = [
 ] as const;
 
 /** Phase, priority, roles and systems of an incident, and the quick timeline entry. */
-export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, readOnly = false, systems = [], people = [], onOpenRunbook, onError }: Props) {
+export function IncidentBar({
+  ctx,
+  pageId,
+  bookId,
+  title,
+  userName,
+  blockedBy,
+  readOnly = false,
+  systems = [],
+  people = [],
+  onOpenRunbook,
+  runbooks: allRunbooks = [],
+  onOpenPage,
+  onCreateRunbook,
+  onError,
+}: Props) {
   const f = readFields(ctx.frontMatter);
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [systemsText, setSystemsText] = useState(f.systeme ?? "");
@@ -75,6 +101,8 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
   const [important, setImportant] = useState(false);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [review, setReview] = useState<Runbook[] | null>(null);
+  const [taken, setTaken] = useState<string | null>(null);
   const [, tick] = useState(0);
   useEffect(
     () => setRoles({ leitung: f.leitung ?? "", technik: f.technik ?? "", kommunikation: f.kommunikation ?? "" }),
@@ -106,7 +134,53 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
     const fields: Record<string, string> = { status: to };
     if (to !== "untersuchen" && !f.behoben) fields.behoben = stamp();
     if (to === "untersuchen" && f.behoben) fields.behoben = "";
-    change(fields, `Phase: ${PHASES.find((p) => p.id === to)!.label}`, "entscheidung");
+    const note = phase === "untersuchen" && to === "beobachten" ? "Dienst wiederhergestellt" : `Phase: ${PHASES.find((p) => p.id === to)!.label}`;
+    change(fields, note, "entscheidung");
+    // Into the follow-up: did the runbooks work?
+    const after = (p: Phase) => p === "nachbereitung" || p === "abgeschlossen";
+    if (after(to) && !after(phase) && found.length > 0) setReview(found);
+  };
+
+  /** Copies the checklist of a runbook into "Maßnahmen" (what is there already is skipped). */
+  const takeChecklist = async (r: Runbook) => {
+    try {
+      const tasks = runbookTasks(await readPage(r.pageId));
+      if (tasks.length === 0) {
+        setTaken(`Das Runbook „${r.title}“ hat keine Checkliste.`);
+        return;
+      }
+      const added = addMissingTasks(ctx.editor, tasks);
+      insertTimelineEntries(ctx.editor, [
+        timelineLine(userName, `Checkliste aus Runbook [${r.title}](${hrefFor(r.pageId)}) übernommen (${added} ${added === 1 ? "Punkt" : "Punkte"})`, new Date(), "massnahme"),
+      ]);
+      setTaken(added ? `${added} ${added === 1 ? "Punkt" : "Punkte"} aus „${r.title}“ unter „Maßnahmen“ eingetragen.` : `Alle Punkte aus „${r.title}“ stehen schon unter „Maßnahmen“.`);
+    } catch (e) {
+      onError(`Checkliste nicht übernommen: ${errText(e)}`);
+    }
+  };
+
+  const applyReview = async (verdicts: Record<string, Verdict>) => {
+    const rbs = review ?? [];
+    setReview(null);
+    const lines: string[] = [];
+    const fixes: string[] = [];
+    for (const r of rbs) {
+      const link = `[${r.title}](${hrefFor(r.pageId)})`;
+      if (verdicts[r.pageId] === "ok") {
+        try {
+          await markRunbookChecked(r.pageId, f.nummer ?? "");
+          lines.push(timelineLine(userName, `Runbook ${link} hat funktioniert (im Einsatz geprüft)`, new Date(), "beobachtung"));
+        } catch (e) {
+          onError(`„${r.title}“ nicht als geprüft vermerkt: ${errText(e)}`);
+        }
+      } else if (verdicts[r.pageId] === "fix") {
+        fixes.push(`- [ ] Runbook ${link} korrigieren — ${userName}`);
+        lines.push(timelineLine(userName, `Runbook ${link} braucht eine Korrektur`, new Date(), "beobachtung"));
+      }
+    }
+    if (fixes.length) appendToSection(ctx.editor, "Folgeaufgaben", fixes);
+    if (lines.length) insertTimelineEntries(ctx.editor, lines);
+    runbooksChanged();
   };
 
   const setPriority = (p: string) => {
@@ -166,7 +240,14 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  const runbooks = systems.filter((s) => s.href && chosen.includes(s.name.toLowerCase()));
+  const chosenNames = (f.systeme ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const { found, missing: notFound } = runbooksFor(allRunbooks, chosenNames);
+  // Older books link runbooks from "Vorgaben / Systeme": still offered for systems without a runbook page.
+  const runbooks = systems.filter((s) => s.href && chosen.includes(s.name.toLowerCase()) && notFound.some((m) => m.toLowerCase() === s.name.toLowerCase()));
+  const missing = notFound.filter((m) => !runbooks.some((s) => s.name.toLowerCase() === m.toLowerCase()));
   const next = NEXT[phase];
   const plainTitle = title.startsWith(f.nummer) ? title.slice(f.nummer.length).trim() : title;
 
@@ -263,6 +344,34 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
               ))}
           </datalist>
         </label>
+        {found.map((r) => (
+          <span key={r.pageId} className="incident-runbook-group">
+            <button type="button" className="incident-runbook" title={`Runbook „${r.title}“ öffnen`} onClick={() => onOpenPage?.(r.pageId)}>
+              <BookOpenText size={14} />
+              Runbook {r.title}
+            </button>
+            <button
+              type="button"
+              className="incident-runbook-take"
+              disabled={!canChange || !ctx.editable}
+              title={ctx.editable ? "Die Checkboxen des Runbooks unter „Maßnahmen“ eintragen" : "Zum Übernehmen den Incident bearbeiten (Strg+E)"}
+              onClick={() => void takeChecklist(r)}
+            >
+              <ListPlus size={14} />
+              Checkliste übernehmen
+            </button>
+          </span>
+        ))}
+        {missing.map((m) => (
+          <span key={m} className="incident-runbook-missing">
+            Kein Runbook für {m}
+            {onCreateRunbook && !readOnly && (
+              <button type="button" onClick={() => onCreateRunbook(m)}>
+                anlegen
+              </button>
+            )}
+          </span>
+        ))}
         {runbooks.map((s) => (
           <button
             key={s.name}
@@ -277,6 +386,14 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
         ))}
       </div>
 
+      {taken && (
+        <p className="incident-note" role="status">
+          {taken}
+          <button type="button" aria-label="Hinweis schließen" onClick={() => setTaken(null)}>
+            ×
+          </button>
+        </p>
+      )}
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
       {!readOnly && (
         <div className="incident-entry">
@@ -326,6 +443,7 @@ export function IncidentBar({ ctx, pageId, bookId, title, userName, blockedBy, r
         </div>
       )}
 
+      {review && <RunbookReview runbooks={review} onSkip={() => setReview(null)} onDone={(v) => void applyReview(v)} />}
       {message !== null && (
         <StatusMessageDialog
           text={message}

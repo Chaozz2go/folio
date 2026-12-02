@@ -86,6 +86,20 @@ export interface TeamInfo {
   backupPath?: string | null;
 }
 
+/** A page marked as runbook (`art: runbook`). */
+export interface Runbook {
+  pageId: string;
+  title: string;
+  systems: string[];
+  owner: string;
+  /** When it last worked in an incident (`YYYY-MM-DD`), or empty. */
+  checked: string;
+  /** The incident it worked in (its number), or empty. */
+  checkedIn: string;
+  /** How many incidents of this shelf concern one of its systems. */
+  uses: number;
+}
+
 /** The backup folder of the open shelf and how its backups look. */
 export interface BackupInfo {
   dir: string;
