@@ -85,6 +85,13 @@ Folio läuft unter **Windows** und **Linux**.
 - **Statusmeldung** zum Kopieren, **Folgeaufgaben** mit Person und Datum.
 - Übersicht als **Tafel** oder Liste, mit Monatszahlen und allen offenen Folgeaufgaben; **Bericht** als PDF oder Word.
 
+### Akten
+
+- Neue Buchart **Akte**, z. B. für BAföG-Akten: Dateien aus Scanner oder Mail hineinziehen oder mit dem Explorer in den Akten-Ordner kopieren.
+- **Zuordnen** mit Vorschau und Auswahlfeld; Folio benennt die Datei nach der **Dokumentliste** (eine Tabelle auf einer Folio-Seite) und sortiert sie an ihren Platz.
+- **Akte drucken:** die gewählten Dokumente als eine PDF in fester Reihenfolge, geöffnet im PDF-Programm.
+- Vorhandene Ordner `Jahr/Person/*.pdf` lassen sich mit einem Klick als Akten übernehmen.
+
 ### Sicherheit und Export
 
 - **Export:** ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.

@@ -1,0 +1,44 @@
+# Akten
+
+Eine **Akte** sammelt Dokumente einer Person oder eines Vorgangs, zum Beispiel eine BAföG-Akte. Die Dateien kommen mit beliebigen Namen an, aus dem Scanner oder aus Mails. Du siehst jede einmal an und wählst ihre Dokumentart; Folio benennt sie und stellt sie an die richtige Stelle. So wird die Akte immer in derselben Reihenfolge gedruckt.
+
+## Die Dokumentliste
+
+Welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen, legt eine **Dokumentliste** fest. Das ist eine normale Seite mit einer Tabelle:
+
+| Nr  | Bezeichnung                   |
+| --- | ----------------------------- |
+| 01  | Erstantrag                    |
+| 02  | Immatrikulationsbescheinigung |
+| 03  | Einkommensnachweis            |
+
+- Die Reihenfolge der Zeilen ist die Reihenfolge in jeder Akte. Verschiebst du eine Zeile, sortiert Folio die Akten beim nächsten Öffnen neu.
+- Eine Seite wird zur Dokumentliste über die rechte Maustaste in der Kapitelleiste: **Als Dokumentliste markieren**.
+- Gibt es noch keine Liste, legt **Beispiel-Liste anlegen** in einer Akte eine im Buch „Vorgaben“ an.
+
+## Eine Akte anlegen
+
+**Neues Buch** → **Akte** wählen, Titel eingeben, zum Beispiel „Mustermann, Max, 123456“. Am besten steht jede Akte im Regal ihres Jahres. Gibt es mehrere Dokumentlisten, wählst du hier die passende.
+
+## Dateien hinein
+
+- Dateien auf die geöffnete Akte ziehen, oder
+- mit dem Explorer direkt in den Ordner der Akte kopieren, auch ohne dass Folio läuft.
+
+Beides landet unter **Noch zuzuordnen**. Eine Datei, die gerade noch übers Netz kopiert wird, zeigt „wird noch kopiert …“ und lässt sich erst danach zuordnen.
+
+## Zuordnen
+
+1. Unter **Noch zuzuordnen** eine Datei anklicken; rechts erscheint die Vorschau.
+2. Im Auswahlfeld die **Dokumentart** wählen. Beginnt der Dateiname mit einer Nummer der Liste (`07.pdf`, `07_scan.pdf`), ist sie schon vorausgewählt.
+3. **Zuordnen** klicken.
+
+Kommt eine Art zweimal vor, heißt das zweite Dokument zum Beispiel „Einkommensnachweis (2)“ und steht direkt hinter dem ersten. Der Pfeil neben einem Dokument legt es zurück unter **Noch zuzuordnen**, etwa um es neu zuzuordnen.
+
+## Akte drucken
+
+**Akte drucken** zeigt alle Dokumente mit Häkchen. Folio fügt die gewählten in der Reihenfolge der Akte zu einer PDF zusammen und öffnet sie in deinem PDF-Programm; dort druckst du wie gewohnt. **Speichern unter…** legt die PDF stattdessen dort ab, wo du willst. Fotos (JPG, PNG) kommen als eigene Seite mit; eine PDF, die sich nicht lesen lässt, nennt Folio und lässt sie aus.
+
+## Vorhandene Akten übernehmen
+
+Hast du schon Ordner wie `2025/Mustermann,Max,123456/` mit PDFs darin, öffne den Jahres-Ordner in Folio und klicke **Als Akten übernehmen**. Folio macht daraus ein Regal mit einer Akte pro Unterordner. Die Dateien bleiben unverändert liegen und stehen danach unter **Noch zuzuordnen**.

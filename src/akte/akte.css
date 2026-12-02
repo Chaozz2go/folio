@@ -202,3 +202,14 @@
   outline-offset: -8px;
   border-radius: 12px;
 }
+
+.akte-print-list label {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.akte-print-list input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
