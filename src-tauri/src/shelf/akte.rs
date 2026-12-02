@@ -380,6 +380,59 @@ pub fn sort(root: &Path, book_id: &str) -> Result<bool> {
     Ok(renamed != names)
 }
 
+/// Subfolders of `folder` that hold files (the people of a year, say).
+fn folders_with_files(dir: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<(String, PathBuf)> = rd
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        .filter(|(n, p)| !n.starts_with('.') && !files_in(p).is_empty())
+        .collect();
+    out.sort();
+    out
+}
+
+/// How many Akten the folder `book_id` would give: a top folder without buch.json and
+/// without chapters whose subfolders hold files (else 0).
+pub fn adoptable(root: &Path, book_id: &str) -> usize {
+    if book_id.contains('/') || super::regal::is_regal(root, book_id) {
+        return 0;
+    }
+    let dir = root.join(book_id);
+    let has_chapters = super::scan::chapter_names(&dir).is_ok_and(|c| c.iter().any(|n| split_prefix(n).0.is_some()));
+    if !dir.is_dir() || dir.join("buch.json").exists() || has_chapters {
+        return 0;
+    }
+    folders_with_files(&dir).len()
+}
+
+/// Makes `folder` a Regal and each of its subfolders with files an Akte (the files stay
+/// where they are: still to file). Returns the Akten's ids.
+pub fn adopt(root: &Path, folder: &str, list_page: Option<&str>) -> Result<Vec<String>> {
+    if adoptable(root, folder) == 0 {
+        return Err(ShelfError::Invalid(format!("„{folder}“ enthält keine Ordner, die Akten werden können.")));
+    }
+    let dir = root.join(folder);
+    let people = folders_with_files(&dir);
+    super::regal::ensure_marker(root, folder);
+    let mut ids = Vec::new();
+    for (name, path) in people {
+        let mut meta = serde_json::Map::new();
+        meta.insert("titel".into(), Value::String(name.clone()));
+        meta.insert("art".into(), Value::String(KIND.into()));
+        meta.insert("symbol".into(), Value::String("folder-open".into()));
+        if let Some(l) = list_page.filter(|l| !l.is_empty()) {
+            meta.insert("liste".into(), Value::String(l.into()));
+        }
+        let bytes = serde_json::to_vec_pretty(&Value::Object(meta)).map_err(|e| ShelfError::Invalid(e.to_string()))?;
+        fsutil::atomic_write(&path.join("buch.json"), &bytes)?;
+        fs::create_dir_all(path.join(format!("01 {CHAPTER}")))?;
+        ids.push(format!("{folder}/{name}"));
+    }
+    Ok(ids)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -540,5 +593,26 @@ mod tests {
         unassign(r, &format!("{id}/01 Akte/02 Alt.pdf")).unwrap();
         assert_eq!(fs::read_to_string(r.join(&id).join("Alt.pdf")).unwrap(), "alt");
         assert_eq!(names(&ch), ["01 Erstantrag.pdf"]);
+    }
+
+    #[test]
+    fn adopts_existing_year_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        write(r, "Vorgaben/01 K/01 Liste.md", TWO);
+        write(r, "2025/Muster,Max,1/a.pdf", "a");
+        write(r, "2025/Muster,Max,1/b.pdf", "b");
+        fs::create_dir_all(r.join("2025/Leer")).unwrap();
+        assert_eq!(adoptable(r, "2025"), 1);
+        assert_eq!(adoptable(r, "Vorgaben"), 0);
+        let ids = adopt(r, "2025", None).unwrap();
+        assert_eq!(ids, ["2025/Muster,Max,1"]);
+        assert!(crate::shelf::regal::is_regal(r, "2025"));
+        let akte = scan_shelf(r).unwrap().into_iter().find(|b| b.id == "2025/Muster,Max,1").unwrap();
+        assert_eq!(akte.kind.as_deref(), Some(KIND));
+        let v = view(r, &akte.id, u64::MAX / 2).unwrap();
+        assert_eq!(v.loose.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["a.pdf", "b.pdf"]);
+        assert_eq!(fs::read_to_string(r.join("2025/Muster,Max,1/a.pdf")).unwrap(), "a");
+        assert_eq!(adoptable(r, "2025"), 0, "done");
     }
 }

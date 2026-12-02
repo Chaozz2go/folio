@@ -138,6 +138,8 @@ pub fn run() {
             commands::list_doc_lists,
             commands::create_akte,
             commands::akte_view,
+            commands::akte_adoptable,
+            commands::akte_adopt,
             commands::akte_assign,
             commands::akte_unassign,
             commands::create_example_list,

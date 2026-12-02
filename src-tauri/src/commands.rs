@@ -1219,6 +1219,24 @@ pub async fn akte_unassign(app: AppHandle, state: State<'_, AppState>, page_id: 
     indexed(&state, &[&book], marked(&state, &book, result))
 }
 
+/// How many Akten the folder `book_id` would give (0: none, nothing to offer).
+#[tauri::command]
+pub async fn akte_adoptable(state: State<'_, AppState>, book_id: String) -> Result<usize, String> {
+    Ok(shelf::akte::adoptable(&root_of(&state)?, &book_id))
+}
+
+/// Makes the folder a Regal and its subfolders with files Akten; returns their ids.
+#[tauri::command]
+pub async fn akte_adopt(state: State<'_, AppState>, folder: String, list: Option<String>) -> Result<Vec<String>, String> {
+    let root = root_of(&state)?;
+    mark_own(&state, &folder);
+    let result = s(shelf::akte::adopt(&root, &folder, list.as_deref()));
+    if result.is_ok() {
+        rebuild_index(&state, &root);
+    }
+    result
+}
+
 /// Puts an example document list into the book "Vorgaben"; returns its page id.
 #[tauri::command]
 pub async fn create_example_list(state: State<'_, AppState>) -> Result<String, String> {
