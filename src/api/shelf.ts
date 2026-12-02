@@ -173,6 +173,8 @@ export const akteAssign = (bookId: string, name: string, docType: string) =>
   invoke<string>("akte_assign", { bookId, name, docType });
 /** Puts a filed document back among the files to file. */
 export const akteUnassign = (pageId: string) => invoke<void>("akte_unassign", { pageId });
+/** Sets (or with null forgets) the document list of an Akte. */
+export const setAkteList = (bookId: string, list: string | null) => invoke<void>("set_akte_list", { bookId, list });
 /** How many Akten the folder `bookId` would give (0: none). */
 export const akteAdoptable = (bookId: string) => invoke<number>("akte_adoptable", { bookId });
 /** Makes the folder a Regal and its subfolders with files Akten; returns their ids. */

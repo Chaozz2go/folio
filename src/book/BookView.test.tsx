@@ -25,6 +25,10 @@ vi.mock("../api/shelf", () => ({
   openAttachment: vi.fn(),
   listVersions: vi.fn(),
   setBookmark: vi.fn(),
+  akteAdoptable: vi.fn(),
+  akteAdopt: vi.fn(),
+  listDocLists: vi.fn(),
+  setDocList: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -360,3 +364,26 @@ describe("BookView status and side panel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Lokal gespeichert03.01.2026, 08:15");
   });
 });
+
+describe("BookView with an old Akten folder", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.view = { kind: "book", bookId: "2025", pageId: null };
+  });
+  afterEach(cleanup);
+
+  it("offers to adopt a year folder of person folders, as the shelf scan sees it", async () => {
+    // scan counts every subfolder as a chapter and every PDF as a page
+    api.loadBook.mockResolvedValue({
+      summary: { id: "2025", title: "2025", color: "#c0392b", cover: null, chapterCount: 1, pageCount: 1, regal: null },
+      chapters: [{ id: "2025/Muster,Max,1", title: "Muster,Max,1", pages: [{ id: "2025/Muster,Max,1/a.pdf", title: "a", kind: "pdf" }] }],
+    });
+    api.akteAdoptable.mockResolvedValue(1);
+    api.akteAdopt.mockResolvedValue(["2025/Muster,Max,1"]);
+    render(<BookView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Als Akten übernehmen" }));
+    await waitFor(() => expect(api.akteAdopt).toHaveBeenCalledWith("2025", null));
+    expect(mocks.openBook).not.toHaveBeenCalledWith("2025", "2025/Muster,Max,1/a.pdf");
+  });
+});
+

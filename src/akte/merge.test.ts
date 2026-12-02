@@ -35,4 +35,21 @@ describe("mergeDocuments", () => {
     expect(skipped).toEqual(["kaputt.pdf"]);
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
   });
+
+  it("draws pages it cannot copy (protected PDFs) as pictures", async () => {
+    const rasterize = async () => [{ png: PNG, width: 595, height: 842 }];
+    const { pdf, skipped } = await mergeDocuments([{ name: "geschuetzt.pdf", bytes: new TextEncoder().encode("verschlüsselt"), kind: "pdf" }], { rasterize });
+    expect(skipped).toEqual([]);
+    const out = await PDFDocument.load(pdf);
+    expect(out.getPageCount()).toBe(1);
+    expect(out.getPage(0).getSize()).toEqual({ width: 595, height: 842 });
+  });
+
+  it("skips what even drawing cannot open", async () => {
+    const rasterize = async () => {
+      throw new Error("kaputt");
+    };
+    const { skipped } = await mergeDocuments([{ name: "kaputt.pdf", bytes: new Uint8Array([1]), kind: "pdf" }], { rasterize });
+    expect(skipped).toEqual(["kaputt.pdf"]);
+  });
 });

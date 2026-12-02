@@ -162,6 +162,16 @@ pub fn create_book(root: &Path, title: &str) -> Result<BookSummary> {
     summary(root, &folder)
 }
 
+/// Removes one key of buch.json (others kept).
+pub(crate) fn remove_meta_key(root: &Path, book_id: &str, key: &str) -> Result<()> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let mut meta = read_meta(&dir)?;
+    if meta.remove(key).is_some() {
+        atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    }
+    Ok(())
+}
+
 /// Sets one key of buch.json (others kept).
 pub(crate) fn set_meta_key(root: &Path, book_id: &str, key: &str, value: Value) -> Result<()> {
     let dir = existing_dir(root, book_id, 1)?;

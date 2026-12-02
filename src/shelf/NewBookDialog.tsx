@@ -85,7 +85,7 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
           <button type="button" onClick={onCancel}>
             Abbrechen
           </button>
-          <button type="button" disabled={!trimmed} onClick={submit}>
+          <button type="button" disabled={!trimmed || (kind === "akte" && docLists.length > 1 && !list)} onClick={submit}>
             {submitLabel}
           </button>
         </div>

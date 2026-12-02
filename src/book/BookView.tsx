@@ -182,9 +182,36 @@ export function BookView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page?.id, positionKey]);
 
+  /**
+   * A plain folder holding folders of files (old Akten): how many could become Akten;
+   * null while asking. Only folders without numbered chapters can be one.
+   */
+  const mayAdopt = !!book && !book.summary.kind && book.chapters.every((c) => !/^\d+ /.test(c.id.split("/").pop() ?? ""));
+  /** The answer, with the book it is for (a stale answer of another book counts as not known yet). */
+  const [adoptFor, setAdoptFor] = useState<{ bookId: string; n: number } | null>(null);
+  const adoptable: number | null = !mayAdopt ? 0 : adoptFor?.bookId === bookId ? adoptFor.n : null;
+  useEffect(() => {
+    if (!mayAdopt) return;
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => akteAdoptable(bookId))
+      .then(
+        (n) => !cancelled && setAdoptFor({ bookId, n: typeof n === "number" ? n : 0 }),
+        () => !cancelled && setAdoptFor({ bookId, n: 0 }),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [mayAdopt, bookId]);
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
     if (!book || page) return;
+    // An old Akten folder: first find out, then offer to adopt instead of opening a file.
+    if (adoptable === null) return;
+    if (adoptable > 0) {
+      if (pageId !== null) openBook(bookId, null);
+      return;
+    }
     // An incident book starts with its overview, an Akte with its documents.
     if (book.summary.kind === "incident" || book.summary.kind === "akte") {
       if (pageId !== null) openBook(bookId, null);
@@ -195,7 +222,7 @@ export function BookView() {
     const first = allPages(book).find(p => p.id === remembered) ?? allPages(book)[0];
     if (first) openBook(bookId, first.id);
     else if (pageId !== null) openBook(bookId, null);
-  }, [book, page, pageId, bookId, openBook, positionKey]);
+  }, [book, page, pageId, bookId, openBook, positionKey, adoptable]);
 
   // Write pending edits before the window closes.
   useEffect(() => {
@@ -333,18 +360,6 @@ export function BookView() {
   const editedByOther = page ? (lock.kind === "taken" ? lock.by : otherLocks.get(page.id)) : undefined;
   const incidentBook = book?.summary.kind === "incident";
   const akteBook = book?.summary.kind === "akte";
-  /** A plain folder holding folders of files (old Akten): how many could become Akten. */
-  const [adoptable, setAdoptable] = useState(0);
-  useEffect(() => {
-    setAdoptable(0);
-    if (!book || book.chapters.length > 0 || book.summary.kind) return;
-    Promise.resolve()
-      .then(() => akteAdoptable(bookId))
-      .then(
-        (n) => setAdoptable(typeof n === "number" ? n : 0),
-        () => {},
-      );
-  }, [book, bookId]);
   /** Pages marked as document list (for the page menu). */
   const [docListIds, setDocListIds] = useState<Set<string>>(new Set());
   const loadDocLists = useCallback(() => {
@@ -667,10 +682,10 @@ export function BookView() {
           {akteBook && !page && book && (
             <AkteView bookId={bookId} title={book.summary.title} onOpenPage={(id) => openBook(bookId, id)} onError={setError} />
           )}
-          {adoptable > 0 && !page && (
+          {(adoptable ?? 0) > 0 && !page && (
             <div className="book-placeholder book-adopt">
               <p>
-                Dieser Ordner enthält {adoptable} {adoptable === 1 ? "Unterordner" : "Unterordner"} mit Dateien. Sollen daraus Akten werden? Die
+                Dieser Ordner enthält {adoptable} Unterordner mit Dateien. Sollen daraus Akten werden? Die
                 Dateien bleiben, wo sie sind, und stehen danach unter „Noch zuzuordnen“.
               </p>
               <button

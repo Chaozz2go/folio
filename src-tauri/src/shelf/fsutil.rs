@@ -26,6 +26,16 @@ pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Notes a rename made another way (e.g. a move that must not replace anything),
+/// so [`track_renames`] sees it too.
+pub fn note_rename(from: &Path, to: &Path) {
+    RENAMES.with(|r| {
+        if let Some(log) = r.borrow_mut().as_mut() {
+            log.push((from.to_path_buf(), to.to_path_buf()));
+        }
+    });
+}
+
 /// Runs `f` and returns, in order, the renames it made through [`rename`].
 pub fn track_renames<T>(f: impl FnOnce() -> T) -> (T, Vec<(PathBuf, PathBuf)>) {
     let outer = RENAMES.with(|r| r.borrow_mut().replace(Vec::new()));

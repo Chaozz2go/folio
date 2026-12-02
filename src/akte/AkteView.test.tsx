@@ -10,6 +10,8 @@ vi.mock("../api/shelf", () => ({
   akteAssign: vi.fn(),
   akteUnassign: vi.fn(),
   createExampleList: vi.fn(),
+  listDocLists: vi.fn(),
+  setAkteList: vi.fn(),
   printPdf: vi.fn(),
   saveExport: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
@@ -91,4 +93,42 @@ describe("AkteView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Beispiel-Liste anlegen" }));
     await waitFor(() => expect(api.createExampleList).toHaveBeenCalled());
   });
+
+  it("lets you choose the list when there are several", async () => {
+    api.akteView.mockResolvedValue({ list: null, loose: [loose("scan.pdf")], filed: [] });
+    api.listDocLists.mockResolvedValue([LIST, { pageId: "V/01 K/02 M.md", title: "Master", types: [] }]);
+    render(<AkteView bookId="2025/Max" title="Max" onOpenPage={vi.fn()} onError={vi.fn()} />);
+    api.setAkteList.mockResolvedValue(undefined);
+    const pick = await screen.findByLabelText("Dokumentliste der Akte");
+    api.akteView.mockResolvedValue(VIEW);
+    fireEvent.change(pick, { target: { value: "V/01 K/02 M.md" } });
+    await waitFor(() => expect(api.setAkteList).toHaveBeenCalledWith("2025/Max", "V/01 K/02 M.md"));
+    await waitFor(() => expect(api.akteView).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not open an empty print when nothing could be read", async () => {
+    merge.mergeDocuments.mockResolvedValue({ pdf: new Uint8Array([1]), skipped: ["01 Erstantrag.pdf", "02 Einkommensnachweis.pdf"] });
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: /Akte drucken/ }));
+    const dialog = screen.getByRole("dialog", { name: "Akte drucken" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Drucken" }));
+    });
+    expect(api.printPdf).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("01 Erstantrag.pdf");
+  });
+
+  it("names a document that is gone meanwhile", async () => {
+    merge.mergeDocuments.mockImplementation(async (files) => ({ pdf: new Uint8Array([1]), skipped: [] , files }) as never);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: !url.includes("01 Erstantrag"), arrayBuffer: async () => new ArrayBuffer(4) })));
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: /Akte drucken/ }));
+    const dialog = screen.getByRole("dialog", { name: "Akte drucken" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Drucken" }));
+    });
+    expect(merge.mergeDocuments.mock.calls[0][0].map((f) => f.name)).toEqual(["02 Einkommensnachweis.pdf"]);
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("01 Erstantrag.pdf");
+  });
 });
+

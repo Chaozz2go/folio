@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CornerUpLeft, FileText, FolderOpen, Printer } from "lucide-react";
-import { akteAssign, akteImport, akteUnassign, akteView, createExampleList } from "../api/shelf";
-import type { AkteView as View } from "../api/types";
+import { akteAssign, akteImport, akteUnassign, akteView, createExampleList, listDocLists, setAkteList } from "../api/shelf";
+import type { AkteView as View, DocList } from "../api/types";
 import { useShelfChanged } from "../state/AppState";
 import { FilePreview } from "./FilePreview";
 import { PrintDialog } from "./PrintDialog";
@@ -45,6 +45,22 @@ export function AkteView({ bookId, title, onOpenPage, onError }: Props) {
     akteView(bookId).then(setView, (e) => onError(errText(e)));
   }, [bookId, onError]);
   useEffect(load, [load]);
+  /** All document lists, to choose the Akte's one. */
+  const [lists, setLists] = useState<DocList[]>([]);
+  const loadLists = useCallback(() => {
+    Promise.resolve()
+      .then(() => listDocLists())
+      .then(
+        (l) => setLists(Array.isArray(l) ? l : []),
+        () => {},
+      );
+  }, []);
+  useEffect(loadLists, [loadLists]);
+  const chooseList = (pageId: string) =>
+    void setAkteList(bookId, pageId || null).then(
+      () => load(),
+      (e) => onError(errText(e)),
+    );
   useShelfChanged((ids) => {
     if (ids.some((id) => id === bookId || id.startsWith(`${bookId}/`) || bookId.startsWith(`${id}/`))) load();
   });
@@ -110,7 +126,20 @@ export function AkteView({ bookId, title, onOpenPage, onError }: Props) {
           <h1>{title}</h1>
           <p>
             {view.filed.length} {view.filed.length === 1 ? "Dokument" : "Dokumente"}
-            {view.list ? ` · sortiert nach „${view.list.title}“` : ""}
+            {view.list && lists.length <= 1 ? ` · sortiert nach „${view.list.title}“` : ""}
+            {lists.length > 1 && (
+              <>
+                {" · sortiert nach "}
+                <select aria-label="Dokumentliste der Akte" value={view.list?.pageId ?? ""} onChange={(e) => chooseList(e.target.value)}>
+                  <option value="">– Liste wählen –</option>
+                  {lists.map((l) => (
+                    <option key={l.pageId} value={l.pageId}>
+                      {l.title}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
           </p>
         </div>
         <button type="button" className="primary" disabled={view.filed.length === 0} onClick={() => setPrinting(true)}>
@@ -118,14 +147,22 @@ export function AkteView({ bookId, title, onOpenPage, onError }: Props) {
         </button>
       </header>
 
-      {!view.list && (
+      {!view.list && lists.length > 1 && (
+        <div className="akte-nolist" role="status">
+          <span>Wähle oben, nach welcher Dokumentliste diese Akte geordnet wird.</span>
+        </div>
+      )}
+      {!view.list && lists.length <= 1 && (
         <div className="akte-nolist" role="status">
           <span>Noch keine Dokumentliste. Sie legt fest, welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen.</span>
           <button
             type="button"
             onClick={() =>
               void createExampleList().then(
-                () => load(),
+                () => {
+                  loadLists();
+                  load();
+                },
                 (e) => onError(errText(e)),
               )
             }

@@ -243,6 +243,7 @@ fn with_links<T>(
     crate::history::after_renames(&root, &log);
     crate::comments::after_renames(&root, &log);
     shelf::ops::bookmarks_after_renames(&root, &log);
+    shelf::akte::lists_after_renames(&root, &log);
     let rewritten = shelf::links::after_renames(&root, &log);
     if !rewritten.is_empty() {
         reindex(state, &rewritten);
@@ -1191,7 +1192,7 @@ pub async fn akte_view(app: AppHandle, state: State<'_, AppState>, book_id: Stri
             reindex(&state, std::slice::from_ref(&book_id));
         }
     }
-    s(shelf::akte::view(&root, &book_id, crate::history::now_ms()))
+    s(shelf::akte::view(&root, &book_id))
 }
 
 /// Files a document of an Akte as `doc_type`; returns its page id.
@@ -1217,6 +1218,13 @@ pub async fn akte_unassign(app: AppHandle, state: State<'_, AppState>, page_id: 
     mark_own(&state, &book);
     let result = with_links(&app, &state, |root| shelf::akte::unassign(root, &page_id));
     indexed(&state, &[&book], marked(&state, &book, result))
+}
+
+/// Sets (or with `None` forgets) the document list of an Akte.
+#[tauri::command]
+pub async fn set_akte_list(state: State<'_, AppState>, book_id: String, list: Option<String>) -> Result<(), String> {
+    mark_own(&state, &book_id);
+    s(shelf::akte::set_list(&root_of(&state)?, &book_id, list.as_deref()))
 }
 
 /// How many Akten the folder `book_id` would give (0: none, nothing to offer).

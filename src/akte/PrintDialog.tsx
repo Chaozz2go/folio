@@ -3,6 +3,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { fileUrl, printPdf, saveExport } from "../api/shelf";
 import type { Filed } from "../api/types";
 import { mergeDocuments, printKind, type PrintFile } from "./merge";
+import { rasterizePdf } from "./rasterize";
 import "../ui/dialog.css";
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** None of the chosen documents could be read: there is nothing to print. */
+class NothingToPrint extends Error {}
 
 /** "2026-12-02 15-04" (local time) for file names. */
 function stamp(d = new Date()) {
@@ -38,13 +42,23 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
   /** The chosen documents as one PDF, in the order of the Akte. */
   const build = async () => {
     const files: PrintFile[] = [];
-    for (const d of printable.filter((d) => chosen.has(d.pageId))) {
-      const res = await fetch(fileUrl(d.path));
-      files.push({ name: d.name, bytes: new Uint8Array(await res.arrayBuffer()), kind: printKind(d.name) ?? "pdf" });
+    const missing: string[] = [];
+    const wanted = printable.filter((d) => chosen.has(d.pageId));
+    for (const d of wanted) {
+      try {
+        const res = await fetch(fileUrl(d.path));
+        if (!res.ok) throw new Error(String(res.status));
+        files.push({ name: d.name, bytes: new Uint8Array(await res.arrayBuffer()), kind: printKind(d.name) ?? "pdf" });
+      } catch {
+        // gone or renamed meanwhile (someone else sorted the Akte)
+        missing.push(d.name);
+      }
     }
-    const merged = await mergeDocuments(files);
-    setSkipped(merged.skipped);
-    return merged;
+    const merged = await mergeDocuments(files, { rasterize: rasterizePdf });
+    const skipped = [...missing, ...merged.skipped];
+    setSkipped(skipped);
+    if (skipped.length >= wanted.length) throw new NothingToPrint();
+    return { ...merged, skipped };
   };
 
   const run = async (how: "print" | "save") => {
@@ -64,7 +78,7 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
       // Something could not be read: stay open, so it is seen.
       if (merged.skipped.length === 0) onClose();
     } catch (e) {
-      onError(`Drucken ging nicht: ${errText(e)}`);
+      if (!(e instanceof NothingToPrint)) onError(`Drucken ging nicht: ${errText(e)}`);
     } finally {
       setBusy(false);
     }

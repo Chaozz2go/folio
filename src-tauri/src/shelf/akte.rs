@@ -82,35 +82,98 @@ fn title_of(page_id: &str) -> String {
     super::names::split_prefix(stem).1.to_string()
 }
 
+/// The document list on the page `id`, if it is one.
+fn read_list(root: &Path, id: &str) -> Option<DocList> {
+    let md = fs::read_to_string(super::fsutil::resolve(root, id).ok()?).ok()?.replace("\r\n", "\n");
+    field(&front_matter(&md), "art")
+        .eq_ignore_ascii_case(LIST_KIND)
+        .then(|| DocList { title: title_of(id), types: parse_list(&md), page_id: id.to_string() })
+}
+
+/// Whether a page starts with front matter naming it a document list (reads only its start).
+fn looks_like_list(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = String::new();
+    let Ok(f) = fs::File::open(path) else { return false };
+    if f.take(1024).read_to_string(&mut head).is_err() {
+        // cut inside a character: look at the bytes we have
+        let mut bytes = Vec::new();
+        let _ = fs::File::open(path).map(|f| f.take(1024).read_to_end(&mut bytes));
+        head = String::from_utf8_lossy(&bytes).into_owned();
+    }
+    let head = head.trim_start_matches('\u{feff}');
+    head.starts_with("---") && head.to_lowercase().contains(LIST_KIND)
+}
+
 /// All document lists of the shelf.
 pub fn lists(root: &Path) -> Vec<DocList> {
-    let mut out = Vec::new();
-    for (id, path) in markdown_pages(root) {
-        let Ok(md) = fs::read_to_string(&path) else { continue };
-        let md = md.replace("\r\n", "\n");
-        if !md.trim_start_matches('\u{feff}').starts_with("---") {
-            continue;
-        }
-        if field(&front_matter(&md), "art").eq_ignore_ascii_case(LIST_KIND) {
-            out.push(DocList { title: title_of(&id), types: parse_list(&md), page_id: id });
-        }
-    }
+    let mut out: Vec<DocList> = markdown_pages(root)
+        .into_iter()
+        .filter(|(_, path)| looks_like_list(path))
+        .filter_map(|(id, _)| read_list(root, &id))
+        .collect();
     out.sort_by(|a, b| a.page_id.cmp(&b.page_id));
     out
 }
 
-/// The list of an Akte: the one named in its buch.json, else the only one there is.
+/// The list of an Akte: the one named in its buch.json, else (also when that page is
+/// gone) the only one there is.
 pub fn list_of(root: &Path, book_id: &str) -> Option<DocList> {
     let chosen = fs::read_to_string(root.join(book_id).join("buch.json"))
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v.get("liste").and_then(Value::as_str).map(str::to_string));
-    let all = lists(root);
-    match chosen {
-        Some(id) => all.into_iter().find(|l| l.page_id == id),
-        None if all.len() == 1 => all.into_iter().next(),
-        None => None,
+    if let Some(list) = chosen.as_deref().and_then(|id| read_list(root, id)) {
+        return Some(list);
     }
+    let mut all = lists(root);
+    (all.len() == 1).then(|| all.remove(0))
+}
+
+/// Sets (or with `None` forgets) the document list of an Akte.
+pub fn set_list(root: &Path, book_id: &str, page: Option<&str>) -> Result<()> {
+    akte_dir(root, book_id)?;
+    match page.filter(|p| !p.is_empty()) {
+        Some(p) => {
+            read_list(root, p).ok_or_else(|| ShelfError::Invalid(format!("„{p}“ ist keine Dokumentliste.")))?;
+            set_meta_key(root, book_id, "liste", Value::String(p.into()))
+        }
+        None => super::ops::remove_meta_key(root, book_id, "liste"),
+    }
+}
+
+/// The lists of Akten follow their pages through renames and moves.
+pub fn lists_after_renames(root: &Path, log: &[(PathBuf, PathBuf)]) {
+    let ids: Vec<(String, String)> = log
+        .iter()
+        .filter_map(|(a, b)| Some((super::links::id_of(root, a)?, super::links::id_of(root, b)?)))
+        .collect();
+    let map = super::links::IdMap::from_renames(&ids);
+    if map.is_empty() {
+        return;
+    }
+    let Ok(books) = scan_shelf(root) else { return };
+    for book in books.into_iter().filter(|b| b.kind.as_deref() == Some(KIND)) {
+        let Ok(text) = fs::read_to_string(root.join(&book.id).join("buch.json")) else { continue };
+        let Some(old) = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("liste").and_then(Value::as_str).map(str::to_string)) else {
+            continue;
+        };
+        if let Some(new) = map.forward(&old) {
+            let _ = set_meta_key(root, &book.id, "liste", Value::String(new));
+        }
+    }
+}
+
+/// The folder of the Akte `book_id` (a book, not a Regal; inside the shelf).
+fn akte_dir(root: &Path, book_id: &str) -> Result<PathBuf> {
+    if super::regal::level(root, book_id) != Some(super::regal::Level::Book) {
+        return Err(ShelfError::Invalid(format!("Keine Akte: {book_id}")));
+    }
+    let dir = super::fsutil::resolve(root, book_id)?;
+    if !dir.join("buch.json").is_file() {
+        return Err(ShelfError::NotFound(book_id.to_string()));
+    }
+    Ok(dir)
 }
 
 /// Turns the fresh "Kapitel 1 / Seite 1" of a new book into the chapter `title` (empty).
@@ -196,6 +259,44 @@ pub struct AkteView {
 
 /// A file that changed this recently may still be copied over the network.
 pub const SETTLE_MS: u64 = 5_000;
+
+/// "Now" by the clock of the shelf's file server (a marker's modification time), so a
+/// server clock running ahead or behind does not fool the "still copied" check.
+fn server_now(root: &Path) -> u64 {
+    let marker = root.join(".buchapp").join("zeit");
+    let written = fs::create_dir_all(root.join(".buchapp")).and_then(|_| fs::write(&marker, b"x"));
+    match written.ok().and_then(|_| super::scan::modified_ms(&marker)) {
+        Some(t) => t,
+        None => crate::history::now_ms(),
+    }
+}
+
+/// The key a kind is compared by: as a file name holds it, without letter case.
+fn key(name: &str) -> String {
+    sanitize_name(name.trim()).to_lowercase()
+}
+
+/// Moves a file without ever replacing one: a hard link first (fails if the target
+/// exists), then the source goes. Where links are not possible, a checked rename.
+pub fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    match fs::hard_link(from, to) {
+        Ok(()) => {
+            if let Err(e) = fs::remove_file(from) {
+                let _ = fs::remove_file(to);
+                return Err(e);
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists || e.kind() == std::io::ErrorKind::NotFound => return Err(e),
+        Err(_) => {
+            if to.exists() {
+                return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
+            }
+            fs::rename(from, to)?;
+        }
+    }
+    fsutil::note_rename(from, to);
+    Ok(())
+}
 const PRINTABLE: [&str; 4] = ["pdf", "jpg", "jpeg", "png"];
 
 fn ext_of(name: &str) -> String {
@@ -264,9 +365,10 @@ fn suggest(list: Option<&DocList>, name: &str) -> Option<String> {
 }
 
 /// What the Akte holds: files still to file, and the filed documents in order.
-pub fn view(root: &Path, book_id: &str, now_ms: u64) -> Result<AkteView> {
+pub fn view(root: &Path, book_id: &str) -> Result<AkteView> {
+    let book_dir = akte_dir(root, book_id)?;
     let list = list_of(root, book_id);
-    let book_dir = root.join(book_id);
+    let now_ms = server_now(root);
     let (chapter_id, ch_dir) = chapter_dir(root, book_id)?;
     let filed_names = filed_names(&ch_dir)?;
     let chapter_name = ch_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -289,17 +391,18 @@ pub fn view(root: &Path, book_id: &str, now_ms: u64) -> Result<AkteView> {
             name,
         })
         .collect();
-    let known = |t: &str| list.as_ref().is_some_and(|l| l.types.iter().any(|k| k.name.eq_ignore_ascii_case(t)));
+    let on_list = |t: &str| list.as_ref().and_then(|l| l.types.iter().find(|k| key(&k.name) == key(t)).map(|k| k.name.clone()));
     let filed = filed_names
         .into_iter()
         .map(|name| {
-            let (doc_type, _) = doc_type_of(&name);
+            let (from_name, _) = doc_type_of(&name);
+            let listed = on_list(&from_name);
             Filed {
                 page_id: format!("{chapter_id}/{name}"),
-                known: known(&doc_type),
+                known: listed.is_some(),
                 printable: printable(&name),
                 path: ch_dir.join(&name).to_string_lossy().into_owned(),
-                doc_type,
+                doc_type: listed.unwrap_or(from_name),
                 name,
             }
         })
@@ -310,34 +413,56 @@ pub fn view(root: &Path, book_id: &str, now_ms: u64) -> Result<AkteView> {
 /// Files `loose_name` (relative to the Akte folder) as a document of the kind `doc_type`
 /// and sorts the Akte; returns the document's page id.
 pub fn assign(root: &Path, book_id: &str, loose_name: &str, doc_type: &str) -> Result<String> {
-    if loose_name.split('/').any(|p| p.is_empty() || p == "." || p == ".." || p.contains('\\')) {
+    let book_dir = akte_dir(root, book_id)?;
+    let (chapter_id, ch_dir) = chapter_dir(root, book_id)?;
+    // Only a file of the Akte folder itself or one copied into its chapter.
+    let chapter_name = ch_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let parts: Vec<&str> = loose_name.split('/').collect();
+    let plain = |p: &str| !p.is_empty() && p != "." && p != ".." && !p.contains(['\\', ':']);
+    let allowed = match parts.as_slice() {
+        [name] => plain(name),
+        [folder, name] => *folder == chapter_name && plain(name),
+        _ => false,
+    };
+    if !allowed {
         return Err(ShelfError::Invalid(format!("Datei: {loose_name}")));
     }
-    let src = root.join(book_id).join(loose_name);
+    let src = book_dir.join(loose_name);
     if !src.is_file() {
         return Err(ShelfError::Invalid(format!("Schon zugeordnet: „{loose_name}“ liegt nicht mehr hier.")));
     }
+    if server_now(root).saturating_sub(mtime_ms(&src)) < SETTLE_MS {
+        return Err(ShelfError::Invalid(format!("„{loose_name}“ wird noch kopiert. Bitte gleich noch einmal.")));
+    }
     let doc_type = sanitize_name(doc_type.trim());
-    if doc_type.is_empty() {
+    if doc_type.trim().is_empty() {
         return Err(ShelfError::Invalid("Bitte eine Dokumentart wählen.".into()));
     }
-    let (chapter_id, ch_dir) = chapter_dir(root, book_id)?;
-    let same = filed_names(&ch_dir)?.iter().filter(|n| doc_type_of(n).0.eq_ignore_ascii_case(&doc_type)).count();
+    let same = filed_names(&ch_dir)?.iter().filter(|n| key(&doc_type_of(n).0) == key(&doc_type)).count();
     let base = if same == 0 { doc_type.clone() } else { format!("{doc_type} ({})", same + 1) };
     let ext = match ext_of(loose_name).as_str() {
         "" => String::new(),
         e => format!(".{e}"),
     };
-    // Goes in last; sorting puts it where it belongs.
-    let name = unique_name(&ch_dir, &format!("999 {base}"), &ext);
-    fsutil::rename(&src, &ch_dir.join(&name))?;
-    sort(root, book_id)?;
-    let title = base;
-    let now = filed_names(&ch_dir)?
-        .into_iter()
-        .find(|n| split_prefix(n.rsplit_once('.').map_or(n.as_str(), |(s, _)| s)).1 == title)
-        .unwrap_or(name);
-    Ok(format!("{chapter_id}/{now}"))
+    // Goes in last; sorting puts it where it belongs. Someone else may be filing at
+    // the same moment: never replace their file, take the next free name.
+    let mut name = String::new();
+    for _ in 0..5 {
+        name = unique_name(&ch_dir, &format!("999 {base}"), &ext);
+        match move_new(&src, &ch_dir.join(&name)) {
+            Ok(()) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => name.clear(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ShelfError::Invalid(format!("Schon zugeordnet: „{loose_name}“ liegt nicht mehr hier.")));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    if name.is_empty() {
+        return Err(ShelfError::Invalid("Gerade ordnet jemand anderes zu. Bitte gleich noch einmal.".into()));
+    }
+    let placed = sort_named(root, book_id, &name)?;
+    Ok(format!("{chapter_id}/{placed}"))
 }
 
 /// Puts a filed document back among the files still to file.
@@ -360,24 +485,33 @@ pub fn unassign(root: &Path, page_id: &str) -> Result<()> {
 }
 
 /// Orders the documents by the list (same kinds by their number, unknown kinds last)
-/// and renumbers them; true if anything changed.
+/// and renumbers them; true if anything changed. Without a list nothing moves.
 pub fn sort(root: &Path, book_id: &str) -> Result<bool> {
-    let list = list_of(root, book_id);
+    let before = filed_names(&chapter_dir(root, book_id)?.1)?;
+    let after = sorted(root, book_id)?;
+    Ok(after.is_some_and(|a| a != before))
+}
+
+/// Sorts, then tells where the document that was `name` is now.
+fn sort_named(root: &Path, book_id: &str, name: &str) -> Result<String> {
+    let Some(after) = sorted(root, book_id)? else { return Ok(name.to_string()) };
+    // Renumbering only changes the number in front of the name.
+    Ok(after.into_iter().find(|n| split_prefix(n).1 == split_prefix(name).1).unwrap_or_else(|| name.to_string()))
+}
+
+/// The chapter's names after sorting by the list; `None` when there is no list.
+fn sorted(root: &Path, book_id: &str) -> Result<Option<Vec<String>>> {
+    let Some(list) = list_of(root, book_id) else { return Ok(None) };
     let (_, ch_dir) = chapter_dir(root, book_id)?;
     let names = filed_names(&ch_dir)?;
-    let rank = |t: &str| {
-        list.as_ref()
-            .and_then(|l| l.types.iter().position(|k| k.name.eq_ignore_ascii_case(t)))
-            .unwrap_or(usize::MAX)
-    };
+    let rank = |t: &str| list.types.iter().position(|k| key(&k.name) == key(t)).unwrap_or(usize::MAX);
     let mut ordered: Vec<(usize, String)> = names.iter().cloned().enumerate().collect();
     ordered.sort_by_key(|(i, n)| {
         let (t, dup) = doc_type_of(n);
         (rank(&t), dup, *i)
     });
     let ordered: Vec<String> = ordered.into_iter().map(|(_, n)| n).collect();
-    let renamed = renumber(&ch_dir, &ordered)?;
-    Ok(renamed != names)
+    Ok(Some(renumber(&ch_dir, &ordered)?))
 }
 
 /// A file dropped onto the Akte: it waits in the Akte folder to be filed. Returns its name there.
@@ -386,10 +520,7 @@ pub fn import_loose(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -
     if leaf.is_empty() || is_junk(leaf) {
         return Err(ShelfError::Invalid(format!("Datei: {file_name}")));
     }
-    let dir = root.join(book_id);
-    if !dir.join("buch.json").is_file() {
-        return Err(ShelfError::NotFound(book_id.to_string()));
-    }
+    let dir = akte_dir(root, book_id)?;
     let (stem, ext) = match leaf.rsplit_once('.') {
         Some((s, e)) if !s.is_empty() => (sanitize_name(s), format!(".{e}")),
         _ => (sanitize_name(leaf), String::new()),
@@ -525,20 +656,16 @@ mod tests {
         crate::shelf::scan::page_names(dir).unwrap()
     }
 
-    fn mtime(p: &Path) -> u64 {
-        fs::metadata(p).unwrap().modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64
-    }
-
     #[test]
     fn loose_files_are_found_and_suggested() {
         let (tmp, id, ch) = akte();
         let r = tmp.path();
         for f in ["scan.pdf", "07_gehalt.pdf", "cover.jpg", ".hidden", "7.pdf"] {
-            write(r, &format!("{id}/{f}"), "x");
+            put(r, &format!("{id}/{f}"), "x");
         }
         fs::write(ch.join("foo.pdf"), "x").unwrap();
-        let t = mtime(&r.join(&id).join("scan.pdf"));
-        let v = view(r, &id, t + 10_000).unwrap();
+        age(&ch.join("foo.pdf"));
+                let v = view(r, &id).unwrap();
         let loose: Vec<&str> = v.loose.iter().map(|l| l.name.as_str()).collect();
         assert_eq!(loose, ["01 Akte/foo.pdf", "07_gehalt.pdf", "7.pdf", "scan.pdf"]);
         let g = v.loose.iter().find(|l| l.name == "07_gehalt.pdf").unwrap();
@@ -546,7 +673,8 @@ mod tests {
         assert!(v.loose.iter().find(|l| l.name == "7.pdf").unwrap().suggested.is_none());
         assert!(v.loose.iter().all(|l| !l.settling));
         assert!(v.loose.iter().all(|l| l.printable));
-        let soon = view(r, &id, t + 1_000).unwrap();
+        write(r, &format!("{id}/scan.pdf"), "neu");
+        let soon = view(r, &id).unwrap();
         assert!(soon.loose.iter().find(|l| l.name == "scan.pdf").unwrap().settling);
         assert_eq!(v.list.unwrap().types.len(), 2);
     }
@@ -556,7 +684,7 @@ mod tests {
         let (tmp, id, ch) = akte();
         let r = tmp.path();
         for f in ["a.pdf", "b.pdf", "c.pdf"] {
-            write(r, &format!("{id}/{f}"), f);
+            put(r, &format!("{id}/{f}"), f);
         }
         assign(r, &id, "b.pdf", "Einkommensnachweis").unwrap();
         let page = assign(r, &id, "a.pdf", "Erstantrag").unwrap();
@@ -564,7 +692,7 @@ mod tests {
         assign(r, &id, "c.pdf", "Einkommensnachweis").unwrap();
         assert_eq!(names(&ch), ["01 Erstantrag.pdf", "02 Einkommensnachweis.pdf", "03 Einkommensnachweis (2).pdf"]);
         assert_eq!(fs::read_to_string(ch.join("02 Einkommensnachweis.pdf")).unwrap(), "b.pdf");
-        let v = view(r, &id, u64::MAX / 2).unwrap();
+        let v = view(r, &id).unwrap();
         assert!(v.loose.is_empty());
         assert_eq!(v.filed.iter().map(|f| f.doc_type.as_str()).collect::<Vec<_>>(), ["Erstantrag", "Einkommensnachweis", "Einkommensnachweis"]);
     }
@@ -573,7 +701,7 @@ mod tests {
     fn assign_twice_refuses_the_second() {
         let (tmp, id, ch) = akte();
         let r = tmp.path();
-        write(r, &format!("{id}/a.pdf"), "a");
+        put(r, &format!("{id}/a.pdf"), "a");
         assign(r, &id, "a.pdf", "Erstantrag").unwrap();
         let err = assign(r, &id, "a.pdf", "Einkommensnachweis").unwrap_err().to_string();
         assert!(err.starts_with("Schon zugeordnet"), "shown as it is: {err}");
@@ -586,7 +714,7 @@ mod tests {
         let (tmp, id, ch) = akte();
         let r = tmp.path();
         for f in ["a.pdf", "b.pdf", "c.pdf"] {
-            write(r, &format!("{id}/{f}"), f);
+            put(r, &format!("{id}/{f}"), f);
         }
         assign(r, &id, "a.pdf", "Erstantrag").unwrap();
         assign(r, &id, "b.pdf", "Einkommensnachweis").unwrap();
@@ -604,10 +732,10 @@ mod tests {
         let (tmp, id, ch) = akte();
         let r = tmp.path();
         fs::write(ch.join("01 Alt.pdf"), "alt").unwrap();
-        write(r, &format!("{id}/a.pdf"), "a");
+        put(r, &format!("{id}/a.pdf"), "a");
         assign(r, &id, "a.pdf", "Erstantrag").unwrap();
         assert_eq!(names(&ch), ["01 Erstantrag.pdf", "02 Alt.pdf"]);
-        let v = view(r, &id, u64::MAX / 2).unwrap();
+        let v = view(r, &id).unwrap();
         assert!(!v.filed[1].known);
         unassign(r, &format!("{id}/01 Akte/02 Alt.pdf")).unwrap();
         assert_eq!(fs::read_to_string(r.join(&id).join("Alt.pdf")).unwrap(), "alt");
@@ -629,7 +757,7 @@ mod tests {
         assert!(crate::shelf::regal::is_regal(r, "2025"));
         let akte = scan_shelf(r).unwrap().into_iter().find(|b| b.id == "2025/Muster,Max,1").unwrap();
         assert_eq!(akte.kind.as_deref(), Some(KIND));
-        let v = view(r, &akte.id, u64::MAX / 2).unwrap();
+        let v = view(r, &akte.id).unwrap();
         assert_eq!(v.loose.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["a.pdf", "b.pdf"]);
         assert_eq!(fs::read_to_string(r.join("2025/Muster,Max,1/a.pdf")).unwrap(), "a");
         assert_eq!(adoptable(r, "2025"), 0, "done");
@@ -642,7 +770,116 @@ mod tests {
         assert_eq!(import_loose(r, &id, "C:\\Scans\\scan.pdf", b"1").unwrap(), "scan.pdf");
         assert_eq!(import_loose(r, &id, "scan.pdf", b"2").unwrap(), "scan (2).pdf");
         assert!(import_loose(r, &id, "", b"x").is_err());
-        let v = view(r, &id, u64::MAX / 2).unwrap();
+        let v = view(r, &id).unwrap();
         assert_eq!(v.loose.len(), 2);
+    }
+
+    /// Makes a file look old (copied long ago).
+    fn age(p: &Path) {
+        let f = fs::File::options().append(true).open(p).unwrap();
+        f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60)).unwrap();
+    }
+
+    fn put(r: &Path, rel: &str, text: &str) {
+        write(r, rel, text);
+        age(&r.join(rel));
+    }
+
+    #[test]
+    fn kinds_with_characters_a_file_name_cannot_hold_are_recognized() {
+        let (tmp, id, ch) = akte();
+        let r = tmp.path();
+        write(r, "Vorgaben/01 K/01 Liste.md", "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 01 | Formblatt 1: Antrag |\n| 02 | Nachweis Vater/Mutter |\n");
+        put(r, &format!("{id}/b.pdf"), "b");
+        put(r, &format!("{id}/a.pdf"), "a");
+        assign(r, &id, "b.pdf", "Nachweis Vater/Mutter").unwrap();
+        assign(r, &id, "a.pdf", "Formblatt 1: Antrag").unwrap();
+        assert_eq!(names(&ch), ["01 Formblatt 1- Antrag.pdf", "02 Nachweis Vater-Mutter.pdf"]);
+        let v = view(r, &id).unwrap();
+        assert!(v.filed.iter().all(|f| f.known));
+        assert_eq!(v.filed[0].doc_type, "Formblatt 1: Antrag", "shown as on the list");
+    }
+
+    #[test]
+    fn without_a_list_nothing_is_reshuffled() {
+        let (tmp, id, ch) = akte();
+        let r = tmp.path();
+        for f in ["a.pdf", "b.pdf", "c.pdf", "d.pdf"] {
+            put(r, &format!("{id}/{f}"), f);
+        }
+        assign(r, &id, "a.pdf", "Erstantrag").unwrap();
+        assign(r, &id, "b.pdf", "Einkommensnachweis").unwrap();
+        assign(r, &id, "c.pdf", "Einkommensnachweis").unwrap();
+        fs::write(ch.join("04 Anderes.pdf"), "x").unwrap();
+        let before = names(&ch);
+        fs::remove_file(r.join("Vorgaben/01 K/01 Liste.md")).unwrap();
+        assert!(!sort(r, &id).unwrap());
+        assert_eq!(names(&ch), before);
+    }
+
+    #[test]
+    fn the_list_follows_its_page_and_a_lost_one_falls_back_to_the_only_list() {
+        use crate::shelf::fsutil::track_renames;
+        let (tmp, id, _) = akte();
+        let r = tmp.path();
+        set_list(r, &id, Some("Vorgaben/01 K/01 Liste.md")).unwrap();
+        let (moved, log) = track_renames(|| crate::shelf::ops::rename_entry(r, "Vorgaben/01 K/01 Liste.md", "BAföG"));
+        let moved = moved.unwrap();
+        lists_after_renames(r, &log);
+        assert_eq!(list_of(r, &id).unwrap().page_id, moved);
+        // renamed outside Folio: the stored page is gone, the only list is taken
+        fs::rename(r.join(&moved), r.join("Vorgaben/01 K/01 Neu.md")).unwrap();
+        assert_eq!(list_of(r, &id).unwrap().page_id, "Vorgaben/01 K/01 Neu.md");
+    }
+
+    #[test]
+    fn the_list_of_an_akte_can_be_chosen() {
+        let (tmp, id, _) = akte();
+        let r = tmp.path();
+        write(r, "Vorgaben/01 K/02 Andere.md", "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 1 | X |\n");
+        assert!(list_of(r, &id).is_none());
+        set_list(r, &id, Some("Vorgaben/01 K/02 Andere.md")).unwrap();
+        assert_eq!(list_of(r, &id).unwrap().title, "Andere");
+        assert!(set_list(r, &id, Some("Vorgaben/01 K/99 Weg.md")).is_err());
+    }
+
+    #[test]
+    fn moving_never_replaces_a_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        write(r, "a.pdf", "a");
+        write(r, "b.pdf", "b");
+        let err = move_new(&r.join("a.pdf"), &r.join("b.pdf")).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(r.join("b.pdf")).unwrap(), "b");
+        move_new(&r.join("a.pdf"), &r.join("c.pdf")).unwrap();
+        assert!(!r.join("a.pdf").exists());
+        assert_eq!(fs::read_to_string(r.join("c.pdf")).unwrap(), "a");
+    }
+
+    #[test]
+    fn a_file_still_being_copied_is_not_filed() {
+        let (tmp, id, ch) = akte();
+        let r = tmp.path();
+        write(r, &format!("{id}/neu.pdf"), "halb");
+        assert!(view(r, &id).unwrap().loose[0].settling);
+        let err = assign(r, &id, "neu.pdf", "Erstantrag").unwrap_err().to_string();
+        assert!(err.contains("wird noch kopiert"), "{err}");
+        assert!(names(&ch).is_empty());
+        age(&r.join(&id).join("neu.pdf"));
+        assert!(!view(r, &id).unwrap().loose[0].settling);
+    }
+
+    #[test]
+    fn names_from_outside_stay_inside_the_akte() {
+        let (tmp, id, _) = akte();
+        let r = tmp.path();
+        put(r, "geheim.pdf", "x");
+        for bad in ["../../geheim.pdf", "D:/geheim.pdf", "C:geheim.pdf", "01 Akte/x/y.pdf", "Andere/x.pdf"] {
+            assert!(assign(r, &id, bad, "Erstantrag").is_err(), "{bad}");
+        }
+        assert!(import_loose(r, "../x", "a.pdf", b"x").is_err());
+        assert!(import_loose(r, "2025", "a.pdf", b"x").is_err(), "a Regal is no Akte");
+        assert!(view(r, "../x").is_err());
     }
 }
