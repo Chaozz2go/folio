@@ -149,6 +149,7 @@ export const readTemplate = (name: string) => invoke<string>("read_template", { 
 export const saveTemplate = (name: string, content: string) =>
   invoke<void>("save_template", { name, content });
 export const deleteTemplate = (name: string) => invoke<void>("delete_template", { name });
+export const renameTemplate = (old: string, newName: string) => invoke<void>("rename_template", { old, new: newName });
 
 // --- Team area and edit locks ---
 export const teamInfo = () => invoke<TeamInfo>("team_info");

@@ -50,6 +50,20 @@ pub fn save(root: &Path, name: &str, content: &str) -> Result<()> {
     atomic_write(&path, content.as_bytes())
 }
 
+/// Gives a template a new name; refuses when one of that name exists already.
+pub fn rename(root: &Path, old: &str, new: &str) -> Result<()> {
+    let (from, to) = (file(root, old)?, file(root, new)?);
+    if old == new {
+        return Ok(());
+    }
+    // A change of case only ("notiz" → "Notiz") is the same file on Windows.
+    if to.exists() && !old.eq_ignore_ascii_case(new) {
+        return Err(ShelfError::Invalid(format!("Es gibt schon eine Vorlage „{new}“.")));
+    }
+    fs::rename(&from, &to).map_err(|_| ShelfError::NotFound(old.to_string()))?;
+    Ok(())
+}
+
 pub fn delete(root: &Path, name: &str) -> Result<()> {
     match fs::remove_file(file(root, name)?) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -88,5 +102,19 @@ mod tests {
             assert!(save(dir.path(), bad, "x").is_err(), "{bad:?}");
         }
         assert!(!dir.path().join("x.md").exists());
+    }
+
+    #[test]
+    fn rename_keeps_content_and_refuses_taken_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        save(root, "Alt", "# A\n").unwrap();
+        save(root, "Besetzt", "# B\n").unwrap();
+        rename(root, "Alt", "Neu").unwrap();
+        assert_eq!(read(root, "Neu").unwrap(), "# A\n");
+        assert!(read(root, "Alt").is_err());
+        assert!(rename(root, "Neu", "Besetzt").is_err());
+        assert!(rename(root, "Neu", "a/b").is_err());
+        assert!(rename(root, "Gibtsnicht", "X").is_err());
     }
 }

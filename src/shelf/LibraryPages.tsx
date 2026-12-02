@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Archive, FileText, FolderOpen, Layers, Lightbulb, Monitor, Moon, Settings, Sun, Trash2 } from "lucide-react";
-import { deleteTemplate, listTemplates, readTemplate } from "../api/shelf";
-import { splitFrontMatter } from "../editor/markdown";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Archive, FileText, FolderOpen, Layers, Lightbulb, Monitor, Moon, Plus, Settings, Sun } from "lucide-react";
+import { deleteTemplate, listTemplates, readTemplate, renameTemplate, saveTemplate } from "../api/shelf";
+import { TemplateEditor } from "./TemplateEditor";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useTheme, type Theme } from "../ui/theme";
 import { setSpellcheck, spellcheckOn } from "../ui/prefs";
@@ -22,29 +22,37 @@ export function LibraryHeader({ icon, title, subtitle }: { icon: ReactNode; titl
   );
 }
 
-/** The saved page templates: look at one, delete it. New ones come from a page's menu. */
+/** The saved page templates: look at one, create, edit, rename and delete them. */
 export function TemplatesPage({ onError }: { onError(message: string): void }) {
   const [names, setNames] = useState<string[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
+  /** Unsaved changes; switching away asks first. */
+  const dirty = useRef(false);
+  const [leaveTo, setLeaveTo] = useState<(() => void) | null>(null);
 
-  const load = useCallback(() => {
-    listTemplates().then(
-      (list) => {
-        setNames(list);
-        setChosen((c) => (c && list.includes(c) ? c : (list[0] ?? null)));
-      },
-      (e) => onError(errText(e)),
-    );
-  }, [onError]);
-  useEffect(load, [load]);
+  const load = useCallback(
+    (select?: string) => {
+      listTemplates().then(
+        (list) => {
+          setNames(list);
+          setChosen((c) => (select && list.includes(select) ? select : c && list.includes(c) ? c : (list[0] ?? null)));
+        },
+        (e) => onError(errText(e)),
+      );
+    },
+    [onError],
+  );
+  useEffect(() => load(), [load]);
 
   useEffect(() => {
     if (!chosen) return setText(null);
     let cancelled = false;
+    setText(null);
     readTemplate(chosen).then(
-      (t) => !cancelled && setText(splitFrontMatter(t.replace(/\r\n/g, "\n")).body),
+      (t) => !cancelled && setText(t),
       (e) => !cancelled && onError(errText(e)),
     );
     return () => {
@@ -52,48 +60,131 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
     };
   }, [chosen, onError]);
 
+  /** Runs `go`, after asking when the open template has unsaved changes. */
+  const guarded = (go: () => void) => {
+    if (dirty.current) setLeaveTo(() => go);
+    else go();
+  };
+
+  const save = (old: string | null) => async (name: string, markdown: string) => {
+    if (old && old !== name) await renameTemplate(old, name);
+    await saveTemplate(name, markdown);
+    setCreating(false);
+    dirty.current = false;
+    load(name);
+  };
+
   return (
     <div className="lib-page">
       <LibraryHeader
         icon={<Layers size={30} strokeWidth={1.4} />}
         title="Vorlagen"
-        subtitle="Seitenvorlagen für neue Seiten. Speichern: im Buch über das Menü einer Seite."
+        subtitle="Seitenvorlagen für neue Seiten: hier anlegen und bearbeiten, oder im Buch über das Seitenmenü „Als Vorlage speichern…“."
       />
-      {names && names.length === 0 && (
+      {names && names.length === 0 && !creating && (
         <div className="lib-empty">
           <Layers size={28} strokeWidth={1.3} />
-          <p>Noch keine Vorlagen. Öffne eine Seite, die du öfter brauchst, und wähle im Seitenmenü „Als Vorlage speichern…“.</p>
+          <p>Noch keine Vorlagen. Lege eine an, oder öffne eine Seite, die du öfter brauchst, und wähle im Seitenmenü „Als Vorlage speichern…“.</p>
+          <button type="button" className="primary" onClick={() => setCreating(true)}>
+            <Plus size={15} /> Neue Vorlage
+          </button>
         </div>
       )}
-      {names && names.length > 0 && (
+      {names && (names.length > 0 || creating) && (
         <div className="templates">
-          <ul className="template-list">
-            {names.map((n) => (
-              <li key={n} className={n === chosen ? "on" : ""}>
-                <button type="button" onClick={() => setChosen(n)}>
-                  <FileText size={16} strokeWidth={1.6} />
-                  <span>{n}</span>
-                </button>
-                <button type="button" className="icon-btn" aria-label={`Vorlage ${n} löschen`} onClick={() => setConfirm(n)}>
-                  <Trash2 size={15} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <pre className="template-preview">{text ?? ""}</pre>
+          <div className="template-side">
+            <button type="button" className="template-new" onClick={() => guarded(() => setCreating(true))}>
+              <Plus size={15} /> Neue Vorlage
+            </button>
+            <ul className="template-list">
+              {creating && (
+                <li className="on">
+                  <button type="button">
+                    <FileText size={16} strokeWidth={1.6} />
+                    <span>Neue Vorlage</span>
+                  </button>
+                </li>
+              )}
+              {names.map((n) => (
+                <li key={n} className={!creating && n === chosen ? "on" : ""}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      guarded(() => {
+                        setCreating(false);
+                        setChosen(n);
+                      })
+                    }
+                  >
+                    <FileText size={16} strokeWidth={1.6} />
+                    <span>{n}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {creating ? (
+            <TemplateEditor
+              key="new"
+              name=""
+              markdown={"# Titel\n\nText der Vorlage …\n"}
+              startEditing
+              taken={names}
+              onSave={save(null)}
+              onDiscard={() => {
+                dirty.current = false;
+                setCreating(false);
+              }}
+              onDirty={(d) => {
+                dirty.current = d;
+              }}
+            />
+          ) : (
+            chosen &&
+            text !== null && (
+              <TemplateEditor
+                key={chosen}
+                name={chosen}
+                markdown={text}
+                taken={names}
+                onSave={save(chosen)}
+                onDelete={() => setConfirm(chosen)}
+                onDirty={(d) => {
+                dirty.current = d;
+              }}
+              />
+            )
+          )}
         </div>
       )}
       {confirm && (
         <ConfirmDialog
           label="Vorlage löschen"
           message={`Vorlage „${confirm}“ löschen?`}
+          detail="Seiten, die schon aus ihr angelegt wurden, bleiben, wie sie sind."
           confirmLabel="Löschen"
           danger
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             const n = confirm;
             setConfirm(null);
-            deleteTemplate(n).then(load, (e) => onError(errText(e)));
+            dirty.current = false;
+            deleteTemplate(n).then(() => load(), (e) => onError(errText(e)));
+          }}
+        />
+      )}
+      {leaveTo && (
+        <ConfirmDialog
+          label="Änderungen verwerfen"
+          message="Die Vorlage hat ungespeicherte Änderungen. Verwerfen?"
+          confirmLabel="Verwerfen"
+          danger
+          onCancel={() => setLeaveTo(null)}
+          onConfirm={() => {
+            const go = leaveTo;
+            setLeaveTo(null);
+            dirty.current = false;
+            go();
           }}
         />
       )}

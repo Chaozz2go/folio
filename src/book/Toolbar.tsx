@@ -36,13 +36,14 @@ import { CALLOUTS } from "../editor/Callout";
 
 interface Props {
   editor: Editor;
-  onInsertImage(): void;
+  /** The next four are left out where they make no sense (a template belongs to no book). */
+  onInsertImage?(): void;
   /** Inserts any file (music, video, documents …) from a file dialog. */
-  onInsertFile(): void;
+  onInsertFile?(): void;
   /** Opens the picker for a reference to another book, chapter or page. */
-  onInsertReference(): void;
+  onInsertReference?(): void;
   /** Opens the earlier versions of the page. */
-  onShowHistory(): void;
+  onShowHistory?(): void;
   /** Disables every control (the page is locked, e.g. during a sidebar operation). */
   disabled?: boolean;
 }
@@ -153,7 +154,7 @@ export function Toolbar({
       {btn(<Link {...I} />, "Link", s.link, () =>
         setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""),
       )}
-      {btn(<Image {...I} />, "Bild einfügen", false, onInsertImage)}
+      {onInsertImage && btn(<Image {...I} />, "Bild einfügen", false, onInsertImage)}
       {btn(<Table {...I} />, "Tabelle einfügen", false, () =>
         chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
       )}
@@ -186,10 +187,12 @@ export function Toolbar({
             run: () => (s.callout === c.id ? chain().unsetCallout().run() : chain().setCallout(c.id).run()),
           })),
           { icon: <Minus size={16} />, label: "Trennlinie", run: () => chain().setHorizontalRule().run() },
-          { icon: <BookMarked size={16} />, label: "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", run: onInsertReference },
-          { icon: <Paperclip size={16} />, label: "Musik, Video oder andere Datei einfügen", run: onInsertFile },
+          ...(onInsertReference
+            ? [{ icon: <BookMarked size={16} />, label: "Verweis auf Buch, Kapitel oder Seite (auch mit [[)", run: onInsertReference }]
+            : []),
+          ...(onInsertFile ? [{ icon: <Paperclip size={16} />, label: "Musik, Video oder andere Datei einfügen", run: onInsertFile }] : []),
           // Also on locked pages: looking back never changes the page by itself.
-          { icon: <History size={16} />, label: "Verlauf", run: onShowHistory, always: true },
+          ...(onShowHistory ? [{ icon: <History size={16} />, label: "Verlauf", run: onShowHistory, always: true }] : []),
         ]}
       />
       {linkPrompt !== null && (
