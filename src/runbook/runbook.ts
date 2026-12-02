@@ -4,15 +4,15 @@ import { splitFrontMatter } from "../editor/markdown";
 /** Characters a link destination must not contain as they are (as the backend encodes them). */
 const ENCODED = new Set([" ", "%", "(", ")", "<", ">", "[", "]", "#", "?", "\\"]);
 
-/** The Markdown destination for a link to page `id` from any other page. */
-export function hrefFor(id: string): string {
+/** The Markdown destination written on page `fromPageId` for a link to `id`: up to the shelf folder, then down. */
+export function hrefFor(fromPageId: string, id: string): string {
   let out = "";
   for (const c of id) {
     if (ENCODED.has(c) || /\p{Cc}/u.test(c)) {
       for (const b of new TextEncoder().encode(c)) out += `%${b.toString(16).toUpperCase().padStart(2, "0")}`;
     } else out += c;
   }
-  return `../../${out}`;
+  return `${"../".repeat(Math.max(fromPageId.split("/").length - 1, 0))}${out}`;
 }
 
 /** `Shibboleth, LDAP` → `["Shibboleth", "LDAP"]`. */

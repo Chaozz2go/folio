@@ -27,8 +27,9 @@ describe("LinkPicker", () => {
 
   it("filters by every word of the query and picks with Enter", async () => {
     const onPick = vi.fn();
-    render(<LinkPicker onPick={onPick} onClose={vi.fn()} />);
+    render(<LinkPicker fromPageId="2025/Max/01 K/01 S.md" onPick={onPick} onClose={vi.fn()} />);
     expect(await screen.findByText("Linux › Basis › Shell")).toBeInTheDocument();
+    expect(api.linkTargets).toHaveBeenCalledWith("2025/Max/01 K/01 S.md");
     const input = screen.getByLabelText("Verweis-Ziel suchen");
     fireEvent.change(input, { target: { value: "shell linux" } });
     expect(screen.queryByText("Linux › Basis")).not.toBeInTheDocument();
@@ -39,7 +40,7 @@ describe("LinkPicker", () => {
   it("moves the selection with the arrow keys and closes on Escape", async () => {
     const onPick = vi.fn();
     const onClose = vi.fn();
-    render(<LinkPicker onPick={onPick} onClose={onClose} />);
+    render(<LinkPicker fromPageId="B/01 K/01 S.md" onPick={onPick} onClose={onClose} />);
     await screen.findByText("Linux › Basis");
     const input = screen.getByLabelText("Verweis-Ziel suchen");
     fireEvent.keyDown(input, { key: "ArrowDown" });

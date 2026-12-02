@@ -151,7 +151,7 @@ export function IncidentBar({
       }
       const added = addMissingTasks(ctx.editor, tasks);
       insertTimelineEntries(ctx.editor, [
-        timelineLine(userName, `Checkliste aus Runbook [${r.title}](${hrefFor(r.pageId)}) übernommen (${added} ${added === 1 ? "Punkt" : "Punkte"})`, new Date(), "massnahme"),
+        timelineLine(userName, `Checkliste aus Runbook [${r.title}](${hrefFor(pageId, r.pageId)}) übernommen (${added} ${added === 1 ? "Punkt" : "Punkte"})`, new Date(), "massnahme"),
       ]);
       setTaken(added ? `${added} ${added === 1 ? "Punkt" : "Punkte"} aus „${r.title}“ unter „Maßnahmen“ eingetragen.` : `Alle Punkte aus „${r.title}“ stehen schon unter „Maßnahmen“.`);
     } catch (e) {
@@ -165,7 +165,7 @@ export function IncidentBar({
     const lines: string[] = [];
     const fixes: string[] = [];
     for (const r of rbs) {
-      const link = `[${r.title}](${hrefFor(r.pageId)})`;
+      const link = `[${r.title}](${hrefFor(pageId, r.pageId)})`;
       if (verdicts[r.pageId] === "ok") {
         try {
           await markRunbookChecked(r.pageId, f.nummer ?? "");

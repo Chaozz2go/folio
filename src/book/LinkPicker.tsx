@@ -9,12 +9,14 @@ const KIND_ICON: Record<LinkKind, string> = { book: "📕", chapter: "📂", pag
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Props {
+  /** The page the reference goes on (its destinations are relative to it). */
+  fromPageId: string;
   onPick(target: LinkTarget): void;
   onClose(): void;
 }
 
 /** Modal list of every book, chapter and page to reference; filters by all words typed. */
-export function LinkPicker({ onPick, onClose }: Props) {
+export function LinkPicker({ fromPageId, onPick, onClose }: Props) {
   const [targets, setTargets] = useState<LinkTarget[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -23,7 +25,7 @@ export function LinkPicker({ onPick, onClose }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    linkTargets().then(
+    linkTargets(fromPageId).then(
       (t) => {
         if (!cancelled) setTargets(t);
       },

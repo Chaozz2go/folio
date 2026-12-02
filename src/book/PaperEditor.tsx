@@ -764,6 +764,7 @@ export function PaperEditor({
       {slash && <SlashMenu state={slash} keys={slashKeys} />}
       {picker && (
         <LinkPicker
+          fromPageId={pageId}
           onPick={insertReference}
           onClose={() => {
             setPicker(null);

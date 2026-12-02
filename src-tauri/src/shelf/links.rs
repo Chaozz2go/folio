@@ -53,9 +53,11 @@ pub(crate) fn decode(s: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| s.to_string())
 }
 
-/// The destination the app writes for a reference to `id` (books and chapters are folders).
-pub fn href_for(id: &str, is_dir: bool) -> String {
-    let mut href = format!("../../{}", encode(id));
+/// The destination the app writes on the page `from_page` for a reference to `to`
+/// (books and chapters are folders): up to the shelf folder, then down to the target.
+pub fn href_between(from_page: &str, to: &str, is_dir: bool) -> String {
+    let up = from_page.split('/').count().saturating_sub(1);
+    let mut href = format!("{}{}", "../".repeat(up), encode(to));
     if is_dir {
         href.push('/');
     }
@@ -269,7 +271,7 @@ pub fn rewrite(md: &str, old_page: &str, new_page: &str, map: &IdMap) -> Option<
         }
         let (path, suffix) = split_dest(raw);
         out.push_str(&md[last..range.start]);
-        out.push_str(&href_for(&new_target, path.ends_with('/')));
+        out.push_str(&href_between(new_page, &new_target, path.ends_with('/')));
         out.push_str(suffix);
         last = range.end;
         changed = true;
@@ -390,8 +392,9 @@ fn books(root: &Path) -> Vec<Book> {
         .collect()
 }
 
-/// Every book, chapter and page of the shelf, in shelf order.
-pub fn link_targets(root: &Path) -> Vec<LinkTarget> {
+/// Every book, chapter and page of the shelf, in shelf order, with the destinations
+/// to write on the page `from_page`.
+pub fn link_targets(root: &Path, from_page: &str) -> Vec<LinkTarget> {
     let mut out = Vec::new();
     for book in books(root) {
         let bt = book.summary.title.as_str();
@@ -399,21 +402,21 @@ pub fn link_targets(root: &Path) -> Vec<LinkTarget> {
             kind: "book",
             id: book.summary.id.clone(),
             label: bt.to_string(),
-            href: href_for(&book.summary.id, true),
+            href: href_between(from_page, &book.summary.id, true),
         });
         for ch in &book.chapters {
             out.push(LinkTarget {
                 kind: "chapter",
                 id: ch.id.clone(),
                 label: label(&[bt, &ch.title]),
-                href: href_for(&ch.id, true),
+                href: href_between(from_page, &ch.id, true),
             });
             for p in &ch.pages {
                 out.push(LinkTarget {
                     kind: "page",
                     id: p.id.clone(),
                     label: label(&[bt, &ch.title, &p.title]),
-                    href: href_for(&p.id, false),
+                    href: href_between(from_page, &p.id, false),
                 });
             }
         }
@@ -424,17 +427,17 @@ pub fn link_targets(root: &Path) -> Vec<LinkTarget> {
 /// What the reference `href` on `page_id` leads to, if it still exists.
 pub fn resolve_link(root: &Path, page_id: &str, href: &str) -> Option<ResolvedLink> {
     let target = resolve(page_id, href)?;
-    let book_id = target.split('/').next()?.to_string();
+    let book_id = super::regal::book_of(root, &target)?;
     let book = load_book(root, &book_id).ok()?;
     let first = |pages: &[super::Page]| pages.first().map(|p| p.id.clone());
-    let (kind, page_id) = match target.split('/').count() {
-        1 => ("book", book.chapters.iter().find_map(|c| first(&c.pages))),
-        2 => ("chapter", first(&book.chapters.iter().find(|c| c.id == target)?.pages)),
-        3 => {
+    let (kind, page_id) = match super::regal::level(root, &target)? {
+        super::regal::Level::Book => ("book", book.chapters.iter().find_map(|c| first(&c.pages))),
+        super::regal::Level::Chapter => ("chapter", first(&book.chapters.iter().find(|c| c.id == target)?.pages)),
+        super::regal::Level::Page => {
             let page = book.chapters.iter().flat_map(|c| &c.pages).find(|p| p.id == target)?;
             ("page", Some(page.id.clone()))
         }
-        _ => return None,
+        super::regal::Level::Regal => return None,
     };
     Some(ResolvedLink { kind, book_id, page_id })
 }
@@ -487,9 +490,61 @@ mod tests {
 
     #[test]
     fn href_encodes_only_link_breaking_characters() {
-        assert_eq!(href_for("Mein Buch/01 K/02 S.md", false), "../../Mein%20Buch/01%20K/02%20S.md");
-        assert_eq!(href_for("Bücher (alt)", true), "../../Bücher%20%28alt%29/");
-        assert_eq!(href_for("A#1/x?.md", false), "../../A%231/x%3F.md");
+        assert_eq!(href_between("X/01 K/01 S.md", "Mein Buch/01 K/02 S.md", false), "../../Mein%20Buch/01%20K/02%20S.md");
+        assert_eq!(href_between("X/01 K/01 S.md", "Bücher (alt)", true), "../../Bücher%20%28alt%29/");
+        assert_eq!(href_between("X/01 K/01 S.md", "A#1/x?.md", false), "../../A%231/x%3F.md");
+    }
+
+    #[test]
+    fn hrefs_climb_out_of_a_regal() {
+        assert_eq!(href_between("2025/Max/01 K/01 S.md", "IT/01 K/02 T.md", false), "../../../IT/01%20K/02%20T.md");
+        assert_eq!(href_between("IT/01 K/02 T.md", "2025/Max/01 K/01 S.md", false), "../../2025/Max/01%20K/01%20S.md");
+        assert_eq!(href_between("2025/A/01 K/01 S.md", "2025/B", true), "../../../2025/B/");
+    }
+
+    #[test]
+    fn links_survive_moving_a_book_into_a_regal() {
+        use crate::shelf::fsutil::{rename, track_renames};
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        for (rel, text) in [
+            ("2025/regal.json", "{}"),
+            ("IT/01 K/02 T.md", "[Max](../../Max/01%20K/01%20S.md)"),
+            ("Max/01 K/01 S.md", "[IT](../../IT/01%20K/02%20T.md) [selbst](../01%20K/01%20S.md)"),
+        ] {
+            let p = r.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let ((), log) = track_renames(|| rename(&r.join("Max"), &r.join("2025/Max")).unwrap());
+        after_renames(r, &log);
+        let it = std::fs::read_to_string(r.join("IT/01 K/02 T.md")).unwrap();
+        let max = std::fs::read_to_string(r.join("2025/Max/01 K/01 S.md")).unwrap();
+        let target = |page: &str, md: &str| find_links(md).into_iter().map(|rg| resolve(page, &md[rg])).collect::<Vec<_>>();
+        assert_eq!(target("IT/01 K/02 T.md", &it), [Some("2025/Max/01 K/01 S.md".to_string())]);
+        assert_eq!(
+            target("2025/Max/01 K/01 S.md", &max),
+            [Some("IT/01 K/02 T.md".to_string()), Some("2025/Max/01 K/01 S.md".to_string())]
+        );
+        assert!(max.contains("(../01%20K/01%20S.md)"), "links inside the book stay as they were");
+    }
+
+    #[test]
+    fn resolves_links_from_a_regal_page() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        for rel in ["2025/regal.json", "2025/Max/01 K/01 S.md", "IT/01 K/02 T.md"] {
+            let p = r.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "x").unwrap();
+        }
+        let hit = resolve_link(r, "2025/Max/01 K/01 S.md", "../../../IT/01%20K/").unwrap();
+        assert_eq!((hit.kind, hit.book_id.as_str()), ("chapter", "IT"));
+        let back = resolve_link(r, "IT/01 K/02 T.md", "../../2025/Max/").unwrap();
+        assert_eq!((back.kind, back.book_id.as_str()), ("book", "2025/Max"));
+        let targets = link_targets(r, "2025/Max/01 K/01 S.md");
+        let it_page = targets.iter().find(|t| t.id == "IT/01 K/02 T.md").unwrap();
+        assert_eq!(it_page.href, "../../../IT/01%20K/02%20T.md");
     }
 
     #[test]
@@ -574,7 +629,7 @@ mod tests {
             let b = ops::create_book(root, "Quelle").unwrap();
             let page = load_book(root, &b.id).unwrap().chapters[0].pages[0].id.clone();
             let md = format!("Siehe [Ziel]({}).
-", href_for(target, false));
+", href_between("X/01 K/01 S.md", target, false));
             fs::write(root.join(&page), md).unwrap();
             page
         }
@@ -632,13 +687,13 @@ mod tests {
             let root = tmp.path();
             ops::create_book(root, "Ziel").unwrap();
             let page = first_page(root, "Ziel");
-            let t = link_targets(root);
+            let t = link_targets(root, "X/01 K/01 S.md");
             let labels: Vec<(&str, &str)> = t.iter().map(|x| (x.kind, x.label.as_str())).collect();
             assert_eq!(
                 labels,
                 [("book", "Ziel"), ("chapter", "Ziel › Kapitel 1"), ("page", "Ziel › Kapitel 1 › Seite 1")]
             );
-            assert_eq!(t[2].href, href_for(&page, false));
+            assert_eq!(t[2].href, href_between("X/01 K/01 S.md", &page, false));
             assert!(t[0].href.ends_with('/'));
         }
 
@@ -652,9 +707,9 @@ mod tests {
             let book = resolve_link(root, from, "../../Ziel/").unwrap();
             assert_eq!((book.kind, book.book_id.as_str(), book.page_id.as_deref()), ("book", "Ziel", Some(page.as_str())));
             let chapter = page.rsplit_once('/').unwrap().0;
-            let c = resolve_link(root, from, &href_for(chapter, true)).unwrap();
+            let c = resolve_link(root, from, &href_between("X/01 K/01 S.md", chapter, true)).unwrap();
             assert_eq!((c.kind, c.page_id.as_deref()), ("chapter", Some(page.as_str())));
-            let p = resolve_link(root, from, &href_for(&page, false)).unwrap();
+            let p = resolve_link(root, from, &href_between("X/01 K/01 S.md", &page, false)).unwrap();
             assert_eq!((p.kind, p.page_id.as_deref()), ("page", Some(page.as_str())));
             assert!(resolve_link(root, from, "../../Ziel/99%20Weg.md").is_none());
             assert!(resolve_link(root, from, "../../Gibtsnicht/").is_none());
@@ -668,12 +723,12 @@ mod tests {
             let page = first_page(root, "Ziel");
             let chapter = page.rsplit_once('/').unwrap().0.to_string();
             fs::write(root.join(&page), format!("[ich]({})
-", href_for(&page, false))).unwrap();
+", href_between("X/01 K/01 S.md", &page, false))).unwrap();
             let a = referrer(root, &page);
             let b = ops::create_book(root, "Zweite").unwrap();
             let bp = first_page(root, &b.id);
             fs::write(root.join(&bp), format!("[k]({}) [b](../../Ziel/)
-", href_for(&chapter, true))).unwrap();
+", href_between("X/01 K/01 S.md", &chapter, true))).unwrap();
             ops::create_book(root, "Fremd").unwrap();
             let got: Vec<(String, String)> =
                 backlinks(root, &page).into_iter().map(|b| (b.page_id, b.label)).collect();

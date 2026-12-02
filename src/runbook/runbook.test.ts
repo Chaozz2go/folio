@@ -6,7 +6,13 @@ const rb = (title: string, systems: string[]): Runbook => ({ pageId: `H/01 K/${t
 
 describe("runbooks", () => {
   it("links to a page like the backend does", () => {
-    expect(hrefFor("IT-Handbuch/01 Dienste/03 Shibboleth (IdP).md")).toBe("../../IT-Handbuch/01%20Dienste/03%20Shibboleth%20%28IdP%29.md");
+    expect(hrefFor("I/02 2026/07 X.md", "IT-Handbuch/01 Dienste/03 Shibboleth (IdP).md")).toBe(
+      "../../IT-Handbuch/01%20Dienste/03%20Shibboleth%20%28IdP%29.md",
+    );
+  });
+
+  it("climbs out of a Regal", () => {
+    expect(hrefFor("2025/Max/01 K/01 S.md", "IT/01 K/03 Shib.md")).toBe("../../../IT/01%20K/03%20Shib.md");
   });
 
   it("finds the runbooks of the chosen systems and the systems without one", () => {

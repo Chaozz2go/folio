@@ -1587,8 +1587,8 @@ pub async fn rename_regal(
 }
 
 #[tauri::command]
-pub async fn link_targets(state: State<'_, AppState>) -> Result<Vec<shelf::links::LinkTarget>, String> {
-    Ok(shelf::links::link_targets(&root_of(&state)?))
+pub async fn link_targets(state: State<'_, AppState>, from_page: String) -> Result<Vec<shelf::links::LinkTarget>, String> {
+    Ok(shelf::links::link_targets(&root_of(&state)?, &from_page))
 }
 
 #[tauri::command]

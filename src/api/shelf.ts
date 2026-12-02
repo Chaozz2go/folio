@@ -124,7 +124,8 @@ export const openPageFile = (pageId: string) => invoke<void>("open_page_file", {
 export const pageFileInfo = (pageId: string) => invoke<{ path: string; size: number }>("page_file_info", { pageId });
 
 export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
-export const linkTargets = () => invoke<LinkTarget[]>("link_targets");
+/** Everything a reference can point to, with the destinations to write on the page `fromPageId`. */
+export const linkTargets = (fromPageId: string) => invoke<LinkTarget[]>("link_targets", { fromPage: fromPageId });
 export const resolveLink = (pageId: string, href: string) =>
   invoke<ResolvedLink | null>("resolve_link", { pageId, href });
 export const backlinks = (pageId: string) => invoke<Backlink[]>("backlinks", { pageId });
