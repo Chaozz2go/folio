@@ -1078,6 +1078,12 @@ pub async fn save_template(
     s(crate::templates::save(&root_of(&state)?, &name, &content))
 }
 
+/// Gives a template a new name.
+#[tauri::command]
+pub async fn rename_template(state: State<'_, AppState>, old: String, new: String) -> Result<(), String> {
+    s(crate::templates::rename(&root_of(&state)?, &old, &new))
+}
+
 #[tauri::command]
 pub async fn delete_template(state: State<'_, AppState>, name: String) -> Result<(), String> {
     s(crate::templates::delete(&root_of(&state)?, &name))

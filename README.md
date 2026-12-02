@@ -61,7 +61,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
 - **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar.
 - **Schnellnotiz:** `Strg + Alt + N` legt eine Seite im eigenen Buch „Eingang“ an.
-- **Seitenvorlagen:** eine Seite als Vorlage speichern und neue Seiten daraus anlegen.
+- **Seitenvorlagen:** Vorlagen direkt unter „Vorlagen“ anlegen und bearbeiten oder eine Seite als Vorlage speichern, dann neue Seiten daraus anlegen.
 - **Beliebige Dateien ablegen:** Excel, ZIP, Bilder, Skripte … auf ein Kapitel ziehen. Sie liegen im Kapitelordner, stehen in der Kapitelleiste wie Seiten, zeigen eine Vorschau (Bilder, Medien, Text) und öffnen sich mit ihrem Programm.
 - **Import:** PDFs (lesen, durchsuchen, auf Wunsch als Textseite übernehmen) und **Word-Dateien** (.docx, mit Überschriften, Listen, Tabellen und Bildern).
 

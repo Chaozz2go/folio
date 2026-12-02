@@ -134,6 +134,7 @@ pub fn run() {
             commands::read_template,
             commands::save_template,
             commands::delete_template,
+            commands::rename_template,
             commands::list_versions,
             commands::read_version,
             commands::restore_version,
