@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { noteTitle, recentPages, rememberPage } from "./recent";
+import { forwardRecent, noteTitle, recentPages, rememberPage } from "./recent";
 
 describe("recent pages", () => {
   beforeEach(() => localStorage.clear());
@@ -23,5 +23,19 @@ describe("recent pages", () => {
 
   it("names quick notes after date and time", () => {
     expect(noteTitle(new Date(2026, 11, 1, 15, 20))).toBe("Notiz 01.12.2026 15.20");
+  });
+
+  describe("Regal folders", () => {
+    beforeEach(() => localStorage.clear());
+  it("follow a book into a Regal", () => {
+    rememberPage("C:/R", { pageId: "Max/01 K/01 S.md", bookId: "Max", title: "S", bookTitle: "Max" });
+    rememberPage("C:/R", { pageId: "IT/01 K/01 T.md", bookId: "IT", title: "T", bookTitle: "IT" });
+    forwardRecent("C:/R", "Max", "2025/Max");
+    const pages = recentPages("C:/R");
+    expect(pages.map((p) => [p.pageId, p.bookId])).toEqual([
+      ["IT/01 K/01 T.md", "IT"],
+      ["2025/Max/01 K/01 S.md", "2025/Max"],
+    ]);
+  });
   });
 });

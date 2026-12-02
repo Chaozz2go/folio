@@ -30,6 +30,22 @@ export function rememberPage(shelf: string | null, page: Omit<RecentPage, "at">)
   }
 }
 
+/** A book moved (into or out of a Regal): its recent pages follow it. */
+export function forwardRecent(shelf: string | null, oldBookId: string, newBookId: string) {
+  if (oldBookId === newBookId) return;
+  const below = `${oldBookId}/`;
+  const list = recentPages(shelf).map((p) =>
+    p.bookId === oldBookId && p.pageId.startsWith(below)
+      ? { ...p, bookId: newBookId, pageId: `${newBookId}/${p.pageId.slice(below.length)}` }
+      : p,
+  );
+  try {
+    localStorage.setItem(KEY(shelf), JSON.stringify(list));
+  } catch {
+    // only a convenience
+  }
+}
+
 /** "Notiz 01.12.2026 15.20" – the title of a quick note. */
 export function noteTitle(now = new Date()): string {
   const d = now.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });

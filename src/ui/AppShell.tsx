@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   BookOpen,
@@ -175,7 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           .then(async ({ pageId, area: where }) => {
             // Notes are private: from the team area, Folio changes over to them.
             if (team && where !== team.area && switchArea) await switchArea(where);
-            openBook(pageId.split("/")[0], pageId);
+            openBook(bookOfPage(pageId), pageId);
           })
           .catch((e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`));
       }),

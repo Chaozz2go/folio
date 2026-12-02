@@ -11,6 +11,8 @@ export interface BookSummary {
   pageCount: number;
   /** The shelf ("Regal") the book stands on; null = unsorted. */
   regal: string | null;
+  /** The book lies in a Regal folder (`regal` is that folder); else `regal` is an older mark. */
+  regalFolder?: boolean;
   /** Second line on the cover. */
   subtitle?: string | null;
   /** Symbol on the cover (see `BOOK_ICONS`); null = default. */

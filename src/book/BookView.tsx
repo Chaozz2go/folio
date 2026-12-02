@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
 import { RunbookBar } from "../runbook/RunbookBar";
@@ -266,7 +267,7 @@ export function BookView() {
       await flushAll();
       const created = await createPage(chapterId, title, null, newRunbookMarkdown(title, system, team?.userName ?? ""));
       runbooksChanged();
-      openBook(chapterId.split("/")[0], created.id);
+      openBook(bookOfChapter(chapterId), created.id);
       setEditing(true);
     } catch (e) {
       setError(`Runbook nicht angelegt: ${errText(e)}`);
@@ -592,7 +593,7 @@ export function BookView() {
                         systems={systems}
                         onOpenRunbook={(href) => void followLink(href, systemsPageId)}
                         runbooks={runbooks}
-                        onOpenPage={(id) => void leave(() => openBook(id.split("/")[0], id))}
+                        onOpenPage={(id) => void leave(() => openBook(bookOfPage(id), id))}
                         onCreateRunbook={setNewRunbookFor}
                         userName={team?.userName ?? ""}
                         blockedBy={editedByOther?.user}
@@ -616,7 +617,7 @@ export function BookView() {
           {newRunbookFor && (
             <NewRunbookDialog
               system={newRunbookFor}
-              preferBookId={runbooks[0]?.pageId.split("/")[0]}
+              preferBookId={runbooks[0] && bookOfPage(runbooks[0].pageId)}
               onCancel={() => setNewRunbookFor(null)}
               onCreate={(chapterId, title) => void createRunbook(newRunbookFor, chapterId, title)}
             />

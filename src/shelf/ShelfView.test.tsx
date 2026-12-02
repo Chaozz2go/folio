@@ -13,6 +13,9 @@ vi.mock("../api/shelf", () => ({
   moveBookToArea: vi.fn(),
   setRegal: vi.fn(),
   renameRegal: vi.fn(),
+  listRegale: vi.fn(),
+  removeRegal: vi.fn(),
+  migrateRegale: vi.fn(),
   updateBook: vi.fn(),
   setCover: vi.fn(),
   setBookStyle: vi.fn(),
@@ -163,6 +166,66 @@ describe("ShelfView", () => {
     expect(await screen.findByText("Rust 2", CAPTION)).toBeInTheDocument();
     // renaming a book changes all its page ids, so pdf text is extracted again
     expect(runBackgroundExtraction).toHaveBeenCalled();
+  });
+
+  describe("Regale as folders", () => {
+    afterEach(() => localStorage.clear());
+    it("shows an empty Regal and removes it", async () => {
+      api.scanShelf.mockResolvedValue([mk("2025/Max", { title: "Max", regal: "2025", regalFolder: true })]);
+      api.listRegale.mockResolvedValue(["2025", "2026"]);
+      render(<ShelfView />);
+      const empty = await screen.findByRole("region", { name: "2026" });
+      expect(within(empty).getByText("Leeres Regal")).toBeInTheDocument();
+      api.listRegale.mockResolvedValue(["2025"]);
+      fireEvent.click(within(empty).getByRole("button", { name: "Regal 2026 entfernen" }));
+      await waitFor(() => expect(api.removeRegal).toHaveBeenCalledWith("2026"));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "2026" })).toBeNull());
+    });
+
+    it("offers to turn older Regal marks into folders", async () => {
+      api.scanShelf.mockResolvedValue([mk("Rust", { regal: "Code" }), mk("IT")]);
+      api.listRegale.mockResolvedValue([]);
+      api.migrateRegale.mockResolvedValue(["Code/Rust"]);
+      render(<ShelfView />);
+      const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
+      api.scanShelf.mockResolvedValue([mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }), mk("IT")]);
+      api.listRegale.mockResolvedValue(["Code"]);
+      fireEvent.click(within(hint).getByRole("button", { name: "Regale als Ordner anlegen" }));
+      await waitFor(() => expect(api.migrateRegale).toHaveBeenCalled());
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Regale als Ordner" })).toBeNull());
+    });
+
+    it("can put the hint off for this shelf", async () => {
+      api.scanShelf.mockResolvedValue([mk("Rust", { regal: "Code" })]);
+      api.listRegale.mockResolvedValue([]);
+      render(<ShelfView />);
+      const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
+      fireEvent.click(within(hint).getByRole("button", { name: "Später" }));
+      expect(screen.queryByRole("region", { name: "Regale als Ordner" })).toBeNull();
+      cleanup();
+      render(<ShelfView />);
+      await screen.findByText("Rust", CAPTION);
+      expect(screen.queryByRole("region", { name: "Regale als Ordner" })).toBeNull();
+    });
+
+    it("a moved book keeps its recent pages", async () => {
+      localStorage.setItem(
+        "folio.recentPages.C:/Regal",
+        JSON.stringify([{ pageId: "Rust/01 K/01 S.md", bookId: "Rust", title: "S", bookTitle: "Rust", at: 1 }]),
+      );
+      api.scanShelf.mockResolvedValue([mk("Rust")]);
+      api.listRegale.mockResolvedValue([]);
+      api.setRegal.mockResolvedValue(mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }));
+      render(<ShelfView />);
+      fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
+      fireEvent.click(screen.getByText("In Regal stellen…"));
+      fireEvent.change(screen.getByPlaceholderText("Neues Regal"), { target: { value: "Code" } });
+      fireEvent.keyDown(screen.getByPlaceholderText("Neues Regal"), { key: "Enter" });
+      await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Rust", "Code"));
+      await waitFor(() =>
+        expect(JSON.parse(localStorage.getItem("folio.recentPages.C:/Regal") ?? "[]")[0].pageId).toBe("Code/Rust/01 K/01 S.md"),
+      );
+    });
   });
 
   describe("shelves (Regale)", () => {

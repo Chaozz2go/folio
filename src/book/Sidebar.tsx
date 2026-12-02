@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState, type ReactNode } from "react";
+import { bookOfPage } from "../shelf/ids";
 import { useFitMenu } from "../ui/useFitMenu";
 import {
   DndContext,
@@ -634,7 +635,7 @@ export function Sidebar(props: Props) {
       void runBackgroundExtraction();
       if (entry.id === activePageId && props.onMovedAway) {
         props.onBookChanged(fresh, idAtPosition(fresh, removeFromLayout(layoutOf(book), entry.id), activePageId));
-        props.onMovedAway(newId.split("/")[0], newId);
+        props.onMovedAway(bookOfPage(newId), newId);
       } else {
         props.onBookChanged(fresh, atPosition(removeFromLayout(layoutOf(book), entry.id))(fresh));
       }
@@ -870,7 +871,7 @@ export function Sidebar(props: Props) {
                 {runbookIds?.has(menu.entry.id) ? "Kein Runbook mehr" : "Als Runbook markieren"}
               </button>
             )}
-            {menu.entry.id.split("/").length === 3 && (
+            {!book.chapters.some((c) => c.id === menu.entry.id) && (
               <button
                 type="button"
                 role="menuitem"

@@ -14,6 +14,9 @@ import {
   loadBook,
   removeCover,
   renameRegal,
+  listRegale,
+  removeRegal,
+  migrateRegale,
   scanShelf,
   setRegal,
   createGuideBook,
@@ -37,6 +40,7 @@ import {
   ChevronDown,
   Clock,
   FileText,
+  FolderTree,
   Layers,
   LayoutGrid,
   List,
@@ -47,7 +51,7 @@ import {
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay, relativeTime } from "../ui/time";
-import { recentPages } from "../ui/recent";
+import { forwardRecent, recentPages } from "../ui/recent";
 import { lastVisit } from "../team/visits";
 import type { TeamChange } from "../api/types";
 import { readFlag, writeFlag } from "../ui/prefs";
@@ -72,6 +76,8 @@ type Dialog =
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const UNSORTED = "Unsortiert";
+/** "Später" on the hint to turn Regal marks into folders, per shelf. */
+const REGAL_HINT_KEY = "folio.regalHint.";
 
 interface Group {
   regal: string | null;
@@ -79,8 +85,9 @@ interface Group {
 }
 
 /** Shelves in display order: alphabetical, books without a shelf last. */
-function groupByRegal(books: BookSummary[]): Group[] {
-  const named = [...new Set(books.flatMap((b) => (b.regal ? [b.regal] : [])))].sort((a, b) =>
+/** Books by Regal; `folders` adds Regale without books (empty Regal folders). */
+function groupByRegal(books: BookSummary[], folders: string[] = []): Group[] {
+  const named = [...new Set([...books.flatMap((b) => (b.regal ? [b.regal] : [])), ...folders])].sort((a, b) =>
     a.localeCompare(b, "de", { sensitivity: "base" }),
   );
   const groups: Group[] = named.map((regal) => ({
@@ -153,6 +160,9 @@ export function ShelfView() {
   const visitBook = (id: string) => openBook(id);
   const offerUndo = useOfferUndo();
   const [books, setBooks] = useState<BookSummary[]>([]);
+  /** The Regal folders of the shelf (also empty ones). */
+  const [regalFolders, setRegalFolders] = useState<string[]>([]);
+  const [regalHintOff, setRegalHintOff] = useState(() => readFlag(REGAL_HINT_KEY + shelfPath));
   // Favorites live in each book's buch.json, so they travel with the shelf.
   const favorites = books.filter((b) => b.favorite).map((b) => b.id);
   function toggleFavorite(id: string) {
@@ -194,6 +204,10 @@ export function ShelfView() {
         found = [await createGuideBook()];
       }
       setBooks(await migrateFavorites(shelfPath, found));
+      const folders = await Promise.resolve()
+        .then(() => listRegale())
+        .catch(() => []);
+      setRegalFolders(Array.isArray(folders) ? folders : []);
     } catch (e) {
       setError(errText(e));
     }
@@ -249,7 +263,7 @@ export function ShelfView() {
   }
 
   const menuBook = menu?.book;
-  const regale = groupByRegal(books).flatMap((g) => (g.regal ? [g.regal] : []));
+  const regale = groupByRegal(books, regalFolders).flatMap((g) => (g.regal ? [g.regal] : []));
   const hasLoose = books.some((b) => !b.regal);
   // A shelf that vanished (renamed elsewhere, last book moved) falls back to "all".
   const regalFilter = filter && (filter === "__loose" ? hasLoose : regale.includes(filter)) ? filter : "";
@@ -263,7 +277,9 @@ export function ShelfView() {
   const groups: Group[] =
     section !== "shelf"
       ? [{ regal: null, books: visibleBooks }]
-      : groupByRegal(visibleBooks).filter((g) => !regalFilter || (g.regal ?? "__loose") === regalFilter);
+      : groupByRegal(visibleBooks, section === "shelf" ? regalFolders : []).filter(
+          (g) => !regalFilter || (g.regal ?? "__loose") === regalFilter,
+        );
   const withHeadings = section === "shelf" && !regalFilter && groups.some((g) => g.regal !== null);
 
   const openMenuAt = (book: BookSummary, el: HTMLElement) => {
@@ -505,7 +521,25 @@ export function ShelfView() {
                   </button>
                 </div>
               )}
-              {!isCollapsed && (
+              {!isCollapsed && shelfBooks.length === 0 && regal !== null && (
+                <div className="shelf-empty-regal">
+                  <span>Leeres Regal</span>
+                  <button
+                    type="button"
+                    aria-label={`Regal ${regal} entfernen`}
+                    onClick={() =>
+                      void run(async () => {
+                        await removeRegal(regal);
+                        if (regalFilter === regal) setFilter("");
+                        await refresh();
+                      })
+                    }
+                  >
+                    Regal entfernen
+                  </button>
+                </div>
+              )}
+              {!isCollapsed && shelfBooks.length > 0 && (
                 <div className={layout === "list" ? "shelf-list" : "shelf-grid"}>{shelfBooks.map(tile)}</div>
               )}
             </section>
@@ -532,6 +566,42 @@ export function ShelfView() {
               ×
             </button>
           </div>
+        )}
+        {section === "shelf" && !regalHintOff && books.some((b) => b.regal && !b.regalFolder) && (
+          <section className="regal-hint" aria-label="Regale als Ordner">
+            <FolderTree size={18} />
+            <span>
+              Deine Regale sind bisher nur Markierungen. Als echte Ordner siehst du dieselbe Ordnung auch im Explorer; Verweise
+              passt Folio dabei an.
+            </span>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() =>
+                void run(async () => {
+                  const before = books;
+                  const moved = await migrateRegale();
+                  for (const id of moved ?? []) {
+                    const folder = id.split("/").pop() ?? id;
+                    const old = before.find((b) => b.id === folder);
+                    if (old) forwardRecent(shelfPath, old.id, id);
+                  }
+                  await refresh();
+                })
+              }
+            >
+              Regale als Ordner anlegen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                writeFlag(REGAL_HINT_KEY + shelfPath, true);
+                setRegalHintOff(true);
+              }}
+            >
+              Später
+            </button>
+          </section>
         )}
         {section === "tasks" ? (
           <TasksPage onError={setError} />
@@ -643,12 +713,17 @@ export function ShelfView() {
         <RegalDialog
           bookTitle={dialog.book.title}
           current={dialog.book.regal}
-          regale={groupByRegal(books).flatMap((g) => (g.regal ? [g.regal] : []))}
+          regale={regale}
           onCancel={() => setDialog(null)}
           onPick={(regal) => {
             const book = dialog.book;
             setDialog(null);
-            void run(async () => replaceBook(book.id, await setRegal(book.id, regal)));
+            void run(async () => {
+              const moved = await setRegal(book.id, regal);
+              replaceBook(book.id, moved);
+              forwardRecent(shelfPath, book.id, moved.id);
+              await refresh();
+            });
           }}
         />
       )}
@@ -664,7 +739,11 @@ export function ShelfView() {
             setDialog(null);
             void run(async () => {
               const changed = await renameRegal(old, name);
-              setBooks((bs) => bs.map((b) => changed.find((c) => c.id === b.id) ?? b));
+              for (const b of changed ?? []) {
+                const folder = b.id.split("/").pop() ?? b.id;
+                if (b.regalFolder) forwardRecent(shelfPath, `${old}/${folder}`, b.id);
+              }
+              await refresh();
             });
           }}
         />
