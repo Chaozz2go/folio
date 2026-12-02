@@ -6,8 +6,8 @@ import type { Page } from "../api/types";
 export const FLIP_DISTANCE = 240;
 /** A pause this long forgets a nudge. */
 const FORGET_MS = 600;
-/** After turning, the rest of a flick does not turn again. */
-const SETTLE_MS = 700;
+/** Wheel events closer together than this belong to one gesture (a flick and its momentum). */
+const GESTURE_GAP_MS = 200;
 
 export type FlipDir = "next" | "prev";
 export interface FlipState {
@@ -31,78 +31,123 @@ interface Options {
 const scrollerIn = (box: HTMLElement) => box.querySelector<HTMLElement>(".paper-bg, .file-view") ?? box;
 const atEnd = (el: HTMLElement) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
 const atTop = (el: HTMLElement) => el.scrollTop <= 1;
+/** A dialog is open: nothing behind it turns. */
+const dialogOpen = () => !!document.querySelector(".dialog-overlay, [role=dialog]");
+
+/** Something between `target` and `scroller` (a long code block, a wide table) still scrolls that way itself. */
+function innerScrolls(target: EventTarget | null, scroller: HTMLElement, down: boolean): boolean {
+  for (let el = target instanceof HTMLElement ? target : null; el && el !== scroller; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight + 1) continue;
+    const overflow = getComputedStyle(el).overflowY;
+    if (overflow !== "auto" && overflow !== "scroll") continue;
+    if (down ? !atEnd(el) : !atTop(el)) return true;
+  }
+  return false;
+}
 
 function typingIn(target: EventTarget | null): boolean {
   const el = target instanceof HTMLElement ? target : null;
-  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(el.tagName));
+  return (
+    !!el &&
+    (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "AUDIO", "VIDEO"].includes(el.tagName))
+  );
 }
 
 /**
  * Turning pages by scrolling on: at the end of a page, scrolling further fills a bar and then opens the next
  * page; at the top, the previous one. Page Down / Space at the end and Page Up at the top turn at once.
+ *
+ * Only a gesture that starts at the edge counts: a flick from the middle that runs into the end stops there,
+ * and the momentum of the flick that turned the page is swallowed, however long it lasts.
  */
 export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipState {
   const [state, setState] = useState<FlipState>({ dir: null, progress: 0 });
   const opts = useRef(o);
   opts.current = o;
-  const travel = useRef({ dir: null as FlipDir | null, px: 0, settleUntil: 0, swallowUntil: 0 });
+  const travel = useRef({
+    dir: null as FlipDir | null,
+    px: 0,
+    /** Time of the last wheel event. */
+    lastWheel: 0,
+    /** Whether the current gesture may turn the page (null: not decided yet). */
+    counts: null as boolean | null,
+    /** The current gesture turned the page: the rest of it is swallowed. */
+    swallowing: false,
+  });
   const forget = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    travel.current = { ...travel.current, dir: null, px: 0, settleUntil: Date.now() + SETTLE_MS };
+    // A gesture going on while the page changes (the one that turned it) does not count on the new page.
+    Object.assign(travel.current, { dir: null, px: 0, lastWheel: Date.now(), counts: false });
     setState({ dir: null, progress: 0 });
   }, [o.page]);
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    const t = travel.current;
     const reset = () => {
-      travel.current.dir = null;
-      travel.current.px = 0;
+      t.dir = null;
+      t.px = 0;
       setState({ dir: null, progress: 0 });
     };
     const turn = (dir: FlipDir) => {
       reset();
-      travel.current.settleUntil = Date.now() + SETTLE_MS;
-      // The rest of the flick must not scroll the new page away from its start.
-      travel.current.swallowUntil = Date.now() + SETTLE_MS;
+      t.swallowing = true;
       opts.current.onFlip(dir);
     };
     const onWheel = (e: WheelEvent) => {
-      const { enabled, prev, next } = opts.current;
-      if (Date.now() < travel.current.swallowUntil) {
+      // Ctrl + wheel (and a touchpad pinch) zooms.
+      if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
+      const now = Date.now();
+      const newGesture = now - t.lastWheel > GESTURE_GAP_MS;
+      t.lastWheel = now;
+      if (newGesture) {
+        t.swallowing = false;
+        t.counts = null;
+      }
+      if (t.swallowing) {
         e.preventDefault();
         return;
       }
-      if (!enabled || e.deltaY === 0) return;
-      if (Date.now() < travel.current.settleUntil) return;
+      const { enabled, prev, next } = opts.current;
+      if (!enabled || dialogOpen()) return;
       const scroller = scrollerIn(el);
       const dir: FlipDir = e.deltaY > 0 ? "next" : "prev";
+      // Only the page itself: not the side panel, not a menu, not a code block that still scrolls.
+      if (!(e.target instanceof Node) || !scroller.contains(e.target)) return;
+      if (innerScrolls(e.target, scroller, dir === "next")) return;
       const edge = dir === "next" ? atEnd(scroller) : atTop(scroller);
-      if (!edge || !(dir === "next" ? next : prev)) {
-        if (travel.current.px) reset();
+      if (t.counts === null) t.counts = edge;
+      if (!t.counts || !edge || !(dir === "next" ? next : prev)) {
+        if (t.px) reset();
         return;
       }
-      if (travel.current.dir !== dir) {
-        travel.current.dir = dir;
-        travel.current.px = 0;
+      if (t.dir !== dir) {
+        t.dir = dir;
+        t.px = 0;
       }
       // Lines (Firefox, some mice) count as 16 px.
-      travel.current.px += Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
+      t.px += Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
       if (forget.current) clearTimeout(forget.current);
-      if (travel.current.px >= FLIP_DISTANCE) {
+      if (t.px >= FLIP_DISTANCE) {
         turn(dir);
         return;
       }
       const a = scroller.getBoundingClientRect();
       const b = el.getBoundingClientRect();
       const center = a.width > 0 ? a.left - b.left + a.width / 2 : undefined;
-      setState({ dir, progress: travel.current.px / FLIP_DISTANCE, center });
+      setState({ dir, progress: t.px / FLIP_DISTANCE, center });
       forget.current = setTimeout(reset, FORGET_MS);
     };
     const onKey = (e: KeyboardEvent) => {
       const { enabled, prev, next } = opts.current;
-      if (!enabled || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typingIn(e.target)) return;
+      // A held key does not run through the book.
+      if (!enabled || e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (typingIn(e.target) || dialogOpen()) return;
+      // Keys typed somewhere else (a dialog, the side panel's comment box) are theirs.
+      const target = e.target instanceof Node ? e.target : null;
+      if (target && target !== document.body && target !== document.documentElement && !el.contains(target)) return;
       const scroller = scrollerIn(el);
       if ((e.key === "PageDown" || (e.key === " " && !e.shiftKey)) && next && atEnd(scroller)) {
         e.preventDefault();
@@ -112,6 +157,7 @@ export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipSta
         turn("prev");
       }
     };
+    // Not passive: the momentum after turning must not scroll the new page.
     el.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);
     return () => {

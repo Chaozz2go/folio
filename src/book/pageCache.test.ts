@@ -9,7 +9,7 @@ vi.mock("../api/shelf", () => ({ readPage: mocks.readPage }));
 vi.mock("../pdf/backgroundExtract", () => ({ fetchPdfBytes: mocks.fetchPdfBytes }));
 vi.mock("../pdf/pdfjs", () => ({ pdfjs: { getDocument: mocks.getDocument } }));
 
-import { forgetAll, keep, openPdf, prefetch, takeText } from "./pageCache";
+import { forget, forgetAll, keep, openPdf, prefetch, takeText } from "./pageCache";
 
 function fakePdf() {
   const doc = { numPages: 3, getPage: vi.fn(async () => ({})), destroy: vi.fn() };
@@ -39,6 +39,15 @@ describe("pageCache", () => {
     prefetch(md("B/K/02.md"), "start");
     forgetAll();
     expect(await takeText("B/K/02.md")).toBe("neu");
+  });
+
+  it("forgets only the pages that changed", async () => {
+    mocks.readPage.mockResolvedValueOnce("a").mockResolvedValueOnce("b").mockResolvedValueOnce("b neu");
+    prefetch(md("B/K/01.md"), "start");
+    prefetch(md("B/K/02.md"), "start");
+    forget(["B/K/02.md"]);
+    expect(await takeText("B/K/01.md")).toBe("a");
+    expect(await takeText("B/K/02.md")).toBe("b neu");
   });
 
   it("opens a PDF once and prepares the page one arrives on", async () => {

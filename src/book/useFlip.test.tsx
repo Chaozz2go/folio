@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Page } from "../api/types";
 import { FLIP_DISTANCE, FlipBar, useFlip } from "./useFlip";
@@ -7,15 +7,19 @@ import { FLIP_DISTANCE, FlipBar, useFlip } from "./useFlip";
 const next: Page = { id: "B/K/02 b.pdf", title: "02 Bescheid", kind: "pdf" };
 const prev: Page = { id: "B/K/00 a.md", title: "Antrag", kind: "markdown" };
 
-function Harness(p: { enabled?: boolean; onFlip(dir: string): void}) {
+function Harness(p: { enabled?: boolean; onFlip(dir: string): void; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const flip = useFlip(box, { enabled: p.enabled ?? true, prev, next, page: "B/K/01 x.md", onFlip: p.onFlip });
   return (
     <div ref={box} data-testid="box">
       <FlipBar state={flip} prev={prev} next={next} />
+      {p.children}
     </div>
   );
 }
+
+/** A pause between two gestures (a hand lifted from the wheel). */
+const pause = () => act(() => void vi.advanceTimersByTime(300));
 
 function scrolledTo(el: HTMLElement, top: number) {
   // A page just opened ignores the rest of the flick that opened it.
@@ -121,6 +125,92 @@ describe("useFlip", () => {
     Object.defineProperty(box, "clientHeight", { value: 400, configurable: true });
     for (let i = 0; i < 6; i++) wheel(box, FLIP_DISTANCE / 2);
     expect(onFlip).not.toHaveBeenCalled();
+  });
+
+  it("does not turn when a flick from the middle runs into the end", () => {
+    const onFlip = vi.fn();
+    render(<Harness onFlip={onFlip} />);
+    const box = screen.getByTestId("box");
+    scrolledTo(box, 300);
+    wheel(box, 100);
+    box.scrollTop = 600; // the same flick reached the end
+    for (let i = 0; i < 6; i++) wheel(box, FLIP_DISTANCE / 2);
+    expect(onFlip).not.toHaveBeenCalled();
+    pause();
+    for (let i = 0; i < 3; i++) wheel(box, FLIP_DISTANCE / 2);
+    expect(onFlip).toHaveBeenCalledWith("next");
+  });
+
+  it("swallows a long touchpad momentum after turning, however long it lasts", () => {
+    const onFlip = vi.fn();
+    render(<Harness onFlip={onFlip} />);
+    const box = screen.getByTestId("box");
+    scrolledTo(box, 600);
+    for (let i = 0; i < 3; i++) wheel(box, FLIP_DISTANCE / 3);
+    expect(onFlip).toHaveBeenCalledTimes(1);
+    // 2 s of momentum, an event every 50 ms
+    for (let i = 0; i < 40; i++) {
+      expect(wheel(box, 30)).toBe(false);
+      act(() => void vi.advanceTimersByTime(50));
+    }
+    expect(onFlip).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not turn while zooming with Ctrl and the wheel", () => {
+    const onFlip = vi.fn();
+    render(<Harness onFlip={onFlip} />);
+    const box = screen.getByTestId("box");
+    scrolledTo(box, 600);
+    for (let i = 0; i < 6; i++) expect(fireEvent.wheel(box, { deltaY: 100, ctrlKey: true })).toBe(true);
+    expect(onFlip).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Weiter:/)).toBeNull();
+  });
+
+  it("does not turn when scrolling a side panel or something that still scrolls itself", () => {
+    const onFlip = vi.fn();
+    render(
+      <Harness onFlip={onFlip}>
+        <div className="paper-bg" data-testid="page">
+          <pre data-testid="code" style={{ overflow: "auto" }}>code</pre>
+        </div>
+        <aside data-testid="panel">Gliederung</aside>
+      </Harness>,
+    );
+    const page = screen.getByTestId("page");
+    scrolledTo(page, 600);
+    const code = screen.getByTestId("code");
+    Object.defineProperty(code, "scrollHeight", { value: 500, configurable: true });
+    Object.defineProperty(code, "clientHeight", { value: 100, configurable: true });
+    code.scrollTop = 0;
+    for (let i = 0; i < 6; i++) wheel(screen.getByTestId("panel"), FLIP_DISTANCE / 2);
+    for (let i = 0; i < 6; i++) wheel(code, FLIP_DISTANCE / 2);
+    expect(onFlip).not.toHaveBeenCalled();
+    for (let i = 0; i < 3; i++) wheel(page, FLIP_DISTANCE / 2);
+    expect(onFlip).toHaveBeenCalledWith("next");
+  });
+
+  it("does not turn behind an open dialog", () => {
+    const onFlip = vi.fn();
+    render(
+      <Harness onFlip={onFlip}>
+        <div className="dialog-overlay" data-testid="dialog" />
+      </Harness>,
+    );
+    const box = screen.getByTestId("box");
+    scrolledTo(box, 600);
+    for (let i = 0; i < 6; i++) wheel(screen.getByTestId("dialog"), FLIP_DISTANCE / 2);
+    fireEvent.keyDown(document.body, { key: "PageDown" });
+    expect(onFlip).not.toHaveBeenCalled();
+  });
+
+  it("does not run through the book while a key is held", () => {
+    const onFlip = vi.fn();
+    render(<Harness onFlip={onFlip} />);
+    scrolledTo(screen.getByTestId("box"), 600);
+    fireEvent.keyDown(window, { key: "PageDown" });
+    fireEvent.keyDown(window, { key: "PageDown", repeat: true });
+    fireEvent.keyDown(window, { key: "PageDown", repeat: true });
+    expect(onFlip).toHaveBeenCalledTimes(1);
   });
 
   it("lets keys typed into a field alone", () => {

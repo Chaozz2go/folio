@@ -102,6 +102,13 @@ export function keep(ids: string[]) {
   for (const id of [...pdfs.keys()]) if (!wanted.has(id)) drop(id);
 }
 
+/** Forgets what was read ahead of these pages (or of everything below these chapters). */
+export function forget(ids: string[]) {
+  const hit = (id: string) => ids.some((x) => id === x || id.startsWith(`${x}/`));
+  for (const id of [...texts.keys()]) if (hit(id)) texts.delete(id);
+  for (const id of [...pdfs.keys()]) if (hit(id)) drop(id);
+}
+
 /** Forgets everything read ahead (the book changed on disk, or another book opens). */
 export function forgetAll() {
   texts.clear();

@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { bookAbsPath, commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, pageAbsPath, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
 import { neighbors, nextTabs } from "./flip";
 import { FlipBar, useFlip, type FlipDir } from "./useFlip";
-import { forgetAll, keep, prefetch } from "./pageCache";
+import { forget, forgetAll, keep, prefetch } from "./pageCache";
 import { RunbookBar } from "../runbook/RunbookBar";
 import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
 import { newRunbookMarkdown } from "../runbook/runbook";
@@ -12,7 +12,7 @@ import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
 import { COMMENT_CLICKED } from "../comments/CommentMarks";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
@@ -40,6 +40,8 @@ import "./book.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Windows paths (C:\…, \\server\…) with backslashes only, as the Explorer expects them. */
+const nativePath = (path: string) => (/^([A-Za-z]:|\\\\)/.test(path) ? path.replace(/\//g, "\\") : path);
 const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
@@ -111,8 +113,10 @@ export function BookView() {
   }, []);
   useShelfChanged((ids) => {
     if (!ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) return;
-    // What was read ahead may be out of date now.
-    forgetAll();
+    // What was read ahead of the changed pages is out of date; the neighbours are read again below.
+    if (ids.includes(bookId)) forgetAll();
+    else forget(ids);
+    setAheadGen((g) => g + 1);
     void (async () => {
       const fresh = await reload();
       const open = pageIdRef.current;
@@ -143,13 +147,14 @@ export function BookView() {
   const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
 
   // Turning pages in the order of the sidebar; the pages before and after are read ahead.
+  const [aheadGen, setAheadGen] = useState(0);
   const around = book && page ? neighbors(allPages(book), page.id) : { prev: null, next: null };
   useEffect(() => {
     if (!page) return;
     keep([around.prev?.id, page.id, around.next?.id].filter((id): id is string => !!id));
     if (around.next) prefetch(around.next, "start");
     if (around.prev) prefetch(around.prev, "end");
-  }, [page?.id, around.prev?.id, around.next?.id]);
+  }, [page?.id, around.prev?.id, around.next?.id, aheadGen]);
 
   // Bookmarks live in the book's buch.json and follow their pages through renames.
   const bookmarks = book?.bookmarks ?? [];
@@ -374,6 +379,7 @@ export function BookView() {
   // Scrolling on past the end (or the top) of a page turns to the next (previous) one, in the same tab.
   const mainRef = useRef<HTMLElement>(null);
   const arriveAtEnd = useRef(false);
+  const turning = useRef(false);
   const flip = useFlip(mainRef, {
     enabled: !!page && !editing,
     prev: around.prev,
@@ -381,10 +387,18 @@ export function BookView() {
     page: page?.id ?? null,
     onFlip: (dir: FlipDir) => {
       const target = dir === "next" ? around.next : around.prev;
-      if (!target || !page) return;
-      replaceTab.current = page.id;
-      arriveAtEnd.current = dir === "prev";
-      void leave(() => openBook(bookId, target.id));
+      // One turn at a time, even when saving the page takes a while.
+      if (!target || !page || turning.current) return;
+      turning.current = true;
+      const from = page.id;
+      void leave(() => {
+        // Only a turn that happens marks its tab and where to arrive (a refused save leaves both alone).
+        replaceTab.current = from;
+        arriveAtEnd.current = dir === "prev";
+        openBook(bookId, target.id);
+      }).finally(() => {
+        turning.current = false;
+      });
     },
   });
   // Turned back: the previous page shows its end. PDF pages and pictures grow while they load,
@@ -395,7 +409,12 @@ export function BookView() {
     const main = mainRef.current;
     if (!main) return;
     let follow = true;
-    const stop = () => (follow = false);
+    const stop = (e: Event) => {
+      // The swallowed rest of the flick that turned the page, or a modifier key alone, is not the reader scrolling.
+      if (e.defaultPrevented) return;
+      if (e instanceof KeyboardEvent && ["Shift", "Control", "Alt", "Meta", "AltGraph"].includes(e.key)) return;
+      follow = false;
+    };
     const toEnd = () => {
       const el = main.querySelector<HTMLElement>(".paper-bg, .file-view");
       if (follow && el) el.scrollTop = el.scrollHeight;
@@ -418,8 +437,10 @@ export function BookView() {
   /** Shows a page, chapter or the book itself in the Explorer. */
   const reveal = (id: string) => {
     if (!shelfPath) return;
-    const path = id === bookId ? bookAbsPath(shelfPath, id) : pageAbsPath(shelfPath, id);
-    revealItemInDir(path).catch((e) => setError(`Explorer konnte nicht geöffnet werden: ${errText(e)}`));
+    const failed = (e: unknown) => setError(`Explorer konnte nicht geöffnet werden: ${errText(e)}`);
+    // The book: its folder opens. A chapter or page: its folder opens with it selected.
+    if (id === bookId) openPath(nativePath(bookAbsPath(shelfPath, id))).catch(failed);
+    else revealItemInDir(nativePath(pageAbsPath(shelfPath, id))).catch(failed);
   };
   const [confirmTakeOver, setConfirmTakeOver] = useState(false);
   const [idleNote, setIdleNote] = useState(false);

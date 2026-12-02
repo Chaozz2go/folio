@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import "./pageCache";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { BookView } from "./BookView";
 import type { Book } from "../api/types";
@@ -7,6 +8,9 @@ const state = vi.hoisted(() => ({
   view: { kind: "book", bookId: "A", pageId: "A/01 K/01 Eins.md" as string | null },
   rerender: null as null | (() => void),
   reveal: vi.fn(() => Promise.resolve()),
+  openPath: vi.fn(() => Promise.resolve()),
+  sidebar: null as null | { onReveal?(id: string): void },
+  shelfChanged: new Set<(ids: string[]) => void>(),
   readPage: vi.fn((id: string) => Promise.resolve(`Text von ${id}\n`)),
 }));
 const book: Book = {
@@ -36,9 +40,14 @@ vi.mock("../api/shelf", () => ({
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ onCloseRequested: () => Promise.resolve(() => {}), destroy: vi.fn() }),
 }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(), revealItemInDir: state.reveal }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(), revealItemInDir: state.reveal, openPath: state.openPath }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
-vi.mock("./Sidebar", () => ({ Sidebar: () => null }));
+vi.mock("./Sidebar", () => ({
+  Sidebar: (p: { onReveal?(id: string): void }) => {
+    state.sidebar = p;
+    return null;
+  },
+}));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({
     view: state.view,
@@ -50,7 +59,9 @@ vi.mock("../state/AppState", () => ({
     },
     openShelf: vi.fn(),
   }),
-  useShelfChanged: () => {},
+  useShelfChanged: (f: (ids: string[]) => void) => {
+    state.shelfChanged.add(f);
+  },
 }));
 
 async function settle() {
@@ -111,7 +122,59 @@ describe("turning the pages of a book", () => {
     fireEvent.click(screen.getByLabelText("Weitere Aktionen"));
     fireEvent.click(screen.getByRole("menuitem", { name: /Im Explorer zeigen/ }));
     await settle();
-    expect(state.reveal).toHaveBeenCalledWith("C:/R/A/01 K/02 Zwei.md");
+    expect(state.reveal).toHaveBeenCalledWith("C:\\R\\A\\01 K\\02 Zwei.md");
     ui.unmount();
+  });
+
+  it("opens the book folder itself from the book menu", async () => {
+    state.view = { kind: "book", bookId: "A", pageId: "A/01 K/02 Zwei.md" };
+    const ui = render(<BookView />);
+    state.rerender = () => ui.rerender(<BookView />);
+    await settle();
+    state.sidebar?.onReveal?.("A");
+    await settle();
+    expect(state.openPath).toHaveBeenCalledWith("C:\\R\\A");
+    ui.unmount();
+  });
+
+  it("reads a neighbour ahead again after it changed on disk", async () => {
+    state.view = { kind: "book", bookId: "A", pageId: "A/01 K/01 Eins.md" };
+    const ui = render(<BookView />);
+    state.rerender = () => ui.rerender(<BookView />);
+    await settle();
+    state.readPage.mockClear();
+    // Each render registers anew; the latest listener of each component is among them.
+    await act(async () => [...state.shelfChanged].forEach((f) => f(["A/01 K/02 Zwei.md"])));
+    await settle();
+    expect(state.readPage).toHaveBeenCalledWith("A/01 K/02 Zwei.md");
+    ui.unmount();
+  });
+
+  it("lands at the end of the previous page even when the rest of the flick goes on and the page grows", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const height = { value: 1000 };
+    const sh = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => height.value);
+    const ch = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+    try {
+      state.view = { kind: "book", bookId: "A", pageId: "A/01 K/02 Zwei.md" };
+      const ui = render(<BookView />);
+      state.rerender = () => ui.rerender(<BookView />);
+      await settle();
+      vi.setSystemTime(Date.now() + 2000);
+      const desk = () => document.querySelector<HTMLElement>(".paper-bg")!;
+      desk().scrollTop = 0;
+      for (let i = 0; i < 3; i++) fireEvent.wheel(desk(), { deltaY: -120 });
+      await settle();
+      expect(state.view.pageId).toBe("A/01 K/01 Eins.md");
+      fireEvent.wheel(desk(), { deltaY: -60 }); // momentum of the same flick
+      height.value = 2000; // the page's content arrives
+      await act(async () => void (await new Promise((r) => setTimeout(r, 250))));
+      expect(desk().scrollTop).toBe(2000);
+      ui.unmount();
+    } finally {
+      sh.mockRestore();
+      ch.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
