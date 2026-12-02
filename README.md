@@ -77,9 +77,10 @@ Folio läuft unter **Windows** und **Linux**.
 
 ### Incident-Buch
 
-- Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Behoben → Beobachten → Nachbereitung → Abgeschlossen.
+- Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Beobachten → Nachbereitung → Abgeschlossen. „Dienst wiederhergestellt“ merkt sich die Uhrzeit für die Ausfalldauer.
 - Rollen **Leitung**, **Technik** und **Kommunikation** („Ich übernehme“).
-- **Checklisten je Priorität** und eine **Systemliste mit Runbook-Verweisen** ins Handbuch, gepflegt als normale Seiten im Kapitel „Vorgaben“.
+- **Checklisten je Priorität** und eine **Systemliste**, gepflegt als normale Seiten im Kapitel „Vorgaben“.
+- **Runbooks:** Jede Seite, z. B. im IT-Handbuch, lässt sich als Runbook für bestimmte Systeme markieren. Ein Incident mit diesen Systemen zeigt es von selbst an; **Checkliste übernehmen** trägt die Prüfschritte unter „Maßnahmen“ ein. Fehlt eins, bietet der Incident „anlegen“ an. In der Nachbereitung fragt Folio, ob das Runbook funktioniert hat: „Im Einsatz geprüft am …“ im Runbook, oder eine Folgeaufgabe zur Korrektur.
 - **Zeitlinie** mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation), wichtigen und ausgeblendeten Einträgen. Einträge gehen auch, während jemand anderes den Incident bearbeitet.
 - **Statusmeldung** zum Kopieren, **Folgeaufgaben** mit Person und Datum.
 - Übersicht als **Tafel** oder Liste, mit Monatszahlen und allen offenen Folgeaufgaben; **Bericht** als PDF oder Word.

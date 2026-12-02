@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { commentCounts as fetchCommentCounts, loadBook, openAttachment, readPage, resolveLink, setBookmark } from "../api/shelf";
+import { commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
+import { RunbookBar } from "../runbook/RunbookBar";
+import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
+import { newRunbookMarkdown } from "../runbook/runbook";
+import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
 import { COMMENT_CLICKED } from "../comments/CommentMarks";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -38,6 +42,10 @@ export function BookView() {
   /** A shared shelf: pages are locked while someone edits them. */
   const shared = team?.area === "team";
   const people = usePeople(team?.teamPath, team?.userName);
+  const runbooks = useRunbooks();
+  const runbookIds = new Set(runbooks.map((r) => r.pageId));
+  /** A system the user wants a runbook for (the dialog asking where it goes). */
+  const [newRunbookFor, setNewRunbookFor] = useState<string | null>(null);
   const bookId = view.kind === "book" ? view.bookId : "";
   const pageId = view.kind === "book" ? view.pageId : null;
   const [loadedBook, setBook] = useState<Book | null>(null);
@@ -236,6 +244,32 @@ export function BookView() {
       else await leave(() => openBook(target.bookId, target.pageId));
     } catch (e) {
       setError(`Verweis konnte nicht geöffnet werden: ${errText(e)}`);
+    }
+  }
+
+  /** Marks a page as runbook (or not); the open page is saved first and then reloads. */
+  async function toggleRunbook(id: string, on: boolean) {
+    try {
+      if (id === page?.id) await flushAll();
+      await setRunbook(id, on);
+      runbooksChanged();
+      if (id === page?.id) await editorRef.current?.reload?.();
+    } catch (e) {
+      setError(`${on ? "Als Runbook markieren" : "Runbook-Markierung entfernen"} ging nicht: ${errText(e)}`);
+    }
+  }
+
+  /** Creates a runbook for `system` and opens it for editing. */
+  async function createRunbook(system: string, chapterId: string, title: string) {
+    setNewRunbookFor(null);
+    try {
+      await flushAll();
+      const created = await createPage(chapterId, title, null, newRunbookMarkdown(title, system, team?.userName ?? ""));
+      runbooksChanged();
+      openBook(chapterId.split("/")[0], created.id);
+      setEditing(true);
+    } catch (e) {
+      setError(`Runbook nicht angelegt: ${errText(e)}`);
     }
   }
 
@@ -446,6 +480,8 @@ export function BookView() {
               setBusy(false);
               setError(msg);
             }}
+            runbookIds={runbookIds}
+            onToggleRunbook={incidentBook ? undefined : (id, on) => void toggleRunbook(id, on)}
           />
           </OtherLocksContext.Provider>
           </CommentCountsContext.Provider>
@@ -555,6 +591,9 @@ export function BookView() {
                         title={page.title}
                         systems={systems}
                         onOpenRunbook={(href) => void followLink(href, systemsPageId)}
+                        runbooks={runbooks}
+                        onOpenPage={(id) => void leave(() => openBook(id.split("/")[0], id))}
+                        onCreateRunbook={setNewRunbookFor}
                         userName={team?.userName ?? ""}
                         blockedBy={editedByOther?.user}
                         readOnly={readOnlyArea}
@@ -562,8 +601,24 @@ export function BookView() {
                         onError={setError}
                       />
                     )
-                  : undefined
+                  : (ctx) => (
+                      <RunbookBar
+                        ctx={ctx}
+                        info={runbooks.find((r) => r.pageId === page.id)}
+                        people={people}
+                        knownSystems={[...new Set(runbooks.flatMap((r) => r.systems))]}
+                        readOnly={readOnlyArea || !!editedByOther}
+                      />
+                    )
               }
+            />
+          )}
+          {newRunbookFor && (
+            <NewRunbookDialog
+              system={newRunbookFor}
+              preferBookId={runbooks[0]?.pageId.split("/")[0]}
+              onCancel={() => setNewRunbookFor(null)}
+              onCreate={(chapterId, title) => void createRunbook(newRunbookFor, chapterId, title)}
             />
           )}
           {incidentBook && !page && (

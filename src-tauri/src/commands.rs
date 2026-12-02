@@ -1144,6 +1144,41 @@ fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), S
     indexed(state, &[page_id], result)
 }
 
+/// All runbooks of the open shelf (pages with `art: runbook`).
+#[tauri::command]
+pub async fn list_runbooks(state: State<'_, AppState>) -> Result<Vec<shelf::runbook::Runbook>, String> {
+    Ok(shelf::runbook::list(&root_of(&state)?))
+}
+
+/// Makes a page a runbook (with `on`), or an ordinary page again.
+#[tauri::command]
+pub async fn set_runbook(state: State<'_, AppState>, page_id: String, on: bool, systems: Option<String>) -> Result<(), String> {
+    let root = root_of(&state)?;
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let new = if on {
+        let fm = shelf::incident::front_matter(&old.replace("\r\n", "\n"));
+        let mut fields = vec![("art", shelf::runbook::KIND)];
+        let systems = systems.unwrap_or_default();
+        if shelf::incident::field(&fm, "systeme").is_empty() {
+            fields.push(("systeme", systems.as_str()));
+        }
+        shelf::runbook::set_fields(&old, &fields)
+    } else {
+        shelf::runbook::remove_fields(&old, &["art"])
+    };
+    write_page_in(&state, &page_id, &new)
+}
+
+/// Notes in a runbook that it worked in `incident` today.
+#[tauri::command]
+pub async fn mark_runbook_checked(state: State<'_, AppState>, page_id: String, incident: String) -> Result<(), String> {
+    let root = root_of(&state)?;
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let new = shelf::runbook::set_fields(&old, &[("geprueft", &today), ("geprueft_bei", incident.trim())]);
+    write_page_in(&state, &page_id, &new)
+}
+
 /// Names of the page templates.
 #[tauri::command]
 pub async fn list_templates(state: State<'_, AppState>) -> Result<Vec<String>, String> {

@@ -23,11 +23,10 @@ const TIMELINE: &str = "Zeitlinie";
 const CLAIMS: &str = ".buchapp/incidents";
 
 /// The phase of an incident; older books used "offen", "in Bearbeitung", "gelöst"
-/// and "geschlossen".
+/// and "geschlossen", and until 0.11 "behoben" (now part of "beobachten").
 pub fn phase(status: &str) -> &'static str {
     match status.trim().to_lowercase().as_str() {
-        "behoben" | "gelöst" => "behoben",
-        "beobachten" => "beobachten",
+        "behoben" | "gelöst" | "beobachten" => "beobachten",
         "nachbereitung" => "nachbereitung",
         "abgeschlossen" | "geschlossen" => "abgeschlossen",
         _ => "untersuchen",
@@ -87,7 +86,7 @@ fn unquote(v: &str) -> &str {
     v.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(v)
 }
 
-fn field<'a>(fm: &'a [(String, String)], key: &str) -> &'a str {
+pub(crate) fn field<'a>(fm: &'a [(String, String)], key: &str) -> &'a str {
     fm.iter().find(|(k, _)| k == key).map_or("", |(_, v)| v.as_str())
 }
 
@@ -192,7 +191,7 @@ const CHECKLISTS: [(&str, &str); 4] = [
     ("P4", "Niedrig: kleine Störung.\n\n- [ ] Lösung dokumentieren\n"),
 ];
 
-const SYSTEMS_TEXT: &str = "Die Systeme, die bei Incidents zur Auswahl stehen. Ein Verweis führt zur Anleitung (Runbook) im Handbuch; einfügen mit `[[` beim Bearbeiten.\n\n- Exchange\n- VPN\n- Firewall\n- Fileserver\n- Drucker\n";
+const SYSTEMS_TEXT: &str = "Die Systeme, die bei Incidents zur Auswahl stehen. Ein Runbook dazu ist eine Seite im Handbuch: rechte Maustaste auf die Seite, „Als Runbook markieren“, System eintragen.\n\n- Exchange\n- VPN\n- Firewall\n- Fileserver\n- Drucker\n";
 
 fn presets_chapter(book: &Book) -> Option<&Chapter> {
     book.chapters.iter().find(|c| c.title == PRESETS)
@@ -422,7 +421,8 @@ mod tests {
         create(root, &book.id, &new("X", "P2", "2026-03-04 10:00")).unwrap();
         let loaded = load_book(root, &book.id).unwrap();
         assert!(loaded.chapters.iter().any(|c| c.title == PRESETS));
-        assert_eq!(phase("gelöst"), "behoben");
+        assert_eq!(phase("gelöst"), "beobachten");
+        assert_eq!(phase("behoben"), "beobachten");
         assert_eq!(phase("geschlossen"), "abgeschlossen");
         assert_eq!(phase("in Bearbeitung"), "untersuchen");
         assert!(is_open("offen") && !is_open("beobachten"));

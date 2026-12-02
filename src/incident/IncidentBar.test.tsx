@@ -62,11 +62,11 @@ describe("IncidentBar", () => {
     const { ctx } = setup();
     expect(screen.getByText("INC-2026-0001")).toBeInTheDocument();
     expect(screen.getByText(/läuft seit/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Behoben/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Dienst wiederhergestellt/ }));
     const fm = lastFm(ctx);
-    expect(fm).toContain("status: behoben");
+    expect(fm).toContain("status: beobachten");
     expect(fm).toMatch(/behoben: \d{4}-\d\d-\d\d \d\d:\d\d/);
-    expect(serializeEditor(editor)).toMatch(/Chris · Entscheidung: Phase: Behoben\n/);
+    expect(serializeEditor(editor)).toMatch(/Chris · Entscheidung: Dienst wiederhergestellt\n/);
     // back to "Untersuchen" clears the time
     fireEvent.change(screen.getByLabelText("Phase"), { target: { value: "untersuchen" } });
   });

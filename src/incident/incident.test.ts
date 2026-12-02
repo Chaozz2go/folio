@@ -38,7 +38,8 @@ describe("incident fields", () => {
 
   it("understands old states and measures the time to fix", () => {
     expect(phaseOf("offen")).toBe("untersuchen");
-    expect(phaseOf("gelöst")).toBe("behoben");
+    expect(phaseOf("gelöst")).toBe("beobachten");
+    expect(phaseOf("behoben")).toBe("beobachten");
     expect(phaseOf("geschlossen")).toBe("abgeschlossen");
     expect(phaseOf("Nachbereitung")).toBe("nachbereitung");
     expect(duration(83 * 60_000)).toBe("1 Std. 23 Min.");

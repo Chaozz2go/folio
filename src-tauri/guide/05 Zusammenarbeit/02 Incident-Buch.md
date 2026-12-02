@@ -7,7 +7,7 @@ Ein **Incident-Buch** hält Störungen fest: was passiert ist, wer sich kümmert
 **Neues Buch** → **Incident-Buch** wählen. Das Buch bringt das Kapitel **Vorgaben** mit:
 
 - **Checkliste P1** bis **Checkliste P4:** die Pflichtschritte je Priorität. Passt sie an eure Abläufe an.
-- **Systeme:** eure Systeme, eines pro Zeile. Macht ihr daraus einen Verweis auf die Anleitung im Handbuch (beim Bearbeiten `[[`), zeigt jeder Incident mit diesem System den Knopf **Runbook** dazu.
+- **Systeme:** eure Systeme, eines pro Zeile. Sie stehen beim Anlegen eines Incidents zur Auswahl.
 
 ## Die Übersicht
 
@@ -20,12 +20,11 @@ Ein Incident-Buch öffnet sich mit einer **Tafel**: eine Spalte pro Phase, eine 
 | Phase         | Bedeutung                                          |
 | ------------- | -------------------------------------------------- |
 | Untersuchen   | Die Störung läuft.                                 |
-| Behoben       | Läuft wieder, noch nicht sicher, ob es hält.       |
-| Beobachten    | Wird eine Weile beobachtet.                        |
+| Beobachten    | Läuft wieder; es wird beobachtet, ob es hält.      |
 | Nachbereitung | Ursache, Lessons Learned und Folgeaufgaben klären. |
 | Abgeschlossen | Alles erledigt.                                    |
 
-Der Knopf oben rechts auf der Incident-Seite führt zur nächsten Phase. **Behoben** merkt sich die Uhrzeit, daraus rechnet Folio die Dauer.
+Der Knopf oben rechts auf der Incident-Seite führt zur nächsten Phase. **Dienst wiederhergestellt** merkt sich die Uhrzeit, daraus rechnet Folio die Ausfalldauer, und wechselt zu **Beobachten**. Incidents, die noch auf „Behoben“ stehen, zählen als „Beobachten“.
 
 ## Rollen
 
@@ -34,6 +33,20 @@ Der Knopf oben rechts auf der Incident-Seite führt zur nächsten Phase. **Behob
 - **Kommunikation:** informiert die Betroffenen.
 
 **Ich übernehme** macht dich zur Leitung. Wird die Priorität erhöht, kommen die fehlenden Schritte der neuen Checkliste dazu.
+
+## Runbooks
+
+Ein **Runbook** ist eine Anleitung für den Störungsfall: was prüfen, wie wiederherstellen, wen anrufen. Es ist eine ganz normale Seite, am besten im Handbuch neben der Beschreibung des Systems.
+
+- **Markieren:** In der Kapitelleiste mit der rechten Maustaste auf die Seite klicken und **Als Runbook markieren** wählen. Oben auf der Seite erscheint eine Leiste: Dort trägst du die **Systeme** ein, für die es gilt, zum Beispiel `Shibboleth, LDAP`, und wer **verantwortlich** ist.
+- **Im Incident:** Ein Incident mit einem dieser Systeme zeigt den Knopf **Runbook Shibboleth** von selbst, egal in welchem Buch das Runbook liegt. **Checkliste übernehmen** trägt seine Checkboxen unter **Maßnahmen** ein; das Runbook selbst bleibt unverändert, und die Zeitlinie vermerkt, woher die Punkte kommen.
+- **Fehlt eins:** Steht bei einem System „Kein Runbook für VPN“, legt **anlegen** eine neue Runbook-Seite mit Prüfschritten zum Ausfüllen an.
+- **Hat es funktioniert?** Geht der Incident in die **Nachbereitung**, fragt Folio nach jedem Runbook: **Ja** vermerkt im Runbook „Im Einsatz geprüft am …“ mit der Incident-Nummer. **Korrektur nötig** legt eine Folgeaufgabe an, die bei dir unter **Meine Aufgaben** erscheint.
+
+So zeigt jedes Runbook, wann es zuletzt wirklich geholfen hat, und das ist aussagekräftiger als das Datum der letzten Änderung.
+
+> [!TIP]
+> Verweise auf der Seite **Systeme** (aus früheren Versionen) funktionieren weiter: Hat ein System noch kein markiertes Runbook, zeigt der Incident den Verweis von dort.
 
 ## Die Zeitlinie
 
