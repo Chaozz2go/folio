@@ -1,0 +1,46 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Reminders } from "./Reminders";
+import { backupProblem } from "./backupWatch";
+
+const DAY = 86_400_000;
+const info = (over: object) => ({ dir: "E:/USB", custom: true, reachable: true, last: Date.now(), count: 3, team: false, ...over });
+
+describe("backupProblem", () => {
+  it("is quiet for a fresh backup", () => {
+    expect(backupProblem(info({}))).toBeNull();
+    expect(backupProblem(null)).toBeNull();
+  });
+  it("warns about a missing folder, no backup and old backups", () => {
+    expect(backupProblem(info({ reachable: false }))).toMatch(/E:\/USB ist nicht erreichbar/);
+    expect(backupProblem(info({ last: null, count: 0 }))).toMatch(/noch keine Sicherung/);
+    expect(backupProblem(info({ last: Date.now() - 5 * DAY }))).toBe("Die letzte Sicherung ist 5 Tage alt.");
+    expect(backupProblem(info({ last: Date.now() - 2 * DAY }))).toBeNull();
+  });
+});
+
+describe("Reminders", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(cleanup);
+
+  it("reminds of due tasks once a day", () => {
+    const onShowTasks = vi.fn();
+    render(<Reminders urgentTasks={2} backupProblem={null} onShowTasks={onShowTasks} onShowBackups={vi.fn()} />);
+    expect(screen.getByText("2 Aufgaben sind heute fällig oder überfällig.")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Aufgaben ansehen"));
+    expect(onShowTasks).toHaveBeenCalled();
+    expect(screen.queryByText(/fällig/)).toBeNull();
+    cleanup();
+    render(<Reminders urgentTasks={2} backupProblem={null} onShowTasks={vi.fn()} onShowBackups={vi.fn()} />);
+    expect(screen.queryByText(/fällig/)).toBeNull();
+  });
+
+  it("shows a backup problem until it is closed", () => {
+    const onShowBackups = vi.fn();
+    render(<Reminders urgentTasks={0} backupProblem="Die letzte Sicherung ist 9 Tage alt." onShowTasks={vi.fn()} onShowBackups={onShowBackups} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("9 Tage alt");
+    fireEvent.click(screen.getByText("Zu den Backups"));
+    expect(onShowBackups).toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

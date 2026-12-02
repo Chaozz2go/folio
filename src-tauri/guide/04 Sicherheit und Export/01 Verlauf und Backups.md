@@ -1,20 +1,30 @@
 # Verlauf und Backups
 
+## Wer hat zuletzt geändert?
+
+Unter jeder Seite steht, wer sie zuletzt geändert hat und wann, zum Beispiel „Zuletzt geändert von Anna · Heute, 14:32“. Das gilt für private Bücher genauso wie im Team, und es bleibt erhalten, wenn du ein Buch oder eine Seite ins Team verschiebst. Ein Klick darauf öffnet die früheren Fassungen.
+
 ## Frühere Fassungen einer Seite
 
-Folio hebt beim Speichern frühere Fassungen jeder Seite auf, höchstens alle 10 Minuten eine und jeweils 30 Tage lang.
+Folio hebt beim Speichern frühere Fassungen jeder Seite auf, höchstens alle 10 Minuten eine und jeweils 30 Tage lang. Bei jeder Fassung steht, wer sie geschrieben hat.
 
 - Oben rechts auf das **Uhr-Symbol** klicken, oder rechts in der Seitenleiste auf **Versionen**.
 - Eine Fassung wählen, um sie zu lesen.
+- **Was sich seitdem geändert hat** zeigt den Unterschied zur jetzigen Seite: Rot stand in der Fassung und ist heute weg, Grün ist seitdem dazugekommen.
 - **Wiederherstellen** holt sie zurück. Die jetzige Fassung wird vorher selbst gesichert, es geht also nichts verloren.
 
 ## Tägliche Backups
 
 Einmal am Tag sichert Folio dein ganzes Bücherregal als ZIP-Datei. Die letzten 14 Sicherungen bleiben erhalten.
 
-- Unter **Backups** in der Navigation: **Jetzt sichern** legt sofort eine Sicherung an.
+- Unter **Backups** in der Navigation siehst du, wann die letzte Sicherung war. **Jetzt sichern** legt sofort eine an.
+- **Ordner ändern…** legt fest, wohin die Sicherungen gehen, zum Beispiel auf einen USB-Stick, eine externe Festplatte oder in OneDrive. **Wieder neben das Regal** stellt den Standard wieder her.
 - **Sicherungen öffnen** zeigt den Ordner mit allen ZIP-Dateien.
 - Zum Wiederherstellen eine ZIP-Datei einfach entpacken.
 
+Ist die letzte Sicherung älter als drei Tage oder der Backup-Ordner nicht erreichbar (USB-Stick nicht eingesteckt?), erscheint unten rechts ein Hinweis und neben **Backups** ein Ausrufezeichen.
+
 > [!IMPORTANT]
-> Die Sicherungen liegen neben deinem Bücherregal auf demselben Rechner. Kopiere ab und zu eine davon auf einen USB-Stick oder eine externe Festplatte, damit sie auch einen Festplattenschaden übersteht.
+> Liegen die Sicherungen neben deinem Bücherregal, sind sie auf demselben Rechner. Wähle besser einen Ordner auf einem anderen Laufwerk, damit sie auch einen Festplattenschaden überstehen.
+
+Die Sicherungen des Team-Ordners liegen für alle gemeinsam neben dem Team-Ordner.

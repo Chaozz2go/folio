@@ -1,0 +1,46 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import * as shelfApi from "../api/shelf";
+import { SetupWizard } from "./SetupWizard";
+
+vi.mock("../api/shelf", () => ({ setUserName: vi.fn(), setBackupPath: vi.fn(), setTeamPath: vi.fn(), teamInfo: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+const app = vi.hoisted(() => ({ setShelfPath: vi.fn(), refreshTeam: vi.fn() }));
+vi.mock("../state/AppState", () => ({ useApp: () => app }));
+const api = vi.mocked(shelfApi);
+
+describe("SetupWizard run again", () => {
+  beforeEach(() => vi.resetAllMocks());
+  afterEach(cleanup);
+
+  const initial = { name: "Anna", shelf: "C:/Regal", backup: "E:/USB", team: "//server/team" };
+  const next = () => fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+
+  it("starts from the current settings and changes only what changed", async () => {
+    const onDone = vi.fn();
+    render(<SetupWizard initial={initial} onDone={onDone} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText("Dein Name")).toHaveValue("Anna");
+    next();
+    expect(screen.getByText("C:/Regal")).toBeInTheDocument();
+    next();
+    expect(screen.getByText("E:/USB")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Neben dem Bücherregal"));
+    next();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Übernehmen/ }));
+    });
+    expect(api.setUserName).toHaveBeenCalledWith("Anna");
+    expect(api.setBackupPath).toHaveBeenCalledWith(null);
+    expect(app.setShelfPath).not.toHaveBeenCalled();
+    expect(api.setTeamPath).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it("can be cancelled", () => {
+    const onCancel = vi.fn();
+    render(<SetupWizard initial={initial} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    expect(onCancel).toHaveBeenCalled();
+    expect(api.setUserName).not.toHaveBeenCalled();
+  });
+});

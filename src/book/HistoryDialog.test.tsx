@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { HistoryDialog } from "./HistoryDialog";
 import * as shelfApi from "../api/shelf";
 
-vi.mock("../api/shelf", () => ({ listVersions: vi.fn(), readVersion: vi.fn() }));
+vi.mock("../api/shelf", () => ({ listVersions: vi.fn(), readVersion: vi.fn(), readPage: vi.fn() }));
 const api = vi.mocked(shelfApi);
 const PAGE = "B/01 K/01 Seite.md";
 
@@ -49,5 +49,19 @@ describe("HistoryDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Diese Fassung wiederherstellen" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("kaputt");
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("names who wrote a version and shows what changed since", async () => {
+    api.listVersions.mockResolvedValue([{ id: "1000", time: new Date(2026, 10, 29, 9, 30).getTime(), author: "Anna" }]);
+    api.readVersion.mockResolvedValue("# Titel\nalt\nbleibt");
+    api.readPage.mockResolvedValue("# Titel\nneu\nbleibt");
+    render(<HistoryDialog pageId={PAGE} onRestore={vi.fn()} onClose={() => {}} />);
+    expect(await screen.findByRole("option")).toHaveTextContent("Anna");
+    await screen.findByText(/alt/);
+    fireEvent.click(screen.getByRole("button", { name: "Was sich seitdem geändert hat" }));
+    const diff = await screen.findByLabelText("Änderungen seit dieser Fassung");
+    await waitFor(() => expect(diff.querySelector(".diff-removed")).toHaveTextContent("alt"));
+    expect(diff.querySelector(".diff-added")).toHaveTextContent("neu");
+    expect(api.readPage).toHaveBeenCalledWith(PAGE);
   });
 });

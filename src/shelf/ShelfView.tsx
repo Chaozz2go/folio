@@ -56,6 +56,7 @@ import { useOfferUndo } from "../ui/Undo";
 export { relativeDay };
 import { BackupsPage, LibraryHeader, SettingsPage, TemplatesPage } from "./LibraryPages";
 import { TasksPage } from "./TasksPage";
+import { backupChanged } from "../ui/backupWatch";
 import "./shelf.css";
 
 type Dialog =
@@ -238,6 +239,7 @@ export function ShelfView() {
     setBackingUp(true);
     try {
       const zip = await backupNow();
+      backupChanged();
       setNotice(`Gesichert: ${zip.split(/[\\/]/).pop()}`);
     } catch (e) {
       setError(`Sicherung fehlgeschlagen: ${errText(e)}`);

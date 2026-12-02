@@ -31,6 +31,8 @@ import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
+import { Reminders } from "./Reminders";
+import { backupProblem, useBackupInfo } from "./backupWatch";
 import "./shell.css";
 import "./dialog.css";
 import "./dialogs.css";
@@ -159,6 +161,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   const stats = useLibraryStats(shelfPath);
   const taskCount = useTaskCount(shelfPath, team?.userName);
+  const backup = useBackupInfo(shelfPath);
+  const backupWarning = backupProblem(backup.info);
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
@@ -206,6 +210,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     >
       <Icon size={18} strokeWidth={1.6} />
       <span>{label}</span>
+      {section === "backups" && backupWarning && (
+        <span className="nav-count warn" title={backupWarning}>
+          !
+        </span>
+      )}
       {section === "tasks" && taskCount.total > 0 && (
         <span className={`nav-count${taskCount.urgent ? " urgent" : ""}`} title={taskCount.urgent ? `${taskCount.urgent} fällig oder überfällig` : undefined}>
           {taskCount.total}
@@ -315,6 +324,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="app-content">
           <UndoProvider>{children}</UndoProvider>
         </div>
+        <Reminders
+          urgentTasks={taskCount.urgent}
+          backupProblem={backupWarning}
+          onShowTasks={() => go("tasks")}
+          onShowBackups={() => go("backups")}
+        />
       </div>
     </div>
   );

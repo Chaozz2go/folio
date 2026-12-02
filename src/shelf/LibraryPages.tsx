@@ -1,6 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, FileText, FolderOpen, Layers, Lightbulb, Monitor, Moon, Plus, Settings, Sun } from "lucide-react";
-import { deleteTemplate, listTemplates, readTemplate, renameTemplate, saveTemplate } from "../api/shelf";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import {
+  AlertTriangle,
+  Archive,
+  FileText,
+  FolderInput,
+  FolderOpen,
+  Layers,
+  Lightbulb,
+  Monitor,
+  Moon,
+  Plus,
+  Settings,
+  Sun,
+  WandSparkles,
+} from "lucide-react";
+import { deleteTemplate, listTemplates, readTemplate, renameTemplate, saveTemplate, setBackupPath } from "../api/shelf";
+import { SetupWizard } from "../setup/SetupWizard";
+import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
+import { dayAndTime } from "../ui/time";
 import { TemplateEditor } from "./TemplateEditor";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useTheme, type Theme } from "../ui/theme";
@@ -201,6 +219,30 @@ export function BackupsPage({
   onBackup(): void;
   onOpenBackups(): void;
 }) {
+  const { shelfPath } = useApp();
+  const { info, reload } = useBackupInfo(shelfPath, 0);
+  const [error, setError] = useState<string | null>(null);
+  const problem = backupProblem(info);
+
+  const changeFolder = async (path: string | null) => {
+    setError(null);
+    try {
+      await setBackupPath(path);
+      reload();
+      backupChanged();
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+  const pick = async () => {
+    try {
+      const chosen = await openDialog({ directory: true, title: "Ordner für die Backups" });
+      if (typeof chosen === "string") await changeFolder(chosen);
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
   return (
     <div className="lib-page">
       <LibraryHeader
@@ -208,22 +250,50 @@ export function BackupsPage({
         title="Backups"
         subtitle="Folio sichert dein Bücherregal einmal täglich als ZIP. Die letzten 14 Sicherungen bleiben erhalten."
       />
+      {(problem || error) && (
+        <div className="backup-problem" role="alert">
+          <AlertTriangle size={17} />
+          <span>{error ?? problem}</span>
+        </div>
+      )}
       <div className="lib-cards">
         <section className="lib-card">
-          <h2>Jetzt sichern</h2>
-          <p>Legt sofort eine neue Sicherung neben deinem Bücherregal an.</p>
+          <h2>Letzte Sicherung</h2>
+          <p className="backup-last">
+            {info?.last ? dayAndTime(info.last) : info ? "Noch keine" : "…"}
+            {info && info.count > 0 && <small> · {info.count === 1 ? "1 Sicherung" : `${info.count} Sicherungen`} vorhanden</small>}
+          </p>
           <button type="button" className="btn-primary" disabled={backingUp} onClick={onBackup}>
             <Archive size={16} />
             {backingUp ? "Sichere…" : "Jetzt sichern"}
           </button>
         </section>
         <section className="lib-card">
-          <h2>Sicherungen ansehen</h2>
-          <p>Öffnet den Ordner mit allen Sicherungen. Zum Wiederherstellen eine ZIP-Datei entpacken.</p>
-          <button type="button" onClick={onOpenBackups}>
-            <FolderOpen size={16} />
-            Sicherungen öffnen
-          </button>
+          <h2>Backup-Ordner</h2>
+          <p className="lib-path">{info?.dir ?? "…"}</p>
+          {info?.team ? (
+            <p>Die Sicherungen des Team-Ordners liegen für alle gemeinsam neben ihm. Einen eigenen Ordner gibt es für dein privates Regal.</p>
+          ) : (
+            <p>{info?.custom ? "Ein eigener Ordner." : "Neben deinem Bücherregal."} Am sichersten auf einem anderen Laufwerk, einem USB-Stick oder in OneDrive.</p>
+          )}
+          <div className="lib-card-actions">
+            <button type="button" onClick={onOpenBackups} disabled={!!info && !info.reachable}>
+              <FolderOpen size={16} />
+              Sicherungen öffnen
+            </button>
+            {!info?.team && (
+              <button type="button" onClick={() => void pick()}>
+                <FolderInput size={16} />
+                Ordner ändern…
+              </button>
+            )}
+            {info?.custom && !info.team && (
+              <button type="button" onClick={() => void changeFolder(null)}>
+                Wieder neben das Regal
+              </button>
+            )}
+          </div>
+          <p className="lib-note">Zum Wiederherstellen eine ZIP-Datei entpacken. Ältere Sicherungen bleiben im bisherigen Ordner liegen.</p>
         </section>
       </div>
     </div>
@@ -248,9 +318,28 @@ export function SettingsPage({
 }) {
   const [theme, setTheme] = useTheme();
   const [spell, setSpell] = useState(spellcheckOn);
-  const inTeam = useApp().team?.area === "team";
+  const { team } = useApp();
+  const inTeam = team?.area === "team";
+  const [setup, setSetup] = useState(false);
   return (
     <div className="lib-page">
+      {setup && (
+        <div className="dialog-overlay">
+          <SetupWizard
+            initial={{
+              name: team?.userName ?? "",
+              shelf: team?.ownShelf ?? (inTeam ? null : shelfPath),
+              backup: team?.backupPath ?? null,
+              team: team?.teamPath ?? null,
+            }}
+            onCancel={() => setSetup(false)}
+            onDone={() => {
+              setSetup(false);
+              backupChanged();
+            }}
+          />
+        </div>
+      )}
       <LibraryHeader
         icon={<Settings size={30} strokeWidth={1.4} />}
         title="Einstellungen"
@@ -267,6 +356,14 @@ export function SettingsPage({
           </button>
         </section>
         <TeamSettings />
+        <section className="lib-card">
+          <h2>Einrichtung</h2>
+          <p>Name, Bücherregal, Backup-Ordner und Team-Ordner noch einmal Schritt für Schritt durchgehen.</p>
+          <button type="button" onClick={() => setSetup(true)}>
+            <WandSparkles size={16} />
+            Einrichtungsassistent starten
+          </button>
+        </section>
         <section className="lib-card">
           <h2>Darstellung</h2>
           <p>„Automatisch“ folgt der Einstellung des Betriebssystems.</p>

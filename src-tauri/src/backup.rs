@@ -32,7 +32,12 @@ pub fn backup_dir(root: &Path) -> io::Result<PathBuf> {
 /// Zips the shelf into `Sicherung <stamp>.zip` and prunes old backups.
 /// `stamp` is the local time as `YYYY-MM-DD HH-MM-SS`.
 pub fn create(root: &Path, stamp: &str) -> io::Result<PathBuf> {
-    let dir = backup_dir(root)?;
+    create_in(root, &backup_dir(root)?, stamp)
+}
+
+/// Like [`create`], into the folder `dir`.
+pub fn create_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
+    let dir = dir.to_path_buf();
     fs::create_dir_all(&dir)?;
     let target = dir.join(format!("{PREFIX}{stamp}.zip"));
     let part = dir.join(format!("{PREFIX}{stamp}.zip.part"));
@@ -47,8 +52,13 @@ pub fn create(root: &Path, stamp: &str) -> io::Result<PathBuf> {
 
 /// Makes today's backup unless one exists already. `stamp` as in [`create`].
 pub fn daily(root: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
+    daily_in(root, &backup_dir(root)?, stamp)
+}
+
+/// Like [`daily`], into the folder `dir`.
+pub fn daily_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
     let day = stamp.get(..10).unwrap_or(stamp);
-    let dir = backup_dir(root)?;
+    let dir = dir.to_path_buf();
     let done_today = backups(&dir)
         .iter()
         .any(|name| name.starts_with(&format!("{PREFIX}{day}")));
@@ -85,7 +95,17 @@ pub fn daily(root: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
             }
         }
     }
-    create(root, stamp).map(Some)
+    create_in(root, &dir, stamp).map(Some)
+}
+
+/// How the backups in `dir` look: the newest one's time (Unix ms) and how many there are.
+pub fn status(dir: &Path) -> (Option<u64>, usize) {
+    let names = backups(dir);
+    let newest = names.last().and_then(|n| {
+        let modified = fs::metadata(dir.join(n)).and_then(|m| m.modified()).ok()?;
+        Some(modified.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64)
+    });
+    (newest, names.len())
 }
 
 /// Backup file names in `dir`, oldest first (the names sort by time).
@@ -222,5 +242,18 @@ mod tests {
         assert_eq!(left.len(), KEEP);
         assert_eq!(left[0], "Sicherung 2026-11-03 10-00-00.zip");
         assert_eq!(left[13], "Sicherung 2026-11-16 10-00-00.zip");
+    }
+
+    #[test]
+    fn backs_up_into_a_chosen_folder_and_reports_the_newest() {
+        let (tmp, root) = shelf();
+        let dir = tmp.path().join("USB/Folio");
+        assert_eq!(status(&dir), (None, 0));
+        assert!(daily_in(&root, &dir, "2026-11-30 08-00-00").unwrap().is_some());
+        assert!(daily_in(&root, &dir, "2026-11-30 09-00-00").unwrap().is_none());
+        let (newest, count) = status(&dir);
+        assert_eq!(count, 1);
+        assert!(newest.is_some());
+        assert!(!backup_dir(&root).unwrap().exists());
     }
 }

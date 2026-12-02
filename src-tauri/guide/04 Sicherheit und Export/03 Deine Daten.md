@@ -27,7 +27,7 @@ Folio läuft auf Wunsch komplett aus einem Ordner, zum Beispiel von einem USB-St
 
 ## Bücherregal-Ordner ändern
 
-Unter **Einstellungen** → **Regal-Ordner ändern…** wählst du einen anderen Ordner, zum Beispiel einen, der mit OneDrive oder Nextcloud abgeglichen wird.
+Unter **Einstellungen** → **Regal-Ordner ändern…** (oder im **Einrichtungsassistenten** unter **Einstellungen → Einrichtung**) wählst du einen anderen Ordner, zum Beispiel einen, der mit OneDrive oder Nextcloud abgeglichen wird.
 
 > [!WARNING]
 > Teile nicht deinen eigenen Regal-Ordner mit anderen (etwa über ein Netzlaufwerk). Für gemeinsame Bücher gibt es den [Team-Ordner](../05%20Zusammenarbeit/01%20Team-Ordner.md): Dort sperrt Folio Seiten beim Bearbeiten, damit sich niemand gegenseitig überschreibt.

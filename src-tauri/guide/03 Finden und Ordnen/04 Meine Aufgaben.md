@@ -15,6 +15,10 @@ Beim Tippen von `@` schlägt Folio die Namen aller vor, die den Team-Ordner benu
 
 Steht ein Datum dabei (`bis 15.12.2026` oder `bis 15.12.`), sortiert Folio danach: **Überfällig**, **Heute**, **Nächste 7 Tage**, **Später** und **Ohne Datum**. In deinen privaten Büchern erscheinen auch Aufgaben mit Datum, die niemanden nennen.
 
+## Erinnerung
+
+Ist beim Start von Folio etwas heute fällig oder überfällig, erinnert dich unten rechts ein kleiner Hinweis daran, einmal am Tag. **Aufgaben ansehen** führt direkt zur Liste.
+
 ## Abhaken
 
 Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klick auf den Text öffnet die Seite, auch wenn sie im anderen Bereich liegt.

@@ -16,11 +16,16 @@ import type {
   ResolvedLink,
   SearchHit,
   Version,
+  Edit,
+  BackupInfo,
 } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
 /** Zips the shelf now; returns the zip's path. */
 export const backupNow = () => invoke<string>("backup_now");
+export const backupInfo = () => invoke<BackupInfo>("backup_info");
+/** Sets the own backup folder; null puts the backups next to the shelf again. */
+export const setBackupPath = (path: string | null) => invoke<void>("set_backup_path", { path });
 /** Opens the backup folder in the file manager. */
 export const openBackups = () => invoke<void>("open_backups");
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
@@ -137,6 +142,7 @@ export const pageAbsPath = (root: string, id: string): string => join(root, id);
 export const bookAbsPath = (root: string, bookId: string): string => join(root, bookId);
 
 /** Earlier versions of a page, newest first. */
+export const lastEdit = (pageId: string) => invoke<Edit | null>("last_edit", { pageId });
 export const listVersions = (pageId: string) => invoke<Version[]>("list_versions", { pageId });
 export const readVersion = (pageId: string, versionId: string) =>
   invoke<string>("read_version", { pageId, versionId });

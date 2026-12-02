@@ -1915,6 +1915,38 @@
     color: var(--c-text);
   }
 
+  .panel-version-author {
+    margin-left: auto;
+    color: var(--c-text-3);
+    font-size: 12px;
+  }
+
+  .last-edit {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 28px 0 0;
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid var(--c-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--c-text-3);
+    font: 12px var(--ui-font);
+    text-align: left;
+    width: 100%;
+  }
+
+  .last-edit strong {
+    font-weight: 600;
+    color: var(--c-text-2);
+  }
+
+  button.last-edit:hover {
+    color: var(--c-text-2);
+    cursor: pointer;
+  }
+
   .pdf-area {
     flex: 1;
     min-height: 0;
