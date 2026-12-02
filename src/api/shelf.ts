@@ -19,6 +19,7 @@ import type {
   Edit,
   BackupInfo,
   Runbook,
+  DocList,
 } from "./types";
 
 export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
@@ -151,6 +152,14 @@ export const pageAbsPath = (root: string, id: string): string => join(root, id);
 export const bookAbsPath = (root: string, bookId: string): string => join(root, bookId);
 
 /** Earlier versions of a page, newest first. */
+export const listDocLists = () => invoke<DocList[]>("list_doc_lists");
+/** A new Akte, in the Regal `regal`, sorted by the document list on page `list`. */
+export const createAkte = (title: string, regal: string | null, list: string | null) =>
+  invoke<BookSummary>("create_akte", { title, regal, list });
+/** Puts an example document list into the book "Vorgaben"; returns its page id. */
+export const createExampleList = () => invoke<string>("create_example_list");
+/** Marks a page as document list (`on`), or makes it an ordinary page again. */
+export const setDocList = (pageId: string, on: boolean) => invoke<void>("set_doc_list", { pageId, on });
 export const listRunbooks = () => invoke<Runbook[]>("list_runbooks");
 /** Makes a page a runbook (`on`), or an ordinary page again; `systems` for a new one. */
 export const setRunbook = (pageId: string, on: boolean, systems?: string) =>

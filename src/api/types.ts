@@ -88,6 +88,19 @@ export interface TeamInfo {
   backupPath?: string | null;
 }
 
+/** One kind of document of a document list. */
+export interface DocType {
+  nr: string;
+  name: string;
+}
+
+/** A document list (a page with `art: dokumentliste`) and its kinds, in order. */
+export interface DocList {
+  pageId: string;
+  title: string;
+  types: DocType[];
+}
+
 /** A page marked as runbook (`art: runbook`). */
 export interface Runbook {
   pageId: string;

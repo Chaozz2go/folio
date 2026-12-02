@@ -1155,6 +1155,56 @@ fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), S
     indexed(state, &[page_id], result)
 }
 
+/// All document lists of the open shelf (pages with `art: dokumentliste`).
+#[tauri::command]
+pub async fn list_doc_lists(state: State<'_, AppState>) -> Result<Vec<shelf::akte::DocList>, String> {
+    Ok(shelf::akte::lists(&root_of(&state)?))
+}
+
+/// A new Akte (in the Regal `regal`, sorted by the list on `list`).
+#[tauri::command]
+pub async fn create_akte(
+    state: State<'_, AppState>,
+    title: String,
+    regal: Option<String>,
+    list: Option<String>,
+) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let mut book = s(shelf::akte::create(&root, &title, list.as_deref()))?;
+    mark_own(&state, &book.id);
+    if regal.as_deref().is_some_and(|r| !r.trim().is_empty()) {
+        book = s(shelf::ops::set_regal(&root, &book.id, regal.as_deref()))?;
+        mark_own(&state, &book.id);
+    }
+    let id = book.id.clone();
+    indexed(&state, &[&id], Ok(book))
+}
+
+/// Puts an example document list into the book "Vorgaben"; returns its page id.
+#[tauri::command]
+pub async fn create_example_list(state: State<'_, AppState>) -> Result<String, String> {
+    let root = root_of(&state)?;
+    let result = s(shelf::akte::example_list(&root));
+    if let Ok(id) = &result {
+        mark_own(&state, &book_of(&state, id));
+        reindex(&state, std::slice::from_ref(id));
+    }
+    result
+}
+
+/// Marks a page as document list (`on`), or makes it an ordinary page again.
+#[tauri::command]
+pub async fn set_doc_list(state: State<'_, AppState>, page_id: String, on: bool) -> Result<(), String> {
+    let root = root_of(&state)?;
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let new = if on {
+        shelf::runbook::set_fields(&old, &[("art", shelf::akte::LIST_KIND)])
+    } else {
+        shelf::runbook::remove_fields(&old, &["art"])
+    };
+    write_page_in(&state, &page_id, &new)
+}
+
 /// All runbooks of the open shelf (pages with `art: runbook`).
 #[tauri::command]
 pub async fn list_runbooks(state: State<'_, AppState>) -> Result<Vec<shelf::runbook::Runbook>, String> {
