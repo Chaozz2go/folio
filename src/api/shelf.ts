@@ -108,7 +108,12 @@ export const importImage = (bookId: string, srcPath: string) =>
 /** Stores any file in the book (images in `bilder/`, the rest in `dateien/`); returns its src. */
 export const saveFile = (bookId: string, fileName: string, bytes: Uint8Array) =>
   upload<string>("save_file", bytes, { "x-book-id": bookId, "x-file-name": fileName });
-/** Writes an exported Word file to `path` (chosen in the save dialog; must end in .docx). */
+/** A file dropped onto an Akte: it waits in the Akte folder to be filed; returns its name there. */
+export const akteImport = (bookId: string, fileName: string, bytes: Uint8Array) =>
+  upload<string>("akte_import", bytes, { "x-book-id": bookId, "x-file-name": fileName });
+/** Writes a merged Akte into the temp folder ("Folio Druck") and opens it in the PDF program; returns its path. */
+export const printPdf = (fileName: string, bytes: Uint8Array) => upload<string>("save_print", bytes, { "x-file-name": fileName });
+/** Writes an exported Word file or PDF to `path` (chosen in the save dialog; must end in .docx or .pdf). */
 export const saveExport = (path: string, bytes: Uint8Array) =>
   upload<void>("save_export", bytes, { "x-path": path });
 /** Copies a file chosen by the user into the book; returns the relative src. */

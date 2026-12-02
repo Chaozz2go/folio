@@ -1472,11 +1472,41 @@ pub async fn save_export(request: Request<'_>) -> Result<(), String> {
 }
 
 fn write_export(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let is_docx = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
-    if !is_docx || !path.is_absolute() {
-        return Err(format!("Kein gültiger Speicherort für Word: {}", path.display()));
+    let allowed = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx") || e.eq_ignore_ascii_case("pdf"));
+    if !allowed || !path.is_absolute() {
+        return Err(format!("Kein gültiger Speicherort: {}", path.display()));
     }
     s(shelf::fsutil::atomic_write(path, bytes))
+}
+
+/// Where a print file goes: `<temp>/Folio Druck/<name>.pdf`, the name made safe.
+fn print_target(temp: &Path, name: &str) -> PathBuf {
+    let stem = name.strip_suffix(".pdf").unwrap_or(name);
+    temp.join("Folio Druck").join(format!("{}.pdf", shelf::names::sanitize_name(stem)))
+}
+
+/// A file dropped onto an Akte (raw body, headers `x-book-id`, `x-file-name`): it waits
+/// in the Akte folder to be filed. Returns its name there.
+#[tauri::command]
+pub async fn akte_import(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
+    let (bytes, [book_id, name]) = raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
+    mark_own(&state, &book_id);
+    s(shelf::akte::import_loose(&root_of(&state)?, &book_id, &name, bytes))
+}
+
+/// Writes a merged Akte into the temp folder and opens it in the PDF program
+/// (where it is printed); returns its path.
+#[tauri::command]
+pub async fn save_print(app: AppHandle, request: Request<'_>) -> Result<String, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let (bytes, [name]) = raw_upload(request.body(), request.headers(), ["x-file-name"])?;
+    let path = print_target(&std::env::temp_dir(), &name);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    s(shelf::fsutil::atomic_write(&path, bytes))?;
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// Reads a Word file the user picked for importing. Only `.docx`: this is not a
@@ -1958,5 +1988,17 @@ mod lock_scope_tests {
         assert!(!deletes_a_page(r, "2025/B/01 K"));
         assert!(deletes_a_page(r, "2025/B/01 K/01 S.md"));
         assert!(deletes_a_page(r, "B/01 K/01 S.md") || !r.join("B").exists());
+    }
+
+    #[test]
+    fn print_files_go_into_folio_druck_with_a_safe_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = print_target(tmp.path(), "Mustermann, Max: 123/456 2026-12-02 15-04.pdf");
+        assert_eq!(p.parent().unwrap(), tmp.path().join("Folio Druck"));
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.ends_with(".pdf") && !name.contains('/') && !name.contains(':'), "{name}");
+        let pdf = tmp.path().join("x.pdf");
+        assert!(write_export(&pdf, b"%PDF").is_ok(), "Speichern unter… als PDF");
+        assert!(write_export(&tmp.path().join("x.exe"), b"x").is_err());
     }
 }

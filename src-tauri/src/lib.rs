@@ -157,6 +157,8 @@ pub fn run() {
             commands::last_edit,
             commands::restore_version,
             commands::save_export,
+            commands::save_print,
+            commands::akte_import,
             commands::read_word_file,
             commands::import_files,
             commands::import_file_bytes,

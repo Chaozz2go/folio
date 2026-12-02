@@ -7,6 +7,8 @@ import {
   bookAbsPath,
   createBook,
   createIncidentBook,
+  createAkte,
+  listDocLists,
   teamChanges,
   moveBookToArea,
   openBackups,
@@ -25,7 +27,7 @@ import {
   setFavorite,
   updateBook,
 } from "../api/shelf";
-import type { Book, BookSummary } from "../api/types";
+import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
@@ -179,6 +181,17 @@ export function ShelfView() {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ book: BookSummary; x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  /** Document lists, for choosing one for a new Akte. */
+  const [docLists, setDocLists] = useState<DocList[]>([]);
+  useEffect(() => {
+    if (dialog?.kind !== "new") return;
+    Promise.resolve()
+      .then(() => listDocLists())
+      .then(
+        (l) => setDocLists(Array.isArray(l) ? l : []),
+        () => setDocLists([]),
+      );
+  }, [dialog?.kind]);
   const [coverStamp, setCoverStamp] = useState<number | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [backingUp, setBackingUp] = useState(false);
@@ -665,12 +678,17 @@ export function ShelfView() {
           heading="Neues Buch"
           submitLabel="Anlegen"
           offerKinds
+          docLists={docLists}
           onCancel={() => setDialog(null)}
-          onSubmit={(title, kind) => {
+          onSubmit={(title, kind, list) => {
             setDialog(null);
             void run(async () => {
               const created =
-                kind === "incident" ? await createIncidentBook(title, dialog.regal) : await createBook(title, dialog.regal);
+                kind === "incident"
+                  ? await createIncidentBook(title, dialog.regal)
+                  : kind === "akte"
+                    ? await createAkte(title, dialog.regal, list)
+                    : await createBook(title, dialog.regal);
               setBooks((bs) => [...bs, created]);
               // A new book comes with an empty first page: start writing right away.
               openBook(created.id);

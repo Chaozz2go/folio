@@ -82,6 +82,10 @@ interface Props {
   runbookIds?: Set<string>;
   /** Marks a page as runbook, or makes it an ordinary page again; without it the menu offers neither. */
   onToggleRunbook?(pageId: string, on: boolean): void;
+  /** Pages marked as document list (for Akten). */
+  docListIds?: Set<string>;
+  /** Marks a page as document list, or not; without it the menu offers neither. */
+  onToggleDocList?(pageId: string, on: boolean): void;
 }
 
 type DragData = { type: "chapter" } | { type: "page"; chapterId: string };
@@ -374,7 +378,7 @@ function ChapterBlock(p: ChapterBlockProps) {
 
 /** Book navigation: chapters and pages, with create, rename, delete and drag & drop. */
 export function Sidebar(props: Props) {
-  const { book, activePageId, runbookIds, onToggleRunbook } = props;
+  const { book, activePageId, runbookIds, onToggleRunbook, docListIds, onToggleDocList } = props;
   const bookId = book.summary.id;
   const [editing, setEditing] = useState<Editing | null>(null);
   const offerUndo = useOfferUndo();
@@ -869,6 +873,18 @@ export function Sidebar(props: Props) {
                 }}
               >
                 {runbookIds?.has(menu.entry.id) ? "Kein Runbook mehr" : "Als Runbook markieren"}
+              </button>
+            )}
+            {onToggleDocList && menu.entry.id.toLowerCase().endsWith(".md") && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onToggleDocList(menu.entry.id, !docListIds?.has(menu.entry.id));
+                  setMenu(null);
+                }}
+              >
+                {docListIds?.has(menu.entry.id) ? "Keine Dokumentliste mehr" : "Als Dokumentliste markieren"}
               </button>
             )}
             {!book.chapters.some((c) => c.id === menu.entry.id) && (

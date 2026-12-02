@@ -16,6 +16,8 @@ import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
+import { AkteView } from "../akte/AkteView";
+import { akteAdopt, akteAdoptable, listDocLists, setDocList } from "../api/shelf";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
@@ -183,8 +185,8 @@ export function BookView() {
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
     if (!book || page) return;
-    // An incident book starts with its overview.
-    if (book.summary.kind === "incident") {
+    // An incident book starts with its overview, an Akte with its documents.
+    if (book.summary.kind === "incident" || book.summary.kind === "akte") {
       if (pageId !== null) openBook(bookId, null);
       return;
     }
@@ -330,6 +332,30 @@ export function BookView() {
   });
   const editedByOther = page ? (lock.kind === "taken" ? lock.by : otherLocks.get(page.id)) : undefined;
   const incidentBook = book?.summary.kind === "incident";
+  const akteBook = book?.summary.kind === "akte";
+  /** A plain folder holding folders of files (old Akten): how many could become Akten. */
+  const [adoptable, setAdoptable] = useState(0);
+  useEffect(() => {
+    setAdoptable(0);
+    if (!book || book.chapters.length > 0 || book.summary.kind) return;
+    Promise.resolve()
+      .then(() => akteAdoptable(bookId))
+      .then(
+        (n) => setAdoptable(typeof n === "number" ? n : 0),
+        () => {},
+      );
+  }, [book, bookId]);
+  /** Pages marked as document list (for the page menu). */
+  const [docListIds, setDocListIds] = useState<Set<string>>(new Set());
+  const loadDocLists = useCallback(() => {
+    Promise.resolve()
+      .then(() => listDocLists())
+      .then(
+        (l) => setDocListIds(new Set((Array.isArray(l) ? l : []).map((x) => x.pageId))),
+        () => {},
+      );
+  }, []);
+  useEffect(loadDocLists, [loadDocLists, bookId]);
   // Incident books: the systems (with their runbooks) from "Vorgaben / Systeme".
   const systemsPageId =
     (incidentBook &&
@@ -433,11 +459,11 @@ export function BookView() {
         <button type="button" onClick={() => void leave(() => openShelf())} title="Zum Bücherregal">
           {book?.summary.title ?? ""}
         </button>
-        {incidentBook && (
+        {(incidentBook || akteBook) && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
             {page ? (
-              <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title="Alle Incidents">
+              <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title={akteBook ? "Zur Akte" : "Alle Incidents"}>
                 Übersicht
               </button>
             ) : (
@@ -482,6 +508,22 @@ export function BookView() {
               setError(msg);
             }}
             runbookIds={runbookIds}
+            docListIds={docListIds}
+            onToggleDocList={
+              incidentBook || akteBook
+                ? undefined
+                : (id, on) =>
+                    void (async () => {
+                      try {
+                        if (id === page?.id) await flushAll();
+                        await setDocList(id, on);
+                        loadDocLists();
+                        if (id === page?.id) await editorRef.current?.reload?.();
+                      } catch (e) {
+                        setError(errText(e));
+                      }
+                    })()
+            }
             onToggleRunbook={incidentBook ? undefined : (id, on) => void toggleRunbook(id, on)}
           />
           </OtherLocksContext.Provider>
@@ -622,6 +664,28 @@ export function BookView() {
               onCreate={(chapterId, title) => void createRunbook(newRunbookFor, chapterId, title)}
             />
           )}
+          {akteBook && !page && book && (
+            <AkteView bookId={bookId} title={book.summary.title} onOpenPage={(id) => openBook(bookId, id)} onError={setError} />
+          )}
+          {adoptable > 0 && !page && (
+            <div className="book-placeholder book-adopt">
+              <p>
+                Dieser Ordner enthält {adoptable} {adoptable === 1 ? "Unterordner" : "Unterordner"} mit Dateien. Sollen daraus Akten werden? Die
+                Dateien bleiben, wo sie sind, und stehen danach unter „Noch zuzuordnen“.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  void akteAdopt(bookId, null).then(
+                    () => openShelf(),
+                    (e) => setError(errText(e)),
+                  )
+                }
+              >
+                Als Akten übernehmen
+              </button>
+            </div>
+          )}
           {incidentBook && !page && (
             <IncidentBoard
               bookId={bookId}
@@ -656,7 +720,7 @@ export function BookView() {
               {panelFor(null)}
             </div>
           )}
-          {book && !page && !incidentBook && allPages(book).length === 0 && (
+          {book && !page && !incidentBook && !akteBook && adoptable === 0 && allPages(book).length === 0 && (
             <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
           )}
         </main>

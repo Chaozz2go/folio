@@ -380,6 +380,25 @@ pub fn sort(root: &Path, book_id: &str) -> Result<bool> {
     Ok(renamed != names)
 }
 
+/// A file dropped onto the Akte: it waits in the Akte folder to be filed. Returns its name there.
+pub fn import_loose(root: &Path, book_id: &str, file_name: &str, bytes: &[u8]) -> Result<String> {
+    let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
+    if leaf.is_empty() || is_junk(leaf) {
+        return Err(ShelfError::Invalid(format!("Datei: {file_name}")));
+    }
+    let dir = root.join(book_id);
+    if !dir.join("buch.json").is_file() {
+        return Err(ShelfError::NotFound(book_id.to_string()));
+    }
+    let (stem, ext) = match leaf.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (sanitize_name(s), format!(".{e}")),
+        _ => (sanitize_name(leaf), String::new()),
+    };
+    let name = unique_name(&dir, &stem, &ext);
+    fsutil::atomic_write(&dir.join(&name), bytes)?;
+    Ok(name)
+}
+
 /// Subfolders of `folder` that hold files (the people of a year, say).
 fn folders_with_files(dir: &Path) -> Vec<(String, PathBuf)> {
     let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
@@ -614,5 +633,16 @@ mod tests {
         assert_eq!(v.loose.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["a.pdf", "b.pdf"]);
         assert_eq!(fs::read_to_string(r.join("2025/Muster,Max,1/a.pdf")).unwrap(), "a");
         assert_eq!(adoptable(r, "2025"), 0, "done");
+    }
+
+    #[test]
+    fn dropped_files_wait_to_be_filed() {
+        let (tmp, id, _) = akte();
+        let r = tmp.path();
+        assert_eq!(import_loose(r, &id, "C:\\Scans\\scan.pdf", b"1").unwrap(), "scan.pdf");
+        assert_eq!(import_loose(r, &id, "scan.pdf", b"2").unwrap(), "scan (2).pdf");
+        assert!(import_loose(r, &id, "", b"x").is_err());
+        let v = view(r, &id, u64::MAX / 2).unwrap();
+        assert_eq!(v.loose.len(), 2);
     }
 }

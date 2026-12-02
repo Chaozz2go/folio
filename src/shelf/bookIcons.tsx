@@ -11,6 +11,7 @@ import {
   Globe,
   GraduationCap,
   Heart,
+  FolderOpen,
   Inbox,
   Siren,
   Layers,
@@ -36,6 +37,7 @@ import {
 export const BOOK_ICONS: { id: string; label: string; Icon: LucideIcon }[] = [
   { id: "book-open", label: "Buch", Icon: BookOpen },
   { id: "inbox", label: "Eingang", Icon: Inbox },
+  { id: "folder-open", label: "Akte", Icon: FolderOpen },
   { id: "siren", label: "Incident", Icon: Siren },
   { id: "terminal", label: "Terminal", Icon: Terminal },
   { id: "server", label: "Server", Icon: Server },

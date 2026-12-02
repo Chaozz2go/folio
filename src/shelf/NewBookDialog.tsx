@@ -1,6 +1,7 @@
 import { useState } from "react";
+import type { DocList } from "../api/types";
 
-export type NewBookKind = "book" | "incident";
+export type NewBookKind = "book" | "incident" | "akte";
 
 interface Props {
   heading: string;
@@ -8,16 +9,19 @@ interface Props {
   submitLabel: string;
   /** Offers a choice between a normal book and an incident book. */
   offerKinds?: boolean;
-  onSubmit(title: string, kind: NewBookKind): void;
+  onSubmit(title: string, kind: NewBookKind, list: string | null): void;
   onCancel(): void;
+  /** The document lists to choose from for a new Akte. */
+  docLists?: DocList[];
 }
 
-export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel }: Props) {
+export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel, docLists = [] }: Props) {
   const [title, setTitle] = useState(initialValue);
   const [kind, setKind] = useState<NewBookKind>("book");
+  const [list, setList] = useState<string>("");
   const trimmed = title.trim();
   const submit = () => {
-    if (trimmed) onSubmit(trimmed, kind);
+    if (trimmed) onSubmit(trimmed, kind, kind === "akte" && list ? list : null);
   };
   return (
     <div className="shelf-overlay" onClick={onCancel}>
@@ -44,6 +48,7 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
               [
                 ["book", "Buch", "Kapitel und Seiten, frei gestaltet"],
                 ["incident", "Incident-Buch", "Störungen mit Nummer, Status, Priorität und Zeitlinie"],
+                ["akte", "Akte", "Dokumente nach einer Liste zuordnen, sortieren und drucken"],
               ] as const
             ).map(([id, label, hint]) => (
               <button
@@ -62,6 +67,19 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
               </button>
             ))}
           </div>
+        )}
+        {offerKinds && kind === "akte" && docLists.length > 1 && (
+          <label className="book-kind-list">
+            <span>Dokumentliste</span>
+            <select aria-label="Dokumentliste" value={list} onChange={(e) => setList(e.target.value)}>
+              <option value="">– bitte wählen –</option>
+              {docLists.map((l) => (
+                <option key={l.pageId} value={l.pageId}>
+                  {l.title}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <div className="shelf-dialog-actions">
           <button type="button" onClick={onCancel}>
