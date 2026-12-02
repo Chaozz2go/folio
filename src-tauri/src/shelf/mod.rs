@@ -6,6 +6,7 @@ pub mod incident;
 pub mod links;
 pub mod names;
 pub mod ops;
+pub mod regal;
 pub mod runbook;
 pub mod scan;
 
