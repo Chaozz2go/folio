@@ -5,6 +5,7 @@ import {
   Check,
   FileText,
   FileType,
+  FolderOpen,
   History,
   Loader,
   Maximize2,
@@ -42,6 +43,8 @@ interface Props {
   onTogglePanel(): void;
   focusMode: boolean;
   onToggleFocus(): void;
+  /** Shows the open page's file in the Explorer. */
+  onReveal?(): void;
 }
 
 /** Open pages as tabs, and on the right: save state, edit switch, history, export, more. */
@@ -139,6 +142,12 @@ export function TabBar(p: Props) {
                   <Maximize2 size={15} />
                   {p.focusMode ? "Fokusmodus beenden" : "Fokusmodus"}
                 </button>
+                {p.onReveal && (
+                  <button type="button" role="menuitem" onClick={p.onReveal}>
+                    <FolderOpen size={15} />
+                    Im Explorer zeigen
+                  </button>
+                )}
               </div>
             </>
           )}

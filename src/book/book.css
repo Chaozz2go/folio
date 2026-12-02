@@ -150,6 +150,41 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* Turning the page: a bar that fills while scrolling on past the end (or top). */
+.flip-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  min-width: 240px;
+  max-width: 70%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--c-surface, #fff);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  font-size: 13px;
+  pointer-events: none;
+}
+.flip-next { bottom: 18px; }
+.flip-prev { top: 56px; }
+.flip-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--c-accent-soft, rgb(60 110 200 / 0.18));
+  transition: width 80ms linear;
+}
+.flip-text {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 .book-error {

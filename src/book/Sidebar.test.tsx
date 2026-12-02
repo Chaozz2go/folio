@@ -106,6 +106,17 @@ describe("Sidebar", () => {
     expect(screen.getByText("Installation").closest(".sb-page")).toHaveClass("active");
   });
 
+  it("shows the book folder and a page in the Explorer", () => {
+    const onReveal = vi.fn();
+    renderSidebar({ onReveal });
+    fireEvent.click(screen.getByLabelText("Buchmenü"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Im Explorer öffnen" }));
+    expect(onReveal).toHaveBeenCalledWith("B");
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Im Explorer zeigen" }));
+    expect(onReveal).toHaveBeenLastCalledWith("B/01 Einstieg/02 Erstes Programm.md");
+  });
+
   it("opens a page on click", () => {
     const p = renderSidebar();
     fireEvent.click(screen.getByText("Erstes Programm"));

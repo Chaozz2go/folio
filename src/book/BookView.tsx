@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
+import { bookAbsPath, commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, pageAbsPath, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
+import { neighbors, nextTabs } from "./flip";
+import { FlipBar, useFlip, type FlipDir } from "./useFlip";
+import { forgetAll, keep, prefetch } from "./pageCache";
 import { RunbookBar } from "../runbook/RunbookBar";
 import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
 import { newRunbookMarkdown } from "../runbook/runbook";
@@ -9,7 +12,7 @@ import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
 import { COMMENT_CLICKED } from "../comments/CommentMarks";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
@@ -108,6 +111,8 @@ export function BookView() {
   }, []);
   useShelfChanged((ids) => {
     if (!ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) return;
+    // What was read ahead may be out of date now.
+    forgetAll();
     void (async () => {
       const fresh = await reload();
       const open = pageIdRef.current;
@@ -117,17 +122,34 @@ export function BookView() {
 
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
 
-  useEffect(() => { setTabs([]); }, [bookId]);
+  useEffect(() => {
+    setTabs([]);
+    return () => forgetAll();
+  }, [bookId]);
   // "Was ist neu?": what the others changed counts as seen once the book was open.
   useEffect(() => {
     if (!bookId) return;
     markVisited(shelfPath, bookId);
     return () => markVisited(shelfPath, bookId);
   }, [bookId, shelfPath]);
+  /** Turning the page: the tab of this page gets the new one. */
+  const replaceTab = useRef<string | null>(null);
   useEffect(() => {
-    if (page) setTabs(old => old.includes(page.id) ? old : [...old, page.id]);
+    if (!page || !book) return;
+    const replace = replaceTab.current;
+    replaceTab.current = null;
+    setTabs((old) => nextTabs(old, allPages(book), page.id, replace));
   }, [page?.id, bookId]);
   const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
+
+  // Turning pages in the order of the sidebar; the pages before and after are read ahead.
+  const around = book && page ? neighbors(allPages(book), page.id) : { prev: null, next: null };
+  useEffect(() => {
+    if (!page) return;
+    keep([around.prev?.id, page.id, around.next?.id].filter((id): id is string => !!id));
+    if (around.next) prefetch(around.next, "start");
+    if (around.prev) prefetch(around.prev, "end");
+  }, [page?.id, around.prev?.id, around.next?.id]);
 
   // Bookmarks live in the book's buch.json and follow their pages through renames.
   const bookmarks = book?.bookmarks ?? [];
@@ -348,6 +370,57 @@ export function BookView() {
   );
   const otherLocks = useOtherLocks(shared);
   const canEdit = editing && !readOnlyArea && (!shared || lock.kind === "mine");
+
+  // Scrolling on past the end (or the top) of a page turns to the next (previous) one, in the same tab.
+  const mainRef = useRef<HTMLElement>(null);
+  const arriveAtEnd = useRef(false);
+  const flip = useFlip(mainRef, {
+    enabled: !!page && !editing,
+    prev: around.prev,
+    next: around.next,
+    page: page?.id ?? null,
+    onFlip: (dir: FlipDir) => {
+      const target = dir === "next" ? around.next : around.prev;
+      if (!target || !page) return;
+      replaceTab.current = page.id;
+      arriveAtEnd.current = dir === "prev";
+      void leave(() => openBook(bookId, target.id));
+    },
+  });
+  // Turned back: the previous page shows its end. PDF pages and pictures grow while they load,
+  // so it follows for a moment, until the reader scrolls.
+  useEffect(() => {
+    if (!arriveAtEnd.current) return;
+    arriveAtEnd.current = false;
+    const main = mainRef.current;
+    if (!main) return;
+    let follow = true;
+    const stop = () => (follow = false);
+    const toEnd = () => {
+      const el = main.querySelector<HTMLElement>(".paper-bg, .file-view");
+      if (follow && el) el.scrollTop = el.scrollHeight;
+    };
+    const timer = setInterval(toEnd, 100);
+    const done = setTimeout(() => clearInterval(timer), 2000);
+    toEnd();
+    main.addEventListener("wheel", stop, { passive: true });
+    main.addEventListener("pointerdown", stop);
+    window.addEventListener("keydown", stop);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(done);
+      main.removeEventListener("wheel", stop);
+      main.removeEventListener("pointerdown", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [page?.id]);
+
+  /** Shows a page, chapter or the book itself in the Explorer. */
+  const reveal = (id: string) => {
+    if (!shelfPath) return;
+    const path = id === bookId ? bookAbsPath(shelfPath, id) : pageAbsPath(shelfPath, id);
+    revealItemInDir(path).catch((e) => setError(`Explorer konnte nicht geöffnet werden: ${errText(e)}`));
+  };
   const [confirmTakeOver, setConfirmTakeOver] = useState(false);
   const [idleNote, setIdleNote] = useState(false);
   // A page left open in edit mode would stay locked for the others: end editing when idle.
@@ -509,6 +582,7 @@ export function BookView() {
             onOpenPage={(id) => {
               if (id !== pageId) void leave(() => openBook(bookId, id));
             }}
+            onReveal={reveal}
             onBeforeChange={async () => {
               setBusy(true);
               await flushAll();
@@ -544,7 +618,8 @@ export function BookView() {
           </OtherLocksContext.Provider>
           </CommentCountsContext.Provider>
         )}
-        <main className="book-main">
+        <main className="book-main" ref={mainRef}>
+          <FlipBar state={flip} prev={around.prev} next={around.next} />
           <TabBar
             tabs={openTabs}
             activeId={pageId}
@@ -567,6 +642,7 @@ export function BookView() {
             onTogglePanel={() => setDetailsOpen((v) => !v)}
             focusMode={focusMode}
             onToggleFocus={() => setFocusMode((v) => !v)}
+            onReveal={page ? () => reveal(page.id) : undefined}
           />
           {error && (
             <div className="book-error" role="alert">

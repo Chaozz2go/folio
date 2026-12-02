@@ -72,6 +72,8 @@ interface Props {
   onHide?(): void;
   /** Opens the export dialog (PDF / Word). */
   onExport?(): void;
+  /** Shows the book (its id), a chapter or a page in the Explorer. */
+  onReveal?(id: string): void;
   onOpenPage(pageId: string): void;
   /** Runs before every structural change (flushes the editor); a rejection aborts the change. */
   onBeforeChange(): Promise<void>;
@@ -749,6 +751,11 @@ export function Sidebar(props: Props) {
             <button type="button" role="menuitem" onClick={() => setEditing({ kind: "newChapter" })}>
               Neues Kapitel
             </button>
+            {props.onReveal && (
+              <button type="button" role="menuitem" onClick={() => props.onReveal?.(book.summary.id)}>
+                Im Explorer öffnen
+              </button>
+            )}
           </FitMenu>
         </>
       )}
@@ -897,6 +904,18 @@ export function Sidebar(props: Props) {
                 }}
               >
                 In anderes Buch verschieben…
+              </button>
+            )}
+            {props.onReveal && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  props.onReveal?.(menu.entry.id);
+                  setMenu(null);
+                }}
+              >
+                Im Explorer zeigen
               </button>
             )}
             <button
