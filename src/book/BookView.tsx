@@ -523,7 +523,8 @@ export function BookView() {
   const panelFor = (editor: Editor | null) =>
     book && page && detailsOpen && !focusMode ? (
       <PagePanel
-        key={page.id}
+        // Not page.id alone: the page view beside it already uses that key.
+        key={`panel:${page.id}`}
         pageId={page.id}
         editor={editor}
         tab={panelTab}
