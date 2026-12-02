@@ -59,7 +59,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, in mehreren Regalen; dazu „Zuletzt bearbeitet“, „Favoriten“ und **Weiterlesen**.
 - **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben. Gelöschtes holt **Rückgängig** ein paar Sekunden lang zurück.
 - **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
-- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar.
+- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar. Beim Start erinnert Folio an Fälliges.
 - **Schnellnotiz:** `Strg + Alt + N` legt eine Seite im eigenen Buch „Eingang“ an.
 - **Seitenvorlagen:** Vorlagen direkt unter „Vorlagen“ anlegen und bearbeiten oder eine Seite als Vorlage speichern, dann neue Seiten daraus anlegen.
 - **Beliebige Dateien ablegen:** Excel, ZIP, Bilder, Skripte … auf ein Kapitel ziehen. Sie liegen im Kapitelordner, stehen in der Kapitelleiste wie Seiten, zeigen eine Vorschau (Bilder, Medien, Text) und öffnen sich mit ihrem Programm.
@@ -87,8 +87,9 @@ Folio läuft unter **Windows** und **Linux**.
 ### Sicherheit und Export
 
 - **Export:** ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.
-- **Tägliche Sicherung** als ZIP, die letzten 14 bleiben (im Team macht sie nur ein Rechner pro Tag).
-- **Verlauf** pro Seite: frühere Fassungen ansehen und wiederherstellen.
+- **Einrichtungsassistent** beim ersten Start: Name, Bücherregal, Backup-Ordner und optional der Team-Ordner. Unter Einstellungen jederzeit wieder aufrufbar.
+- **Tägliche Sicherung** als ZIP in einen Ordner deiner Wahl (z. B. USB-Stick oder OneDrive), die letzten 14 bleiben (im Team macht sie nur ein Rechner pro Tag). Ein Hinweis meldet sich, wenn die letzte Sicherung zu alt oder der Ordner nicht erreichbar ist.
+- **Verlauf** pro Seite: wer zuletzt geändert hat (auch in privaten Büchern), frühere Fassungen mit Autor ansehen, mit der jetzigen vergleichen und wiederherstellen.
 - **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
 
 ### Deine Daten gehören dir
@@ -189,8 +190,8 @@ Eine Mac-Version gibt es derzeit nicht.
 
 - **Suche:** `Strg + K` oder oben auf „In allen Büchern suchen …“ klicken; `Strg + F` sucht nur in der offenen Seite.
 - **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich beim Lesen mit einem Klick, beim Bearbeiten mit `Strg + Klick`.
-- **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal.
-  Im Regal holst du sie über „Jetzt sichern“ und „Sicherungen öffnen“.
+- **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal, oder in dem Ordner, den du unter „Backups“ gewählt hast.
+  Dort findest du auch „Jetzt sichern“ und „Sicherungen öffnen“.
 - **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
 - **Team einrichten:** Alle tragen unter **Einstellungen** denselben Team-Ordner ein (z. B. `\\server\freigabe\Folio`) und ihren Namen. Teilt nicht euren eigenen Regal-Ordner, sonst fehlen die Sperren.
 - **Aufgaben verteilen:** `- [ ] Router tauschen — Anna bis 15.12.2026` erscheint bei Anna unter „Meine Aufgaben“.

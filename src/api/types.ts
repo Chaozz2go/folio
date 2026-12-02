@@ -80,6 +80,24 @@ export interface TeamInfo {
   readOnly?: boolean;
   /** A newer Folio already used the team folder. */
   newerVersion?: string | null;
+  /** The own shelf (also while the team area is open). */
+  ownShelf?: string | null;
+  /** The own backup folder, when the user chose one. */
+  backupPath?: string | null;
+}
+
+/** The backup folder of the open shelf and how its backups look. */
+export interface BackupInfo {
+  dir: string;
+  /** The user chose the folder (else: next to the shelf). */
+  custom: boolean;
+  /** The folder is there (a chosen folder on a removed drive is not). */
+  reachable: boolean;
+  /** When the newest backup was made (Unix ms). */
+  last: number | null;
+  count: number;
+  /** The team shelf is open: its backups always go next to it. */
+  team: boolean;
 }
 
 /** Someone edits a page. */
@@ -183,6 +201,15 @@ export interface Backlink {
 /** An earlier version of a page. */
 export interface Version {
   id: string;
+  /** Unix time in milliseconds. */
+  time: number;
+  /** Who had written this text (unknown for versions from before 0.10). */
+  author?: string;
+}
+
+/** The last change of a page made in Folio. */
+export interface Edit {
+  name: string;
   /** Unix time in milliseconds. */
   time: number;
 }

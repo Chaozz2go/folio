@@ -1,9 +1,12 @@
 //! Earlier versions of pages, as plain files below `.buchapp/verlauf/<page id>/<unix ms>.md`.
+//! Who wrote what is noted next to them in `autoren.json`: the last change of the
+//! page and, for each version, who had written that text.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::shelf::fsutil::{atomic_write, resolve};
 use crate::shelf::{Result, ShelfError, ops};
@@ -13,6 +16,7 @@ pub const MIN_GAP_MS: u64 = 10 * 60 * 1000;
 /// Versions older than this are deleted.
 pub const MAX_AGE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 const DIR: &str = ".buchapp/verlauf";
+const AUTHORS: &str = "autoren.json";
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +24,44 @@ pub struct Version {
     pub id: String,
     /// Unix time in milliseconds.
     pub time: u64,
+    /// Who had written this text (unknown for versions from before 0.10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+}
+
+/// The last change of a page made in Folio.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Edit {
+    pub name: String,
+    /// Unix time in milliseconds.
+    pub time: u64,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Authors {
+    #[serde(default, rename = "zuletzt", skip_serializing_if = "Option::is_none")]
+    last: Option<Edit>,
+    #[serde(default, rename = "versionen")]
+    versions: BTreeMap<String, String>,
+}
+
+fn load_authors(dir: &Path) -> Authors {
+    fs::read_to_string(dir.join(AUTHORS))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn save_authors(dir: &Path, a: &Authors) -> Result<()> {
+    fs::create_dir_all(dir)?;
+    let json = serde_json::to_string_pretty(a).map_err(|e| ShelfError::Invalid(e.to_string()))?;
+    atomic_write(&dir.join(AUTHORS), json.as_bytes())
+}
+
+/// Who changed the page last in Folio, and when.
+pub fn last_edit(root: &Path, page_id: &str) -> Result<Option<Edit>> {
+    Ok(load_authors(&page_dir(root, page_id)?).last)
 }
 
 fn page_dir(root: &Path, page_id: &str) -> Result<PathBuf> {
@@ -33,12 +75,15 @@ pub fn list(root: &Path, page_id: &str) -> Result<Vec<Version>> {
     let Ok(rd) = fs::read_dir(&dir) else {
         return Ok(Vec::new());
     };
+    let authors = load_authors(&dir);
     let mut out: Vec<Version> = rd
         .filter_map(|e| e.ok())
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
             let time = name.strip_suffix(".md")?.parse::<u64>().ok()?;
-            Some(Version { id: time.to_string(), time })
+            let id = time.to_string();
+            let author = authors.versions.get(&id).cloned();
+            Some(Version { id, time, author })
         })
         .collect();
     out.sort_by(|a, b| b.time.cmp(&a.time));
@@ -57,6 +102,7 @@ pub fn read(root: &Path, page_id: &str, version_id: &str) -> Result<String> {
 /// Keeps `old` (the page's text before a change) as a version, unless the
 /// newest version is younger than [`MIN_GAP_MS`] (`force` skips that check)
 /// or already holds the same text. Prunes versions older than [`MAX_AGE_MS`].
+/// The new version is credited to whoever made the page's last change.
 pub fn keep(root: &Path, page_id: &str, old: &str, now: u64, force: bool) -> Result<()> {
     if old.trim().is_empty() {
         return Ok(());
@@ -78,30 +124,77 @@ pub fn keep(root: &Path, page_id: &str, old: &str, now: u64, force: bool) -> Res
         stamp += 1;
     }
     atomic_write(&dir.join(format!("{stamp}.md")), old.as_bytes())?;
+    let mut authors = load_authors(&dir);
+    let mut touched = false;
+    if let Some(last) = &authors.last {
+        authors.versions.insert(stamp.to_string(), last.name.clone());
+        touched = true;
+    }
     for v in versions {
         if now.saturating_sub(v.time) > MAX_AGE_MS {
             let _ = fs::remove_file(dir.join(format!("{}.md", v.id)));
+            touched |= authors.versions.remove(&v.id).is_some();
         }
+    }
+    if touched {
+        save_authors(&dir, &authors)?;
     }
     Ok(())
 }
 
-/// Called before a save replaces a page with `new`: keeps the current text.
-pub fn before_write(root: &Path, page_id: &str, new: &str, now: u64) -> Result<()> {
+/// Notes `who` as the one who changed the page last.
+pub fn note_edit(root: &Path, page_id: &str, who: &str, now: u64) -> Result<()> {
+    let dir = page_dir(root, page_id)?;
+    let mut authors = load_authors(&dir);
+    authors.last = Some(Edit { name: who.to_string(), time: now });
+    save_authors(&dir, &authors)
+}
+
+/// Called before `who` replaces a page with `new`: keeps the current text and
+/// notes `who` as the one who changed it last.
+pub fn before_write(root: &Path, page_id: &str, new: &str, now: u64, who: &str) -> Result<()> {
     match ops::read_page(root, page_id) {
-        Ok(old) if old != new => keep(root, page_id, &old, now, false),
+        Ok(old) if old != new => {
+            let kept = keep(root, page_id, &old, now, false);
+            note_edit(root, page_id, who, now)?;
+            kept
+        }
         _ => Ok(()),
     }
 }
 
 /// Puts a version back as the page's text and returns it. The current text is
 /// kept as a version first, so restoring never loses anything.
-pub fn restore(root: &Path, page_id: &str, version_id: &str, now: u64) -> Result<String> {
+pub fn restore(root: &Path, page_id: &str, version_id: &str, now: u64, who: &str) -> Result<String> {
     let text = read(root, page_id, version_id)?;
     let current = ops::read_page(root, page_id)?;
     keep(root, page_id, &current, now, true)?;
     ops::write_page(root, page_id, &text)?;
+    note_edit(root, page_id, who, now)?;
     Ok(text)
+}
+
+/// Copies the versions of a book or page (`from` in `root`) to `to` in the shelf
+/// `other`, when it moves there.
+pub fn copy_to(root: &Path, from: &str, other: &Path, to: &str) {
+    let (src, dst) = (root.join(DIR).join(from), other.join(DIR).join(to));
+    if src.is_dir() && !dst.exists() {
+        let _ = copy_dir(&src, &dst);
+    }
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for e in fs::read_dir(from)? {
+        let e = e?;
+        let target = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            copy_dir(&e.path(), &target)?;
+        } else {
+            fs::copy(e.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 /// Replays renames of books, chapters and pages on the history folders, so the
@@ -156,11 +249,11 @@ mod tests {
     fn keeps_old_text_at_most_every_ten_minutes() {
         let tmp = shelf("eins");
         let r = tmp.path();
-        before_write(r, PAGE, "zwei", 1_000 * MIN).unwrap();
+        before_write(r, PAGE, "zwei", 1_000 * MIN, "Anna").unwrap();
         ops::write_page(r, PAGE, "zwei").unwrap();
-        before_write(r, PAGE, "drei", 1_005 * MIN).unwrap(); // too soon
+        before_write(r, PAGE, "drei", 1_005 * MIN, "Anna").unwrap(); // too soon
         ops::write_page(r, PAGE, "drei").unwrap();
-        before_write(r, PAGE, "vier", 1_011 * MIN).unwrap();
+        before_write(r, PAGE, "vier", 1_011 * MIN, "Anna").unwrap();
         assert_eq!(texts(r), ["drei", "eins"]);
         assert_eq!(list(r, PAGE).unwrap()[0].time, 1_011 * MIN);
     }
@@ -168,10 +261,10 @@ mod tests {
     #[test]
     fn nothing_kept_for_unchanged_or_empty_pages() {
         let tmp = shelf("gleich");
-        before_write(tmp.path(), PAGE, "gleich", MIN).unwrap();
+        before_write(tmp.path(), PAGE, "gleich", MIN, "Anna").unwrap();
         assert!(texts(tmp.path()).is_empty());
         fs::write(tmp.path().join(PAGE), "  \n").unwrap();
-        before_write(tmp.path(), PAGE, "neu", MIN).unwrap();
+        before_write(tmp.path(), PAGE, "neu", MIN, "Anna").unwrap();
         assert!(texts(tmp.path()).is_empty());
     }
 
@@ -192,7 +285,7 @@ mod tests {
         ops::write_page(r, PAGE, "zwei").unwrap();
         let id = list(r, PAGE).unwrap()[0].id.clone();
         // Restoring right away (no 10-minute gap) still keeps "zwei".
-        assert_eq!(restore(r, PAGE, &id, 1_001 * MIN).unwrap(), "eins");
+        assert_eq!(restore(r, PAGE, &id, 1_001 * MIN, "Anna").unwrap(), "eins");
         assert_eq!(ops::read_page(r, PAGE).unwrap(), "eins");
         assert_eq!(texts(r), ["zwei", "eins"]);
     }
@@ -241,5 +334,36 @@ mod tests {
         after_renames(r, &[(from, to)]);
         assert_eq!(list(r, "B/02 Kapitel/01 Seite.md").unwrap().len(), 1);
         assert!(list(r, PAGE).unwrap().is_empty());
+    }
+
+    #[test]
+    fn notes_who_wrote_each_version() {
+        let tmp = shelf("von früher");
+        let r = tmp.path();
+        assert_eq!(last_edit(r, PAGE).unwrap(), None);
+        before_write(r, PAGE, "von Anna", 1_000 * MIN, "Anna").unwrap();
+        ops::write_page(r, PAGE, "von Anna").unwrap();
+        before_write(r, PAGE, "von Ben", 1_020 * MIN, "Ben").unwrap();
+        ops::write_page(r, PAGE, "von Ben").unwrap();
+        assert_eq!(last_edit(r, PAGE).unwrap(), Some(Edit { name: "Ben".into(), time: 1_020 * MIN }));
+        let authors: Vec<Option<String>> = list(r, PAGE).unwrap().into_iter().map(|v| v.author).collect();
+        // newest first: Anna's text, then the text from before Folio knew authors
+        assert_eq!(authors, [Some("Anna".to_string()), None]);
+        let id = list(r, PAGE).unwrap()[1].id.clone();
+        restore(r, PAGE, &id, 1_021 * MIN, "Anna").unwrap();
+        assert_eq!(list(r, PAGE).unwrap()[0].author.as_deref(), Some("Ben"));
+        assert_eq!(last_edit(r, PAGE).unwrap().unwrap().name, "Anna");
+    }
+
+    #[test]
+    fn versions_move_along_to_another_shelf() {
+        let tmp = shelf("a");
+        let r = tmp.path();
+        before_write(r, PAGE, "b", MIN, "Anna").unwrap();
+        let other = TempDir::new().unwrap();
+        copy_to(r, "B", other.path(), "B 2");
+        let moved = "B 2/01 K/01 Seite.md";
+        assert_eq!(texts_of(other.path(), moved), ["a"]);
+        assert_eq!(last_edit(other.path(), moved).unwrap().unwrap().name, "Anna");
     }
 }

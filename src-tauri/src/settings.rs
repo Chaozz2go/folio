@@ -21,6 +21,9 @@ pub struct Settings {
     /// The area open last: "team" or private (anything else).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
+    /// Where the own shelf's backups go (default: next to the shelf).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup_path: Option<PathBuf>,
 }
 
 /// The private shelf or the shared one of the team.
@@ -134,6 +137,22 @@ pub fn save_shelf(loc: &Location, shelf: &Path) -> io::Result<()> {
     update(&loc.dir, |s| s.shelf_path = Some(stored))
 }
 
+/// The own backup folder from the settings; relative entries resolve like the shelf's.
+pub fn load_backup(loc: &Location) -> Option<PathBuf> {
+    let p = load(&loc.dir).backup_path?;
+    Some(if p.is_relative() { loc.dir.join(p) } else { p })
+}
+
+/// Saves (or with `None` forgets) the own backup folder, relative in a portable app
+/// when it lies inside the app's folder.
+pub fn save_backup(loc: &Location, dir: Option<&Path>) -> io::Result<()> {
+    let stored = dir.map(|d| match d.strip_prefix(&loc.dir) {
+        Ok(rel) if loc.portable && !rel.as_os_str().is_empty() => rel.to_path_buf(),
+        _ => d.to_path_buf(),
+    });
+    update(&loc.dir, |s| s.backup_path = stored)
+}
+
 /// The team shelf from the settings (stored as given; network paths are absolute).
 pub fn load_team(loc: &Location) -> Option<PathBuf> {
     load(&loc.dir).team_path
@@ -243,5 +262,17 @@ mod tests {
         fs::write(file(&loc.dir), r#"{"shelf_path":"/x"}"#).unwrap();
         assert_eq!(load(&loc.dir).team_path, None);
         assert!(!user_name(&loc.dir).is_empty());
+    }
+
+    #[test]
+    fn backup_folder_is_stored_relative_in_a_portable_app() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loc = portable(tmp.path());
+        let inside = tmp.path().join("Sicherungen");
+        save_backup(&loc, Some(&inside)).unwrap();
+        assert_eq!(load(tmp.path()).backup_path, Some(PathBuf::from("Sicherungen")));
+        assert_eq!(load_backup(&loc), Some(inside));
+        save_backup(&loc, None).unwrap();
+        assert_eq!(load_backup(&loc), None);
     }
 }

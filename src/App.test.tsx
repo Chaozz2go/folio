@@ -9,6 +9,10 @@ import { runBackgroundExtraction } from "./pdf/backgroundExtract";
 vi.mock("./api/shelf", () => ({
   getShelfPath: vi.fn(),
   setShelfPath: vi.fn(),
+  setUserName: vi.fn(),
+  setBackupPath: vi.fn(),
+  setTeamPath: vi.fn(),
+  teamInfo: vi.fn(),
   scanShelf: vi.fn(),
   bookAbsPath: vi.fn(),
 }));
@@ -34,10 +38,11 @@ describe("App", () => {
   });
   afterEach(cleanup);
 
-  it("shows first-start screen when no shelf path is set", async () => {
+  it("starts the setup assistant when no shelf path is set", async () => {
     api.getShelfPath.mockResolvedValue(null);
     render(<App />);
-    expect(await screen.findByText("Bestehenden Ordner wählen")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Einrichtung" })).toBeInTheDocument();
+    expect(screen.getByText("Wie heißt du?")).toBeInTheDocument();
   });
 
   it("renders nothing while the path is loading", () => {
@@ -69,34 +74,73 @@ describe("App", () => {
     expect(runs).toHaveBeenCalledTimes(3);
   });
 
-  it("creates a Bücherregal subfolder in the chosen folder", async () => {
+  /** Name → shelf step of the assistant. */
+  const toShelfStep = async (name = "Anna") => {
+    fireEvent.change(await screen.findByLabelText("Dein Name"), { target: { value: name } });
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+  };
+  /** Shelf → backups → team → done. */
+  const finishWizard = async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Los geht/ }));
+  };
+
+  it("goes through name, a new shelf folder, backups and team", async () => {
     api.getShelfPath.mockResolvedValue(null);
     api.setShelfPath.mockResolvedValue(undefined);
     dialog.mockResolvedValue("C:/Dokumente");
     render(<App />);
-    fireEvent.click(await screen.findByText("Neuen Regal-Ordner anlegen"));
+    await toShelfStep();
+    expect(screen.getByRole("button", { name: /Weiter/ })).toBeDisabled();
+    fireEvent.click(screen.getByText("Neuen Regal-Ordner anlegen"));
+    expect(await screen.findByText("C:/Dokumente/Bücherregal")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    expect(screen.getByText("C:/Dokumente/Bücherregal Sicherungen")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Eigener Ordner"));
+    dialog.mockResolvedValue("E:/USB");
+    fireEvent.click(screen.getByRole("button", { name: "Ordner wählen…" }));
+    expect(await screen.findByText("E:/USB")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Los geht/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
+    expect(api.setUserName).toHaveBeenCalledWith("Anna");
+    expect(api.setBackupPath).toHaveBeenCalledWith("E:/USB");
     expect(api.setShelfPath).toHaveBeenCalledWith("C:/Dokumente/Bücherregal");
+    expect(api.setTeamPath).not.toHaveBeenCalled();
+    // the backup folder is set before the shelf opens (opening makes the day's backup)
+    expect(api.setBackupPath.mock.invocationCallOrder[0]).toBeLessThan(api.setShelfPath.mock.invocationCallOrder[0]);
   });
 
-  it("uses an existing folder as chosen", async () => {
+  it("uses an existing folder as chosen and can connect a team folder", async () => {
     api.getShelfPath.mockResolvedValue(null);
     api.setShelfPath.mockResolvedValue(undefined);
     dialog.mockResolvedValue("C:/Alt");
     render(<App />);
-    fireEvent.click(await screen.findByText("Bestehenden Ordner wählen"));
+    await toShelfStep();
+    fireEvent.click(screen.getByText("Bestehenden Ordner wählen"));
+    await screen.findByText("C:/Alt");
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    fireEvent.click(screen.getByText("Team-Ordner verbinden"));
+    dialog.mockResolvedValue("//server/team");
+    fireEvent.click(screen.getByRole("button", { name: "Team-Ordner wählen…" }));
+    await screen.findByText("//server/team");
+    fireEvent.click(screen.getByRole("button", { name: /Los geht/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
     expect(api.setShelfPath).toHaveBeenCalledWith("C:/Alt");
+    expect(api.setBackupPath).toHaveBeenCalledWith(null);
+    expect(api.setTeamPath).toHaveBeenCalledWith("//server/team");
   });
 
   it("does nothing when the dialog is cancelled", async () => {
     api.getShelfPath.mockResolvedValue(null);
     dialog.mockResolvedValue(null);
     render(<App />);
-    fireEvent.click(await screen.findByText("Bestehenden Ordner wählen"));
+    await toShelfStep();
+    fireEvent.click(screen.getByText("Bestehenden Ordner wählen"));
     await vi.waitFor(() => expect(dialog).toHaveBeenCalled());
-    expect(api.setShelfPath).not.toHaveBeenCalled();
-    expect(screen.getByText("Bestehenden Ordner wählen")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Weiter/ })).toBeDisabled();
   });
 
   it("shows the error when setShelfPath rejects", async () => {
@@ -104,7 +148,10 @@ describe("App", () => {
     api.setShelfPath.mockRejectedValue("Ordner nicht beschreibbar");
     dialog.mockResolvedValue("C:/Alt");
     render(<App />);
-    fireEvent.click(await screen.findByText("Bestehenden Ordner wählen"));
+    await toShelfStep();
+    fireEvent.click(screen.getByText("Bestehenden Ordner wählen"));
+    await screen.findByText("C:/Alt");
+    await finishWizard();
     expect(await screen.findByText("Ordner nicht beschreibbar")).toBeInTheDocument();
   });
 

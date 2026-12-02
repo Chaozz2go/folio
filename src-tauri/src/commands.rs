@@ -369,6 +369,10 @@ pub struct TeamInfo {
     read_only: bool,
     /// A newer Folio already used the team folder.
     newer_version: Option<String>,
+    /// The own shelf (also while the team area is open).
+    own_shelf: Option<String>,
+    /// The own backup folder, when the user chose one.
+    backup_path: Option<String>,
 }
 
 #[tauri::command]
@@ -396,6 +400,8 @@ pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<Tea
         team_reachable: team.as_deref().is_some_and(Path::is_dir),
         team_path: team.map(|p| p.to_string_lossy().into_owned()),
         area,
+        own_shelf: settings::load_shelf(&loc).map(|p| p.to_string_lossy().into_owned()),
+        backup_path: settings::load_backup(&loc).map(|p| p.to_string_lossy().into_owned()),
     })
 }
 
@@ -532,7 +538,11 @@ pub async fn move_book_to_area(
     guard(&state, &[&book_id])?;
     let other = area_path(&app, area)?;
     mark_own(&state, &book_id);
-    let result = s(shelf::ops::move_book_to_shelf(&root_of(&state)?, &book_id, &other));
+    let root = root_of(&state)?;
+    let result = s(shelf::ops::move_book_to_shelf(&root, &book_id, &other));
+    if let Ok(new_id) = &result {
+        crate::history::copy_to(&root, &book_id, &other, new_id);
+    }
     indexed(&state, &[&book_id], marked(&state, &book_id, result))
 }
 
@@ -555,7 +565,11 @@ pub async fn move_page_to_area(
     }
     let book = book_of(&page_id).to_string();
     mark_own(&state, &book);
-    let result = s(shelf::ops::move_page_to_shelf(&root_of(&state)?, &page_id, &other, &target_chapter_id));
+    let root = root_of(&state)?;
+    let result = s(shelf::ops::move_page_to_shelf(&root, &page_id, &other, &target_chapter_id));
+    if let Ok(new_id) = &result {
+        crate::history::copy_to(&root, &page_id, &other, new_id);
+    }
     indexed(&state, &[&book], marked(&state, &book, result))
 }
 
@@ -643,7 +657,7 @@ pub async fn append_timeline(
     let line = timeline_line(&me_of(&state).user, &text, kind.as_deref(), important.unwrap_or(false));
     let old = s(shelf::ops::read_page(&root, &page_id))?.replace("\r\n", "\n");
     let new = shelf::incident::add_timeline_line(&old, &line);
-    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms());
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
     let result = s(shelf::ops::write_page(&root, &page_id, &new));
     if result.is_ok() {
         note_change(&state, &page_id, "geändert");
@@ -691,7 +705,7 @@ pub async fn complete_task(
     }
     let old = s(shelf::ops::read_page(&root, &page_id))?;
     let new = s(crate::tasks::complete(&old, line, &text))?;
-    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms());
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
     s(shelf::ops::write_page(&root, &page_id, &new))?;
     if area == area_of(&state) {
         note_change(&state, &page_id, "geändert");
@@ -711,8 +725,15 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
     shelf::ops::finish_all_deleted(&path);
     // Today's backup, in the background so the app opens right away.
     let shelf = path.clone();
+    let target = backup_target(app, state, &path);
     std::thread::spawn(move || {
-        if let Err(e) = crate::backup::daily(&shelf, &now_stamp()) {
+        let result = target.and_then(|(dir, custom)| {
+            if custom && !dir.is_dir() {
+                return Err(format!("Der Backup-Ordner {} ist nicht erreichbar.", dir.display()));
+            }
+            crate::backup::daily_in(&shelf, &dir, &now_stamp()).map_err(|e| e.to_string())
+        });
+        if let Err(e) = result {
             eprintln!("Sicherung von {} fehlgeschlagen: {e}", shelf.display());
         }
     });
@@ -724,18 +745,83 @@ fn now_stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string()
 }
 
+/// Where the backups of the shelf `root` go, and whether that is a folder the user
+/// chose (own shelf only; the team's backups stay next to the team folder for everyone).
+fn backup_target(app: &AppHandle, state: &AppState, root: &Path) -> Result<(PathBuf, bool), String> {
+    let own = (area_of(state) == Area::Privat).then(|| settings_location(app)).transpose()?;
+    if let Some(dir) = own.as_ref().and_then(settings::load_backup) {
+        return Ok((dir, true));
+    }
+    crate::backup::backup_dir(root).map(|d| (d, false)).map_err(|e| e.to_string())
+}
+
+/// The backup folder of the open shelf, refusing a chosen one that is not there.
+fn reachable_backup_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, String> {
+    let (dir, custom) = backup_target(app, state, &root_of(state)?)?;
+    if custom && !dir.is_dir() {
+        return Err(format!(
+            "Der Backup-Ordner {} ist nicht erreichbar. Ist das Laufwerk oder der USB-Stick angeschlossen?",
+            dir.display()
+        ));
+    }
+    Ok(dir)
+}
+
 /// Backs the shelf up now; returns the zip's path.
 #[tauri::command]
-pub async fn backup_now(state: State<'_, AppState>) -> Result<String, String> {
-    let zip = crate::backup::create(&root_of(&state)?, &now_stamp()).map_err(|e| e.to_string())?;
+pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let dir = reachable_backup_dir(&app, &state)?;
+    let zip = crate::backup::create_in(&root_of(&state)?, &dir, &now_stamp()).map_err(|e| e.to_string())?;
     Ok(zip.to_string_lossy().into_owned())
+}
+
+/// The backup folder and how its backups look.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupInfo {
+    dir: String,
+    /// The user chose the folder (else: next to the shelf).
+    custom: bool,
+    /// The folder is there (a chosen folder on a removed drive is not).
+    reachable: bool,
+    /// When the newest backup was made (Unix ms).
+    last: Option<u64>,
+    count: usize,
+    /// Backups of the team shelf always go next to it.
+    team: bool,
+}
+
+#[tauri::command]
+pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<BackupInfo, String> {
+    let (dir, custom) = backup_target(&app, &state, &root_of(&state)?)?;
+    let reachable = !custom || dir.is_dir();
+    let (last, count) = if reachable { crate::backup::status(&dir) } else { (None, 0) };
+    Ok(BackupInfo {
+        dir: dir.to_string_lossy().into_owned(),
+        custom,
+        reachable,
+        last,
+        count,
+        team: area_of(&state) == Area::Team,
+    })
+}
+
+/// Sets (or with `None` resets to "next to the shelf") the own backup folder.
+#[tauri::command]
+pub async fn set_backup_path(app: AppHandle, path: Option<String>) -> Result<(), String> {
+    let loc = settings_location(&app)?;
+    let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).map(PathBuf::from);
+    if let Some(p) = &path {
+        std::fs::create_dir_all(p).map_err(|e| format!("Der Ordner {} lässt sich nicht anlegen: {e}", p.display()))?;
+    }
+    settings::save_backup(&loc, path.as_deref()).map_err(|e| e.to_string())
 }
 
 /// Opens the backup folder in the file manager.
 #[tauri::command]
 pub async fn open_backups(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let dir = crate::backup::backup_dir(&root_of(&state)?).map_err(|e| e.to_string())?;
+    let dir = reachable_backup_dir(&app, &state)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
@@ -1048,7 +1134,7 @@ fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), S
         return Err(format!("{} bearbeitet die Seite gerade, deine Änderung wurde nicht gespeichert.", l.user));
     }
     // The history is a safety net: a failure there must not block saving.
-    if let Err(e) = crate::history::before_write(&root, page_id, content, crate::history::now_ms()) {
+    if let Err(e) = crate::history::before_write(&root, page_id, content, crate::history::now_ms(), &me_of(state).user) {
         eprintln!("Version von {page_id} nicht gesichert: {e}");
     }
     let result = s(shelf::ops::write_page(&root, page_id, content));
@@ -1098,6 +1184,15 @@ pub async fn list_versions(
     s(crate::history::list(&root_of(&state)?, &page_id))
 }
 
+/// Who changed a page last in Folio, and when (none for pages not changed since 0.10).
+#[tauri::command]
+pub async fn last_edit(
+    state: State<'_, AppState>,
+    page_id: String,
+) -> Result<Option<crate::history::Edit>, String> {
+    s(crate::history::last_edit(&root_of(&state)?, &page_id))
+}
+
 #[tauri::command]
 pub async fn read_version(
     state: State<'_, AppState>,
@@ -1115,7 +1210,7 @@ pub async fn restore_version(
     version_id: String,
 ) -> Result<String, String> {
     let root = root_of(&state)?;
-    let result = s(crate::history::restore(&root, &page_id, &version_id, crate::history::now_ms()));
+    let result = s(crate::history::restore(&root, &page_id, &version_id, crate::history::now_ms(), &me_of(&state).user));
     indexed(&state, &[&page_id], result)
 }
 

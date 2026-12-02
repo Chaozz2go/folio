@@ -88,6 +88,86 @@
   font-weight: 600;
 }
 
+.history-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-author {
+  font-weight: 400;
+  color: var(--c-muted, #888);
+  font-size: 0.78rem;
+}
+
+.history-view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.history-mode {
+  display: flex;
+  gap: 4px;
+}
+
+.history-mode button {
+  font-size: 0.8rem;
+  padding: 0.25rem 0.6rem;
+}
+
+.history-mode button.on {
+  background: var(--c-select, #e8eefb);
+  font-weight: 600;
+}
+
+.history-diff > div {
+  white-space: pre-wrap;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+}
+
+.diff-sign {
+  display: inline-block;
+  width: 1.2em;
+  color: var(--c-muted, #888);
+  user-select: none;
+}
+
+.history-diff .diff-same {
+  color: var(--c-muted, #888);
+}
+
+.diff-removed {
+  background: var(--c-error-bg, #fde8e8);
+  color: var(--c-danger, #b42318);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.diff-added {
+  background: var(--c-ok-bg, #e6f6ea);
+  color: var(--c-ok-text, #1f7a3a);
+}
+
+.history-legend {
+  margin: 0.5rem 0 0 !important;
+  font-size: 0.8rem;
+  color: var(--c-muted, #888);
+}
+
+.history-legend span {
+  padding: 0 4px;
+  border-radius: 3px;
+  text-decoration: none;
+}
+
+.history-same {
+  margin: 0;
+  color: var(--c-muted, #888);
+}
+
 .history-text {
   flex: 1;
   margin: 0;

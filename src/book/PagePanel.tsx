@@ -63,6 +63,7 @@ function Versions({ pageId, onShow }: { pageId: string; onShow(id: string): void
           <button type="button" onClick={() => onShow(v.id)}>
             <History size={15} strokeWidth={1.6} />
             <span>{dayAndTime(v.time)}</span>
+            {v.author && <span className="panel-version-author">{v.author}</span>}
           </button>
         </li>
       ))}

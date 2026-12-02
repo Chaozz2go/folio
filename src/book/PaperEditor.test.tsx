@@ -22,6 +22,7 @@ vi.mock("../api/shelf", () => ({
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+vi.mock("./LastEdit", () => ({ LastEdit: () => null, announceSaved: () => {} }));
 const changed = vi.hoisted(() => ({ cb: null as null | ((ids: string[]) => void) }));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({ shelfPath: "C:/Regal" }),

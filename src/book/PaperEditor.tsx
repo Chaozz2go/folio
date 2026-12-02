@@ -28,6 +28,7 @@ import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
 import { LinkPicker } from "./LinkPicker";
 import { HistoryDialog } from "./HistoryDialog";
+import { LastEdit, announceSaved } from "./LastEdit";
 import type { LinkTarget } from "../api/types";
 import { usePageView } from "./pageView";
 import { onSpellcheckChange, spellcheckOn } from "../ui/prefs";
@@ -202,6 +203,7 @@ export function PaperEditor({
       try {
         await writePage(pageId, md);
         lastDisk.current = md;
+        announceSaved(pageId);
       } catch (e) {
         callbacks.current.onSaveError(`Speichern fehlgeschlagen: ${errText(e)}`);
         throw e;
@@ -744,6 +746,7 @@ export function PaperEditor({
             {editor &&
               header?.({ frontMatter: fmState, setFrontMatter, editable: !effectiveReadOnly, editor, reload })}
             <EditorContent editor={editor} />
+            <LastEdit pageId={pageId} onClick={() => setShowHistory(true)} />
           </div>
           {pageView.zoom !== 1 && (
             <button

@@ -4,6 +4,8 @@ Folio hat zwei Bereiche: **Privat** für deine eigenen Bücher und **Team** für
 
 ## Einrichten
 
+Am einfachsten im **Einrichtungsassistenten**: Er fragt beim ersten Start nach deinem Namen und dem Team-Ordner, und unter **Einstellungen → Einrichtung** lässt er sich jederzeit wieder starten. Oder einzeln:
+
 1. **Einstellungen → Dein Name:** So sehen dich die anderen. Vorgegeben ist dein Windows-Anmeldename.
 2. **Einstellungen → Team-Ordner:** Den gemeinsamen Ordner eintragen, zum Beispiel `\\server\freigabe\Folio`, oder über **Durchsuchen…** wählen und **Übernehmen** klicken.
 3. Oben links erscheint der Schalter **Privat | Team**. Ein Klick wechselt den Bereich.
