@@ -51,6 +51,20 @@ describe("useFlip", () => {
     expect(onFlip).toHaveBeenCalledWith("next");
   });
 
+  it("swallows the rest of the flick, so the new page starts at its top", () => {
+    const onFlip = vi.fn();
+    render(<Harness onFlip={onFlip} />);
+    const box = screen.getByTestId("box");
+    scrolledTo(box, 600);
+    for (let i = 0; i < 3; i++) wheel(box, FLIP_DISTANCE / 3);
+    expect(onFlip).toHaveBeenCalledTimes(1);
+    // fireEvent returns false when the event's default (scrolling) was prevented.
+    expect(wheel(box, 40)).toBe(false);
+    act(() => void vi.advanceTimersByTime(1000));
+    scrolledTo(box, 300);
+    expect(wheel(box, 40)).toBe(true);
+  });
+
   it("flips back when scrolling on past the top", () => {
     const onFlip = vi.fn();
     render(<Harness onFlip={onFlip} />);

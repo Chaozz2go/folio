@@ -14,6 +14,8 @@ export interface FlipState {
   dir: FlipDir | null;
   /** 0 … 1: how far along the turn is. */
   progress: number;
+  /** Middle of the page (px from the box's left edge), to place the bar under the page, not the side panel. */
+  center?: number;
 }
 
 interface Options {
@@ -43,11 +45,11 @@ export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipSta
   const [state, setState] = useState<FlipState>({ dir: null, progress: 0 });
   const opts = useRef(o);
   opts.current = o;
-  const travel = useRef({ dir: null as FlipDir | null, px: 0, settleUntil: 0 });
+  const travel = useRef({ dir: null as FlipDir | null, px: 0, settleUntil: 0, swallowUntil: 0 });
   const forget = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    travel.current = { dir: null, px: 0, settleUntil: Date.now() + SETTLE_MS };
+    travel.current = { ...travel.current, dir: null, px: 0, settleUntil: Date.now() + SETTLE_MS };
     setState({ dir: null, progress: 0 });
   }, [o.page]);
 
@@ -62,10 +64,16 @@ export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipSta
     const turn = (dir: FlipDir) => {
       reset();
       travel.current.settleUntil = Date.now() + SETTLE_MS;
+      // The rest of the flick must not scroll the new page away from its start.
+      travel.current.swallowUntil = Date.now() + SETTLE_MS;
       opts.current.onFlip(dir);
     };
     const onWheel = (e: WheelEvent) => {
       const { enabled, prev, next } = opts.current;
+      if (Date.now() < travel.current.swallowUntil) {
+        e.preventDefault();
+        return;
+      }
       if (!enabled || e.deltaY === 0) return;
       if (Date.now() < travel.current.settleUntil) return;
       const scroller = scrollerIn(el);
@@ -86,7 +94,10 @@ export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipSta
         turn(dir);
         return;
       }
-      setState({ dir, progress: travel.current.px / FLIP_DISTANCE });
+      const a = scroller.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const center = a.width > 0 ? a.left - b.left + a.width / 2 : undefined;
+      setState({ dir, progress: travel.current.px / FLIP_DISTANCE, center });
       forget.current = setTimeout(reset, FORGET_MS);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -101,7 +112,7 @@ export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipSta
         turn("prev");
       }
     };
-    el.addEventListener("wheel", onWheel, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);
     return () => {
       el.removeEventListener("wheel", onWheel);
@@ -119,7 +130,11 @@ export function FlipBar({ state, prev, next }: { state: FlipState; prev: Page | 
   if (!target || state.progress <= 0) return null;
   const Icon = state.dir === "next" ? ChevronDown : ChevronUp;
   return (
-    <div className={`flip-bar flip-${state.dir}`} role="status">
+    <div
+      className={`flip-bar flip-${state.dir}`}
+      role="status"
+      style={state.center !== undefined ? { left: state.center } : undefined}
+    >
       <span className="flip-fill" style={{ width: `${Math.round(state.progress * 100)}%` }} />
       <span className="flip-text">
         <Icon size={14} />
