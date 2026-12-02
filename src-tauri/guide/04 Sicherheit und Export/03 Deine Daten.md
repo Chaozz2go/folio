@@ -6,6 +6,8 @@ Folio speichert alles als **ganz normale Dateien** auf deinem Rechner. Es gibt k
 
 ```
 Bücherregal/
+├── 2025/                          ← ein Regal ist ein Ordner mit Büchern darin
+│   └── Akte A/
 └── Willkommen bei Folio/          ← ein Buch ist ein Ordner
     ├── buch.json                  ← Titel, Farbe, Einband, Favorit, Lesezeichen
     ├── 01 Erste Schritte/         ← ein Kapitel ist ein Unterordner
