@@ -4,6 +4,7 @@ import { createPage } from "../api/shelf";
 import { fetchPdfBytes } from "./backgroundExtract";
 import { extractText } from "./extractText";
 import { pdfjs } from "./pdfjs";
+import { openPdf } from "../book/pageCache";
 import { pdfToMarkdown } from "./pdfToMarkdown";
 import { findPage, takeJump } from "../search/jump";
 import { clearMarks, markTerms } from "./textMarks";
@@ -158,25 +159,22 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    let task: ReturnType<typeof pdfjs.getDocument> | null = null;
     setDoc(null);
     setFailed(false);
-    void (async () => {
-      try {
-        const bytes = await fetchPdfBytes(pageId);
-        if (cancelled) return;
-        task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
-        const loaded = await task.promise;
-        if (cancelled) return;
-        setDoc(loaded);
-      } catch (e) {
+    // Opened ahead while the page before was shown, if it was (turning pages is then quick).
+    const shown = openPdf(pageId);
+    shown.doc.then(
+      (loaded) => {
+        if (!cancelled) setDoc(loaded);
+      },
+      (e) => {
         console.error("PDF konnte nicht angezeigt werden", e);
         if (!cancelled) setFailed(true);
-      }
-    })();
+      },
+    );
     return () => {
       cancelled = true;
-      void task?.destroy();
+      shown.release();
     };
   }, [pageId]);
 

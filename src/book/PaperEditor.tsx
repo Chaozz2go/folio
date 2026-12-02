@@ -23,6 +23,7 @@ import {
   splitFrontMatter,
 } from "../editor/markdown";
 import { useApp, useShelfChanged } from "../state/AppState";
+import { takeText } from "./pageCache";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
@@ -382,7 +383,8 @@ export function PaperEditor({
     if (!editor) return;
     let cancelled = false;
     loading.current = true;
-    readPage(pageId)
+    // Read ahead while the page before was shown, if it was.
+    takeText(pageId)
       .then((raw) => {
         if (cancelled) return;
         applyContent(raw);

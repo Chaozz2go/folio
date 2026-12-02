@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { PdfView } from "./PdfView";
 import * as shelfApi from "../api/shelf";
 import { requestJump } from "../search/jump";
+import { forgetAll } from "../book/pageCache";
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -38,6 +39,7 @@ function fakeDoc(pages: number) {
 }
 
 beforeEach(() => {
+  forgetAll();
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal(
     "IntersectionObserver",
