@@ -20,6 +20,7 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("01 Erste Schritte", "01 Startseite.md", include_str!("../../guide/01 Erste Schritte/01 Startseite.md")),
     ("01 Erste Schritte", "02 Lesen und Bearbeiten.md", include_str!("../../guide/01 Erste Schritte/02 Lesen und Bearbeiten.md")),
     ("01 Erste Schritte", "03 Bücher, Kapitel und Seiten.md", include_str!("../../guide/01 Erste Schritte/03 Bücher, Kapitel und Seiten.md")),
+    ("01 Erste Schritte", "04 Navigation und Startseite.md", include_str!("../../guide/01 Erste Schritte/04 Navigation und Startseite.md")),
     ("02 Schreiben", "01 Text gestalten.md", include_str!("../../guide/02 Schreiben/01 Text gestalten.md")),
     ("02 Schreiben", "02 Hinweisboxen.md", include_str!("../../guide/02 Schreiben/02 Hinweisboxen.md")),
     ("02 Schreiben", "03 Code.md", include_str!("../../guide/02 Schreiben/03 Code.md")),
@@ -37,6 +38,8 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("05 Zusammenarbeit", "02 Incident-Buch.md", include_str!("../../guide/05 Zusammenarbeit/02 Incident-Buch.md")),
     ("05 Zusammenarbeit", "03 Kommentare und Neuigkeiten.md", include_str!("../../guide/05 Zusammenarbeit/03 Kommentare und Neuigkeiten.md")),
     ("05 Zusammenarbeit", "04 Akten.md", include_str!("../../guide/05 Zusammenarbeit/04 Akten.md")),
+    ("05 Zusammenarbeit", "05 Incidents-Übersicht.md", include_str!("../../guide/05 Zusammenarbeit/05 Incidents-Übersicht.md")),
+    ("05 Zusammenarbeit", "06 Team-Übersicht.md", include_str!("../../guide/05 Zusammenarbeit/06 Team-Übersicht.md")),
 ];
 
 /// Marks a shelf that Folio has set up (so a deleted guide does not come back).

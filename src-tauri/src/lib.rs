@@ -48,17 +48,13 @@ pub fn run() {
                 } else {
                     app.path().document_dir().ok().map(|d| d.join("Folio").join(settings::PORTABLE_SHELF))
                 };
-                if let Some(own) = own {
-                    if std::fs::create_dir_all(&own).is_ok() && settings::save_shelf(&loc, &own).is_ok() {
-                        shelf = Some(own);
-                    }
+                if let Some(own) = own.filter(|own| std::fs::create_dir_all(own).is_ok() && settings::save_shelf(&loc, own).is_ok()) {
+                    shelf = Some(own);
                 }
             }
             // A new own shelf gets the standard Regal and the introduction book (once).
-            if let Some(own) = &shelf {
-                if let Err(e) = shelf::guide::prepare_shelf(own) {
-                    eprintln!("Regal {} nicht eingerichtet: {e}", own.display());
-                }
+            if let Some(Err(e)) = shelf.as_deref().map(shelf::guide::prepare_shelf) {
+                eprintln!("Regal nicht eingerichtet: {e}");
             }
             // The window is created here (not from the config) so a portable app can keep the
             // webview's own data (cache) next to the exe instead of in the user profile.

@@ -1,0 +1,46 @@
+# Navigation und Startseite
+
+Links steht die **Navigation**, oben die **Kopfzeile**. Von hier aus erreichst du alles in Folio.
+
+## Die Navigation
+
+| Eintrag            | Was du dort findest                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| **Startseite**     | Dein Einstieg: Weiterlesen, Aufgaben, zuletzt bearbeitet, aktive Incidents, deine Bücher |
+| **Bücherregal**    | Alle Bücher, nach Regalen in Reitern, mit Suche und Sortierung                           |
+| **Meine Aufgaben** | Alle Aufgaben und Erwähnungen für dich, aus allen Büchern                                |
+| **Incidents**      | Die Übersicht über alle Incident-Bücher                                                  |
+| **Akten**          | Deine Akten (gibt es nur eine, öffnet sie sich direkt)                                   |
+| **Team-Übersicht** | Nur im Team-Bereich: wer dabei ist, was sich getan hat, was offen ist                    |
+| **Favoriten**      | Deine markierten Bücher; der Pfeil klappt die Liste auf und zu                           |
+
+Ganz oben wechselst du zwischen **Privat** und **Team**. Der Doppelpfeil klappt die Navigation schmal, dann bleiben nur die Symbole.
+
+## Die Startseite
+
+Folio startet hier. Sie zeigt nur, was es gerade wirklich gibt; leere Karten bleiben weg:
+
+- **Weiterlesen:** die zuletzt geöffnete Seite je Buch
+- **Meine Aufgaben:** was als Nächstes fällig ist; ein Haken erledigt die Aufgabe direkt
+- **Zuletzt bearbeitet:** deine eigenen Änderungen der letzten 7 Tage
+- **Aktive Incidents:** offene Störungen aus allen Incident-Büchern, die schlimmsten zuerst
+- **Team-Aktivität:** im Team-Bereich, was die anderen geändert haben
+- **Meine Bücher:** Favoriten zuerst, dann die zuletzt geänderten
+
+> [!TIP]
+> Ein Rechtsklick auf ein Buch zeigt dasselbe Menü wie im Bücherregal. Mit `Strg` + Klick oder der mittleren Maustaste öffnest du ein Buch in einem **neuen Tab**.
+
+## Die Kopfzeile
+
+- **Suche** (`Strg + K`): in allen Büchern, auch in PDFs
+- **Schnellnotiz** (`Strg + Alt + N`): ein Gedanke, sofort festgehalten
+- **Glocke:** Erwähnungen, fällige Aufgaben und Hinweise zu den Sicherungen. Ein Punkt zeigt, dass es etwas Neues gibt. Ein Klick auf einen Eintrag führt direkt dorthin.
+- **Hilfe:** öffnet dieses Buch
+
+## Tabs
+
+Ein Buch öffnet sich normalerweise im selben Tab. Mit `Strg` + Klick (oder über das Menü **In neuem Tab öffnen**) bekommst du einen zweiten Tab, zum Beispiel für ein Runbook neben dem Incident. Ein Rechtsklick auf einen Tab zeigt **Nebeneinander anzeigen**.
+
+## Einrichtung
+
+Beim ersten Start fragt Folio nach deinem Namen, dem Ort des Bücherregals, dem Backup-Ordner und einem Team-Ordner. **Später** schließt den Assistenten für dieses Mal; mit dem Haken **Beim Start nicht mehr anzeigen** kommt er nicht wieder. Unter **Einstellungen → Allgemein → Einrichtungsassistent starten** holst du ihn jederzeit zurück.

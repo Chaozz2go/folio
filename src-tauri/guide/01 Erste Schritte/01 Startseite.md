@@ -12,6 +12,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 
 - [Lesen und Bearbeiten](../01%20Erste%20Schritte/02%20Lesen%20und%20Bearbeiten.md): Lesemodus, automatisches Speichern, Schriftgröße, Fokusmodus
 - [Bücher, Kapitel und Seiten](../01%20Erste%20Schritte/03%20Bücher,%20Kapitel%20und%20Seiten.md): Bücher anlegen, Einband gestalten, Kapitel und Seiten ordnen, Word-Dateien übernehmen
+- [Navigation und Startseite](../01%20Erste%20Schritte/04%20Navigation%20und%20Startseite.md): Navigation, Startseite, Glocke, Hilfe, Tabs und die Einrichtung
 
 ## Schreiben
 
@@ -41,6 +42,8 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 - [Incident-Buch](../05%20Zusammenarbeit/02%20Incident-Buch.md): Störungen mit Phasen, Rollen, Checklisten und Zeitlinie
 - [Kommentare und Neuigkeiten](../05%20Zusammenarbeit/03%20Kommentare%20und%20Neuigkeiten.md): Anmerkungen am Rand, was die anderen geändert haben
 - [Akten](../05%20Zusammenarbeit/04%20Akten.md): Dokumente nach einer Liste zuordnen, sortieren und in fester Reihenfolge drucken
+- [Incidents-Übersicht](../05%20Zusammenarbeit/05%20Incidents-Übersicht.md): Alle Incident-Bücher auf einen Blick, mit Zahlen, Timeline und Runbooks
+- [Team-Übersicht](../05%20Zusammenarbeit/06%20Team-Übersicht.md): Wer dabei ist, wer gerade was bearbeitet, was sich getan hat
 
 ## Tastenkürzel
 
