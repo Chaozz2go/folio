@@ -357,4 +357,17 @@ describe("AppShell", () => {
     expect(app.openBook).not.toHaveBeenCalled();
     expect(app.openShelf).not.toHaveBeenCalled();
   });
+
+  it("has the team page only in the team area (named apart from the area switch)", async () => {
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Team-Übersicht" })).toBeNull();
+    cleanup();
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team" };
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Team-Übersicht" }));
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    expect(app.openShelf).toHaveBeenCalledWith("team");
+  });
 });

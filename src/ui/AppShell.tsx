@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CircleHelp,
   House,
+  UsersRound,
   ChevronRight,
   FolderOpen,
   Leaf,
@@ -399,7 +400,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <nav className="nav-group">{NAV.map(item)}</nav>
+        <nav className="nav-group">
+          {NAV.map(item)}
+          {area === "team" && item({ section: "team", label: "Team-Übersicht", Icon: UsersRound })}
+        </nav>
         <div className="nav-sep" />
         <div className="nav-favs">
           <div className="nav-fav-head">

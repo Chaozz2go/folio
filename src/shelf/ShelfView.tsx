@@ -32,6 +32,7 @@ import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
 import { libraryChanged } from "../ui/libraryChanged";
 import { HomePage } from "./HomePage";
+import { TeamPage } from "./TeamPage";
 import { IncidentsOverview } from "../incident/IncidentsOverview";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
@@ -762,6 +763,8 @@ export function ShelfView() {
           />
         ) : section === "incidents" && books.some((b) => b.kind === "incident") ? (
           <IncidentsOverview books={books.filter((b) => b.kind === "incident")} onNewBook={() => setDialog({ kind: "new", regal: null })} />
+        ) : section === "team" ? (
+          <TeamPage books={books} />
         ) : section === "home" ? (
           <HomePage books={books} shelfPath={shelfPath} onNewBook={() => setDialog({ kind: "new", regal: null })} />
         ) : (
