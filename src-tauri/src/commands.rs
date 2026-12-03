@@ -1967,6 +1967,18 @@ pub async fn rename_regal(
 
 /// The Regale of the open shelf (also empty ones).
 #[tauri::command]
+pub async fn create_regal(state: State<'_, AppState>, name: String) -> Result<(), String> {
+    let root = root_of(&state)?;
+    let name = name.trim();
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains(':') || name.starts_with('.') {
+        return Err("Ungültiger Regalname.".into());
+    }
+    mark_own(&state, name);
+    s(shelf::ops::ensure_regal(&root, name))?;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn list_regale(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     Ok(shelf::regal::regale(&root_of(&state)?))
 }
