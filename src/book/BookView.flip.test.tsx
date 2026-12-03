@@ -7,8 +7,8 @@ import type { Book } from "../api/types";
 const state = vi.hoisted(() => ({
   view: { kind: "book", bookId: "A", pageId: "A/01 K/01 Eins.md" as string | null },
   rerender: null as null | (() => void),
-  reveal: vi.fn(() => Promise.resolve()),
-  openPath: vi.fn(() => Promise.resolve()),
+  reveal: vi.fn((_id?: string) => Promise.resolve()),
+  openPath: vi.fn((_id?: string) => Promise.resolve()),
   sidebar: null as null | { onReveal?(id: string): void },
   shelfChanged: new Set<(ids: string[]) => void>(),
   closer: null as null | (() => Promise<boolean>),
@@ -49,6 +49,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     destroy: vi.fn(),
   }),
 }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (command: string, args: { id: string; select: boolean }) => { if (command === "reveal_shelf_item") return (args.select ? state.reveal : state.openPath)(args.id); return Promise.resolve(); } }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(), revealItemInDir: state.reveal, openPath: state.openPath }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("./Sidebar", () => ({
@@ -160,7 +161,7 @@ describe("turning the pages of a book", () => {
     fireEvent.click(screen.getByLabelText("Weitere Aktionen"));
     fireEvent.click(screen.getByRole("menuitem", { name: /Im Explorer zeigen/ }));
     await settle();
-    expect(state.reveal).toHaveBeenCalledWith("C:\\R\\A\\01 K\\02 Zwei.md");
+    expect(state.reveal).toHaveBeenCalledWith("A/01 K/02 Zwei.md");
     ui.unmount();
   });
 
@@ -171,7 +172,7 @@ describe("turning the pages of a book", () => {
     await settle();
     state.sidebar?.onReveal?.("A");
     await settle();
-    expect(state.openPath).toHaveBeenCalledWith("C:\\R\\A");
+    expect(state.openPath).toHaveBeenCalledWith("A");
     ui.unmount();
   });
 
