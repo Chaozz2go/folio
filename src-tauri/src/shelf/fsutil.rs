@@ -188,9 +188,13 @@ mod tests {
         let root = Path::new("root");
         assert_eq!(resolve(root, "A/01 B/01 c.md").unwrap(), root.join("A/01 B/01 c.md"));
         for bad in ["", "..", "../x", "a/../b", "a/./b", "/abs", "a//b", "a/", ".hidden/x",
-            "a/.buchapp", "a\\b", "C:foo", "C:/x", "\\\\server\\share"]
+            "a/.buchapp", "a\\b", "\\\\server\\share"]
         {
             assert!(matches!(resolve(root, bad), Err(ShelfError::Invalid(_))), "{bad}");
+        }
+        // Drive letters only mean something on Windows (elsewhere "C:foo" is a plain name).
+        for drive in ["C:foo", "C:/x"] {
+            assert_eq!(matches!(resolve(root, drive), Err(ShelfError::Invalid(_))), cfg!(windows), "{drive}");
         }
     }
 

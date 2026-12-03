@@ -8,3 +8,22 @@ for (const proto of [Range.prototype, Element.prototype] as { getClientRects?: u
   proto.getClientRects ??= emptyRects;
   proto.getBoundingClientRect ??= emptyRect;
 }
+
+// pdf.js uses Promise.try (in browsers and the WebView since 2024, in Node only from 23).
+if (!("try" in Promise)) {
+  Object.defineProperty(Promise, "try", {
+    value: <T,>(fn: (...args: unknown[]) => T | PromiseLike<T>, ...args: unknown[]) => new Promise<T>((resolve) => resolve(fn(...args))),
+    configurable: true,
+    writable: true,
+  });
+}
+// … and Uint8Array.prototype.toHex (in browsers since 2025, in Node from 25).
+if (!("toHex" in Uint8Array.prototype)) {
+  Object.defineProperty(Uint8Array.prototype, "toHex", {
+    value(this: Uint8Array) {
+      return Array.from(this, (b) => b.toString(16).padStart(2, "0")).join("");
+    },
+    configurable: true,
+    writable: true,
+  });
+}

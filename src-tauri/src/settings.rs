@@ -232,7 +232,9 @@ mod tests {
     #[test]
     fn shelf_outside_or_installed_stays_absolute() {
         let tmp = tempfile::tempdir().unwrap();
-        let outside = PathBuf::from("D:/Woanders");
+        // Absolute on every system (a path like "D:/Woanders" is only absolute on Windows).
+        let elsewhere = tempfile::tempdir().unwrap();
+        let outside = elsewhere.path().join("Woanders");
         save_shelf(&portable(tmp.path()), &outside).unwrap();
         assert_eq!(load_shelf(&portable(tmp.path())), Some(outside));
         let installed = Location { dir: tmp.path().to_path_buf(), portable: false };
