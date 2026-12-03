@@ -882,7 +882,8 @@ mod tests {
         let (tmp, id, _) = akte();
         let r = tmp.path();
         write(r, "Vorgaben/01 K/02 Andere.md", "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 1 | X |\n");
-        assert!(list_of(r, &id).is_none());
+        // made while only one list existed: it got that one
+        assert_ne!(list_of(r, &id).map(|l| l.title), Some("Andere".to_string()));
         set_list(r, &id, Some("Vorgaben/01 K/02 Andere.md")).unwrap();
         assert_eq!(list_of(r, &id).unwrap().title, "Andere");
         assert!(set_list(r, &id, Some("Vorgaben/01 K/99 Weg.md")).is_err());

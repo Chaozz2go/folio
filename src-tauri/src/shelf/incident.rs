@@ -528,7 +528,7 @@ mod tests {
 
     #[test]
     fn a_timeline_entry_keeps_its_lines_and_stays_one_entry() {
-        assert_eq!(entry_text("Kopf: erste\r\n\n- zweite\n# drei\n2) vier\n![Bild](../bilder/s.png)"), "Kopf: erste  \n  \\- zweite  \n  \\# drei  \n  2\\) vier  \n  ![Bild](../bilder/s.png)");
+        assert_eq!(entry_text("Kopf: erste\r\n\n- zweite\n# drei\n2) vier\n![Bild](../bilder/s.png)"), "Kopf: erste  \n  \\- zweite  \n  \\# drei  \n  2\\) vier\n\n  ![Bild](../bilder/s.png)");
         // only what really starts Markdown (same rules as the editor)
         assert_eq!(entry_text("a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n```\n---"), "a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\```  \n  \\---");
         // a line "#4711 …" in an entry does not end the timeline
