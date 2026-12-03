@@ -25,12 +25,22 @@ export function AppTabs() {
       window.removeEventListener("keydown", esc);
     };
   }, [menu]);
+  // A menu for a tab that closed meanwhile goes too.
+  const menuTabGone = !!menu && !tabs?.tabs.some((t) => t.key === menu.tab.key);
+  useEffect(() => {
+    if (menuTabGone) setMenu(null);
+  }, [menuTabGone]);
   if (!tabs || tabs.tabs.length === 0) return null;
   const onShelf = view.kind === "shelf";
   const shown = (t: Tab) => !onShelf && (t.key === tabs.active || t.key === tabs.split);
   // Saving the open pages first: the tab in front may be replaced.
   const select = (key: string) => (key === tabs.active && !onShelf ? undefined : requestLeave(() => selectTab?.(key)));
-  const close = (key: string) => (shown(tabs.tabs.find((t) => t.key === key)!) ? requestLeave(() => closeTab?.(key)) : closeTab?.(key));
+  const close = (key: string) => {
+    const tab = tabs.tabs.find((t) => t.key === key);
+    if (!tab) return;
+    if (shown(tab)) requestLeave(() => closeTab?.(key));
+    else closeTab?.(key);
+  };
   return (
     <div className="app-tabs" role="tablist" aria-label="Offene Bücher">
       {tabs.tabs.map((t) => {
@@ -40,6 +50,10 @@ export function AppTabs() {
             key={t.key}
             className={`app-tab${shown(t) ? " shown" : ""}${t.key === tabs.active && !onShelf ? " active" : ""}`}
             title={t.book && t.book !== t.title ? `${t.book} › ${t.title}` : name}
+            onMouseDown={(e) => {
+              // The middle button closes the tab; it does not start scrolling.
+              if (e.button === 1) e.preventDefault();
+            }}
             onAuxClick={(e) => {
               if (e.button === 1) {
                 e.preventDefault();
@@ -69,7 +83,7 @@ export function AppTabs() {
           Nebeneinander beenden
         </button>
       )}
-      {menu && (
+      {menu && !menuTabGone && (
         <div ref={menuRef} className="app-tab-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
           {menu.tab.key !== tabs.active && menu.tab.key !== tabs.split && (
             <button

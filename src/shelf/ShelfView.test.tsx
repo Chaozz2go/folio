@@ -39,11 +39,15 @@ vi.mock("../state/AppState", () => ({
     setShelfPath: vi.fn(),
     view: mockView,
     team: mockTeam,
+    forwardTabs: mockForwardTabs,
+    closeBookTabs: mockCloseBookTabs,
   }),
   useShelfChanged: () => {},
 }));
 
 const mockOpenBook = vi.fn();
+const mockForwardTabs = vi.fn();
+const mockCloseBookTabs = vi.fn();
 let mockTeam: { area: string; userName: string } | null = null;
 /** The area of the library the navigation has open. */
 let mockView: { kind: "shelf"; section?: string } = { kind: "shelf" };
@@ -150,6 +154,8 @@ describe("ShelfView", () => {
     fireEvent.click(screen.getByText("In den Papierkorb"));
     await vi.waitFor(() => expect(api.deleteEntry).toHaveBeenCalledWith("Rust"));
     await vi.waitFor(() => expect(screen.queryByText("Rust", CAPTION)).toBeNull());
+    // an open tab of the book closes
+    expect(mockCloseBookTabs).toHaveBeenCalledWith("Rust");
   });
 
   it("opens a book in a new tab from its menu", async () => {
@@ -299,6 +305,7 @@ describe("ShelfView", () => {
       fireEvent.click(screen.getByText("In Regal stellen…"));
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kochen" }));
       await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Notizen", "Kochen"));
+      await waitFor(() => expect(mockForwardTabs).toHaveBeenCalledWith("Notizen", expect.any(String)));
 
       fireEvent.contextMenu(screen.getByText("Rust", CAPTION));
       fireEvent.click(screen.getByText("In Regal stellen…"));

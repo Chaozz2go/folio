@@ -11,6 +11,9 @@ const state = vi.hoisted(() => ({
   openPath: vi.fn(() => Promise.resolve()),
   sidebar: null as null | { onReveal?(id: string): void },
   shelfChanged: new Set<(ids: string[]) => void>(),
+  closer: null as null | (() => Promise<boolean>),
+  paneActive: true,
+  winClose: vi.fn(),
   readPage: vi.fn((id: string) => Promise.resolve(`Text von ${id}\n`)),
 }));
 const book: Book = {
@@ -38,7 +41,13 @@ vi.mock("../api/shelf", () => ({
   pageAbsPath: (r: string, id: string) => `${r}/${id}`,
 }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ onCloseRequested: () => Promise.resolve(() => {}), destroy: vi.fn() }),
+  getCurrentWindow: () => ({
+    onCloseRequested: (...a: unknown[]) => {
+      state.winClose(...a);
+      return Promise.resolve(() => {});
+    },
+    destroy: vi.fn(),
+  }),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(), revealItemInDir: state.reveal, openPath: state.openPath }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
@@ -58,6 +67,11 @@ vi.mock("../state/AppState", () => ({
       state.rerender?.();
     },
     openShelf: vi.fn(),
+    paneKey: "tab-1",
+    paneActive: state.paneActive,
+    setCloser: (_o: string, c: (() => Promise<boolean>) | null) => {
+      state.closer = c;
+    },
   }),
   useShelfChanged: (f: (ids: string[]) => void) => {
     state.shelfChanged.add(f);
@@ -107,6 +121,35 @@ describe("turning the pages of a book", () => {
     expect(state.readPage.mock.calls.filter(([id]) => id === "A/01 K/02 Zwei.md").length).toBe(1);
     expect(state.readPage.mock.calls.length).toBeGreaterThan(before);
     ui.unmount();
+  });
+
+  it("lets the app decide about closing the window: saved means yes", async () => {
+    state.view = { kind: "book", bookId: "A", pageId: "A/01 K/02 Zwei.md" };
+    state.winClose.mockClear();
+    const ui = render(<BookView />);
+    state.rerender = () => ui.rerender(<BookView />);
+    await settle();
+    expect(state.winClose).not.toHaveBeenCalled();
+    expect(state.closer).not.toBeNull();
+    expect(await state.closer!()).toBe(true);
+    ui.unmount();
+    expect(state.closer).toBeNull();
+  });
+
+  it("opens a comment only in the half in front", async () => {
+    state.view = { kind: "book", bookId: "A", pageId: "A/01 K/02 Zwei.md" };
+    state.paneActive = false;
+    try {
+      const ui = render(<BookView />);
+      state.rerender = () => ui.rerender(<BookView />);
+      await settle();
+      act(() => void window.dispatchEvent(new CustomEvent("folio:comment", { detail: "c1" })));
+      const comments = screen.queryByRole("tab", { name: /Kommentare/ });
+      expect(comments?.getAttribute("aria-selected")).not.toBe("true");
+      ui.unmount();
+    } finally {
+      state.paneActive = true;
+    }
   });
 
   it("shows the open page in the Explorer", async () => {

@@ -46,7 +46,9 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf, shelfPath, setLeaveGuard, team, paneKey, paneActive = true, paneSplit = false, setTabTitle } = useApp();
+  const { view, openBook, openShelf, shelfPath, setLeaveGuard, team, paneKey, paneActive = true, paneSplit = false, setTabTitle, setCloser } = useApp();
+  const paneActiveRef = useRef(paneActive);
+  paneActiveRef.current = paneActive;
   /** Read-ahead belongs to this half (two halves keep each other's neighbours). */
   const cacheOwner = paneKey ?? "main";
   /** A shared shelf: pages are locked while someone edits them. */
@@ -139,7 +141,7 @@ export function BookView() {
   useEffect(() => {
     if (!paneKey || !book) return;
     setTabTitle?.(paneKey, page?.title ?? book.summary.title, book.summary.color, book.summary.title);
-  }, [paneKey, book?.summary.title, book?.summary.color, page?.title]);
+  }, [paneKey, bookId, book?.summary.title, book?.summary.color, page?.title]);
 
   // Turning pages in the order of the sidebar; the pages before and after are read ahead.
   const [aheadGen, setAheadGen] = useState(0);
@@ -248,8 +250,22 @@ export function BookView() {
     else if (pageId !== null) openBook(bookId, null);
   }, [book, page, pageId, bookId, openBook, positionKey, adoptable]);
 
-  // Write pending edits before the window closes.
+  // Write pending edits before the window closes. Inside the app the app asks every open half
+  // (two books side by side close the window only when both saved); alone, this view decides.
   useEffect(() => {
+    if (setCloser) {
+      setCloser(paneKey ?? "", async () => {
+        try {
+          await flushAll();
+          return true;
+        } catch (err) {
+          // The editor's conflict dialog is open: the user decides first, nothing is written.
+          if (!(err instanceof UnresolvedConflictError)) setCloseError(errText(err));
+          return false;
+        }
+      });
+      return () => setCloser(paneKey ?? "", null);
+    }
     let disposed = false;
     let unlisten: (() => void) | null = null;
     const win = getCurrentWindow();
@@ -276,7 +292,7 @@ export function BookView() {
       disposed = true;
       unlisten?.();
     };
-  }, [flushAll]);
+  }, [flushAll, setCloser, paneKey]);
 
   /** Ctrl+click on a link in the page: web links go to the browser, references open in the app. */
   async function followLink(href: string, from: string | null = page?.id ?? null, newTab = false) {
@@ -508,6 +524,8 @@ export function BookView() {
   useEffect(() => setActiveComment(null), [page?.id]);
   useEffect(() => {
     const onClick = (e: Event) => {
+      // Two books side by side: the comment was clicked in the half in front.
+      if (!paneActiveRef.current) return;
       setActiveComment((e as CustomEvent<string>).detail);
       setDetailsOpen(true);
       setFocusMode(false);
@@ -526,7 +544,7 @@ export function BookView() {
         editor={editor}
         tab={panelTab}
         onTab={setPanelTab}
-        onOpen={(b, p) => void leave(() => openBook(b, p))}
+        onOpen={(b, p) => void leave(() => openBook(b, p, { newTab: b !== bookId }))}
         onShowVersion={(id) => editorRef.current?.showHistory(id)}
         bookmarks={allPages(book).filter((p) => bookmarks.includes(p.id))}
         onOpenBookmark={(id) => void leave(() => openBook(bookId, id))}

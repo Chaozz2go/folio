@@ -42,7 +42,40 @@ export function openIn(t: Tabs, bookId: string, pageId: string | null, newTab: b
   }
   const tab: Tab = { key: key(), bookId, pageId, title: "", color: null };
   const at = current ? t.tabs.indexOf(current) + 1 : t.tabs.length;
-  return { ...t, tabs: [...t.tabs.slice(0, at), tab, ...t.tabs.slice(at)], active: tab.key };
+  // Side by side, the half it was opened from stays beside it (an incident next to its runbook).
+  const split = t.split && current ? current.key : t.split;
+  return { tabs: [...t.tabs.slice(0, at), tab, ...t.tabs.slice(at)], active: tab.key, split };
+}
+
+/**
+ * Opens a book (page) in the tab `key` without bringing it to the front (a half that navigates
+ * on its own). Nothing happens when that tab is closed meanwhile.
+ */
+export function openInTab(t: Tabs, key: string, bookId: string, pageId: string | null): Tabs {
+  if (!t.tabs.some((x) => x.key === key)) return t;
+  const swapped = focus(t, key);
+  const opened = openIn(swapped, bookId, pageId, false);
+  return { ...opened, active: t.active, split: t.split };
+}
+
+const below = (id: string, bookId: string) => id === bookId || id.startsWith(`${bookId}/`);
+
+/** A book moved or was renamed: its tabs (and their pages) follow. */
+export function forwardBook(t: Tabs, oldId: string, newId: string): Tabs {
+  if (oldId === newId || !t.tabs.some((x) => x.bookId === oldId)) return t;
+  return {
+    ...t,
+    tabs: t.tabs.map((x) =>
+      x.bookId === oldId
+        ? { ...x, bookId: newId, pageId: x.pageId && below(x.pageId, oldId) ? newId + x.pageId.slice(oldId.length) : x.pageId }
+        : x,
+    ),
+  };
+}
+
+/** A book is gone (deleted, moved to the other area): its tabs close. */
+export function dropBook(t: Tabs, bookId: string): Tabs {
+  return t.tabs.filter((x) => x.bookId === bookId).reduce((acc, x) => closeTab(acc, x.key), t);
 }
 
 /** Closes a tab; the active one hands over to its right (else left) neighbour. */

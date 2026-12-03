@@ -145,7 +145,12 @@ function readIds(key: string): string[] {
 }
 
 export function ShelfView() {
-  const { shelfPath, openBook, setShelfPath, view, team } = useApp();
+  const { shelfPath, openBook, setShelfPath, view, team, forwardTabs, closeBookTabs } = useApp();
+  /** A book's folder moved: recent pages and open tabs follow it. */
+  const bookMoved = (from: string, to: string) => {
+    forwardRecent(shelfPath, from, to);
+    forwardTabs?.(from, to);
+  };
   const section = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
   const [filter, setFilter] = useState<string>("");
   const [layout, setLayoutState] = useState<"grid" | "list">(() =>
@@ -593,7 +598,7 @@ export function ShelfView() {
               onClick={() =>
                 void run(async () => {
                   const result = await migrateRegale();
-                  for (const [from, to] of result?.moved ?? []) forwardRecent(shelfPath, from, to);
+                  for (const [from, to] of result?.moved ?? []) bookMoved(from, to);
                   const stayed = result?.skipped ?? [];
                   if (stayed.length > 0) {
                     setNotice(stayed.map(([id, why]) => `„${books.find((b) => b.id === id)?.title ?? id}“ blieb, wo es war: ${why}`).join(" "));
@@ -706,7 +711,9 @@ export function ShelfView() {
             const book = dialog.book;
             setDialog(null);
             void run(async () => {
-              replaceBook(book.id, await updateBook(book.id, title, null));
+              const renamed = await updateBook(book.id, title, null);
+              replaceBook(book.id, renamed);
+              if (renamed.id !== book.id) bookMoved(book.id, renamed.id);
               // A new folder name changes every page id, the key of the stored PDF text.
               void runBackgroundExtraction();
             });
@@ -739,7 +746,7 @@ export function ShelfView() {
             void run(async () => {
               const moved = await setRegal(book.id, regal);
               replaceBook(book.id, moved);
-              forwardRecent(shelfPath, book.id, moved.id);
+              bookMoved(book.id, moved.id);
               await refresh();
             });
           }}
@@ -759,7 +766,7 @@ export function ShelfView() {
               const changed = await renameRegal(old, name);
               for (const b of changed ?? []) {
                 const folder = b.id.split("/").pop() ?? b.id;
-                if (b.regalFolder) forwardRecent(shelfPath, `${old}/${folder}`, b.id);
+                if (b.regalFolder) bookMoved(`${old}/${folder}`, b.id);
               }
               await refresh();
             });
@@ -783,6 +790,7 @@ export function ShelfView() {
             void run(async () => {
               await moveBookToArea(book.id, team?.area === "team" ? "privat" : "team");
               setBooks((bs) => bs.filter((b) => b.id !== book.id));
+              closeBookTabs?.(book.id);
             });
           }}
         />
@@ -800,6 +808,7 @@ export function ShelfView() {
             void run(async () => {
               const token = await deleteEntry(book.id);
               setBooks((bs) => bs.filter((b) => b.id !== book.id));
+              closeBookTabs?.(book.id);
               offerUndo({
                 token,
                 message: `„${book.title}“ gelöscht`,

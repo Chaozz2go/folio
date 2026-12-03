@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, teamInfo } from "../api/shelf";
 import type { Area, TeamInfo } from "../api/types";
-import { NO_TABS, closeTab as closeIn, focus, openIn, retitle, type Tabs } from "./tabs";
+import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
 export type ShelfSection = "shelf" | "tasks" | "recent" | "favorites" | "templates" | "backups" | "settings";
@@ -33,6 +34,17 @@ interface AppContextValue {
   splitWith?(key: string | null): void;
   /** What a tab shows: its title, the book's colour and title. */
   setTabTitle?(key: string, title: string, color: string | null, book?: string): void;
+  /** A book moved or was renamed: its tabs follow. */
+  forwardTabs?(oldBookId: string, newBookId: string): void;
+  /** A book is gone (deleted, moved to the other area): its tabs close. */
+  closeBookTabs?(bookId: string): void;
+  /**
+   * Registers what a half does before the window closes: true when its pages are saved; false keeps
+   * the window open (it shows the reason itself). The window closes only when every half agrees.
+   */
+  setCloser?(owner: string, closer: (() => Promise<boolean>) | null): void;
+  /** Opens in the tab `key` without bringing it to the front (used by the halves). */
+  openInHalf?(key: string, bookId: string, pageId: string | null): void;
   /** Registers the leave guard of one half (by its tab key). */
   setGuardOf?(owner: string, guard: LeaveGuard | null): void;
   /** Inside a half: the tab it shows (undefined outside). */
@@ -128,11 +140,50 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setOnShelf(null);
   }, []);
   const closeTab = useCallback((key: string) => {
-    setTabs((t) => {
-      const next = closeIn(t, key);
-      if (next.tabs.length === 0) setOnShelf({});
-      return next;
-    });
+    setTabs((t) => closeIn(t, key));
+  }, []);
+  // The last tab closed: back to the shelf (the section shown there stays).
+  useEffect(() => {
+    if (tabs.tabs.length === 0) setOnShelf((s) => s ?? {});
+  }, [tabs.tabs.length]);
+  const forwardTabs = useCallback((oldId: string, newId: string) => setTabs((t) => forwardBook(t, oldId, newId)), []);
+  const closeBookTabs = useCallback((bookId: string) => setTabs((t) => dropBook(t, bookId)), []);
+  /** Opens in one half's own tab, without bringing it to the front. */
+  const openInHalf = useCallback((key: string, bookId: string, pageId: string | null) => {
+    setTabs((t) => openInTab(t, key, bookId, pageId));
+  }, []);
+  // Before the window closes, every open half saves; one that cannot keeps the window open.
+  const closers = useRef(new Map<string, () => Promise<boolean>>());
+  const setCloser = useCallback((owner: string, closer: (() => Promise<boolean>) | null) => {
+    if (closer) closers.current.set(owner, closer);
+    else closers.current.delete(owner);
+  }, []);
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    let win: ReturnType<typeof getCurrentWindow>;
+    try {
+      win = getCurrentWindow();
+    } catch {
+      return; // no Tauri window (browser preview)
+    }
+    win
+      .onCloseRequested(async (e) => {
+        e.preventDefault();
+        for (const closer of [...closers.current.values()]) {
+          if (!(await closer())) return;
+        }
+        await win.destroy();
+      })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
   const splitWith = useCallback((key: string | null) => {
     setTabs((t) => (key === null ? { ...t, split: null } : key === t.active ? t : { ...t, split: key }));
@@ -153,9 +204,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     () => ({
       shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea,
       tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf, paneActive: true,
+      forwardTabs, closeBookTabs, setCloser, openInHalf,
     }),
     [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea,
-      tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf],
+      tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf, forwardTabs, closeBookTabs, setCloser, openInHalf],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
@@ -196,25 +248,25 @@ export function useShelfChanged(cb: (ids: string[]) => void) {
 export function Pane({ tabKey, active, children }: { tabKey: string; active: boolean; children: ReactNode }) {
   const app = useApp();
   const tab = app.tabs?.tabs.find((t) => t.key === tabKey);
-  const { openBook, selectTab, setGuardOf } = app;
+  const { openBook, openInHalf, setGuardOf, setCloser, requestLeave, openShelf } = app;
   const value = useMemo<AppContextValue>(
     () => ({
       ...app,
       view: tab ? { kind: "book", bookId: tab.bookId, pageId: tab.pageId } : app.view,
       openBook: (bookId, pageId = null, opts) => {
         if (opts?.newTab) openBook(bookId, pageId, opts);
-        else {
-          // Opens in this half: it comes to the front first.
-          selectTab?.(tabKey);
-          openBook(bookId, pageId);
-        }
+        // In this half's own tab: nothing else comes to the front, and a closed tab stays closed.
+        else openInHalf?.(tabKey, bookId, pageId);
       },
+      // Leaving for the shelf leaves both halves: both are saved first.
+      openShelf: (section) => requestLeave(() => openShelf(section)),
       setLeaveGuard: (g) => setGuardOf?.(tabKey, g),
+      setCloser: (_owner, closer) => setCloser?.(tabKey, closer),
       paneKey: tabKey,
       paneActive: active,
       paneSplit: !!app.tabs?.split,
     }),
-    [app, tab?.bookId, tab?.pageId, tabKey, active, openBook, selectTab, setGuardOf],
+    [app, tab?.bookId, tab?.pageId, tabKey, active, openBook, openInHalf, setGuardOf, setCloser, requestLeave, openShelf],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

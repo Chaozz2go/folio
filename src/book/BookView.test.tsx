@@ -265,7 +265,7 @@ describe("BookView references", () => {
     render(<BookView />);
     fireEvent.click(await screen.findByText("Q › K › S"));
     await act(async () => {});
-    expect(mocks.openBook).toHaveBeenCalledWith("Q", "Q/01 K/01 S.md");
+    expect(mocks.openBook).toHaveBeenCalledWith("Q", "Q/01 K/01 S.md", { newTab: true });
   });
 });
 

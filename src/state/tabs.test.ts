@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeTab, focus, openIn, retitle, type Tab, type Tabs } from "./tabs";
+import { closeTab, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tab, type Tabs } from "./tabs";
 
 const empty: Tabs = { tabs: [], active: null, split: null };
 let n = 0;
@@ -86,6 +86,50 @@ describe("tabs", () => {
     t = openIn(focus(t, b), "C", "C/1.md", false, key);
     expect(t.tabs.map((x) => x.bookId)).toEqual(["A", "C"]);
     expect(t).toMatchObject({ active: b, split: a });
+  });
+
+  it("opens in a half without bringing it to the front, and not at all in a tab that is gone", () => {
+    let t = openIn(empty, "A", null, false, key);
+    t = openIn(t, "B", null, true, key);
+    const [a, b] = t.tabs.map((x) => x.key);
+    t = { ...t, active: b, split: a };
+    const after = openInTab(t, a, "A", "A/2.md");
+    expect(after).toMatchObject({ active: b, split: a });
+    expect(after.tabs.find((x) => x.key === a)?.pageId).toBe("A/2.md");
+    expect(openInTab(t, "weg", "X", null)).toBe(t);
+  });
+
+  it("keeps the half a new tab was opened from beside it", () => {
+    let t = openIn(empty, "Incident", null, false, key);
+    t = openIn(t, "Handbuch", null, true, key);
+    const [inc, hb] = t.tabs.map((x) => x.key);
+    t = { ...t, active: inc, split: hb };
+    t = openIn(t, "Runbooks", "Runbooks/r.md", true, key);
+    expect(t.split).toBe(inc);
+    expect(t.tabs.find((x) => x.key === t.active)?.bookId).toBe("Runbooks");
+  });
+
+  it("follows a book that moved, its pages too", () => {
+    let t = openIn(empty, "Rust", "Rust/01 K/01 S.md", false, key);
+    t = openIn(t, "Go", null, true, key);
+    const moved = forwardBook(t, "Rust", "Code/Rust");
+    expect(moved.tabs.map((x) => [x.bookId, x.pageId])).toEqual([
+      ["Code/Rust", "Code/Rust/01 K/01 S.md"],
+      ["Go", null],
+    ]);
+    expect(forwardBook(t, "Python", "Code/Python")).toBe(t);
+    // "Rust 2" is another book, not below "Rust"
+    expect(forwardBook(openIn(empty, "Rust 2", "Rust 2/a.md", false, key), "Rust", "X").tabs[0].bookId).toBe("Rust 2");
+  });
+
+  it("closes the tabs of a book that is gone", () => {
+    let t = openIn(empty, "Rust", null, false, key);
+    t = openIn(t, "Go", null, true, key);
+    t = openIn(t, "Rust", "Rust/a.md", true, key);
+    const left = dropBook(t, "Rust");
+    expect(left.tabs.map((x) => x.bookId)).toEqual(["Go"]);
+    expect(left.active).toBe(left.tabs[0].key);
+    expect(dropBook(openIn(empty, "Rust", null, false, key), "Rust")).toEqual(empty);
   });
 
   it("names a tab after what it shows", () => {

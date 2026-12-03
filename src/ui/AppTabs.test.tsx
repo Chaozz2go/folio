@@ -11,6 +11,19 @@ vi.mock("../api/shelf", () => ({
   teamInfo: () => Promise.reject(new Error("kein Backend")),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
+const win = vi.hoisted(() => ({
+  onClose: null as null | ((e: { preventDefault(): void }) => Promise<void>),
+  destroy: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({
+    onCloseRequested: (f: (e: { preventDefault(): void }) => Promise<void>) => {
+      win.onClose = f;
+      return Promise.resolve(() => {});
+    },
+    destroy: win.destroy,
+  }),
+}));
 
 let app: ReturnType<typeof useApp>;
 function Probe() {
@@ -130,6 +143,73 @@ describe("tabs of the app", () => {
     expect(screen.getByTestId("half-A").dataset.active).toBe("ja");
     fireEvent.click(screen.getByRole("button", { name: "Nebeneinander beenden" }));
     expect(screen.queryByTestId("half-B")).toBeNull();
+  });
+
+  it("closes the window only when every open half saved", async () => {
+    await setup();
+    let leftOk = false;
+    act(() => app.setCloser?.("links", async () => leftOk));
+    act(() => app.setCloser?.("rechts", async () => true));
+    await act(async () => win.onClose?.({ preventDefault() {} }));
+    expect(win.destroy).not.toHaveBeenCalled();
+    leftOk = true;
+    await act(async () => win.onClose?.({ preventDefault() {} }));
+    expect(win.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a half open pages in its own tab without coming to the front", async () => {
+    let pane: ReturnType<typeof useApp> | null = null;
+    function Inner() {
+      pane = useApp();
+      return null;
+    }
+    function Halves() {
+      const { tabs } = useApp();
+      const b = tabs?.tabs[0];
+      return b ? (
+        <Pane tabKey={b.key} active={b.key === tabs!.active}>
+          <Inner />
+        </Pane>
+      ) : null;
+    }
+    render(
+      <AppStateProvider>
+        <Probe />
+        <Halves />
+      </AppStateProvider>,
+    );
+    await act(async () => {});
+    act(() => app.openBook("A"));
+    act(() => app.openBook("B", null, { newTab: true }));
+    const [a, b] = app.tabs!.tabs.map((t) => t.key);
+    act(() => app.splitWith?.(a));
+    expect(app.tabs!.active).toBe(b);
+    act(() => pane!.openBook("A", "A/2.md"));
+    expect(app.tabs!.active).toBe(b);
+    expect(app.tabs!.tabs.find((t) => t.key === a)?.pageId).toBe("A/2.md");
+    // the half's tab closed meanwhile: a late navigation does not take over the one in front
+    const oldHalf = pane!;
+    act(() => app.closeTab?.(a));
+    act(() => oldHalf.openBook("A", "A/3.md"));
+    expect(screen.getByTestId("view").textContent).toBe("B|");
+  });
+
+  it("lets tabs follow a book that moved and closes those of a book that is gone", async () => {
+    await setup();
+    act(() => app.openBook("Rust", "Rust/01 K/01 S.md"));
+    act(() => app.openBook("Go", null, { newTab: true }));
+    act(() => app.forwardTabs?.("Rust", "Code/Rust"));
+    expect(app.tabs!.tabs.map((t) => t.bookId)).toEqual(["Code/Rust", "Go"]);
+    act(() => app.closeBookTabs?.("Go"));
+    expect(screen.getByTestId("view").textContent).toBe("Code/Rust|Code/Rust/01 K/01 S.md");
+  });
+
+  it("keeps the section of the shelf when the last tab closes there", async () => {
+    await setup();
+    act(() => app.openBook("A"));
+    act(() => app.openShelf("tasks"));
+    act(() => app.closeTab?.(app.tabs!.active!));
+    expect(app.view).toEqual({ kind: "shelf", section: "tasks" });
   });
 
   it("closes all tabs when changing to the other area", async () => {
