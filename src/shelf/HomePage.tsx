@@ -191,8 +191,12 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                 const b = bookOf(p.bookId);
                 return (
                   <button type="button" key={p.pageId} className="home-read" onClick={() => open(p.bookId, p.pageId)}>
-                    {b && <BookCover book={b} size="mini" />}
-                    <span>
+                    {b && (
+                      <span className="home-cover small">
+                        <BookCover book={b} size="large" />
+                      </span>
+                    )}
+                    <span className="home-text">
                       <strong>{p.bookTitle}</strong>
                       <small>
                         {placeOf(p.pageId).crumb.split(" › ")[1]} › {p.title}
@@ -213,8 +217,10 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                   <li key={`${t.area}|${t.pageId}|${t.line}`} className="home-task">
                     <input type="checkbox" aria-label={`${t.text} erledigt`} onChange={() => tick(t)} />
                     <button type="button" onClick={() => openTask(t)}>
-                      <strong>{t.text}</strong>
-                      <small>{t.bookTitle}</small>
+                      <span className="home-text">
+                        <strong>{t.text}</strong>
+                        <small>{t.bookTitle}</small>
+                      </span>
                     </button>
                     {t.due && <span className={`home-due ${g}`}>{g === "late" ? "Überfällig" : g === "today" ? "Heute" : t.due}</span>}
                   </li>
@@ -232,7 +238,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                   <li key={e.target}>
                     <button type="button" className="home-row" onClick={() => open(place.bookId, e.target)}>
                       <FileText size={18} strokeWidth={1.5} />
-                      <span>
+                      <span className="home-text">
                         <strong>{place.title}</strong>
                         <small>{place.crumb}</small>
                       </span>
@@ -253,7 +259,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                   <li key={i.pageId}>
                     <button type="button" className={`home-inc prio-${i.priority.toLowerCase()}`} onClick={() => open(bookId, i.pageId)}>
                       <span className="home-inc-no">{i.number}</span>
-                      <span>
+                      <span className="home-text">
                         <strong>{i.title}</strong>
                         <small>
                           {phaseLabel(i.status)}
@@ -277,7 +283,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                     <span className="home-initials" aria-hidden="true">
                       {initials(c.user)}
                     </span>
-                    <span>
+                    <span className="home-text">
                       <strong>
                         {c.user} hat „{c.pageTitle}“ {c.kind === "neu" ? "angelegt" : "geändert"}
                       </strong>
@@ -294,7 +300,9 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
             <div className="home-books">
               {myBooks.map((b) => (
                 <button type="button" key={b.id} className="home-book" aria-label={b.title} title={b.title} onClick={() => open(b.id)}>
-                  <BookCover book={b} size="mini" favorite={b.favorite} />
+                  <span className="home-cover">
+                    <BookCover book={b} size="large" favorite={b.favorite} />
+                  </span>
                   <span>{b.title}</span>
                 </button>
               ))}
