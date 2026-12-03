@@ -1,0 +1,61 @@
+/* The team page (shares the cards of the start page). */
+.team-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .team-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.team-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-members li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 2px;
+}
+
+.team-members strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-members small {
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Editing right now: a green ring (from a live page lock, not a guess). */
+.home-initials.busy {
+  box-shadow: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--accent);
+}
+
+.team-kpis {
+  display: grid;
+  gap: 12px;
+}
+
+.team-act {
+  cursor: default;
+}
