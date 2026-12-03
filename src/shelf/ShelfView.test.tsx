@@ -456,14 +456,40 @@ describe("ShelfView", () => {
       await waitFor(() => expect(tile.querySelector(".cover-ribbon")).not.toBeNull());
     });
 
-    it("shows one shelf at a time when picked", async () => {
+    it("shows one shelf at a time from its tab, with how many books each has", async () => {
       api.scanShelf.mockResolvedValue(books());
       render(<ShelfView />);
       await screen.findByText("Neu", CAPTION);
-      fireEvent.change(screen.getByRole("combobox", { name: "Regal" }), { target: { value: "Arbeit" } });
+      const tabs = screen.getByRole("tablist", { name: "Regale" });
+      expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Alle Bücher4", "Arbeit1", "Unsortiert3"]);
+      expect(within(tabs).getByRole("tab", { name: /Alle Bücher/ })).toHaveAttribute("aria-selected", "true");
+      fireEvent.click(within(tabs).getByRole("tab", { name: /Arbeit/ }));
+      expect(within(tabs).getByRole("tab", { name: /Arbeit/ })).toHaveAttribute("aria-selected", "true");
       expect(captions()).toEqual(["Mitte"]);
-      fireEvent.change(screen.getByRole("combobox", { name: "Regal" }), { target: { value: "__loose" } });
-      expect(captions()).toEqual(["Alt", "Neu", "Leer"]);
+      fireEvent.click(within(tabs).getByRole("tab", { name: /Unsortiert/ }));
+      expect(captions()).toEqual(["Alt", "Leer", "Neu"]);
+    });
+
+    it("finds books by title or subtitle and sorts them as chosen (remembered)", async () => {
+      api.scanShelf.mockResolvedValue([
+        mk("Alt", { modified: now - 9 * day, pageCount: 50 }),
+        mk("Neu", { modified: now, pageCount: 2, subtitle: "Netzwerk und Server" }),
+        mk("Mitte", { modified: now - day, pageCount: 9 }),
+      ]);
+      render(<ShelfView />);
+      await screen.findByText("Neu", CAPTION);
+      expect(captions()).toEqual(["Alt", "Mitte", "Neu"]);
+      const sort = screen.getByRole("combobox", { name: "Sortieren" });
+      fireEvent.change(sort, { target: { value: "modified" } });
+      expect(captions()).toEqual(["Neu", "Mitte", "Alt"]);
+      fireEvent.change(sort, { target: { value: "pages" } });
+      expect(captions()).toEqual(["Alt", "Mitte", "Neu"]);
+      expect(localStorage.getItem("folio.shelfSort")).toBe("pages");
+      fireEvent.change(screen.getByRole("searchbox", { name: "Bücher durchsuchen" }), { target: { value: "netz" } });
+      expect(captions()).toEqual(["Neu"]);
+      fireEvent.change(screen.getByRole("searchbox", { name: "Bücher durchsuchen" }), { target: { value: "gibtsnicht" } });
+      expect(screen.getByText(/Kein Buch passt zu „gibtsnicht“/)).toBeInTheDocument();
+      localStorage.clear();
     });
 
     it("designs the cover: subtitle, symbol and color", async () => {
