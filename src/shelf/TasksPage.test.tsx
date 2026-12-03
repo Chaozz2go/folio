@@ -10,7 +10,7 @@ const app = vi.hoisted(() => ({
   requestLeave: vi.fn(),
   team: { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "privat" },
 }));
-vi.mock("../api/shelf", () => ({ myTasks: vi.fn(), completeTask: vi.fn() }));
+vi.mock("../api/shelf", () => ({ myTasks: vi.fn(), completeTask: vi.fn(), myMentions: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
 
@@ -33,6 +33,8 @@ const task = (text: string, due: string, extra: Partial<MyTask> = {}): MyTask =>
 describe("TasksPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
+    api.myMentions.mockResolvedValue([]);
     app.requestLeave.mockImplementation((go: () => void) => go());
     api.myTasks.mockResolvedValue([
       task("Später", inDays(30)),
@@ -76,5 +78,31 @@ describe("TasksPage", () => {
     });
     expect(app.switchArea).toHaveBeenCalledWith("team");
     expect(app.openBook).toHaveBeenLastCalledWith("T", "B/01 K/01 Team-Sache.md");
+  });
+});
+
+describe("mentions in Meine Aufgaben", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    api.myTasks.mockResolvedValue([]);
+  });
+  afterEach(cleanup);
+
+  it("lists where someone mentions me, opens it, and drops it once seen", async () => {
+    api.myMentions.mockResolvedValue([
+      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 2, text: "@Chris schau dir den Router an", comment: null, by: "", at: 0 },
+      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 0, text: "@Chris passt das?", comment: "c1", by: "Anna", at: 1 },
+    ]);
+    render(<TasksPage onError={vi.fn()} />);
+    const list = await screen.findByRole("region", { name: "Erwähnungen" });
+    expect(within(list).getByText("@Chris schau dir den Router an")).toBeInTheDocument();
+    expect(within(list).getByText(/Kommentar von Anna/)).toBeInTheDocument();
+    fireEvent.click(within(list).getByText("@Chris schau dir den Router an"));
+    expect(app.openBook).toHaveBeenCalledWith("IT", "IT/01 K/01 Netz.md");
+    fireEvent.click(within(list).getAllByRole("button", { name: "Gesehen" })[0]);
+    expect(within(list).queryByText("@Chris schau dir den Router an")).toBeNull();
+    expect(within(list).getByText("@Chris passt das?")).toBeInTheDocument();
   });
 });

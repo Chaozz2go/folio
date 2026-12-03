@@ -71,6 +71,7 @@ pub fn run() {
             commands::team_changes,
             commands::team_members,
             commands::my_tasks,
+            commands::my_mentions,
             commands::complete_task,
             commands::create_incident_book,
             commands::create_incident,

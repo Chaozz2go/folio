@@ -1383,3 +1383,25 @@
   padding: 4px 10px;
   font-size: 12.5px;
 }
+
+/* ---------- Mentions in "Meine Aufgaben" ---------- */
+
+.task-mention-icon {
+  flex: none;
+  color: var(--accent);
+}
+.task-seen {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: none;
+  color: var(--c-text-3);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.task-seen:hover {
+  color: var(--c-text);
+  background: var(--c-hover, rgb(128 128 128 / 0.1));
+}

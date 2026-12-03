@@ -4,6 +4,7 @@ import type {
   Incident,
   LockInfo,
   MyTask,
+  MyMention,
   Comment,
   TeamChange,
   TeamInfo,
@@ -246,6 +247,8 @@ export const readWordFile = (path: string) => invoke<ArrayBuffer>("read_word_fil
 
 // --- Meine Aufgaben ---
 export const myTasks = () => invoke<MyTask[]>("my_tasks");
+/** Where someone mentions the user (`@Name`) in text, timelines and open comments, both areas. */
+export const myMentions = () => invoke<MyMention[]>("my_mentions");
 export const completeTask = (t: Pick<MyTask, "area" | "pageId" | "line" | "text">) =>
   invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text });
 /** Names of everybody who uses the team folder (for `@` and roles). */

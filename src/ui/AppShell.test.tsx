@@ -13,7 +13,7 @@ const app = vi.hoisted(() => ({
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
-vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn() }));
+vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn(), myMentions: vi.fn(() => Promise.resolve([])) }));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea }),
   useShelfChanged: () => {},

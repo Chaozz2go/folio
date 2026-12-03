@@ -717,6 +717,28 @@ pub async fn my_tasks(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<
     Ok(out)
 }
 
+/// A mention of the user and the area it is in.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AreaMention {
+    area: Area,
+    #[serde(flatten)]
+    mention: crate::tasks::Mention,
+}
+
+/// Where someone mentions the user (`@Name`) in text, timelines and open comments, in both areas.
+#[tauri::command]
+pub async fn my_mentions(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<AreaMention>, String> {
+    let user = me_of(&state).user;
+    let mut out = Vec::new();
+    for area in [Area::Privat, Area::Team] {
+        let Ok(root) = area_path(&app, area) else { continue };
+        let found = s(crate::tasks::mentions(&root, &user))?;
+        out.extend(found.into_iter().map(|mention| AreaMention { area, mention }));
+    }
+    Ok(out)
+}
+
 /// Ticks a task of "Meine Aufgaben" off (in whichever area it is).
 #[tauri::command]
 pub async fn complete_task(

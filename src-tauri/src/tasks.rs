@@ -26,6 +26,15 @@ pub struct Task {
 
 /// Whether `line` names `user` as `@Name`, `@Vorname`, `— Name` or `— Vorname`.
 pub fn names(line: &str, user: &str) -> bool {
+    names_with(line, user, &["@", "— ", "-- "])
+}
+
+/// Whether `line` mentions `user` with `@Name` or `@Vorname`.
+pub fn mentioned(line: &str, user: &str) -> bool {
+    names_with(line, user, &["@"])
+}
+
+fn names_with(line: &str, user: &str, markers: &[&str]) -> bool {
     let line = line.to_lowercase();
     let user = user.trim().to_lowercase();
     if user.is_empty() {
@@ -37,7 +46,7 @@ pub fn names(line: &str, user: &str) -> bool {
         candidates.push(first);
     }
     for name in candidates {
-        for marker in ["@", "— ", "-- "] {
+        for marker in markers {
             let needle = format!("{marker}{name}");
             let mut from = 0;
             while let Some(i) = line[from..].find(&needle) {
@@ -144,6 +153,86 @@ pub fn find(root: &Path, user: &str, dated: bool, this_year: i32) -> Result<Vec<
     Ok(out)
 }
 
+/// Where someone mentions the user (`@Name`) outside a task: in a page's text (also its timeline)
+/// or in an open comment.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Mention {
+    pub page_id: String,
+    pub book_id: String,
+    pub book_title: String,
+    pub page_title: String,
+    /// Line in the page (0-based); 0 for a comment.
+    pub line: usize,
+    /// The line (or comment) as plain text.
+    pub text: String,
+    /// The comment's id, when the mention is in a comment.
+    pub comment: Option<String>,
+    /// Who wrote the comment ("" for the page's text).
+    pub by: String,
+    /// When the comment was written (ms; 0 for the page's text).
+    pub at: u64,
+}
+
+/// A line of Markdown as plain text: without list, quote and heading marks and emphasis.
+fn plain_line(line: &str) -> String {
+    let mut t = line.trim();
+    for prefix in ["- ", "* ", "+ ", "> "] {
+        if let Some(rest) = t.strip_prefix(prefix) {
+            t = rest.trim_start();
+        }
+    }
+    let t = t.trim_start_matches('#').trim_start();
+    let t: String = t.replace("**", "").replace("__", "").replace('`', "");
+    let t = t.trim_end_matches('\\').trim();
+    t.chars().take(200).collect()
+}
+
+/// Every mention of `user` in the shelf's pages (not in tasks or code) and open comments.
+pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
+    let mut out = Vec::new();
+    for summary in scan_shelf(root)? {
+        let Ok(book) = load_book(root, &summary.id) else { continue };
+        for page in book.chapters.iter().flat_map(|c| &c.pages) {
+            if !page.id.to_lowercase().ends_with(".md") {
+                continue;
+            }
+            let mention = |line: usize, text: String, comment: Option<String>, by: String, at: u64| Mention {
+                page_id: page.id.clone(),
+                book_id: summary.id.clone(),
+                book_title: summary.title.clone(),
+                page_title: page.title.clone(),
+                line,
+                text,
+                comment,
+                by,
+                at,
+            };
+            if let Ok(md) = fs::read_to_string(root.join(&page.id)) {
+                let mut code = false;
+                for (n, line) in md.replace("\r\n", "\n").lines().enumerate() {
+                    let t = line.trim_start();
+                    if t.starts_with("```") {
+                        code = !code;
+                        continue;
+                    }
+                    let task = ["- [ ] ", "* [ ] ", "- [x] ", "* [x] ", "- [X] "].iter().any(|p| t.starts_with(p));
+                    if code || task || !mentioned(line, user) {
+                        continue;
+                    }
+                    out.push(mention(n, plain_line(line), None, String::new(), 0));
+                }
+            }
+            for c in crate::comments::list(root, &page.id).unwrap_or_default() {
+                if !c.resolved && mentioned(&c.text, user) {
+                    out.push(mention(0, c.text.chars().take(200).collect(), Some(c.id.clone()), c.user.clone(), c.at));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Ticks the task off: `- [ ]` at `line` becomes `- [x]`. When the page changed since,
 /// the task is looked up by its text. Returns the new page content.
 pub fn complete(md: &str, line: usize, text: &str) -> Result<String> {
@@ -176,6 +265,30 @@ mod tests {
         assert!(!names("frag @Christine", "Chris"));
         assert!(!names("Chris macht das", "Chris"), "a plain mention is no assignment");
         assert!(!names("@Anna", ""));
+    }
+
+    #[test]
+    fn finds_where_someone_mentions_me_in_text_timelines_and_comments() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let book = create_book(root, "Netz").unwrap();
+        let ch = create_chapter(root, &book.id, "Router").unwrap();
+        let md = "# Router\n\n@Chris kannst du dir das ansehen?\n\n- **01.12. 09:05** Anna: Rückfrage an **@Chris Müller**\n- [ ] Aufgabe @Chris\n- Liste @Christine\n\n```\n@Chris im Code\n```\n";
+        let page = create_page(root, &ch.id, "Fritzbox", None, md).unwrap();
+        crate::comments::add(root, &page.id, "Router", "@Chris schau mal", None, "Anna", 5, "a").unwrap();
+        let done = crate::comments::add(root, &page.id, "", "@Chris erledigt", None, "Max", 6, "b").unwrap();
+        crate::comments::resolve_comment(root, &page.id, &done.id, true, "Max").unwrap();
+        let found = mentions(root, "Chris Müller").unwrap();
+        let texts: Vec<&str> = found.iter().map(|m| m.text.as_str()).collect();
+        assert_eq!(texts, ["@Chris kannst du dir das ansehen?", "01.12. 09:05 Anna: Rückfrage an @Chris Müller", "@Chris schau mal"]);
+        assert_eq!(found[0].line, 2);
+        assert_eq!(found[0].page_title, "Fritzbox");
+        assert_eq!(found[0].book_title, "Netz");
+        assert_eq!(found[2].by, "Anna");
+        assert!(found[2].comment.is_some());
+        assert!(found[..2].iter().all(|m| m.comment.is_none()));
+        // a plain "Chris" or "— Chris" (an assignment of a task) is no mention
+        assert!(mentions(root, "Max").unwrap().is_empty());
     }
 
     #[test]

@@ -62,8 +62,8 @@ Folio läuft unter **Windows** und **Linux**.
 - **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, in mehreren Regalen; dazu „Zuletzt bearbeitet“, „Favoriten“ und **Weiterlesen**. Ein Regal ist ein echter Ordner (z. B. eines pro Jahr), im Explorer sieht es also genauso aus. Jedes Buch steht in einem Regal, ohne Wahl im Standard-Regal **Allgemein**.
 - **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben. Gelöschtes holt **Rückgängig** ein paar Sekunden lang zurück.
 - **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
-- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar. Beim Start erinnert Folio an Fälliges.
-- **Schnellnotiz:** `Strg + Alt + N` legt eine Seite im eigenen Buch „Eingang“ an.
+- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** (`@Name` im Text, in Zeitlinien und Kommentaren) mit Hinweis, sobald jemand dich erwähnt. Beim Start erinnert Folio an Fälliges.
+- **Schnellnotiz:** `Strg + Alt + N` öffnet die Notizseite des Tages im eigenen Buch „Eingang“ und setzt eine Überschrift mit der Uhrzeit.
 - **Seitenvorlagen:** Vorlagen direkt unter „Vorlagen“ anlegen und bearbeiten oder eine Seite als Vorlage speichern, dann neue Seiten daraus anlegen.
 - **Beliebige Dateien ablegen:** Excel, ZIP, Bilder, Skripte … auf ein Kapitel ziehen. Sie liegen im Kapitelordner, stehen in der Kapitelleiste wie Seiten, zeigen eine Vorschau (Bilder, Medien, Text) und öffnen sich mit ihrem Programm.
 - **Import:** PDFs (lesen, durchsuchen, auf Wunsch als Textseite übernehmen) und **Word-Dateien** (.docx, mit Überschriften, Listen, Tabellen und Bildern).
@@ -73,7 +73,8 @@ Folio läuft unter **Windows** und **Linux**.
 - Jeder hat Folio auf seinem Rechner; dazu kommt ein gemeinsamer **Team-Ordner**, z. B. auf einem Netzlaufwerk. Oben links wechselst du zwischen **Privat** und **Team**.
 - **Sperren:** Wer eine Team-Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Nach 15 Minuten ohne Eingabe endet das Bearbeiten von selbst, abgestürzte Rechner geben ihre Sperren nach zwei Minuten frei, und im Notfall lässt sich eine Sperre aufheben.
 - **Neu im Team:** was die anderen zuletzt angelegt, geändert oder kommentiert haben.
-- **Kommentare am Rand:** Textstelle markieren, kommentieren, antworten, erledigen, ohne die Seite zu sperren.
+- **Kommentare am Rand:** Textstelle markieren und per Rechtsklick kommentieren, antworten, erledigen, ohne die Seite zu sperren.
+- **Rückfragen vor dem Entfernen:** Löschen und Entfernen (Seiten, Bücher, Kommentare, Vorlagen, Regale, Runbook-Markierung) fragt immer nach.
 - **Warnung bei Passwörtern:** Sieht etwas im Team-Bereich nach einem Passwort oder Schlüssel aus, weist Folio darauf hin.
 - Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
 - Dein Name und der Team-Ordner stehen unter **Einstellungen**.

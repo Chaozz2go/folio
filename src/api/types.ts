@@ -54,6 +54,25 @@ export interface TeamChange {
 }
 
 /** An open task of "Meine Aufgaben". */
+/** Where someone mentions the user (`@Name`): a page's text (also its timeline) or a comment. */
+export interface MyMention {
+  area: Area;
+  pageId: string;
+  bookId: string;
+  bookTitle: string;
+  pageTitle: string;
+  /** Line in the page; 0 for a comment. */
+  line: number;
+  /** The line or comment as plain text. */
+  text: string;
+  /** The comment's id, when it is in a comment. */
+  comment: string | null;
+  /** Who wrote the comment ("" for the page's text). */
+  by: string;
+  /** When the comment was written (ms; 0 for text). */
+  at: number;
+}
+
 export interface MyTask {
   area: Area;
   pageId: string;

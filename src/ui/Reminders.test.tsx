@@ -35,6 +35,16 @@ describe("Reminders", () => {
     expect(screen.queryByText(/fällig/)).toBeNull();
   });
 
+  it("tells about a new mention and leads to it", () => {
+    const onShowTasks = vi.fn();
+    const mention = { area: "team" as const, pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 0, text: "@Chris passt das?", comment: "c1", by: "Anna", at: 1 };
+    render(<Reminders urgentTasks={0} backupProblem={null} newMentions={[mention]} onShowTasks={onShowTasks} onShowBackups={vi.fn()} />);
+    expect(screen.getByText("Anna hat dich erwähnt")).toBeInTheDocument();
+    expect(screen.getByText(/passt das\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Ansehen"));
+    expect(onShowTasks).toHaveBeenCalled();
+  });
+
   it("shows a backup problem until it is closed", () => {
     const onShowBackups = vi.fn();
     render(<Reminders urgentTasks={0} backupProblem="Die letzte Sicherung ist 9 Tage alt." onShowTasks={vi.fn()} onShowBackups={onShowBackups} />);

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ListChecks, Users } from "lucide-react";
-import { completeTask, myTasks } from "../api/shelf";
-import type { MyTask } from "../api/types";
+import { AtSign, ListChecks, Users } from "lucide-react";
+import { completeTask, myMentions, myTasks } from "../api/shelf";
+import type { MyMention, MyTask } from "../api/types";
+import { markSeen, mentionKey, unseen } from "../ui/mentions";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { LibraryHeader } from "./LibraryPages";
 
@@ -42,9 +43,18 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
   const [tasks, setTasks] = useState<MyTask[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  const [mentions, setMentions] = useState<MyMention[]>([]);
   const load = useCallback(() => {
     myTasks().then(setTasks, (e) => onError(errText(e)));
+    Promise.resolve()
+      .then(myMentions)
+      .then((list) => setMentions(unseen(list ?? [])), () => setMentions([]));
   }, [onError]);
+  const seen = (m: MyMention) => {
+    markSeen(m);
+    setMentions((old) => old.filter((x) => mentionKey(x) !== mentionKey(m)));
+    window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
+  };
   useEffect(load, [load]);
   useShelfChanged(() => load());
 
@@ -74,7 +84,7 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
     }
   };
 
-  const open = (t: MyTask) =>
+  const open = (t: { area: MyTask["area"]; bookId: string; pageId: string }) =>
     requestLeave(() => {
       const here = team?.area ?? "privat";
       if (t.area !== here && switchArea) {
@@ -90,8 +100,37 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       <LibraryHeader
         icon={<ListChecks size={30} strokeWidth={1.4} />}
         title="Meine Aufgaben"
-        subtitle="Offene Aufgaben, die dich nennen (@Name oder „— Name“), und Aufgaben mit Datum aus deinen eigenen Büchern."
+        subtitle="Wo dich jemand mit @Name erwähnt, offene Aufgaben, die dich nennen (@Name oder „— Name“), und Aufgaben mit Datum aus deinen eigenen Büchern."
       />
+      {mentions.length > 0 && (
+        <section className="task-group task-mentions" aria-label="Erwähnungen">
+          <h2>
+            Erwähnungen <small>{mentions.length}</small>
+          </h2>
+          <ul>
+            {mentions.map((m) => (
+              <li key={mentionKey(m)}>
+                <AtSign size={15} className="task-mention-icon" aria-hidden="true" />
+                <button type="button" className="task-text" onClick={() => open(m)} title="Seite öffnen">
+                  <span>{m.text}</span>
+                  <small>
+                    {m.area === "team" && (
+                      <span className="task-team">
+                        <Users size={12} /> Team
+                      </span>
+                    )}
+                    {m.bookTitle} · {m.pageTitle}
+                    {m.comment && ` · Kommentar von ${m.by}`}
+                  </small>
+                </button>
+                <button type="button" className="task-seen" onClick={() => seen(m)}>
+                  Gesehen
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {tasks !== null && tasks.length === 0 && (
         <p className="lib-empty">
           Nichts offen. Eine Aufgabe erscheint hier, wenn sie dich nennt, z. B. <code>- [ ] Router tauschen — {team?.userName ?? "Name"} bis 15.12.2026</code>.

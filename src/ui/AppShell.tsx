@@ -25,11 +25,13 @@ import {
   Archive,
   X,
 } from "lucide-react";
-import { myTasks, quickNote, scanShelf } from "../api/shelf";
+import { myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
+import type { MyMention } from "../api/types";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
+import { takeNew, unseen } from "./mentions";
 import { requestEditAtEnd } from "../book/editRequest";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
@@ -57,13 +59,20 @@ const NAV_KEY = "folio.navCollapsed";
 
 /** How many tasks "Meine Aufgaben" has, and how many are due today or late. */
 function useTaskCount(shelfPath: string | null, user: string | undefined) {
-  const [count, setCount] = useState({ total: 0, urgent: 0 });
+  const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[] });
   const load = useCallback(() => {
     try {
-      myTasks().then(
-        (tasks) => {
+      Promise.all([
+        myTasks(),
+        Promise.resolve()
+          .then(myMentions)
+          .catch(() => [] as MyMention[]),
+      ]).then(
+        ([tasks, mentions]) => {
           const urgent = tasks.filter((t) => ["late", "today"].includes(groupOf(t))).length;
-          setCount({ total: tasks.length, urgent });
+          const open = unseen(mentions ?? []);
+          const fresh = takeNew(mentions ?? []);
+          setCount((old) => ({ total: tasks.length + open.length, urgent, mentions: open.length, fresh: fresh.length ? fresh : old.fresh }));
         },
         () => {},
       );
@@ -333,6 +342,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <Reminders
           urgentTasks={taskCount.urgent}
+          newMentions={taskCount.fresh}
           backupProblem={backupWarning}
           onShowTasks={() => go("tasks")}
           onShowBackups={() => go("backups")}

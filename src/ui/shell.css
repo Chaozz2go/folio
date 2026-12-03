@@ -513,3 +513,14 @@
   background: var(--c-warn-bg, #fdf1dc);
   color: var(--c-warn-text, #b7791f);
 }
+
+.reminder-detail {
+  display: block;
+  margin-top: 2px;
+  max-width: 260px;
+  overflow: hidden;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}

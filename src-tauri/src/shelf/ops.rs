@@ -814,7 +814,8 @@ pub fn quick_note(root: &Path, title: &str, time: &str) -> Result<String> {
         Some(c) => c.clone(),
         None => {
             let id = create_chapter(root, &book_id, "Notizen")?.id;
-            load_book(root, &book_id)?.chapters.into_iter().find(|c| c.id == id).ok_or_else(|| ShelfError::NotFound(id))?
+            let found = load_book(root, &book_id)?.chapters.into_iter().find(|c| c.id == id);
+            found.ok_or(ShelfError::NotFound(id))?
         }
     };
     // One page a day: the day's page again, with a heading for this time.

@@ -11,7 +11,7 @@ Folio ist aufgebaut wie ein Bücherregal: **Bücher** enthalten **Kapitel**, Kap
 
 ## Schnellnotiz
 
-Ein Gedanke, der schnell festgehalten werden muss? Oben in der Titelleiste auf **Notiz** klicken oder `Strg + Alt + N` drücken. Folio legt eine neue Seite im Buch **Eingang** an, mit Datum und Uhrzeit als Titel. Später verschiebst du die Notiz in das passende Buch.
+Ein Gedanke, der schnell festgehalten werden muss? Oben in der Titelleiste auf **Notiz** klicken oder `Strg + Alt + N` drücken. Folio öffnet die Notizseite des Tages im Buch **Eingang** (zum Beispiel „Notizen 03.12.2026“) und setzt unten eine Überschrift mit der Uhrzeit, darunter schreibst du gleich los. Jeder weitere Klick am selben Tag kommt auf dieselbe Seite. Später verschiebst du Notizen in das passende Buch.
 
 ## Gelöscht? Rückgängig!
 

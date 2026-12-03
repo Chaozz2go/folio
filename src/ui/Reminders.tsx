@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Archive, ListChecks, X } from "lucide-react";
+import { Archive, AtSign, ListChecks, X } from "lucide-react";
+import type { MyMention } from "../api/types";
 
 const TASKS_KEY = "folio.taskReminder";
 
@@ -29,6 +30,8 @@ interface Props {
   urgentTasks: number;
   /** What is wrong with the backups, or null. */
   backupProblem: string | null;
+  /** Mentions that just appeared (each is told once). */
+  newMentions?: MyMention[];
   onShowTasks(): void;
   onShowBackups(): void;
 }
@@ -37,8 +40,12 @@ interface Props {
  * Small notes in the corner: tasks due today or late (once a day, when Folio starts)
  * and backups that are missing or too old (until they are fine again or closed).
  */
-export function Reminders({ urgentTasks, backupProblem, onShowTasks, onShowBackups }: Props) {
+export function Reminders({ urgentTasks, backupProblem, newMentions = [], onShowTasks, onShowBackups }: Props) {
   const [tasksOpen, setTasksOpen] = useState(false);
+  const [mentioned, setMentioned] = useState<MyMention[]>([]);
+  useEffect(() => {
+    if (newMentions.length) setMentioned(newMentions);
+  }, [newMentions]);
   const [backupClosed, setBackupClosed] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,9 +56,38 @@ export function Reminders({ urgentTasks, backupProblem, onShowTasks, onShowBacku
   }, [urgentTasks]);
 
   const showBackup = backupProblem !== null && backupClosed !== backupProblem;
-  if (!(tasksOpen && urgentTasks > 0) && !showBackup) return null;
+  if (!(tasksOpen && urgentTasks > 0) && !showBackup && mentioned.length === 0) return null;
+  const first = mentioned[0];
   return (
     <div className="reminders" aria-live="polite">
+      {first && (
+        <div className="reminder" role="status">
+          <AtSign size={18} className="reminder-icon" />
+          <div>
+            <strong>
+              {mentioned.length > 1
+                ? `${mentioned.length} neue Erwähnungen`
+                : first.by
+                  ? `${first.by} hat dich erwähnt`
+                  : `Erwähnt in „${first.pageTitle}“`}
+            </strong>
+            {mentioned.length === 1 && <span className="reminder-detail">{first.text}</span>}
+            <button
+              type="button"
+              className="reminder-go"
+              onClick={() => {
+                setMentioned([]);
+                onShowTasks();
+              }}
+            >
+              Ansehen
+            </button>
+          </div>
+          <button type="button" className="reminder-close" aria-label="Hinweis schließen" onClick={() => setMentioned([])}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {tasksOpen && urgentTasks > 0 && (
         <div className="reminder" role="status">
           <ListChecks size={18} className="reminder-icon" />
