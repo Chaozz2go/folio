@@ -208,3 +208,19 @@ describe("image width", () => {
     expect(JSON.stringify(parseMarkdown("![Katze|320](../bilder/katze.png)\n"))).toContain('"width":320');
   });
 });
+
+describe("a line break before something that looks like Markdown", () => {
+  it("keeps the line text, in a paragraph and in a list item", () => {
+    const md = "a\\\n\\- b\\\n\\# c\\\n\\> d\\\n1\\. e\n\n- f\\\n  \\- g\n";
+    const doc = parseMarkdown(md);
+    const once = serializeMarkdown(doc);
+    expect(parseMarkdown(once)).toEqual(doc);
+    expect(serializeMarkdown(parseMarkdown(once))).toBe(once);
+    expect(JSON.stringify(doc)).toContain('"text":"- b"');
+  });
+
+  it("leaves code blocks alone", () => {
+    const md = "```\nx  \n- y\n```\n";
+    expect(serializeMarkdown(parseMarkdown(md))).toBe(md);
+  });
+});

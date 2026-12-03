@@ -129,7 +129,21 @@ export function timeToFix(fields: Record<string, string>, now = new Date()): num
 export function timelineLine(user: string, text: string, d = new Date(), kind?: Kind | null, important = false): string {
   const tags = [kind ? KINDS.find((k) => k.id === kind)!.label : null, important ? IMPORTANT : null].filter(Boolean);
   const who = [user, ...tags].join(" · ");
-  return `**${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}** ${who}: ${text.replace(/[\r\n]+/g, " ").trim()}`;
+  return `**${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}** ${who}: ${entryText(text)}`;
+}
+
+/**
+ * The text of a timeline entry as one list item: further lines become line breaks inside it
+ * (blank lines dropped), and a line that would start Markdown of its own stays text
+ * (same rules as the backend's `entry_text`).
+ */
+export function entryText(text: string): string {
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l, i) => (i === 0 ? l : l.replace(/^([-*+#>])/, "\\$1").replace(/^(\d+)([.)])/, "$1\\$2")))
+    .join("  \n  ");
 }
 
 /** A timeline entry, read from the plain text of its list item. */

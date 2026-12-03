@@ -52,9 +52,21 @@ describe("incident fields", () => {
 });
 
 describe("timeline entries", () => {
+  it("keep their lines, and lines that look like Markdown stay text", () => {
+    const d = new Date(2026, 11, 1, 9, 5);
+    const line = timelineLine("Anna", "erste\n\n- zweite\n#3\n1. vier\n![Screenshot 09:05](../bilder/s.png)", d);
+    expect(line).toBe("**01.12. 09:05** Anna: erste  \n  \\- zweite  \n  \\#3  \n  1\\. vier  \n  ![Screenshot 09:05](../bilder/s.png)");
+    // one entry in the timeline, the lines and the picture inside it
+    const doc = parseMarkdown(`## Zeitlinie\n\n- ${line}\n`) as { content: { type: string; content?: unknown[] }[] };
+    const list = doc.content.find((n) => n.type === "bulletList")!;
+    expect(list.content).toHaveLength(1);
+    expect(JSON.stringify(list)).toContain('"type":"image"');
+    expect(JSON.stringify(list)).toContain("- zweite");
+  });
+
   it("are written and read with kind and marks", () => {
     const d = new Date(2026, 11, 1, 9, 5);
-    expect(timelineLine("Anna", " Server neu\ngestartet ", d)).toBe("**01.12. 09:05** Anna: Server neu gestartet");
+    expect(timelineLine("Anna", " Server neu\ngestartet ", d)).toBe("**01.12. 09:05** Anna: Server neu  \n  gestartet");
     expect(timelineLine("Anna", "Neustart", d, "massnahme", true)).toBe("**01.12. 09:05** Anna · Maßnahme · wichtig: Neustart");
     const e = parseEntry("01.12. 09:05 Anna · Maßnahme · ausgeblendet: Neustart: jetzt")!;
     expect(e).toMatchObject({ time: "01.12. 09:05", user: "Anna", kind: "massnahme", important: false, hidden: true, text: "Neustart: jetzt" });

@@ -7,7 +7,7 @@ import { parseMarkdown, serializeEditor } from "../editor/markdown";
 import { IncidentBar } from "./IncidentBar";
 import type { PageHeaderContext } from "../book/PaperEditor";
 
-vi.mock("../api/shelf", () => ({ appendTimeline: vi.fn(), incidentChecklist: vi.fn() }));
+vi.mock("../api/shelf", () => ({ appendTimeline: vi.fn(), incidentChecklist: vi.fn(), saveImage: vi.fn() }));
 const api = vi.mocked(shelfApi);
 
 const FM =
@@ -112,6 +112,62 @@ describe("IncidentBar", () => {
     expect(serializeEditor(editor)).toMatch(/Chris · Maßnahme · wichtig: Firewall geprüft\n/);
     expect(api.appendTimeline).not.toHaveBeenCalled();
     expect(input).toHaveValue("");
+  });
+
+  it("takes several lines: Shift+Enter breaks the line, Enter enters", () => {
+    setup();
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
+    expect(input.tagName).toBe("TEXTAREA");
+    fireEvent.change(input, { target: { value: "Firewall geprüft\n- Port 443 offen" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(serializeEditor(editor)).not.toContain("Firewall geprüft");
+    fireEvent.keyDown(input, { key: "Enter" });
+    const md = serializeEditor(editor);
+    expect(md).toContain("Chris: Firewall geprüft");
+    expect(md).toContain("\\- Port 443 offen");
+  });
+
+  it("pastes a screenshot into the entry and writes it with the text", async () => {
+    api.saveImage.mockResolvedValue("../bilder/screenshot-1.png");
+    api.appendTimeline.mockResolvedValue(undefined);
+    setup({ editable: false });
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
+    const shot = new File([new Uint8Array([137, 80, 78, 71])], "image.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.paste(input, { clipboardData: { files: [shot], items: [], types: ["Files"] } });
+    });
+    expect(api.saveImage).toHaveBeenCalledWith("I", expect.stringMatching(/^screenshot-.*\.png$/), expect.any(Uint8Array));
+    expect(screen.getByRole("img", { name: /Screenshot/ })).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "Fehlermeldung im OWA" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
+    });
+    expect(api.appendTimeline).toHaveBeenCalledWith(
+      "I/02 2026/01 X.md",
+      expect.stringMatching(/^Fehlermeldung im OWA\n!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/screenshot-1\.png\)$/),
+      null,
+      false,
+    );
+    expect(screen.queryByRole("img", { name: /Screenshot/ })).toBeNull();
+  });
+
+  it("can remove a screenshot before entering, and enter a screenshot alone", async () => {
+    api.saveImage.mockResolvedValueOnce("../bilder/a.png").mockResolvedValueOnce("../bilder/b.png");
+    api.appendTimeline.mockResolvedValue(undefined);
+    setup({ editable: false });
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
+    const png = () => new File([new Uint8Array([1])], "x.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.paste(input, { clipboardData: { files: [png()], items: [], types: ["Files"] } });
+    });
+    await act(async () => {
+      fireEvent.paste(input, { clipboardData: { files: [png()], items: [], types: ["Files"] } });
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Screenshot entfernen" })[0]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
+    });
+    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", expect.stringMatching(/^!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/b\.png\)$/), null, false);
   });
 
   it("while someone else edits: fields stay, entries go to the file", async () => {

@@ -810,3 +810,66 @@
 .runbook-picker-none {
   padding: 8px 9px;
 }
+
+/* ---------- Bigger entries: several lines and screenshots ---------- */
+
+.incident-entry-row {
+  align-items: flex-start;
+}
+.incident-entry textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  max-height: 240px;
+  padding: 7px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 7px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 13px var(--ui-font);
+  line-height: 1.45;
+  resize: vertical;
+}
+.incident-attach {
+  cursor: pointer;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.incident-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.incident-shot {
+  position: relative;
+  display: inline-flex;
+}
+.incident-shot img {
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+}
+.incident-shot button {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--c-border);
+  border-radius: 50%;
+  background: var(--c-surface);
+  color: inherit;
+  cursor: pointer;
+}

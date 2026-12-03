@@ -336,8 +336,36 @@ fn claim_number(root: &Path, book_id: &str, year: &str) -> Result<String> {
 }
 
 /// Adds `line` as the last entry of the timeline (creating the section if needed).
+/// The text of a timeline entry as one list item: further lines become line breaks inside it
+/// (indented, blank lines dropped), and a line that would start Markdown of its own (a list,
+/// a heading, a quote) is kept as text.
+pub fn entry_text(text: &str) -> String {
+    let lines: Vec<String> = text
+        .split('\n')
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .enumerate()
+        .map(|(i, l)| if i == 0 { l.to_string() } else { keep_as_text(l) })
+        .collect();
+    lines.join("  \n  ")
+}
+
+/// Escapes what would make a line a list item, heading or quote of its own.
+fn keep_as_text(line: &str) -> String {
+    let starts_block = line.starts_with(['-', '*', '+', '#', '>']);
+    if starts_block {
+        return format!("\\{line}");
+    }
+    // "1. x" / "2) x": an ordered list
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    if digits > 0 && line[digits..].starts_with(['.', ')']) {
+        return format!("{}\\{}", &line[..digits], &line[digits..]);
+    }
+    line.to_string()
+}
+
 pub fn add_timeline_line(md: &str, line: &str) -> String {
-    let entry = format!("- {}", clean(line));
+    let entry = format!("- {}", entry_text(line));
     let lines: Vec<&str> = md.split('\n').collect();
     let is_heading = |l: &str| l.starts_with('#');
     let Some(head) = lines.iter().position(|l| {
@@ -348,8 +376,10 @@ pub fn add_timeline_line(md: &str, line: &str) -> String {
         return out;
     };
     let end = lines[head + 1..].iter().position(|l| is_heading(l)).map_or(lines.len(), |i| head + 1 + i);
-    // After the last list line of the section (items and their indented continuations).
-    let last_item = (head + 1..end).rev().find(|&i| lines[i].starts_with("- ") || (lines[i].starts_with("  ") && !lines[i].trim().is_empty()));
+    // After the last line of the section's list: its items and their continuations, which the
+    // editor writes without indent after a line break.
+    let has_items = (head + 1..end).any(|i| lines[i].starts_with("- "));
+    let last_item = if has_items { (head + 1..end).rev().find(|&i| !lines[i].trim().is_empty()) } else { None };
     let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
     match last_item {
         Some(i) => out.insert(i + 1, entry),
@@ -455,6 +485,17 @@ mod tests {
     }
 
     #[test]
+    fn a_timeline_entry_keeps_its_lines_and_stays_one_entry() {
+        assert_eq!(entry_text("Kopf: erste\r\n\n- zweite\n# drei\n2) vier\n![Bild](../bilder/s.png)"), "Kopf: erste  \n  \\- zweite  \n  \\# drei  \n  2\\) vier  \n  ![Bild](../bilder/s.png)");
+        // after an entry whose second line the editor wrote without indent
+        let md = "## Zeitlinie\n\n- **1** a  \nzweite Zeile  \n![x](../bilder/x.png)\n\n## Ursache\n";
+        assert_eq!(
+            add_timeline_line(md, "**2** b"),
+            "## Zeitlinie\n\n- **1** a  \nzweite Zeile  \n![x](../bilder/x.png)\n- **2** b\n\n## Ursache\n"
+        );
+    }
+
+    #[test]
     fn timeline_lines_go_to_the_end_of_the_timeline() {
         let md = "# T\n\n## Zeitlinie\n\n- **1** a\n- **2** b\n\n## Maßnahmen\n\n- [ ] x\n";
         assert_eq!(
@@ -466,8 +507,8 @@ mod tests {
             add_timeline_line("## Zeitlinie\n\n## Ursache\n", "x"),
             "## Zeitlinie\n\n- x\n\n## Ursache\n"
         );
-        // no section at all; line breaks are flattened
-        assert_eq!(add_timeline_line("# T\n", "a\nb"), "# T\n\n## Zeitlinie\n\n- a b\n");
+        // no section at all; further lines stay inside the entry
+        assert_eq!(add_timeline_line("# T\n", "a\nb"), "# T\n\n## Zeitlinie\n\n- a  \n  b\n");
         // the section is last
         assert_eq!(add_timeline_line("## Zeitlinie\n\n- a\n", "b"), "## Zeitlinie\n\n- a\n- b\n");
     }

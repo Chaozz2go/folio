@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Plus, Search, Star, UserCheck, X } from "lucide-react";
-import { appendTimeline, incidentChecklist, markRunbookChecked, readPage } from "../api/shelf";
+import { ArrowRight, BookOpenText, Clock, ImagePlus, ListPlus, Megaphone, Plus, Search, Star, UserCheck, X } from "lucide-react";
+import { appendTimeline, incidentChecklist, markRunbookChecked, readPage, saveImage } from "../api/shelf";
 import type { Runbook } from "../api/types";
 import { hrefFor, runbookTasks, runbooksFor, splitSystems } from "../runbook/runbook";
 import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
@@ -103,6 +103,7 @@ export function IncidentBar({
   const [message, setMessage] = useState<string | null>(null);
   const [review, setReview] = useState<Runbook[] | null>(null);
   const [picking, setPicking] = useState(false);
+  const [shots, setShots] = useState<{ href: string; preview: string }[]>([]);
   const [taken, setTaken] = useState<string | null>(null);
   const [, tick] = useState(0);
   useEffect(
@@ -213,21 +214,46 @@ export function IncidentBar({
     change({ systeme: clean });
   };
 
+  /** Screenshots pasted or dropped into the entry: stored in the book's pictures right away. */
+  const addShots = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    for (const file of images) {
+      try {
+        const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "") || "png";
+        const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+        const name = `screenshot-${stamp}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+        const href = await saveImage(bookId, name, new Uint8Array(await file.arrayBuffer()));
+        const preview = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : "";
+        setShots((old) => [...old, { href, preview }]);
+      } catch (e) {
+        onError(`Bild nicht gespeichert: ${errText(e)}`);
+      }
+    }
+    return images.length > 0;
+  };
+
   const addEntry = async () => {
-    const text = entry.trim();
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    // The text, then each screenshot on a line of its own (inside the same entry).
+    const text = [entry.trim(), ...shots.map((s) => `![Screenshot ${time}](${s.href})`)].filter(Boolean).join("\n");
     if (!text || sending) return;
-    if (ctx.editable) {
-      insertTimelineEntries(ctx.editor, [timelineLine(userName, text, new Date(), kind, important)]);
+    const done = () => {
       setEntry("");
       setImportant(false);
+      for (const s of shots) if (s.preview) URL.revokeObjectURL(s.preview);
+      setShots([]);
+    };
+    if (ctx.editable) {
+      insertTimelineEntries(ctx.editor, [timelineLine(userName, text, now, kind, important)]);
+      done();
       return;
     }
     // Reading (or someone else edits): straight into the file; an open editor elsewhere takes it over.
     setSending(true);
     try {
       await appendTimeline(pageId, text, kind, important);
-      setEntry("");
-      setImportant(false);
+      done();
       await ctx.reload();
     } catch (e) {
       onError(`Eintrag nicht gespeichert: ${errText(e)}`);
@@ -471,23 +497,75 @@ export function IncidentBar({
             >
               <Star size={15} />
             </button>
-            <input
+            <textarea
               aria-label="Neuer Eintrag in der Zeitlinie"
-              placeholder="Was ist passiert, was wurde getan? Enter trägt es mit Uhrzeit und Namen ein."
+              placeholder="Was ist passiert, was wurde getan? Enter trägt es mit Uhrzeit und Namen ein, Umschalt+Enter macht eine neue Zeile, Strg+V fügt einen Screenshot an."
+              rows={Math.min(10, Math.max(2, entry.split("\n").length))}
               value={entry}
               onChange={(e) => setEntry(e.target.value)}
+              onPaste={(e) => {
+                const files = Array.from(e.clipboardData?.files ?? []);
+                if (files.some((f) => f.type.startsWith("image/"))) {
+                  e.preventDefault();
+                  void addShots(files);
+                }
+              }}
+              onDragOver={(e) => {
+                if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const files = Array.from(e.dataTransfer?.files ?? []);
+                if (files.some((f) => f.type.startsWith("image/"))) {
+                  e.preventDefault();
+                  void addShots(files);
+                }
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   void addEntry();
                 }
               }}
             />
-            <button type="button" className="incident-btn" disabled={!entry.trim() || sending} onClick={() => void addEntry()}>
+            <label className="incident-btn incident-attach" title="Screenshot oder Bild anhängen">
+              <ImagePlus size={15} />
+              <span className="sr-only">Bild anhängen</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  void addShots(files);
+                }}
+              />
+            </label>
+            <button type="button" className="incident-btn" disabled={(!entry.trim() && shots.length === 0) || sending} onClick={() => void addEntry()}>
               <Plus size={15} />
               Eintragen
             </button>
           </div>
+          {shots.length > 0 && (
+            <div className="incident-shots">
+              {shots.map((shot, i) => (
+                <span key={shot.href} className="incident-shot">
+                  <img src={shot.preview || undefined} alt={`Screenshot ${i + 1}`} />
+                  <button
+                    type="button"
+                    aria-label="Screenshot entfernen"
+                    onClick={() => {
+                      if (shot.preview) URL.revokeObjectURL(shot.preview);
+                      setShots((old) => old.filter((x) => x !== shot));
+                    }}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
