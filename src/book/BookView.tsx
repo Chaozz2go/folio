@@ -587,7 +587,12 @@ export function BookView() {
           </>
         )}
         <ChevronRight size={15} strokeWidth={1.6} />
-        <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title="Zum Anfang des Buchs">
+        <button
+          type="button"
+          // Incident book and Akte start with their overview, any other book with its first page.
+          onClick={() => void leave(() => openBook(bookId, incidentBook || akteBook || !book ? null : (allPages(book)[0]?.id ?? null)))}
+          title="Zum Anfang des Buchs"
+        >
           {book?.summary.title ?? ""}
         </button>
         {(incidentBook || akteBook) && (

@@ -29,6 +29,7 @@ vi.mock("../api/shelf", () => ({
   akteAdopt: vi.fn(),
   listDocLists: vi.fn(),
   setDocList: vi.fn(),
+  readPage: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -395,9 +396,13 @@ describe("BookView path", () => {
     api.loadBook.mockResolvedValue({
       ...book,
       summary: { ...book.summary, id: "IT/B", title: "IT-Handbuch", regal: "IT" },
-      chapters: [{ id: "IT/B/01 K", title: "Active Directory", pages: [{ id: "IT/B/01 K/01 Seite.md", title: "Tiering", kind: "markdown" }] }],
+      chapters: [
+        { id: "IT/B/00 E", title: "Einleitung", pages: [{ id: "IT/B/00 E/01 Start.md", title: "Start", kind: "markdown" }] },
+        { id: "IT/B/01 K", title: "Active Directory", pages: [{ id: "IT/B/01 K/01 Seite.md", title: "Tiering", kind: "markdown" }] },
+      ],
     });
     api.backlinks.mockResolvedValue([]);
+    api.readPage.mockResolvedValue("");
     mocks.flush.mockResolvedValue(undefined);
   });
   afterEach(cleanup);
@@ -421,6 +426,6 @@ describe("BookView path", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "IT-Handbuch" }));
     });
-    expect(mocks.openBook).toHaveBeenCalledWith("IT/B", null);
+    expect(mocks.openBook).toHaveBeenCalledWith("IT/B", "IT/B/00 E/01 Start.md");
   });
 });
