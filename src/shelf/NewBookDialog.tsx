@@ -5,6 +5,8 @@ import type { DocList } from "../api/types";
 export type NewBookKind = "book" | "incident" | "akte";
 
 interface Props {
+  /** The kind chosen at first (from where the dialog was opened). */
+  initialKind?: NewBookKind;
   heading: string;
   initialValue?: string;
   submitLabel: string;
@@ -18,9 +20,10 @@ interface Props {
   docLists?: DocList[];
 }
 
-export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel, docLists = [], regale = [], initialRegal = null }: Props) {
+export function NewBookDialog({
+  initialKind, heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel, docLists = [], regale = [], initialRegal = null }: Props) {
   const [title, setTitle] = useState(initialValue);
-  const [kind, setKind] = useState<NewBookKind>("book");
+  const [kind, setKind] = useState<NewBookKind>(initialKind ?? "book");
   const [list, setList] = useState<string>("");
   const [regal, setRegal] = useState(initialRegal ?? "");
   const selectedList = list || (docLists.length === 1 ? docLists[0].pageId : "");

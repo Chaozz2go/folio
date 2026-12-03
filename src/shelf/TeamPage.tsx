@@ -5,6 +5,7 @@ import type { ActivityEntry, BookSummary, LockInfo, MyTask } from "../api/types"
 import { useApp, useShelfChanged } from "../state/AppState";
 import { relativeTime } from "../ui/time";
 import { BookCover } from "./BookCover";
+import { bookClicks } from "./bookClicks";
 import { bookOfPage } from "./ids";
 import { groupOf, TASKS_CHANGED } from "./TasksPage";
 import "./home.css";
@@ -96,7 +97,7 @@ function Kpi({ label, value, note, Icon }: { label: string; value: ReactNode; no
 }
 
 /** The team: who is in it, what they work on, what is open. Only real data (no photos, no presence). */
-export function TeamPage({ books }: { books: BookSummary[] }) {
+export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMenu?(book: BookSummary, x: number, y: number): void }) {
   const { openBook, requestLeave, team } = useApp();
   const inTeam = team?.area === "team";
   const me = team?.userName ?? "";
@@ -239,7 +240,14 @@ export function TeamPage({ books }: { books: BookSummary[] }) {
           <Card title="Gemeinsame Bücher" Icon={BookOpen} wide>
             <div className="home-books">
               {recentBooks.map((b) => (
-                <button type="button" key={b.id} className="home-book" aria-label={b.title} title={b.title} onClick={() => open(b.id)}>
+                <button
+                  type="button"
+                  key={b.id}
+                  className="home-book"
+                  aria-label={b.title}
+                  title={`${b.title} – Strg+Klick: in neuem Tab`}
+                  {...bookClicks(b, (id) => open(id), (id) => openBook(id, null, { newTab: true }), onBookMenu)}
+                >
                   <span className="home-cover">
                     <BookCover book={b} size="large" favorite={b.favorite} />
                   </span>

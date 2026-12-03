@@ -206,4 +206,14 @@ describe("IncidentsOverview", () => {
     fireEvent.click(within(boards).getByRole("button", { name: /Neues Incident-Buch/ }));
     expect(onNewBook).toHaveBeenCalled();
   });
+
+  it("shows the date in the timeline where the day changes", async () => {
+    api.readPage.mockResolvedValue(
+      "## Zeitlinie\n\n- 02.12. 22:10 Lisa: Störung gemeldet\n- 02.12. 23:40 Tom: Neustart\n- 03.12. 00:15 Tom: Wieder da\n- 03.12. 08:00 Lisa: Nachkontrolle\n",
+    );
+    await show();
+    const card = await screen.findByRole("region", { name: "Timeline INC-1" });
+    await within(card).findByText("Nachkontrolle");
+    expect(Array.from(card.querySelectorAll("time")).map((t) => t.textContent)).toEqual(["02.12. 22:10", "23:40", "03.12. 00:15", "08:00"]);
+  });
 });

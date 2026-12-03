@@ -157,6 +157,23 @@ describe("ShelfView", () => {
     expect(await screen.findByText(/Noch kein Incident-Buch/)).toBeInTheDocument();
   });
 
+  it("chooses the kind of book from where it is made", async () => {
+    api.scanShelf.mockResolvedValue([mk("Personal", { kind: "akte" }), mk("Personal 2", { kind: "akte" })]);
+    mockView = { kind: "shelf", section: "akten" };
+    render(<ShelfView />);
+    await screen.findByText("Personal", CAPTION);
+    fireEvent.click(screen.getAllByRole("button", { name: /Neues Buch/ })[0]);
+    expect(within(screen.getByRole("dialog")).getByRole("radio", { name: /Akte/ })).toHaveAttribute("aria-checked", "true");
+    cleanup();
+    api.listIncidents.mockResolvedValue([]);
+    api.listRunbooks.mockResolvedValue([]);
+    api.scanShelf.mockResolvedValue([mk("Störungen", { kind: "incident" })]);
+    mockView = { kind: "shelf", section: "incidents" };
+    render(<ShelfView />);
+    fireEvent.click(await screen.findByRole("button", { name: /Neues Incident-Buch/ }));
+    expect(within(screen.getByRole("dialog")).getByRole("radio", { name: /Incident-Buch/ })).toHaveAttribute("aria-checked", "true");
+  });
+
   it("asks when the chosen shelf folder is Folio's program folder", async () => {
     // (a shelf with a book: an empty one would get the guide book first)
     api.scanShelf.mockResolvedValue([mk("Rust")]);
@@ -510,6 +527,27 @@ describe("ShelfView", () => {
       expect(captions()).toEqual(["Mitte"]);
       fireEvent.click(within(tabs).getByRole("tab", { name: /Unsortiert/ }));
       expect(captions()).toEqual(["Alt", "Leer", "Neu"]);
+    });
+
+    it("moves between the Regal tabs with the arrow keys (one tab stop)", async () => {
+      api.scanShelf.mockResolvedValue(books());
+      render(<ShelfView />);
+      await screen.findByText("Neu", CAPTION);
+      const tabs = within(screen.getByRole("tablist", { name: "Regale" })).getAllByRole("tab");
+      expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+      tabs[0].focus();
+      fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
+      expect(document.activeElement).toBe(tabs[1]);
+      expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+      expect(captions()).toEqual(["Mitte"]);
+      fireEvent.keyDown(tabs[1], { key: "End" });
+      expect(tabs[2]).toHaveAttribute("aria-selected", "true");
+      fireEvent.keyDown(tabs[2], { key: "ArrowRight" });
+      expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+      fireEvent.keyDown(tabs[0], { key: "ArrowLeft" });
+      expect(tabs[2]).toHaveAttribute("aria-selected", "true");
+      fireEvent.keyDown(tabs[2], { key: "Home" });
+      expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     });
 
     it("searches across Regale without calling a Regal empty, and says when nothing matches in a tab", async () => {

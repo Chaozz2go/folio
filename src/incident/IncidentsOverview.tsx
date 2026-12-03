@@ -38,6 +38,18 @@ function timelineOf(md: string): Entry[] {
   return out;
 }
 
+/** The day of a timeline time ("03.12. 09:24" → "03.12."). */
+const dayOf = (time: string) => (time.includes(" ") ? time.slice(0, time.lastIndexOf(" ")) : "");
+
+/** The time of the n-th of the last five entries; with the date where the day changes, if they span days. */
+function timeLabel(entries: Entry[], n: number): string {
+  const shown = entries.slice(-5);
+  const e = shown[n];
+  const days = new Set(shown.map((x) => dayOf(x.time)));
+  if (days.size <= 1) return e.time.split(" ").pop() ?? e.time;
+  return n === 0 || dayOf(shown[n - 1].time) !== dayOf(e.time) ? e.time : (e.time.split(" ").pop() ?? e.time);
+}
+
 function Kpi({ label, Icon, tone, value, note }: { label: string; Icon: typeof Clock; tone: string; value: ReactNode; note?: ReactNode }) {
   return (
     <div className={`ov-kpi ${tone}`} role="group" aria-label={label}>
@@ -410,7 +422,7 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
               <ol className="ov-steps">
                 {timeline.entries.slice(-5).map((e, n) => (
                   <li key={n} className={e.important ? "important" : ""}>
-                    <time>{e.time.split(" ").pop()}</time>
+                    <time>{timeLabel(timeline.entries as Entry[], n)}</time>
                     <div>
                       <strong>{e.text}</strong>
                       <small>

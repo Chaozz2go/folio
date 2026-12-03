@@ -45,10 +45,11 @@ const task = (text: string, extra: Partial<MyTask> = {}): MyTask => ({
   mine: true,
   ...extra,
 });
+const onBookMenu = vi.fn();
 const region = (name: string) => screen.getByRole("region", { name });
 
 const show = async (books = [book("Handbuch"), book("Störungen", { kind: "incident", openIncidents: 2 })]) => {
-  render(<TeamPage books={books} />);
+  render(<TeamPage books={books} onBookMenu={onBookMenu} />);
   await act(async () => {});
 };
 
@@ -176,5 +177,14 @@ describe("TeamPage", () => {
     const comments = region("Letzte Kommentare");
     expect(comments.textContent).toContain("Patrick Brunner hat „CRL“ kommentiert");
     expect(api.teamChanges).not.toHaveBeenCalled();
+  });
+
+  it("has the book menu and new tabs for the shared books", async () => {
+    await show([book("Handbuch")]);
+    const cover = within(region("Gemeinsame Bücher")).getByRole("button", { name: "Handbuch" });
+    fireEvent.contextMenu(cover, { clientX: 5, clientY: 6 });
+    expect(onBookMenu).toHaveBeenCalledWith(expect.objectContaining({ id: "Handbuch" }), 5, 6);
+    fireEvent.click(cover, { ctrlKey: true });
+    expect(app.openBook).toHaveBeenLastCalledWith("Handbuch", null, { newTab: true });
   });
 });

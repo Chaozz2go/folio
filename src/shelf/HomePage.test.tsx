@@ -61,9 +61,10 @@ const task = (text: string, extra: Partial<MyTask> = {}): MyTask => ({
   ...extra,
 });
 
+const onBookMenu = vi.fn();
 const show = async (books: BookSummary[] = [book("Handbuch")]) => {
   const onNewBook = vi.fn();
-  render(<HomePage books={books} shelfPath="/regal" onNewBook={onNewBook} />);
+  render(<HomePage books={books} shelfPath="/regal" onNewBook={onNewBook} onBookMenu={onBookMenu} />);
   await act(async () => {});
   return onNewBook;
 };
@@ -241,5 +242,16 @@ describe("HomePage", () => {
     await show([book("A", { title: "Neuer Name" })]);
     expect(card("Weiterlesen").textContent).toContain("Neuer Name");
     expect(card("Team-Aktivität").textContent).toContain("Lisa hat „S“ kommentiert");
+  });
+
+  it("has the book menu on right click and opens a book in a new tab with Ctrl or the middle button", async () => {
+    await show([book("Handbuch"), book("Runbooks")]);
+    const cover = within(card("Meine Bücher")).getByRole("button", { name: "Runbooks" });
+    fireEvent.contextMenu(cover, { clientX: 40, clientY: 60 });
+    expect(onBookMenu).toHaveBeenCalledWith(expect.objectContaining({ id: "Runbooks" }), 40, 60);
+    fireEvent.click(cover, { ctrlKey: true });
+    expect(app.openBook).toHaveBeenLastCalledWith("Runbooks", null, { newTab: true });
+    fireEvent(cover, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(app.openBook).toHaveBeenCalledTimes(2);
   });
 });

@@ -337,7 +337,8 @@
 
 .ov-steps time {
   flex: none;
-  width: 42px;
+  min-width: 42px;
+  white-space: nowrap;
   color: var(--c-text-2);
   font-size: 13px;
   font-variant-numeric: tabular-nums;

@@ -37,7 +37,7 @@ import { TeamPage } from "./TeamPage";
 import { IncidentsOverview } from "../incident/IncidentsOverview";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
-import { NewBookDialog } from "./NewBookDialog";
+import { NewBookDialog, type NewBookKind } from "./NewBookDialog";
 import { RegalDialog } from "./RegalDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
@@ -77,7 +77,7 @@ import "./shelf.css";
 
 type Dialog =
   | { kind: "createRegal" }
-  | { kind: "new"; regal: string | null }
+  | { kind: "new"; regal: string | null; bookKind?: NewBookKind }
   | { kind: "regal"; book: BookSummary }
   | { kind: "renameRegal"; regal: string }
   | { kind: "rename"; book: BookSummary }
@@ -505,7 +505,24 @@ export function ShelfView() {
         subtitle={headerFor[sec][1]}
       />
       {sec === "shelf" && regale.length > 0 && (
-        <div className="regal-tabs" role="tablist" aria-label="Regale">
+        <div
+          className="regal-tabs"
+          role="tablist"
+          aria-label="Regale"
+          onKeyDown={(e) => {
+            // One tab stop; the arrows (and Home/End) move between the Regale and show them.
+            const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+            if (!keys.includes(e.key)) return;
+            const all = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+            const at = all.indexOf(document.activeElement as HTMLButtonElement);
+            if (at < 0) return;
+            e.preventDefault();
+            const next =
+              e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (at + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length;
+            all[next].focus();
+            all[next].click();
+          }}
+        >
           {[
             { id: "", label: "Alle Bücher", count: books.length },
             ...regale.map((r) => ({ id: r, label: r, count: books.filter((b) => b.regal === r).length })),
@@ -516,6 +533,7 @@ export function ShelfView() {
               type="button"
               role="tab"
               aria-selected={regalFilter === t.id}
+              tabIndex={regalFilter === t.id ? 0 : -1}
               className={`regal-tab${regalFilter === t.id ? " active" : ""}`}
               onClick={() => setFilter(t.id)}
             >
@@ -556,7 +574,14 @@ export function ShelfView() {
             type="button"
             className="btn-primary"
             aria-label="Neues Buch"
-            onClick={() => setDialog({ kind: "new", regal: regalFilter && regalFilter !== "__loose" ? regalFilter : null })}
+            onClick={() =>
+              setDialog({
+                kind: "new",
+                regal: regalFilter && regalFilter !== "__loose" ? regalFilter : null,
+                // Made from the Incidents or Akten page: that kind of book.
+                bookKind: section === "incidents" ? "incident" : section === "akten" ? "akte" : undefined,
+              })
+            }
           >
             <Plus size={18} />
             Neues Buch
@@ -772,11 +797,16 @@ export function ShelfView() {
             }
           />
         ) : section === "incidents" && books.some((b) => b.kind === "incident") ? (
-          <IncidentsOverview books={books.filter((b) => b.kind === "incident")} onNewBook={() => setDialog({ kind: "new", regal: null })} />
+          <IncidentsOverview books={books.filter((b) => b.kind === "incident")} onNewBook={() => setDialog({ kind: "new", regal: null, bookKind: "incident" })} />
         ) : section === "team" ? (
-          <TeamPage books={books} />
+          <TeamPage books={books} onBookMenu={(b, x, y) => setMenu({ book: b, x, y })} />
         ) : section === "home" ? (
-          <HomePage books={books} shelfPath={shelfPath} onNewBook={() => setDialog({ kind: "new", regal: null })} />
+          <HomePage
+            books={books}
+            shelfPath={shelfPath}
+            onNewBook={() => setDialog({ kind: "new", regal: null })}
+            onBookMenu={(b, x, y) => setMenu({ book: b, x, y })}
+          />
         ) : (
           library(section)
         )}
@@ -820,6 +850,7 @@ export function ShelfView() {
           heading="Neues Buch"
           submitLabel="Anlegen"
           offerKinds
+          initialKind={dialog.bookKind}
           docLists={docLists}
           regale={regale}
           initialRegal={dialog.regal}

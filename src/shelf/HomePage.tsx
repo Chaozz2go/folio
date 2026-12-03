@@ -6,6 +6,7 @@ import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { recentPages, type RecentPage } from "../ui/recent";
 import { relativeTime } from "../ui/time";
 import { BookCover } from "./BookCover";
+import { bookClicks } from "./bookClicks";
 import { groupOf, TASKS_CHANGED } from "./TasksPage";
 import { duration, parseStamp, phaseLabel, phaseOf, PRIORITIES } from "../incident/incident";
 import "./home.css";
@@ -47,6 +48,8 @@ interface Props {
   books: BookSummary[];
   shelfPath: string | null;
   onNewBook(): void;
+  /** A right click on a book: its menu (as on the shelf). */
+  onBookMenu?(book: BookSummary, x: number, y: number): void;
 }
 
 function Card({ title, Icon, more, wide, children }: { title: string; Icon: typeof Clock; more?: [string, () => void]; wide?: boolean; children: ReactNode }) {
@@ -67,7 +70,7 @@ function Card({ title, Icon, more, wide, children }: { title: string; Icon: type
 }
 
 /** The start page: where one left off, what is due and what happens — only real data, empty cards stay away. */
-export function HomePage({ books, shelfPath, onNewBook }: Props) {
+export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
   const { openBook, openShelf, requestLeave, switchArea, team } = useApp();
   const area = team?.area ?? "privat";
   const me = team?.userName ?? "";
@@ -334,7 +337,14 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
           <Card title="Meine Bücher" Icon={BookOpen} more={["Bücherregal öffnen", () => go("shelf")]} wide>
             <div className="home-books">
               {myBooks.map((b) => (
-                <button type="button" key={b.id} className="home-book" aria-label={b.title} title={b.title} onClick={() => open(b.id)}>
+                <button
+                  type="button"
+                  key={b.id}
+                  className="home-book"
+                  aria-label={b.title}
+                  title={`${b.title} – Strg+Klick: in neuem Tab`}
+                  {...bookClicks(b, (id) => open(id), (id) => openBook(id, null, { newTab: true }), onBookMenu)}
+                >
                   <span className="home-cover">
                     <BookCover book={b} size="large" favorite={b.favorite} />
                   </span>
