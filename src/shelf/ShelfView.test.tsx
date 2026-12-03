@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ShelfView, relativeDay } from "./ShelfView";
 import * as shelfApi from "../api/shelf";
+import * as dialogApi from "@tauri-apps/plugin-dialog";
 import type { BookSummary } from "../api/types";
 import { runBackgroundExtraction } from "../pdf/backgroundExtract";
 
@@ -34,6 +35,7 @@ vi.mock("../api/shelf", () => ({
   listRunbooks: vi.fn(),
   readPage: vi.fn(),
   createIncident: vi.fn(),
+  shelfFolderSuggestion: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("../pdf/backgroundExtract", () => ({ runBackgroundExtraction: vi.fn() }));
@@ -42,7 +44,7 @@ vi.mock("../state/AppState", () => ({
   useApp: () => ({
     shelfPath: "C:/Regal",
     openBook: mockOpenBook,
-    setShelfPath: vi.fn(),
+    setShelfPath: mockSetShelfPath,
     view: mockView,
     team: mockTeam,
     forwardTabs: mockForwardTabs,
@@ -52,6 +54,7 @@ vi.mock("../state/AppState", () => ({
 }));
 
 const mockOpenBook = vi.fn();
+const mockSetShelfPath = vi.fn();
 const mockForwardTabs = vi.fn();
 const mockCloseBookTabs = vi.fn();
 let mockTeam: { area: string; userName: string } | null = null;
@@ -152,6 +155,32 @@ describe("ShelfView", () => {
     mockView = { kind: "shelf", section: "incidents" };
     render(<ShelfView />);
     expect(await screen.findByText(/Noch kein Incident-Buch/)).toBeInTheDocument();
+  });
+
+  it("asks when the chosen shelf folder is Folio's program folder", async () => {
+    // (a shelf with a book: an empty one would get the guide book first)
+    api.scanShelf.mockResolvedValue([mk("Rust")]);
+    api.shelfFolderSuggestion.mockImplementation(async (p) => (p === "C:/Folio-Portable" ? "C:/Folio-Portable/Bücherregal" : null));
+    vi.mocked(dialogApi.open).mockResolvedValue("C:/Folio-Portable");
+    mockView = { kind: "shelf", section: "settings" };
+    render(<ShelfView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Bücherregale" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Regal-Ordner ändern/ }));
+    });
+    const ask = await screen.findByRole("dialog", { name: "Programmordner" });
+    await act(async () => {
+      fireEvent.click(within(ask).getByRole("button", { name: "Unterordner „Bücherregal“ nehmen" }));
+    });
+    expect(mockSetShelfPath).toHaveBeenCalledWith("C:/Folio-Portable/Bücherregal");
+    mockSetShelfPath.mockClear();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Regal-Ordner ändern/ }));
+    });
+    await act(async () => {
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "Programmordner" })).getByRole("button", { name: "Trotzdem diesen Ordner" }));
+    });
+    expect(mockSetShelfPath).toHaveBeenCalledWith("C:/Folio-Portable");
   });
 
   it("disables submit for blank titles", async () => {

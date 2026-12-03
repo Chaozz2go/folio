@@ -159,6 +159,23 @@ pub fn save_backup(loc: &Location, dir: Option<&Path>) -> io::Result<()> {
     update(&loc.dir, |s| s.backup_path = stored)
 }
 
+/// The folder is Folio's own program folder (the running exe's, or a portable one by its
+/// marks): no place for the books, the program's files would mix with them.
+pub fn is_program_folder(dir: &Path, exe_dir: Option<&Path>) -> bool {
+    let same = |a: &Path, b: &Path| match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    };
+    if exe_dir.is_some_and(|e| same(dir, e)) {
+        return true;
+    }
+    let Ok(entries) = fs::read_dir(dir) else { return false };
+    entries.flatten().any(|e| {
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        name == PORTABLE_MARKER || name == ".buchapp-webview" || (name.starts_with("folio") && name.ends_with(".exe"))
+    })
+}
+
 /// How often to back up and how many to keep; unknown values fall back to the default.
 pub fn load_schedule(loc: &Location) -> crate::backup::Schedule {
     let s = load(&loc.dir);
@@ -317,5 +334,27 @@ mod tests {
         // the other settings stay
         save_backup(&loc, Some(&tmp.path().join("B"))).unwrap();
         assert_eq!(load_schedule(&loc).keep, 30);
+    }
+
+    #[test]
+    fn knows_the_program_folder_when_it_is_chosen_as_shelf() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = tmp.path().join("Folio-Portable");
+        fs::create_dir_all(&app).unwrap();
+        // the running program's folder
+        assert!(is_program_folder(&app, Some(&app)));
+        // a portable folder recognised by its marks, also when another Folio runs
+        fs::write(app.join(PORTABLE_MARKER), "").unwrap();
+        assert!(is_program_folder(&app, None));
+        let other = tmp.path().join("Andere");
+        fs::create_dir_all(other.join(".buchapp-webview")).unwrap();
+        assert!(is_program_folder(&other, None));
+        let exe = tmp.path().join("Mit Exe");
+        fs::create_dir_all(&exe).unwrap();
+        fs::write(exe.join("Folio.exe"), "").unwrap();
+        assert!(is_program_folder(&exe, None));
+        // the shelf folder next to it is fine, and so is any other
+        assert!(!is_program_folder(&app.join(PORTABLE_SHELF), Some(&app)));
+        assert!(!is_program_folder(&tmp.path().join("Bücher"), Some(&app)));
     }
 }

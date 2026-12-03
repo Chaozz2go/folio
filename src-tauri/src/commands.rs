@@ -385,6 +385,51 @@ pub async fn set_shelf_path(
     Ok(())
 }
 
+/// If `path` (or the open shelf) is Folio's own program folder: the subfolder to take instead.
+#[tauri::command]
+pub async fn shelf_folder_suggestion(state: State<'_, AppState>, path: Option<String>) -> Result<Option<String>, String> {
+    let dir = match path {
+        Some(p) => PathBuf::from(p),
+        None => match root_of(&state) {
+            Ok(r) => r,
+            Err(_) => return Ok(None),
+        },
+    };
+    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+    Ok(settings::is_program_folder(&dir, exe_dir.as_deref())
+        .then(|| dir.join(settings::PORTABLE_SHELF).to_string_lossy().into_owned()))
+}
+
+/// The open (own) shelf is the portable program folder: moves its books into the subfolder
+/// „Bücherregal“ and opens that. Refused while someone else edits, or in the team area.
+#[tauri::command]
+pub async fn move_shelf_into_subfolder(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    if area_of(&state) == Area::Team {
+        return Err("Das geht nur im eigenen Bereich (Privat).".into());
+    }
+    let root = root_of(&state)?;
+    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+    if !settings::is_program_folder(&root, exe_dir.as_deref()) {
+        return Err("Das Regal liegt nicht im Programmordner.".into());
+    }
+    let me = me_of(&state);
+    if let Some(l) = locks::others(&root, &me, locks::now_ms()).into_iter().next() {
+        return Err(format!("{} bearbeitet gerade „{}“. Bitte später noch einmal versuchen.", l.user, title_of(&l.page_id)));
+    }
+    if state.restoring.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err(RESTORING.to_string());
+    }
+    locks::release_all(&root, &me);
+    let moved = crate::backup::move_into_subfolder(&root, settings::PORTABLE_SHELF).map_err(|e| e.to_string());
+    state.restoring.store(false, std::sync::atomic::Ordering::SeqCst);
+    let sub = moved?;
+    let loc = settings_location(&app)?;
+    settings::save_shelf(&loc, &sub).map_err(|e| e.to_string())?;
+    open_shelf(&app, &state, sub.clone());
+    log(&state, "Regal in Unterordner verschoben", &sub.to_string_lossy(), "");
+    Ok(sub.to_string_lossy().into_owned())
+}
+
 /// Where the settings live: next to the exe in portable mode, else the app config folder.
 pub fn settings_location(app: &AppHandle) -> Result<settings::Location, String> {
     let program = std::env::current_exe()

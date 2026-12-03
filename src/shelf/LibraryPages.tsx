@@ -17,13 +17,14 @@ import {
   Sun,
   WandSparkles,
 } from "lucide-react";
-import { deleteTemplate, listTemplates, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath, setBackupSchedule } from "../api/shelf";
+import { deleteTemplate, listTemplates, readTemplate, renameTemplate, moveShelfIntoSubfolder, restoreBackup, saveTemplate, setBackupPath, setBackupSchedule } from "../api/shelf";
 import { ActivityLog } from "./ActivityLog";
 import { SetupWizard } from "../setup/SetupWizard";
 import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
 import { dayAndTime } from "../ui/time";
 import { TemplateEditor } from "./TemplateEditor";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { ProgramFolderNote } from "../setup/ProgramFolderNote";
 import { useTheme, type Theme } from "../ui/theme";
 import { setSpellcheck, spellcheckOn } from "../ui/prefs";
 import { TeamSettings } from "./TeamSettings";
@@ -218,7 +219,8 @@ interface BackupProps {
   onBackup(): void;
   onOpenBackups(): void;
   /** After a backup was put back: Folio starts afresh on the restored shelf. */
-  onRestored(): void;
+  /** The shelf was replaced (backup put back, books moved): Folio starts afresh, then shows `note`. */
+  onRestored(note?: string): void;
 }
 
 export function BackupsPage(p: BackupProps) {
@@ -468,11 +470,34 @@ export function SettingsPage({
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [theme, setTheme] = useTheme();
   const [spell, setSpell] = useState(spellcheckOn);
-  const { team } = useApp();
+  const { team, requestLeave } = useApp();
   const inTeam = team?.area === "team";
   const [setup, setSetup] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const moveBooks = () => {
+    setMoving(false);
+    setMoveError(null);
+    // Open pages are saved first: their files move.
+    requestLeave(() => {
+      moveShelfIntoSubfolder().then(
+        (sub) => backups.onRestored(`Bücher in den Unterordner umgezogen: ${sub}. Das Programm bleibt im Ordner darüber.`),
+        (e) => setMoveError(`Bücher nicht umgezogen: ${errText(e)}`),
+      );
+    });
+  };
   return (
     <div className="lib-page">
+      {moving && (
+        <ConfirmDialog
+          label="Bücher umziehen"
+          message="Alle Bücher, Regale und der Verlauf ziehen in den Unterordner „Bücherregal“. Programmdateien bleiben, wo sie sind."
+          detail="Folio öffnet danach das Regal im Unterordner neu. Bearbeitet gerade jemand eine Seite, geht es erst später."
+          confirmLabel="Umziehen"
+          onConfirm={moveBooks}
+          onCancel={() => setMoving(false)}
+        />
+      )}
       {setup && (
         <div className="dialog-overlay">
           <SetupWizard
@@ -556,6 +581,12 @@ export function SettingsPage({
               <section className="lib-card">
                 <h2>{inTeam ? "Geöffneter Ordner (Team)" : "Bücherregal-Ordner"}</h2>
                 <p className="lib-path">{shelfPath}</p>
+                {!inTeam && <ProgramFolderNote path={null} mode="move" onUse={() => setMoving(true)} />}
+                {moveError && (
+                  <p className="backup-problem" role="alert">
+                    {moveError}
+                  </p>
+                )}
                 {inTeam && <p>Ein anderer eigener Ordner bringt dich zurück zu „Privat“.</p>}
                 <button type="button" onClick={onChangeFolder}>
                   <FolderOpen size={16} />

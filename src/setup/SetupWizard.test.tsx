@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import * as shelfApi from "../api/shelf";
 import { SetupWizard } from "./SetupWizard";
 
-vi.mock("../api/shelf", () => ({ setUserName: vi.fn(), setBackupPath: vi.fn(), setTeamPath: vi.fn(), teamInfo: vi.fn() }));
+vi.mock("../api/shelf", () => ({ setUserName: vi.fn(), setBackupPath: vi.fn(), setTeamPath: vi.fn(), teamInfo: vi.fn(), shelfFolderSuggestion: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 const app = vi.hoisted(() => ({ setShelfPath: vi.fn(), refreshTeam: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => app }));
@@ -34,6 +34,19 @@ describe("SetupWizard run again", () => {
     expect(app.setShelfPath).not.toHaveBeenCalled();
     expect(api.setTeamPath).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("warns about the program folder and takes its subfolder instead", async () => {
+    api.shelfFolderSuggestion.mockImplementation(async (p) => (p === "C:/Folio-Portable" ? "C:/Folio-Portable/Bücherregal" : null));
+    render(<SetupWizard initial={{ ...initial, shelf: "C:/Folio-Portable" }} onDone={vi.fn()} onCancel={vi.fn()} />);
+    next();
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain("Programmordner von Folio");
+    await act(async () => {
+      fireEvent.click(within(note).getByRole("button", { name: /Unterordner „Bücherregal“ nehmen/ }));
+    });
+    expect(screen.getByText("C:/Folio-Portable/Bücherregal")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("can be cancelled", () => {

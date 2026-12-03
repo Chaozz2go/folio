@@ -27,6 +27,7 @@ import {
   setCover,
   setFavorite,
   updateBook,
+  shelfFolderSuggestion,
 } from "../api/shelf";
 import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
@@ -86,7 +87,8 @@ type Dialog =
   | { kind: "export"; book: Book }
   | { kind: "shelveTeam" }
   | { kind: "removeRegal"; regal: string }
-  | { kind: "removeCover"; book: BookSummary };
+  | { kind: "removeCover"; book: BookSummary }
+  | { kind: "programFolder"; chosen: string; sub: string };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -247,9 +249,10 @@ export function ShelfView() {
   // Folio started afresh after a backup was put back.
   useEffect(() => {
     try {
-      if (sessionStorage.getItem("folio.restored")) {
+      const note = sessionStorage.getItem("folio.restored");
+      if (note) {
         sessionStorage.removeItem("folio.restored");
-        setNotice("Sicherung eingespielt. Der Stand davor liegt als „… vor Wiederherstellung“ im Backup-Ordner.");
+        setNotice(note === "1" ? "Sicherung eingespielt. Der Stand davor liegt als „… vor Wiederherstellung“ im Backup-Ordner." : note);
       }
     } catch {
       // only a note
@@ -307,7 +310,14 @@ export function ShelfView() {
   async function changeFolder() {
     await run(async () => {
       const chosen = await open({ directory: true });
-      if (typeof chosen === "string") { setFilter(""); await setShelfPath(chosen); }
+      if (typeof chosen !== "string") return;
+      // Folio's own (portable) program folder: better a subfolder of it.
+      const sub = await Promise.resolve()
+        .then(() => shelfFolderSuggestion(chosen))
+        .catch(() => null);
+      if (sub) return setDialog({ kind: "programFolder", chosen, sub });
+      setFilter("");
+      await setShelfPath(chosen);
     });
   }
 
@@ -668,9 +678,9 @@ export function ShelfView() {
   );
 
   /** A backup was put back: the program starts afresh on the restored shelf (tabs, caches, index). */
-  const restored = () => {
+  const restored = (note?: string) => {
     try {
-      sessionStorage.setItem("folio.restored", "1");
+      sessionStorage.setItem("folio.restored", note ?? "1");
     } catch {
       // only for the note after starting again
     }
@@ -828,6 +838,32 @@ export function ShelfView() {
               openBook(created.id);
             });
           }}
+        />
+      )}
+      {dialog?.kind === "programFolder" && (
+        <ConfirmDialog
+          label="Programmordner"
+          message="Dieser Ordner ist der Programmordner von Folio. Bücher und Programmdateien würden sich dort mischen."
+          detail={`Besser ist ein eigener Unterordner: ${dialog.sub}`}
+          confirmLabel="Unterordner „Bücherregal“ nehmen"
+          alternativeLabel="Trotzdem diesen Ordner"
+          onConfirm={() => {
+            const sub = dialog.sub;
+            setDialog(null);
+            void run(async () => {
+              setFilter("");
+              await setShelfPath(sub);
+            });
+          }}
+          onAlternative={() => {
+            const chosen = dialog.chosen;
+            setDialog(null);
+            void run(async () => {
+              setFilter("");
+              await setShelfPath(chosen);
+            });
+          }}
+          onCancel={() => setDialog(null)}
         />
       )}
       {dialog?.kind === "createRegal" && (

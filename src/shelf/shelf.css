@@ -1735,3 +1735,30 @@
   color: var(--c-text);
   font: 13.5px var(--ui-font);
 }
+
+/* The shelf folder is Folio's program folder. */
+.program-folder-note {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, #d68910 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, #d68910 10%, transparent);
+  color: var(--c-text);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.program-folder-note > svg {
+  flex: none;
+  margin-top: 2px;
+  color: #b9770e;
+}
+
+.program-folder-note code {
+  display: block;
+  margin: 6px 0 8px;
+  font-size: 12.5px;
+  word-break: break-all;
+}

@@ -1,3 +1,4 @@
+import { ProgramFolderNote } from "./ProgramFolderNote";
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Archive, ArrowLeft, ArrowRight, Check, FolderOpen, FolderPlus, User, Users } from "lucide-react";
@@ -156,6 +157,7 @@ export function SetupWizard({ initial, onCancel, onDone }: Props) {
                   <Check size={15} /> <span>{shelf}</span>
                 </p>
               )}
+              {shelf && <ProgramFolderNote path={shelf} mode="choose" onUse={setShelf} />}
             </>
           )}
 
