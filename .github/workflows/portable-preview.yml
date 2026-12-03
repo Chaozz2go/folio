@@ -1,6 +1,8 @@
 name: Windows Portable Preview
 
 on:
+  push:
+    branches: [fix/backup-explorer-stability]
   workflow_dispatch:
     inputs:
       ref:
@@ -19,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -31,6 +33,7 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build portable executable
         run: npm run tauri -- build --no-bundle
       - name: Prepare portable files
