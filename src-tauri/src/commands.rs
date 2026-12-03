@@ -24,6 +24,8 @@ pub struct AppState {
     pub noted: Mutex<std::collections::HashMap<String, u64>>,
     /// When this program last logged an edit per page (Protokoll).
     pub logged: Mutex<std::collections::HashMap<String, u64>>,
+    /// A backup is being put back: nothing else reads or writes the shelf meanwhile.
+    pub restoring: std::sync::atomic::AtomicBool,
 }
 
 impl Default for AppState {
@@ -35,6 +37,7 @@ impl Default for AppState {
             area: Mutex::new(Area::Privat),
             noted: Mutex::default(),
             logged: Mutex::default(),
+            restoring: Default::default(),
             me: Mutex::new(Me {
                 session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
                 user: settings::login_name(),
@@ -103,7 +106,8 @@ fn guard_after(state: &AppState, page_id: &str) -> Result<(), String> {
     }
 }
 
-/// Notes for "Was ist neu?" that this user changed a page of the team's shelf.
+const RESTORING: &str = "Gerade wird eine Sicherung eingespielt. Bitte einen Moment warten.";
+
 /// Notes in the log (Einstellungen → Protokoll) what the user did; edits once in a while.
 fn log(state: &AppState, action: &str, target: &str, detail: &str) {
     let Ok(root) = root_of(state) else { return };
@@ -131,6 +135,7 @@ pub async fn activity_log(state: State<'_, AppState>, days: u64) -> Result<Vec<c
     Ok(crate::activity::list(&root_of(&state)?, since, 5000))
 }
 
+/// Notes for "Was ist neu?" that this user changed a page of the team's shelf.
 fn note_change(state: &AppState, page_id: &str, kind: &str) {
     log(state, if kind == "neu" { "angelegt" } else { kind }, page_id, "");
     if area_of(state) != Area::Team {
@@ -192,8 +197,9 @@ pub async fn resolve_comment(
 
 #[tauri::command]
 pub async fn delete_comment(state: State<'_, AppState>, page_id: String, id: String) -> Result<(), String> {
+    s(crate::comments::delete(&root_of(&state)?, &page_id, &id, &me_of(&state).user))?;
     log(&state, "Kommentar gelöscht", &page_id, "");
-    s(crate::comments::delete(&root_of(&state)?, &page_id, &id, &me_of(&state).user))
+    Ok(())
 }
 
 /// Open comments per page of a book (for the chapter tree).
@@ -330,6 +336,9 @@ fn book_of(state: &AppState, id: &str) -> String {
 }
 
 fn root_of(state: &AppState) -> Result<PathBuf, String> {
+    if state.restoring.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(RESTORING.to_string());
+    }
     state
         .root
         .lock()
@@ -866,19 +875,40 @@ pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<St
 #[tauri::command]
 pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<String, String> {
     let root = root_of(&state)?;
-    if let Some(l) = locks::others(&root, &me_of(&state), locks::now_ms()).into_iter().next() {
-        return Err(format!(
-            "{} bearbeitet gerade „{}“. Eine Sicherung lässt sich erst einspielen, wenn niemand im Regal schreibt.",
-            l.user,
-            title_of(&l.page_id)
-        ));
+    let me = me_of(&state);
+    let busy = |root: &Path| -> Option<String> {
+        locks::others(root, &me, locks::now_ms()).into_iter().next().map(|l| {
+            format!(
+                "{} bearbeitet gerade „{}“. Eine Sicherung lässt sich erst einspielen, wenn niemand im Regal schreibt.",
+                l.user,
+                if l.page_id == locks::SHELF { "das ganze Regal".to_string() } else { title_of(&l.page_id) }
+            )
+        })
+    };
+    if let Some(why) = busy(&root) {
+        return Err(why);
     }
     let dir = reachable_backup_dir(&app, &state)?;
+    if crate::backup::inside_each_other(&root, &dir) {
+        return Err(format!(
+            "Der Backup-Ordner {} liegt im Regal. Bitte zuerst einen Ordner außerhalb des Regals wählen.",
+            dir.display()
+        ));
+    }
+    if state.restoring.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err(RESTORING.to_string());
+    }
+    // Others do not start editing meanwhile (for up to two hours; the lock goes with the swap).
+    let _ = locks::hold_shelf(&root, &me, locks::now_ms(), 2 * 60 * 60 * 1000);
     // Our own writes: the watcher stays quiet until the index is rebuilt below.
     for b in shelf::scan::scan_shelf(&root).unwrap_or_default() {
         mark_own(&state, &b.id);
     }
-    let before = crate::backup::restore(&root, Path::new(&path), &dir, &now_stamp()).map_err(|e| e.to_string())?;
+    let check = || busy(&root).map_or(Ok(()), |why| Err(std::io::Error::other(why)));
+    let result = crate::backup::restore(&root, Path::new(&path), &dir, &now_stamp(), &check);
+    locks::release(&root, locks::SHELF, &me);
+    state.restoring.store(false, std::sync::atomic::Ordering::SeqCst);
+    let before = result.map_err(|e| e.to_string())?;
     // The shelf is another now: index, watcher and the program's view start afresh.
     open_shelf(&app, &state, root);
     let name = Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(path.clone());
@@ -919,13 +949,29 @@ pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<B
 
 /// Sets (or with `None` resets to "next to the shelf") the own backup folder.
 #[tauri::command]
-pub async fn set_backup_path(app: AppHandle, path: Option<String>) -> Result<(), String> {
+pub async fn set_backup_path(app: AppHandle, state: State<'_, AppState>, path: Option<String>) -> Result<(), String> {
     let loc = settings_location(&app)?;
     let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).map(PathBuf::from);
+    if let (Some(p), Ok(root)) = (&path, root_of(&state)) {
+        backup_folder_allowed(&root, p)?;
+    }
     if let Some(p) = &path {
         std::fs::create_dir_all(p).map_err(|e| format!("Der Ordner {} lässt sich nicht anlegen: {e}", p.display()))?;
     }
     settings::save_backup(&loc, path.as_deref()).map_err(|e| e.to_string())
+}
+
+/// A backup folder must not lie inside the shelf (a restore would put it aside, and every
+/// backup would end up in the next one), nor the shelf inside it.
+fn backup_folder_allowed(root: &Path, dir: &Path) -> Result<(), String> {
+    if crate::backup::inside_each_other(root, dir) {
+        return Err(format!(
+            "{} liegt im Regal {} (oder umgekehrt). Bitte einen Ordner außerhalb des Regals wählen, am besten auf einem anderen Laufwerk.",
+            dir.display(),
+            root.display()
+        ));
+    }
+    Ok(())
 }
 
 /// Opens the backup folder in the file manager.
@@ -1910,9 +1956,10 @@ pub async fn list_regale(state: State<'_, AppState>) -> Result<Vec<String>, Stri
 /// Removes an empty Regal.
 #[tauri::command]
 pub async fn remove_regal(state: State<'_, AppState>, name: String) -> Result<(), String> {
-    log(&state, "Regal entfernt", &name, "");
     mark_own(&state, &name);
-    s(shelf::ops::remove_regal(&root_of(&state)?, &name))
+    s(shelf::ops::remove_regal(&root_of(&state)?, &name))?;
+    log(&state, "Regal entfernt", &name, "");
+    Ok(())
 }
 
 /// Puts every book still on the top level into a Regal (its older mark's, else "Allgemein"),
@@ -2145,6 +2192,25 @@ mod tests {
 #[cfg(test)]
 mod lock_scope_tests {
     use super::*;
+
+    #[test]
+    fn nothing_reaches_the_shelf_while_a_backup_is_put_back() {
+        let state = AppState::default();
+        *state.root.lock().unwrap() = Some(PathBuf::from("/regal"));
+        assert!(root_of(&state).is_ok());
+        state.restoring.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(root_of(&state).unwrap_err(), RESTORING);
+    }
+
+    #[test]
+    fn a_backup_folder_inside_the_shelf_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Regal");
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(backup_folder_allowed(&root, &root.join("Sicherungen")).is_err());
+        assert!(backup_folder_allowed(&root, tmp.path()).is_err());
+        assert!(backup_folder_allowed(&root, &tmp.path().join("Regal Sicherungen")).is_ok());
+    }
 
     #[test]
     fn only_pages_behind_a_change_are_renamed() {

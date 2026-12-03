@@ -89,6 +89,24 @@ describe("Einstellungen", () => {
     expect(props.onRestored).toHaveBeenCalled();
   });
 
+  it("blocks the whole window while a backup is put back", async () => {
+    let done!: (v: string) => void;
+    api.restoreBackup.mockReturnValue(new Promise<string>((r) => (done = r)));
+    dialog.mockResolvedValue("C:/x.zip");
+    const props = show({ initialTab: "sicherungen" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sicherung einspielen…" }));
+    });
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Sicherung einspielen" })).getByRole("button", { name: "Einspielen" }));
+    });
+    const wait = screen.getByRole("alertdialog", { name: "Sicherung wird eingespielt" });
+    expect(wait.parentElement).toBe(document.body);
+    expect(wait).toHaveAttribute("aria-busy", "true");
+    await act(async () => done("C:/vorher.zip"));
+    expect(props.onRestored).toHaveBeenCalled();
+  });
+
   it("says why a backup could not be put back", async () => {
     api.restoreBackup.mockRejectedValue("Anna bearbeitet gerade „Netz“.");
     dialog.mockResolvedValue("C:/x.zip");
