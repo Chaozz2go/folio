@@ -44,12 +44,14 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { newerRelease, type Update } from "./updateCheck";
+import { listen } from "@tauri-apps/api/event";
+import { register as registerShortcut, unregister as unregisterShortcut } from "@tauri-apps/plugin-global-shortcut";
 import { SetupWizard } from "../setup/SetupWizard";
 import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
-import { onUpdateCheckChange, readFlag, updateCheckOn, writeFlag } from "./prefs";
+import { globalNoteOn, onUpdateCheckChange, readFlag, updateCheckOn, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
 import { Reminders } from "./Reminders";
 import { backupProblem, useBackupInfo } from "./backupWatch";
@@ -228,6 +230,11 @@ export function WindowButtons() {
  * The frame around everything: the library navigation on the left, the title bar
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
+/** The quick note's keys, in all programs. */
+const GLOBAL_NOTE_KEYS = "CommandOrControl+Alt+N";
+/** Sent by the tray menu's "Schnellnotiz" (see background.rs). */
+const QUICK_NOTE_EVENT = "folio-quick-note";
+
 /** How often Folio looks for a newer version while it runs. */
 const UPDATE_EVERY_MS = 24 * 60 * 60 * 1000;
 
@@ -391,17 +398,61 @@ export function AppShell({ children }: { children: ReactNode }) {
       }),
     [requestLeave, openBook, team, switchArea],
   );
-  // Ctrl+Alt+N: a quick note from anywhere in the app.
+  // Ctrl+Alt+N: a quick note from anywhere in the app, and (unless switched off) from any
+  // other program too: Folio comes forward, also out of the notification area.
+  const noteRef = useRef(newNote);
+  noteRef.current = newNote;
+  const globalNote = useRef(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
-        newNote();
+        // Taken by the shortcut for all programs already (one note, not two).
+        if (!globalNote.current) newNote();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [newNote]);
+  useEffect(() => {
+    const forward = () => {
+      const win = appWindow();
+      void Promise.resolve()
+        .then(() => win?.show())
+        .then(() => win?.unminimize())
+        .then(() => win?.setFocus())
+        .catch(() => {});
+    };
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void Promise.resolve()
+      .then(() => listen(QUICK_NOTE_EVENT, () => noteRef.current()))
+      .then((fn) => (disposed ? fn?.() : (unlisten = fn)))
+      .catch(() => {});
+    if (globalNoteOn()) {
+      void Promise.resolve()
+        .then(() =>
+          registerShortcut(GLOBAL_NOTE_KEYS, (e) => {
+            if (e.state !== "Pressed") return;
+            forward();
+            noteRef.current();
+          }),
+        )
+        .then(() => (globalNote.current = !disposed))
+        // Another program has these keys: Folio's own window still takes them.
+        .catch(() => {});
+    }
+    return () => {
+      disposed = true;
+      unlisten?.();
+      if (globalNote.current) {
+        globalNote.current = false;
+        void Promise.resolve()
+          .then(() => unregisterShortcut(GLOBAL_NOTE_KEYS))
+          .catch(() => {});
+      }
+    };
+  }, []);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
   const toggleNav = () =>
     setCollapsed((c) => {

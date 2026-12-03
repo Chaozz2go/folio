@@ -22,7 +22,7 @@ import { FileView } from "../files/FileView";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { AkteView } from "../akte/AkteView";
-import { akteAdopt, akteAdoptable, akteImport, listDocLists, setDocList } from "../api/shelf";
+import { akteAdopt, akteAdoptable, akteImport, closeToTray, listDocLists, setDocList } from "../api/shelf";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
@@ -276,11 +276,20 @@ export function BookView() {
           await flushAll();
         } catch (err) {
           // The editor's conflict dialog is open: the user decides first, nothing is written.
+          // (Visible again if it went to the notification area: the user has to answer.)
+          void Promise.resolve()
+            .then(() => win.show?.())
+            .catch(() => {});
           if (err instanceof UnresolvedConflictError) return;
           // Never lose edits silently: let the user decide (fix the cause or close anyway).
           setCloseError(errText(err));
           return;
         }
+        // Folio keeps running in the notification area: the window is only hidden.
+        const toTray = await Promise.resolve()
+          .then(() => closeToTray())
+          .catch(() => false);
+        if (toTray) return;
         await win.destroy();
       })
       .then((fn) => {

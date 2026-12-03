@@ -284,3 +284,10 @@ export const resolveComment = (pageId: string, id: string, resolved: boolean) =>
 export const deleteComment = (pageId: string, id: string) => invoke<void>("delete_comment", { pageId, id });
 /** Open comments per page of a book: [pageId, count]. */
 export const commentCounts = (bookId: string) => invoke<[string, number][]>("comment_counts", { bookId });
+
+/** Whether closing keeps Folio running in the notification area. */
+export const trayEnabled = () => invoke<boolean>("tray_enabled");
+/** Switches running on in the notification area on or off. */
+export const setTray = (on: boolean) => invoke<void>("set_tray", { on });
+/** Asked when the window closes: true = it is only hidden (Folio keeps running). */
+export const closeToTray = () => invoke<boolean>("close_to_tray");

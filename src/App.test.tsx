@@ -27,8 +27,9 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 const events = vi.hoisted(() => ({ handlers: [] as ((e: { payload: unknown }) => void)[] }));
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (_name: string, h: (e: { payload: unknown }) => void) => {
-    events.handlers.push(h);
+  listen: vi.fn(async (name: string, h: (e: { payload: unknown }) => void) => {
+    // (The tray's quick note is no shelf change.)
+    if (name !== "folio-quick-note") events.handlers.push(h);
     return () => {};
   }),
 }));

@@ -19,7 +19,16 @@ const app = vi.hoisted(() => ({
     showSetup?: boolean;
     presetTeam?: string | null;
   },
-  win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
+  win: {
+    minimize: vi.fn(),
+    toggleMaximize: vi.fn(),
+    close: vi.fn(),
+    isMaximized: vi.fn(),
+    onResized: vi.fn(),
+    show: vi.fn(() => Promise.resolve()),
+    unminimize: vi.fn(() => Promise.resolve()),
+    setFocus: vi.fn(() => Promise.resolve()),
+  },
 }));
 
 vi.mock("../api/shelf", () => ({
@@ -50,6 +59,13 @@ const upd = vi.hoisted(() => ({ newer: vi.fn(() => Promise.resolve(null as null 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: () => Promise.resolve("0.20.0") }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: upd.openUrl }));
 vi.mock("./updateCheck", () => ({ newerRelease: upd.newer }));
+const bg = vi.hoisted(() => ({
+  register: vi.fn((_k: string, _fn: (e: { state: string }) => void) => Promise.resolve()),
+  unregister: vi.fn(() => Promise.resolve()),
+  listen: vi.fn((_name: string, _fn: () => void) => Promise.resolve(() => {})),
+}));
+vi.mock("@tauri-apps/plugin-global-shortcut", () => ({ register: bg.register, unregister: bg.unregister }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: bg.listen }));
 
 const api = vi.mocked(shelfApi);
 
@@ -136,6 +152,8 @@ describe("AppShell", () => {
   });
 
   it("writes a quick note into the inbox book, by button or Ctrl+Alt+N", async () => {
+    // (Folio's own window; for all programs see below.)
+    localStorage.setItem("folio.globalNote", "0");
     app.requestLeave.mockImplementation((go: () => void) => go());
     api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/02 Notiz.md", area: "privat" });
     render(<AppShell>x</AppShell>);
@@ -521,5 +539,44 @@ describe("AppShell", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Benachrichtigungen \(\d+ neu\)/ }));
     fireEvent.click(screen.getByRole("button", { name: /Folio 0\.21\.0 ist da/ }));
     expect(upd.openUrl).toHaveBeenCalledWith("https://github.com/Chaozz2go/folio/releases/tag/v0.21.0");
+  });
+
+  describe("quick note from anywhere", () => {
+    it("takes Ctrl+Alt+N in all programs and brings Folio forward", async () => {
+      app.requestLeave.mockImplementation((go: () => void) => go());
+      api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/02 Notiz.md", area: "privat" });
+      render(<AppShell>x</AppShell>);
+      await act(async () => {});
+      expect(bg.register).toHaveBeenCalledWith("CommandOrControl+Alt+N", expect.any(Function));
+      const fire = bg.register.mock.calls[0][1];
+      await act(async () => fire({ state: "Released" }));
+      expect(api.quickNote).not.toHaveBeenCalled();
+      await act(async () => fire({ state: "Pressed" }));
+      expect(app.win.show).toHaveBeenCalled();
+      expect(app.win.setFocus).toHaveBeenCalled();
+      expect(api.quickNote).toHaveBeenCalledTimes(1);
+      // Inside Folio the same keys come in as a key press too: one note, not two.
+      await act(async () => {
+        fireEvent.keyDown(window, { key: "n", ctrlKey: true, altKey: true });
+      });
+      expect(api.quickNote).toHaveBeenCalledTimes(1);
+    });
+
+    it("can be left to Folio's own window", async () => {
+      localStorage.setItem("folio.globalNote", "0");
+      render(<AppShell>x</AppShell>);
+      await act(async () => {});
+      expect(bg.register).not.toHaveBeenCalled();
+    });
+
+    it("comes from the tray menu too", async () => {
+      app.requestLeave.mockImplementation((go: () => void) => go());
+      api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/02 Notiz.md", area: "privat" });
+      render(<AppShell>x</AppShell>);
+      await act(async () => {});
+      const call = bg.listen.mock.calls.find(([name]) => name === "folio-quick-note")!;
+      await act(async () => call[1]());
+      expect(api.quickNote).toHaveBeenCalledTimes(1);
+    });
   });
 });

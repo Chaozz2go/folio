@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Reminders } from "./Reminders";
+
+const sys = vi.hoisted(() => ({ notify: vi.fn(() => Promise.resolve()) }));
+vi.mock("./notify", () => sys);
 import { backupProblem } from "./backupWatch";
 
 const DAY = 86_400_000;
@@ -28,8 +31,35 @@ describe("backupProblem", () => {
 });
 
 describe("Reminders", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    sys.notify.mockClear();
+  });
   afterEach(cleanup);
+
+  it("tells Windows too, about due tasks and new mentions", () => {
+    const m = { area: "privat", pageId: "B/01 K/01 S.md", bookId: "B", bookTitle: "B", pageTitle: "S", line: 1, text: "Bitte prüfen @Chris", by: "Anna" };
+    const { rerender } = render(<Reminders urgentTasks={2} backupProblem={null} onShowTasks={vi.fn()} onShowBackups={vi.fn()} />);
+    expect(sys.notify).toHaveBeenCalledWith("Folio: Aufgaben fällig", "2 Aufgaben sind heute fällig oder überfällig.");
+    rerender(<Reminders urgentTasks={2} backupProblem={null} newMentions={[m as never]} onShowTasks={vi.fn()} onShowBackups={vi.fn()} />);
+    expect(sys.notify).toHaveBeenLastCalledWith("Anna hat dich erwähnt", "Bitte prüfen @Chris");
+  });
+
+  it("reminds again the next day while Folio keeps running", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 3, 9));
+      render(<Reminders urgentTasks={1} backupProblem={null} onShowTasks={vi.fn()} onShowBackups={vi.fn()} />);
+      expect(sys.notify).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(new Date(2026, 11, 4, 9));
+      act(() => {
+        vi.advanceTimersByTime(30 * 60_000);
+      });
+      expect(sys.notify).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("reminds of due tasks once a day", () => {
     const onShowTasks = vi.fn();

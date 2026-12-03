@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Archive, AtSign, ListChecks, X } from "lucide-react";
 import type { MyMention } from "../api/types";
+import { notify } from "./notify";
 
 const TASKS_KEY = "folio.taskReminder";
 
@@ -44,16 +45,32 @@ export function Reminders({ urgentTasks, backupProblem, newMentions = [], onShow
   const [tasksOpen, setTasksOpen] = useState(false);
   const [mentioned, setMentioned] = useState<MyMention[]>([]);
   useEffect(() => {
-    if (newMentions.length) setMentioned(newMentions);
+    if (!newMentions.length) return;
+    setMentioned(newMentions);
+    const first = newMentions[0];
+    void notify(
+      newMentions.length > 1 ? `${newMentions.length} neue Erwähnungen` : first.by ? `${first.by} hat dich erwähnt` : `Erwähnt in „${first.pageTitle}“`,
+      newMentions.length > 1 ? "In Folio unter Meine Aufgaben" : first.text,
+    );
   }, [newMentions]);
   const [backupClosed, setBackupClosed] = useState<string | null>(null);
 
+  // Once a day; Folio may keep running for days (notification area), so look again now and then.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const every = setInterval(() => setTick((t) => t + 1), 30 * 60_000);
+    return () => clearInterval(every);
+  }, []);
   useEffect(() => {
     if (urgentTasks > 0 && !remindedToday()) {
       markReminded();
       setTasksOpen(true);
+      void notify(
+        "Folio: Aufgaben fällig",
+        `${urgentTasks === 1 ? "1 Aufgabe ist" : `${urgentTasks} Aufgaben sind`} heute fällig oder überfällig.`,
+      );
     }
-  }, [urgentTasks]);
+  }, [urgentTasks, tick]);
 
   const showBackup = backupProblem !== null && backupClosed !== backupProblem;
   if (!(tasksOpen && urgentTasks > 0) && !showBackup && mentioned.length === 0) return null;

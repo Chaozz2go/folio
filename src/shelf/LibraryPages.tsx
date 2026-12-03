@@ -28,6 +28,7 @@ import { ProgramFolderNote } from "../setup/ProgramFolderNote";
 import { useTheme, type Theme } from "../ui/theme";
 import { setSpellcheck, setUpdateCheck, spellcheckOn, updateCheckOn } from "../ui/prefs";
 import { TeamSettings } from "./TeamSettings";
+import { BackgroundSettings } from "./BackgroundSettings";
 import { useApp } from "../state/AppState";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -536,6 +537,7 @@ export function SettingsPage({
                   <span>Rechtschreibung prüfen</span>
                 </label>
               </section>
+              <BackgroundSettings />
               <section className="lib-card">
                 <h2>Neue Versionen</h2>
                 <p>
