@@ -27,5 +27,17 @@ Ist beim Start von Folio etwas heute fällig oder überfällig, erinnert dich un
 
 Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klick auf den Text öffnet die Seite, auch wenn sie im anderen Bereich liegt.
 
+## Wiederkehrende Aufgaben
+
+Steht am Ende der Aufgabe ein Rhythmus (dahinter darf nur noch das Datum oder die Person stehen), kommt sie nach dem Abhaken mit dem nächsten Termin direkt darunter wieder, egal ob du sie auf der Seite oder unter **Meine Aufgaben** abhakst:
+
+```markdown
+- [ ] Backup-Band wechseln jeden Montag bis 07.12.2026
+- [ ] Logs prüfen täglich
+- [ ] Zertifikate prüfen alle 3 Monate bis 15.01.2027
+```
+
+Folio versteht `täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag` (bis `jeden Sonntag`) und `alle 2 Tage`, `alle 2 Wochen`, `alle 3 Monate` oder `alle 2 Jahre`. Der neue Termin liegt nie in der Vergangenheit. Hat die Aufgabe noch kein Datum, bekommt die neue eines.
+
 > [!TIP]
 > Die Folgeaufgaben eines Incidents (`— Anna bis 15.12.2026`) landen so automatisch bei der genannten Person.

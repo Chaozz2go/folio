@@ -33,6 +33,9 @@ pub struct Settings {
     /// The setup assistant: "fertig" (gone through) or "aus" (not wanted at the start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<String>,
+    /// Closing keeps Folio running in the notification area (off unless switched on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tray: Option<bool>,
 }
 
 /// The private shelf or the shared one of the team.
@@ -221,6 +224,15 @@ pub fn load_schedule(loc: &Location) -> crate::backup::Schedule {
         every_hours: s.backup_every_hours.filter(|h| crate::backup::EVERY_HOURS.contains(h)).unwrap_or(d.every_hours),
         keep: s.backup_keep.filter(|k| crate::backup::KEEP_CHOICES.contains(k)).unwrap_or(d.keep),
     }
+}
+
+/// Whether closing keeps Folio running in the notification area.
+pub fn tray_on(dir: &Path) -> bool {
+    load(dir).tray.unwrap_or(false)
+}
+
+pub fn set_tray(dir: &Path, on: bool) -> io::Result<()> {
+    update(dir, |s| s.tray = Some(on))
 }
 
 /// Saves the schedule (only the offered values).

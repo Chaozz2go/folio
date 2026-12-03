@@ -31,6 +31,7 @@ vi.mock("../api/shelf", () => ({
   setDocList: vi.fn(),
   readPage: vi.fn(),
   akteImport: vi.fn(),
+  closeToTray: vi.fn(),
 }));
 vi.mock("../akte/AkteView", () => ({
   AkteView: (p: { selectFirst?: string | null }) => <div>Akte-Übersicht {p.selectFirst ?? ""}</div>,
@@ -120,6 +121,14 @@ describe("BookView window close", () => {
     expect(mocks.flush).toHaveBeenCalled();
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("only saves when Folio keeps running in the notification area", async () => {
+    mocks.flush.mockResolvedValue(undefined);
+    api.closeToTray.mockResolvedValue(true);
+    await renderAndClose();
+    expect(mocks.flush).toHaveBeenCalled();
+    expect(mocks.destroy).not.toHaveBeenCalled();
   });
 
   it("asks before closing when saving failed, and closes on confirm", async () => {

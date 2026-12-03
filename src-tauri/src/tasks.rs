@@ -269,7 +269,11 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
 
 /// Ticks the task off: `- [ ]` at `line` becomes `- [x]`. When the page changed since,
 /// the task is looked up by its text. Returns the new page content.
-pub fn complete(md: &str, line: usize, text: &str) -> Result<String> {
+/// A recurring task's `next` turn goes in right below, as an open task.
+pub fn complete(md: &str, line: usize, text: &str, next: Option<&str>) -> Result<String> {
+    if next.is_some_and(|n| n.contains(['\n', '\r']) || n.trim().is_empty()) {
+        return Err(ShelfError::Invalid("Die nächste Aufgabe muss eine Zeile sein.".into()));
+    }
     let crlf = md.contains("\r\n");
     let mut lines: Vec<String> = md.replace("\r\n", "\n").split('\n').map(str::to_string).collect();
     let matches = |l: &str| {
@@ -282,6 +286,14 @@ pub fn complete(md: &str, line: usize, text: &str) -> Result<String> {
         lines.iter().position(|l| matches(l)).ok_or_else(|| ShelfError::NotFound(format!("Aufgabe „{text}“")))?
     };
     lines[at] = lines[at].replacen("[ ]", "[x]", 1);
+    if let Some(next) = next {
+        let indent: String = lines[at].chars().take_while(|c| c.is_whitespace()).collect();
+        let bullet = if lines[at].trim_start().starts_with('*') { '*' } else { '-' };
+        // Below the task's own subtasks (the lines indented deeper), which stay with it.
+        let deeper = |l: &str| !l.trim().is_empty() && l.chars().take_while(|c| c.is_whitespace()).count() > indent.len();
+        let below = lines[at + 1..].iter().take_while(|l| deeper(l)).count();
+        lines.insert(at + 1 + below, format!("{indent}{bullet} [ ] {}", next.trim()));
+    }
     let out = lines.join("\n");
     Ok(if crlf { out.replace('\n', "\r\n") } else { out })
 }
@@ -338,6 +350,24 @@ mod tests {
     }
 
     #[test]
+    fn a_recurring_task_comes_back_below_with_its_next_date() {
+        let md = "# Woche\r\n\r\n  - [ ] Band wechseln jeden Montag bis 07.12.2026\r\n  - [ ] Anderes\r\n";
+        let done = complete(md, 2, "Band wechseln jeden Montag bis 07.12.2026", Some("Band wechseln jeden Montag bis 14.12.2026")).unwrap();
+        assert_eq!(
+            done,
+            "# Woche\r\n\r\n  - [x] Band wechseln jeden Montag bis 07.12.2026\r\n  - [ ] Band wechseln jeden Montag bis 14.12.2026\r\n  - [ ] Anderes\r\n"
+        );
+        // Below its own subtasks, which stay with it.
+        let nested = "- [ ] Server patchen monatlich\n  - [ ] DC01\n  - [ ] DC02\n- [ ] Anderes\n";
+        assert_eq!(
+            complete(nested, 0, "Server patchen monatlich", Some("Server patchen monatlich bis 03.01.2027")).unwrap(),
+            "- [x] Server patchen monatlich\n  - [ ] DC01\n  - [ ] DC02\n- [ ] Server patchen monatlich bis 03.01.2027\n- [ ] Anderes\n"
+        );
+        // Only a single line of text is taken in.
+        assert!(complete(md, 2, "Band wechseln jeden Montag bis 07.12.2026", Some("a\n- [ ] b")).is_err());
+    }
+
+    #[test]
     fn due_dates() {
         assert_eq!(due_date("Firewall — Anna bis 15.12.2026", 2026), "15.12.2026");
         assert_eq!(due_date("Update bis 3.1.", 2027), "03.01.2027");
@@ -364,12 +394,12 @@ mod tests {
         let with_dated = find(root, "Chris", true, 2026).unwrap();
         assert_eq!(with_dated.iter().map(|t| t.mine).collect::<Vec<_>>(), [true, false]);
 
-        let done = complete(md, 2, &mine[0].text).unwrap();
+        let done = complete(md, 2, &mine[0].text, None).unwrap();
         assert!(done.contains("- [x] Router tauschen"));
         // the page changed meanwhile: found by its text
         let moved = format!("Neu oben\n{md}");
-        assert!(complete(&moved, 2, &mine[0].text).unwrap().contains("- [x] Router tauschen"));
-        assert!(complete(md, 2, "gibt es nicht").is_err());
+        assert!(complete(&moved, 2, &mine[0].text, None).unwrap().contains("- [x] Router tauschen"));
+        assert!(complete(md, 2, "gibt es nicht", None).is_err());
         let _ = page;
     }
 

@@ -30,6 +30,10 @@ pub struct AppState {
     pub backing_up: std::sync::atomic::AtomicBool,
     /// The setup assistant opens at the start (see [`settings::setup_wanted`]).
     pub show_setup: std::sync::atomic::AtomicBool,
+    /// Closing keeps Folio in the notification area (see [`settings::tray_on`]).
+    pub tray: std::sync::atomic::AtomicBool,
+    /// "Beenden" was chosen: closing really ends Folio.
+    pub quitting: std::sync::atomic::AtomicBool,
 }
 
 impl Default for AppState {
@@ -44,6 +48,8 @@ impl Default for AppState {
             restoring: Default::default(),
             backing_up: Default::default(),
             show_setup: Default::default(),
+            tray: Default::default(),
+            quitting: Default::default(),
             me: Mutex::new(Me {
                 session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
                 user: settings::login_name(),
@@ -835,13 +841,14 @@ pub async fn complete_task(
     page_id: String,
     line: usize,
     text: String,
+    next: Option<String>,
 ) -> Result<(), String> {
     let root = area_path(&app, area)?;
     if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
         return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
     }
     let old = s(shelf::ops::read_page(&root, &page_id))?;
-    let new = s(crate::tasks::complete(&old, line, &text))?;
+    let new = s(crate::tasks::complete(&old, line, &text, next.as_deref()))?;
     let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
     s(shelf::ops::write_page(&root, &page_id, &new))?;
     if area == area_of(&state) {
@@ -2377,4 +2384,38 @@ mod lock_scope_tests {
         assert!(write_export(&pdf, b"%PDF").is_ok(), "Speichern unter… als PDF");
         assert!(write_export(&tmp.path().join("x.exe"), b"x").is_err());
     }
+}
+
+/// Whether closing keeps Folio running in the notification area.
+#[tauri::command]
+pub async fn tray_enabled(state: State<'_, AppState>) -> Result<bool, String> {
+    Ok(state.tray.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// Switches running on in the notification area on or off (icon included).
+#[tauri::command]
+pub async fn set_tray(app: AppHandle, state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    settings::set_tray(&settings_location(&app)?.dir, on).map_err(|e| e.to_string())?;
+    state.tray.store(on, std::sync::atomic::Ordering::SeqCst);
+    crate::background::set_tray_icon(&app, on).map_err(|e| e.to_string())
+}
+
+/// Asked by the window when it is closed: true = it only hides (Folio keeps running).
+#[tauri::command]
+pub async fn close_to_tray(state: State<'_, AppState>) -> Result<bool, String> {
+    use std::sync::atomic::Ordering::SeqCst;
+    Ok(crate::background::closes_to_tray(state.tray.load(SeqCst), state.quitting.load(SeqCst)))
+}
+
+/// "Beenden" from the tray is called off: saving needed an answer first.
+#[tauri::command]
+pub async fn cancel_quit(state: State<'_, AppState>) -> Result<(), String> {
+    state.quitting.store(false, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// Whether Folio runs as the portable version (it then leaves nothing on the computer).
+#[tauri::command]
+pub async fn is_portable(app: AppHandle) -> Result<bool, String> {
+    Ok(settings_location(&app)?.portable)
 }

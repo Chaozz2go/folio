@@ -33,7 +33,7 @@ Folio startet hier. Sie zeigt nur, was es gerade wirklich gibt; leere Karten ble
 ## Die Kopfzeile
 
 - **Suche** (`Strg + K`): in allen Büchern, auch in PDFs
-- **Schnellnotiz** (`Strg + Alt + N`): ein Gedanke, sofort festgehalten
+- **Schnellnotiz** (`Strg + Alt + N`): ein Gedanke, sofort festgehalten. Die Tasten gehen auch in anderen Programmen, etwa mitten in Outlook: Folio kommt nach vorn und öffnet die Notizseite.
 - **Glocke:** Erwähnungen, fällige Aufgaben und Hinweise zu den Sicherungen. Ein Punkt zeigt, dass es etwas Neues gibt. Ein Klick auf einen Eintrag führt direkt dorthin.
 - **Hilfe:** öffnet dieses Buch
 
@@ -44,3 +44,14 @@ Ein Buch öffnet sich normalerweise im selben Tab. Mit `Strg` + Klick (oder übe
 ## Einrichtung
 
 Beim ersten Start fragt Folio nach deinem Namen, dem Ort des Bücherregals, dem Backup-Ordner und einem Team-Ordner. **Später** schließt den Assistenten für dieses Mal; mit dem Haken **Beim Start nicht mehr anzeigen** kommt er nicht wieder. Unter **Einstellungen → Allgemein → Einrichtungsassistent starten** holst du ihn jederzeit zurück.
+
+## Folio im Hintergrund
+
+Unter **Einstellungen → Allgemein → Im Hintergrund** stellst du ein, wie Folio nebenher mitläuft:
+
+- **Beim Schließen im Infobereich weiterlaufen:** Das Fenster verschwindet beim Schließen, Folio bleibt als Symbol unten rechts neben der Uhr. Ein Klick darauf öffnet es wieder, das Menü des Symbols hat **Schnellnotiz** und **Beenden**.
+- **Mit Windows starten:** Folio startet bei der Anmeldung, zusammen mit dem Infobereich unauffällig ohne Fenster. (Nicht in der portablen Version, die nichts auf dem Rechner hinterlässt.)
+- **Windows-Benachrichtigungen:** Fällige Aufgaben und neue Erwähnungen meldet Windows, wenn Folio im Hintergrund ist.
+- **Strg+Alt+N auch in anderen Programmen:** gilt nach dem nächsten Start von Folio.
+
+Startest du Folio ein zweites Mal, kommt einfach das offene Fenster nach vorn.

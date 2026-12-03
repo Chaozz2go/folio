@@ -1,4 +1,5 @@
 pub mod activity;
+pub mod background;
 pub mod backup;
 pub mod changes;
 pub mod comments;
@@ -19,6 +20,18 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // A second start brings the open window forward (not the autostart at login).
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == background::AUTOSTART_ARG) {
+                background::show_main(app);
+            }
+        }))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![background::AUTOSTART_ARG]),
+        ))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
@@ -63,7 +76,17 @@ pub fn run() {
             if loc.portable {
                 window = window.data_directory(loc.dir.join(".buchapp-webview"));
             }
+            // Folio in the notification area: started at login it waits there.
+            let tray = settings::tray_on(&loc.dir);
+            state.tray.store(tray, std::sync::atomic::Ordering::SeqCst);
+            let args: Vec<String> = std::env::args().collect();
+            if background::starts_hidden(&args, tray) {
+                window = window.visible(false);
+            }
             window.build()?;
+            if tray && let Err(e) = background::set_tray_icon(app.handle(), true) {
+                eprintln!("Kein Symbol im Infobereich: {e}");
+            }
             // Backups on schedule while Folio runs (not only when it starts).
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
@@ -81,9 +104,23 @@ pub fn run() {
             if let tauri::WindowEvent::Destroyed = event {
                 commands::leave_shelf(&window.state::<AppState>());
             }
+            // With the tray on, closing only hides the window; "Beenden" ends Folio.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<AppState>();
+                use std::sync::atomic::Ordering::SeqCst;
+                if background::closes_to_tray(state.tray.load(SeqCst), state.quitting.load(SeqCst)) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::team_info,
+            commands::tray_enabled,
+            commands::set_tray,
+            commands::close_to_tray,
+            commands::cancel_quit,
+            commands::is_portable,
             commands::list_comments,
             commands::add_comment,
             commands::resolve_comment,

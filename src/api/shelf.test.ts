@@ -6,9 +6,22 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { createPage, importPdfBytes, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
+import { completeTask, createPage, importPdfBytes, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
 
 describe("shelf api", () => {
+  it("completeTask hands a recurring task's next turn along", async () => {
+    await completeTask({ area: "privat", pageId: "B/01 K/01 S.md", line: 2, text: "Logs prüfen wöchentlich bis 07.12.2099" });
+    expect(invoke).toHaveBeenCalledWith("complete_task", {
+      area: "privat",
+      pageId: "B/01 K/01 S.md",
+      line: 2,
+      text: "Logs prüfen wöchentlich bis 07.12.2099",
+      next: "Logs prüfen wöchentlich bis 14.12.2099",
+    });
+    await completeTask({ area: "privat", pageId: "B/01 K/01 S.md", line: 2, text: "Einmalig" });
+    expect(invoke).toHaveBeenLastCalledWith("complete_task", expect.objectContaining({ next: null }));
+  });
+
   it("createPage invokes create_page with camelCase args", async () => {
     await createPage("B/01 A", "x", null, "");
     expect(invoke).toHaveBeenCalledWith("create_page", {

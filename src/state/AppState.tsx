@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, teamInfo } from "../api/shelf";
+import { cancelQuit, closeToTray, getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, teamInfo } from "../api/shelf";
 import type { Area, TeamInfo } from "../api/types";
 import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
@@ -172,8 +172,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       .onCloseRequested(async (e) => {
         e.preventDefault();
         for (const closer of [...closers.current.values()]) {
-          if (!(await closer())) return;
+          if (!(await closer())) {
+            // Saving needs an answer: back on screen (it may have gone to the notification
+            // area), and "Beenden" from the tray is called off.
+            void Promise.resolve()
+              .then(() => win.show?.())
+              .catch(() => {});
+            void Promise.resolve()
+              .then(() => cancelQuit())
+              .catch(() => {});
+            return;
+          }
         }
+        // Folio keeps running in the notification area: the window is only hidden.
+        const toTray = await Promise.resolve()
+          .then(() => closeToTray())
+          .catch(() => false);
+        if (toTray) return;
         await win.destroy();
       })
       .then((fn) => {

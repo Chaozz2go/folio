@@ -56,3 +56,34 @@ export function onUpdateCheckChange(fn: () => void): () => void {
   window.addEventListener(UPDATE_EVENT, fn);
   return () => window.removeEventListener(UPDATE_EVENT, fn);
 }
+
+const NOTIFY_KEY = "folio.systemNotifications";
+
+/** Windows notifications for due tasks and new mentions (on unless switched off). */
+export function systemNotificationsOn(): boolean {
+  try {
+    return localStorage.getItem(NOTIFY_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setSystemNotifications(on: boolean) {
+  writeFlag(NOTIFY_KEY, on);
+}
+
+const GLOBAL_NOTE_KEY = "folio.globalNote";
+
+/** Ctrl+Alt+N for a quick note in all programs, not only in Folio (on unless switched off). */
+export function globalNoteOn(): boolean {
+  try {
+    return localStorage.getItem(GLOBAL_NOTE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/** Takes effect at the next start of Folio. */
+export function setGlobalNote(on: boolean) {
+  writeFlag(GLOBAL_NOTE_KEY, on);
+}

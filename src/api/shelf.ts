@@ -1,4 +1,5 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { renewed } from "../tasks/recur";
 import type {
   DeletedEntry,
   Area,
@@ -266,8 +267,9 @@ export const readWordFile = (path: string) => invoke<ArrayBuffer>("read_word_fil
 export const myTasks = () => invoke<MyTask[]>("my_tasks");
 /** Where someone mentions the user (`@Name`) in text, timelines and open comments, both areas. */
 export const myMentions = () => invoke<MyMention[]>("my_mentions");
+/** Ticks a task off; a recurring one ("… jeden Montag bis …") comes back below with its next date. */
 export const completeTask = (t: Pick<MyTask, "area" | "pageId" | "line" | "text">) =>
-  invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text });
+  invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text, next: renewed(t.text) });
 /** Names of everybody who uses the team folder (for `@` and roles). */
 export const teamMembers = () => invoke<string[]>("team_members");
 /** Pages the others changed in the team's shelf within the last `days` days. */
@@ -282,3 +284,14 @@ export const resolveComment = (pageId: string, id: string, resolved: boolean) =>
 export const deleteComment = (pageId: string, id: string) => invoke<void>("delete_comment", { pageId, id });
 /** Open comments per page of a book: [pageId, count]. */
 export const commentCounts = (bookId: string) => invoke<[string, number][]>("comment_counts", { bookId });
+
+/** Whether closing keeps Folio running in the notification area. */
+export const trayEnabled = () => invoke<boolean>("tray_enabled");
+/** Switches running on in the notification area on or off. */
+export const setTray = (on: boolean) => invoke<void>("set_tray", { on });
+/** Asked when the window closes: true = it is only hidden (Folio keeps running). */
+export const closeToTray = () => invoke<boolean>("close_to_tray");
+/** "Beenden" from the tray is called off (saving needed an answer first). */
+export const cancelQuit = () => invoke<void>("cancel_quit");
+/** Whether Folio runs as the portable version (next to its exe). */
+export const isPortable = () => invoke<boolean>("is_portable");

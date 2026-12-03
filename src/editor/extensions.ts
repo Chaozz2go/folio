@@ -9,6 +9,7 @@ import { CodeBlock } from "./CodeBlock";
 import { QuoteOrCallout } from "./Callout";
 import Paragraph from "@tiptap/extension-paragraph";
 import { keepBrokenLinesAsText } from "./lineStarts";
+import { RecurringTasks } from "../tasks/RecurringTasks";
 
 // After a line break (Shift+Enter) the next line is still the paragraph's text; one starting
 // like "- …" or "# …" would be read as a list item or heading when the file is opened again.
@@ -50,6 +51,7 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
     QuoteOrCallout,
     TaskList,
     TaskItem.configure({ nested: true }),
+    RecurringTasks,
     GfmTable.configure({ resizable: false }),
     TableRow,
     TableHeader,

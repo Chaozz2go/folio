@@ -25,7 +25,12 @@ vi.mock("../api/shelf", () => ({
   renameTemplate: vi.fn(),
   saveTemplate: vi.fn(),
   teamMembers: vi.fn(() => Promise.resolve([])),
+  trayEnabled: vi.fn(),
+  setTray: vi.fn(),
+  isPortable: vi.fn(),
 }));
+const autostart = vi.hoisted(() => ({ enable: vi.fn(), disable: vi.fn(), isEnabled: vi.fn() }));
+vi.mock("@tauri-apps/plugin-autostart", () => autostart);
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: dialog }));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useAppMaybe: () => app, useShelfChanged: () => {} }));
 vi.mock("../team/people", () => ({ usePeople: () => [] }));
@@ -65,6 +70,57 @@ describe("Einstellungen", () => {
     fireEvent.click(within(nav).getByRole("button", { name: "Bücherregale" }));
     expect(screen.getByText("Regal-Ordner ändern…")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Darstellung" })).toBeNull();
+  });
+
+  it("keeps Folio running in the background if wanted", async () => {
+    localStorage.clear();
+    api.trayEnabled.mockResolvedValue(false);
+    api.setTray.mockResolvedValue(undefined);
+    autostart.isEnabled.mockResolvedValue(false);
+    autostart.enable.mockResolvedValue(undefined);
+    show();
+    const card = screen.getByRole("heading", { name: "Im Hintergrund" }).closest("section")!;
+    const tray = within(card).getByRole("checkbox", { name: "Beim Schließen im Infobereich weiterlaufen" });
+    const start = within(card).getByRole("checkbox", { name: "Mit Windows starten" });
+    await waitFor(() => expect(api.trayEnabled).toHaveBeenCalled());
+    expect(tray).not.toBeChecked();
+    expect(start).not.toBeChecked();
+    await act(async () => fireEvent.click(tray));
+    expect(api.setTray).toHaveBeenCalledWith(true);
+    expect(tray).toBeChecked();
+    await act(async () => fireEvent.click(start));
+    expect(autostart.enable).toHaveBeenCalled();
+    expect(start).toBeChecked();
+
+    const notes = within(card).getByRole("checkbox", { name: "Windows-Benachrichtigungen für fällige Aufgaben und Erwähnungen" });
+    const keys = within(card).getByRole("checkbox", { name: "Strg+Alt+N auch in anderen Programmen" });
+    expect(notes).toBeChecked();
+    expect(keys).toBeChecked();
+    fireEvent.click(notes);
+    fireEvent.click(keys);
+    expect(localStorage.getItem("folio.systemNotifications")).toBe("0");
+    expect(localStorage.getItem("folio.globalNote")).toBe("0");
+  });
+
+  it("leaves nothing on the computer in the portable version (no start with Windows)", async () => {
+    api.trayEnabled.mockResolvedValue(false);
+    api.isPortable.mockResolvedValue(true);
+    show();
+    await waitFor(() => expect(api.isPortable).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole("checkbox", { name: "Mit Windows starten" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Beim Schließen im Infobereich weiterlaufen" })).toBeInTheDocument();
+  });
+
+  it("says when starting with Windows could not be switched", async () => {
+    api.trayEnabled.mockResolvedValue(false);
+    autostart.isEnabled.mockResolvedValue(false);
+    autostart.enable.mockRejectedValue(new Error("Zugriff verweigert"));
+    show();
+    await waitFor(() => expect(autostart.isEnabled).toHaveBeenCalled());
+    await act(async () => fireEvent.click(screen.getByRole("checkbox", { name: "Mit Windows starten" })));
+    expect(screen.getByRole("checkbox", { name: "Mit Windows starten" })).not.toBeChecked();
+    expect(screen.getByText(/Zugriff verweigert/)).toBeInTheDocument();
   });
 
   it("switches the update check on (off unless chosen)", () => {
