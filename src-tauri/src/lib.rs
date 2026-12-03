@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod backup;
 pub mod changes;
 pub mod comments;
@@ -134,6 +135,8 @@ pub fn run() {
             commands::store_pdf_text,
             commands::pdfs_missing_text,
             commands::backup_now,
+            commands::restore_backup,
+            commands::activity_log,
             commands::backup_info,
             commands::set_backup_path,
             commands::open_backups,

@@ -564,6 +564,15 @@ export function ShelfView() {
     </>
   );
 
+  /** A backup was put back: the program starts afresh on the restored shelf (tabs, caches, index). */
+  const restored = () => {
+    try {
+      sessionStorage.setItem("folio.restored", "1");
+    } catch {
+      // only for the note after starting again
+    }
+    window.location.reload();
+  };
   /** Puts every book without a Regal folder into one; recent pages and tabs follow. */
   const shelve = () =>
     void run(async () => {
@@ -627,11 +636,20 @@ export function ShelfView() {
         ) : section === "templates" ? (
           <TemplatesPage onError={setError} />
         ) : section === "backups" ? (
-          <BackupsPage backingUp={backingUp} onBackup={() => void backup()} onOpenBackups={() => void run(() => openBackups())} />
+          <BackupsPage
+            backingUp={backingUp}
+            onBackup={() => void backup()}
+            onOpenBackups={() => void run(() => openBackups())}
+            onRestored={restored}
+          />
         ) : section === "settings" ? (
           <SettingsPage
             shelfPath={shelfPath}
             onChangeFolder={() => void changeFolder()}
+            backingUp={backingUp}
+            onBackup={() => void backup()}
+            onOpenBackups={() => void run(() => openBackups())}
+            onRestored={restored}
             onCreateGuide={() =>
               void run(async () => {
                 const guide = await createGuideBook();
