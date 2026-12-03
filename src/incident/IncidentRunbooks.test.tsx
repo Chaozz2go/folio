@@ -22,12 +22,14 @@ const FM = "---\nnummer: INC-2026-0007\nstatus: beobachten\nprioritaet: P2\nsyst
 const SHIB: Runbook = { pageId: "IT/01 Dienste/03 Shibboleth.md", title: "Shibboleth", systems: ["Shibboleth", "LDAP"], owner: "Chris", checked: "", checkedIn: "", uses: 2 };
 let editor: Editor;
 
-function setup() {
+const MAIL: Runbook = { pageId: "IT/01 Dienste/05 Mailserver.md", title: "Mailserver", systems: ["Exchange"], owner: "Anna", checked: "", checkedIn: "", uses: 0 };
+
+function setup(fm = FM, runbooks: Runbook[] = [SHIB]) {
   editor = new Editor({
     extensions: createExtensions({ resolveImage: (s) => s }),
     content: parseMarkdown("# T\n\n## Zeitlinie\n\n- **1** a\n\n## Maßnahmen\n\n- [ ] Betroffene informieren\n\n## Folgeaufgaben\n\n- [ ] Ursache klären — Anna\n"),
   });
-  const ctx: PageHeaderContext = { frontMatter: FM, setFrontMatter: vi.fn(), editable: true, editor, reload: vi.fn() };
+  const ctx: PageHeaderContext = { frontMatter: fm, setFrontMatter: vi.fn(), editable: true, editor, reload: vi.fn() };
   const onOpenPage = vi.fn();
   const onCreateRunbook = vi.fn();
   render(
@@ -37,13 +39,13 @@ function setup() {
       bookId="I"
       title="INC-2026-0007 Login"
       userName="Chris"
-      runbooks={[SHIB]}
+      runbooks={runbooks}
       onOpenPage={onOpenPage}
       onCreateRunbook={onCreateRunbook}
       onError={vi.fn()}
     />,
   );
-  return { onOpenPage, onCreateRunbook };
+  return { onOpenPage, onCreateRunbook, ctx };
 }
 
 describe("IncidentBar with runbooks", () => {
@@ -60,6 +62,29 @@ describe("IncidentBar with runbooks", () => {
     expect(screen.getByText("Kein Runbook für VPN")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "anlegen" }));
     expect(onCreateRunbook).toHaveBeenCalledWith("VPN");
+  });
+
+  it("lets one pick any runbook from a searchable list", () => {
+    const { ctx } = setup(FM, [SHIB, MAIL]);
+    fireEvent.click(screen.getByRole("button", { name: "Runbook wählen…" }));
+    const list = screen.getByRole("dialog", { name: "Runbook wählen" });
+    // the one already there through its system is not offered again
+    expect(within(list).queryByRole("option", { name: /Shibboleth/ })).toBeNull();
+    fireEvent.change(within(list).getByRole("searchbox", { name: "Runbook suchen" }), { target: { value: "exch" } });
+    fireEvent.click(within(list).getByRole("option", { name: /Mailserver/ }));
+    expect(ctx.setFrontMatter).toHaveBeenCalledWith(expect.stringContaining("runbooks: Mailserver"));
+    expect(screen.queryByRole("dialog", { name: "Runbook wählen" })).toBeNull();
+  });
+
+  it("shows a chosen runbook, and one that is gone, each removable", () => {
+    const { ctx, onOpenPage } = setup(FM.replace("systeme:", "runbooks: Mailserver, Alt\nsysteme:"), [SHIB, MAIL]);
+    fireEvent.click(screen.getByRole("button", { name: "Runbook Mailserver" }));
+    expect(onOpenPage).toHaveBeenCalledWith(MAIL.pageId);
+    expect(screen.getByText("Runbook „Alt“ gibt es nicht mehr")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Runbook „Alt“ entfernen" }));
+    expect(ctx.setFrontMatter).toHaveBeenLastCalledWith(expect.stringContaining("runbooks: Mailserver\n"));
+    fireEvent.click(screen.getByRole("button", { name: "Runbook „Mailserver“ entfernen" }));
+    expect(ctx.setFrontMatter).toHaveBeenLastCalledWith(expect.not.stringContaining("Mailserver"));
   });
 
   it("takes the runbook's checklist into the measures, once", async () => {

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Plus, Star, UserCheck } from "lucide-react";
+import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Plus, Search, Star, UserCheck, X } from "lucide-react";
 import { appendTimeline, incidentChecklist, markRunbookChecked, readPage } from "../api/shelf";
 import type { Runbook } from "../api/types";
-import { hrefFor, runbookTasks, runbooksFor } from "../runbook/runbook";
+import { hrefFor, runbookTasks, runbooksFor, splitSystems } from "../runbook/runbook";
 import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
 import { runbooksChanged } from "../runbook/useRunbooks";
 import "../runbook/runbook.css";
@@ -102,6 +102,7 @@ export function IncidentBar({
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [review, setReview] = useState<Runbook[] | null>(null);
+  const [picking, setPicking] = useState(false);
   const [taken, setTaken] = useState<string | null>(null);
   const [, tick] = useState(0);
   useEffect(
@@ -244,7 +245,15 @@ export function IncidentBar({
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const { found, missing: notFound } = runbooksFor(allRunbooks, chosenNames);
+  const { found: bySystem, missing: notFound } = runbooksFor(allRunbooks, chosenNames);
+  // Runbooks picked from the list (by title), besides those of the chosen systems.
+  const picked = splitSystems(f.runbooks);
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const pickedFound = allRunbooks.filter((r) => picked.some((t) => same(t, r.title)) && !bySystem.includes(r));
+  const pickedGone = picked.filter((t) => !allRunbooks.some((r) => same(r.title, t)));
+  const found = [...bySystem, ...pickedFound];
+  const pickable = allRunbooks.filter((r) => !found.includes(r));
+  const setPicked = (titles: string[], note?: string) => change({ runbooks: titles.join(", ") }, note);
   // Older books link runbooks from "Vorgaben / Systeme": still offered for systems without a runbook page.
   const runbooks = systems.filter((s) => s.href && chosen.includes(s.name.toLowerCase()) && notFound.some((m) => m.toLowerCase() === s.name.toLowerCase()));
   const missing = notFound.filter((m) => !runbooks.some((s) => s.name.toLowerCase() === m.toLowerCase()));
@@ -350,6 +359,17 @@ export function IncidentBar({
               <BookOpenText size={14} />
               Runbook {r.title}
             </button>
+            {pickedFound.includes(r) && canChange && (
+              <button
+                type="button"
+                className="incident-runbook-remove"
+                aria-label={`Runbook „${r.title}“ entfernen`}
+                title="Vom Incident lösen"
+                onClick={() => setPicked(picked.filter((t) => !same(t, r.title)))}
+              >
+                <X size={13} />
+              </button>
+            )}
             <button
               type="button"
               className="incident-runbook-take"
@@ -362,6 +382,34 @@ export function IncidentBar({
             </button>
           </span>
         ))}
+        {pickedGone.map((t) => (
+          <span key={`gone-${t}`} className="incident-runbook-missing">
+            Runbook „{t}“ gibt es nicht mehr
+            {canChange && (
+              <button type="button" aria-label={`Runbook „${t}“ entfernen`} onClick={() => setPicked(picked.filter((x) => !same(x, t)))}>
+                <X size={13} />
+              </button>
+            )}
+          </span>
+        ))}
+        {canChange && pickable.length > 0 && (
+          <span className="incident-runbook-pick">
+            <button type="button" className="incident-runbook-choose" onClick={() => setPicking((v) => !v)} aria-expanded={picking}>
+              <Plus size={14} />
+              Runbook wählen…
+            </button>
+            {picking && (
+              <RunbookPicker
+                runbooks={pickable}
+                onPick={(r) => {
+                  setPicking(false);
+                  setPicked([...picked, r.title], `Runbook gewählt: ${r.title}`);
+                }}
+                onClose={() => setPicking(false)}
+              />
+            )}
+          </span>
+        )}
         {missing.map((m) => (
           <span key={m} className="incident-runbook-missing">
             Kein Runbook für {m}
@@ -496,6 +544,44 @@ function StatusMessageDialog({ text, canLog, onLog, onClose }: { text: string; c
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A searchable list of all runbooks (title, systems, owner) to pick one for the incident. */
+function RunbookPicker({ runbooks, onPick, onClose }: { runbooks: Runbook[]; onPick(r: Runbook): void; onClose(): void }) {
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = runbooks
+    .filter((r) => !needle || [r.title, r.owner, ...r.systems].some((x) => x.toLowerCase().includes(needle)))
+    .sort((a, b) => a.title.localeCompare(b.title, "de"));
+  return (
+    <div className="runbook-picker" role="dialog" aria-label="Runbook wählen" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <label className="runbook-picker-search">
+        <Search size={14} />
+        <input
+          type="search"
+          autoFocus
+          aria-label="Runbook suchen"
+          placeholder="Titel, System, Verantwortlich …"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && shown.length > 0) onPick(shown[0]);
+          }}
+        />
+      </label>
+      <ul role="listbox" aria-label="Runbooks">
+        {shown.map((r) => (
+          <li key={r.pageId} role="option" aria-selected={false} onClick={() => onPick(r)}>
+            <span className="runbook-picker-title">{r.title}</span>
+            <span className="runbook-picker-meta">
+              {[r.systems.join(", "), r.owner].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="runbook-picker-none">Kein Runbook gefunden</li>}
+      </ul>
     </div>
   );
 }
