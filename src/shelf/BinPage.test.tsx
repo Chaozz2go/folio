@@ -4,7 +4,7 @@ import * as shelfApi from "../api/shelf";
 import type { DeletedEntry } from "../api/types";
 import { BinPage, daysLeft } from "./BinPage";
 
-const app = vi.hoisted(() => ({ openBook: vi.fn(), requestLeave: vi.fn((go: () => void) => go()) }));
+const app = vi.hoisted(() => ({ openBook: vi.fn(), requestLeave: vi.fn((go: () => void) => go()), team: null as null | { area: string } }));
 vi.mock("../api/shelf", () => ({ listDeleted: vi.fn(), restoreDeleted: vi.fn(), purgeDeleted: vi.fn(), emptyDeleted: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
@@ -24,6 +24,7 @@ const entry = (title: string, extra: Partial<DeletedEntry> = {}): DeletedEntry =
 describe("BinPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    app.team = null;
     api.listDeleted.mockResolvedValue([entry("Notizen"), entry("Rust", { level: 1, place: "", id: "Rust", token: "t-book" })]);
     api.restoreDeleted.mockResolvedValue("Rust/01 Kapitel 1/01 Notizen.md");
     api.purgeDeleted.mockResolvedValue();
@@ -82,5 +83,13 @@ describe("BinPage", () => {
     expect(daysLeft(now - DAY, now)).toBe(29);
     expect(daysLeft(now - 29.5 * DAY, now)).toBe(1);
     expect(daysLeft(now - 40 * DAY, now)).toBe(0);
+  });
+
+  it("says that the team's bin belongs to everyone", async () => {
+    app.team = { area: "team" };
+    render(<BinPage onError={() => {}} />);
+    await screen.findByText("Notizen");
+    fireEvent.click(screen.getByRole("button", { name: "Papierkorb leeren" }));
+    expect(screen.getByRole("dialog").textContent).toContain("ganzen Team");
   });
 });

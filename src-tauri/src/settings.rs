@@ -118,6 +118,8 @@ pub fn preset_team(program_dir: &Path) -> Option<PathBuf> {
         .map(str::trim)
         .find(|l| !l.is_empty() && !l.starts_with('#'))
         .map(PathBuf::from)
+        // A share (\\server\…) or a full path; a relative one would depend on where Folio was started.
+        .filter(|p| p.is_absolute() || p.to_string_lossy().starts_with("\\\\") || p.to_string_lossy().starts_with("//"))
 }
 
 /// Where settings live, and whether paths inside are stored relative to it.
@@ -419,5 +421,10 @@ mod tests {
         assert_eq!(preset_team(tmp.path()), Some(PathBuf::from("\\\\server\\it\\Folio-Team")));
         fs::write(tmp.path().join(TEAM_PRESET), "# nur ein Kommentar\n").unwrap();
         assert_eq!(preset_team(tmp.path()), None);
+        // Relative to what? Only a full path counts.
+        fs::write(tmp.path().join(TEAM_PRESET), "Team\n").unwrap();
+        assert_eq!(preset_team(tmp.path()), None);
+        fs::write(tmp.path().join(TEAM_PRESET), "//server/team\n").unwrap();
+        assert_eq!(preset_team(tmp.path()), Some(PathBuf::from("//server/team")));
     }
 }

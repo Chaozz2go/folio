@@ -489,8 +489,15 @@ describe("AppShell", () => {
         expect(app.refreshTeam).toHaveBeenCalled();
         expect(app.switchArea).not.toHaveBeenCalled();
         app.team = { ...away, teamReachable: true };
+        app.switchArea.mockRejectedValueOnce(new Error("weg"));
         rerender(<AppShell>x</AppShell>);
+        // Open pages are saved first.
+        expect(app.switchArea).not.toHaveBeenCalled();
+        app.refreshTeam.mockClear();
+        await act(async () => app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]());
         expect(app.switchArea).toHaveBeenCalledWith("team");
+        // The folder went again right away: keep checking.
+        expect(app.refreshTeam).toHaveBeenCalled();
         expect(screen.queryByRole("alert", { name: "Team-Ordner nicht erreichbar" })).toBeNull();
       } finally {
         vi.useRealTimers();

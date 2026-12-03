@@ -15,6 +15,9 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const KIND = ["", "Buch", "Kapitel", "Seite"];
 const ICON = [FileText, BookOpen, FolderClosed, FileText];
 
+/** "Heute" → "heute" (inside a sentence; dates and "vor …" stay). */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
 /** Whole days until the Papierkorb forgets an entry deleted at `deletedMs`. */
 export function daysLeft(deletedMs: number, now = Date.now()): number {
   return Math.max(0, Math.ceil((deletedMs + KEEP_DAYS * DAY_MS - now) / DAY_MS));
@@ -25,7 +28,8 @@ const bookOf = (id: string, level: number) => id.split("/").slice(0, id.split("/
 
 /** The shelf's Papierkorb: bring deleted books, chapters and pages back, or delete them for good. */
 export function BinPage({ onError }: { onError(message: string): void }) {
-  const { openBook, requestLeave } = useApp();
+  const { openBook, requestLeave, team } = useApp();
+  const shared = team?.area === "team";
   const [entries, setEntries] = useState<DeletedEntry[] | null>(null);
   const [ask, setAsk] = useState<DeletedEntry | "all" | null>(null);
   const [back, setBack] = useState<{ title: string; bookId: string; id: string; level: number } | null>(null);
@@ -103,7 +107,7 @@ export function BinPage({ onError }: { onError(message: string): void }) {
                   <span className="bin-title">{e.title}</span>
                   <span className="bin-meta">
                     {KIND[e.level] ?? "Eintrag"}
-                    {e.place && ` aus ${e.place}`} · gelöscht {relativeDay(e.deletedMs).replace(/^H/, "h").replace(/^G/, "g")}
+                    {e.place && ` aus ${e.place}`} · gelöscht {lowerFirst(relativeDay(e.deletedMs))}
                     {e.by && ` von ${e.by}`} · noch {left} {left === 1 ? "Tag" : "Tage"}
                   </span>
                 </div>
@@ -122,7 +126,11 @@ export function BinPage({ onError }: { onError(message: string): void }) {
         <ConfirmDialog
           label={ask === "all" ? "Papierkorb leeren" : "Endgültig löschen"}
           message={ask === "all" ? "Den ganzen Papierkorb leeren?" : `„${ask.title}“ endgültig löschen?`}
-          detail="Das lässt sich nicht rückgängig machen."
+          detail={
+            shared
+              ? "Der Papierkorb gehört dem ganzen Team: Auch was andere gelöscht haben, ist dann für alle weg. Das lässt sich nicht rückgängig machen."
+              : "Das lässt sich nicht rückgängig machen."
+          }
           confirmLabel={ask === "all" ? "Leeren" : "Endgültig löschen"}
           danger
           onConfirm={() => void purge(ask)}

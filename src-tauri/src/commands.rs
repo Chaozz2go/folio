@@ -1350,6 +1350,11 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
 /// Brings a just deleted entry back; returns its id.
 #[tauri::command]
 pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: String) -> Result<String, String> {
+    // Coming back renumbers the pages or chapters around it: not while someone edits there.
+    let held = shelf::ops::list_deleted(&root_of(&state)?).into_iter().find(|d| d.token == token);
+    if let Some((parent, _)) = held.as_ref().filter(|d| d.level > 1).and_then(|d| d.id.rsplit_once('/')) {
+        guard(&state, &[parent])?;
+    }
     let result = with_links(&app, &state, |root| shelf::ops::restore_deleted(root, &token))?;
     let book = book_of(&state, &result).to_string();
     mark_own(&state, &book);
@@ -1366,14 +1371,21 @@ pub async fn list_deleted(state: State<'_, AppState>) -> Result<Vec<shelf::ops::
 /// Deletes one entry from the Papierkorb for good.
 #[tauri::command]
 pub async fn purge_deleted(state: State<'_, AppState>, token: String) -> Result<(), String> {
-    s(shelf::ops::purge_deleted(&root_of(&state)?, &token))
+    let root = root_of(&state)?;
+    let id = shelf::ops::list_deleted(&root).into_iter().find(|d| d.token == token).map(|d| d.id);
+    let result = shelf::ops::purge_deleted(&root, &token);
+    if let (Ok(()), Some(id)) = (&result, id) {
+        log(&state, "endgültig gelöscht", &id, "aus dem Papierkorb");
+    }
+    s(result)
 }
 
 /// Empties the Papierkorb.
 #[tauri::command]
 pub async fn empty_deleted(state: State<'_, AppState>) -> Result<(), String> {
-    shelf::ops::empty_deleted(&root_of(&state)?);
-    Ok(())
+    let result = shelf::ops::empty_deleted(&root_of(&state)?);
+    log(&state, "Papierkorb geleert", "", "");
+    s(result)
 }
 
 #[tauri::command]

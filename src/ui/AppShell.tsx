@@ -275,9 +275,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (teamAway) wasAway.current = true;
     else if (wasAway.current) {
       wasAway.current = false;
-      if (area === "team") void switchArea?.("team")?.catch(() => {});
+      // Open pages are saved first; if the folder is gone again at once, keep checking.
+      if (area === "team" && switchArea)
+        requestLeave(() =>
+          void Promise.resolve()
+            .then(() => switchArea("team"))
+            .catch(() => refreshTeam?.()),
+        );
     }
-  }, [teamAway, area, switchArea]);
+  }, [teamAway, area, switchArea, requestLeave, refreshTeam]);
   const toArea = (a: "privat" | "team") => {
     if (a === area || !switchArea) return;
     requestLeave(() => {
