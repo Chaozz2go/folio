@@ -27,6 +27,7 @@ vi.mock("../api/shelf", () => ({
   teamMembers: vi.fn(() => Promise.resolve([])),
   trayEnabled: vi.fn(),
   setTray: vi.fn(),
+  isPortable: vi.fn(),
 }));
 const autostart = vi.hoisted(() => ({ enable: vi.fn(), disable: vi.fn(), isEnabled: vi.fn() }));
 vi.mock("@tauri-apps/plugin-autostart", () => autostart);
@@ -99,6 +100,16 @@ describe("Einstellungen", () => {
     fireEvent.click(keys);
     expect(localStorage.getItem("folio.systemNotifications")).toBe("0");
     expect(localStorage.getItem("folio.globalNote")).toBe("0");
+  });
+
+  it("leaves nothing on the computer in the portable version (no start with Windows)", async () => {
+    api.trayEnabled.mockResolvedValue(false);
+    api.isPortable.mockResolvedValue(true);
+    show();
+    await waitFor(() => expect(api.isPortable).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole("checkbox", { name: "Mit Windows starten" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Beim Schließen im Infobereich weiterlaufen" })).toBeInTheDocument();
   });
 
   it("says when starting with Windows could not be switched", async () => {

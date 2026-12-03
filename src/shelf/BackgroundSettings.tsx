@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { disable as autostartOff, enable as autostartOn, isEnabled as autostartIsOn } from "@tauri-apps/plugin-autostart";
-import { setTray, trayEnabled } from "../api/shelf";
+import { isPortable, setTray, trayEnabled } from "../api/shelf";
 import { globalNoteOn, setGlobalNote, setSystemNotifications, systemNotificationsOn } from "../ui/prefs";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -12,12 +12,18 @@ export function BackgroundSettings() {
   const [notes, setNotes] = useState(systemNotificationsOn);
   const [keys, setKeys] = useState(globalNoteOn);
   const [error, setError] = useState<string | null>(null);
+  // The portable version leaves nothing on the computer (no entry for starting with Windows).
+  const [portable, setPortable] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void Promise.resolve()
       .then(() => trayEnabled())
       .then((on) => !cancelled && setTrayOn(!!on))
+      .catch(() => {});
+    void Promise.resolve()
+      .then(() => isPortable())
+      .then((p) => !cancelled && setPortable(!!p))
       .catch(() => {});
     void Promise.resolve()
       .then(() => autostartIsOn())
@@ -59,10 +65,12 @@ export function BackgroundSettings() {
         <input type="checkbox" checked={tray} onChange={(e) => void switchTray(e.target.checked)} />
         <span>Beim Schließen im Infobereich weiterlaufen</span>
       </label>
-      <label className="switch-row">
-        <input type="checkbox" checked={atLogin} onChange={(e) => void switchLogin(e.target.checked)} />
-        <span>Mit Windows starten</span>
-      </label>
+      {!portable && (
+        <label className="switch-row">
+          <input type="checkbox" checked={atLogin} onChange={(e) => void switchLogin(e.target.checked)} />
+          <span>Mit Windows starten</span>
+        </label>
+      )}
       <label className="switch-row">
         <input
           type="checkbox"
@@ -86,7 +94,7 @@ export function BackgroundSettings() {
         <span>Strg+Alt+N auch in anderen Programmen</span>
       </label>
       <p className="lib-note">Strg+Alt+N gilt nach dem nächsten Start von Folio. Belegt ein anderes Programm die Tasten schon, geht es nur in Folio.</p>
-      {atLogin && !tray && <p className="lib-note">Tipp: Mit „Im Infobereich weiterlaufen“ startet Folio unauffällig, ohne Fenster.</p>}
+      {atLogin && !tray && !portable && <p className="lib-note">Tipp: Mit „Im Infobereich weiterlaufen“ startet Folio unauffällig, ohne Fenster.</p>}
       {error && (
         <div className="backup-problem" role="alert">
           {error}

@@ -12,6 +12,18 @@ describe("recurring tasks", () => {
     expect(renewed("Router tauschen bis 15.12.2026", today)).toBeNull();
   });
 
+  it("takes the rhythm only at the end, not from a sentence", () => {
+    expect(renewed("Prüfen, warum das Backup täglich fehlschlägt bis 10.12.2026", today)).toBeNull();
+    expect(renewed("Bericht für jeden Tag der Woche", today)).toBeNull();
+    expect(renewed("Logs prüfen täglich — Anna bis 10.12.2026", today)).toBe("Logs prüfen täglich — Anna bis 11.12.2026");
+    expect(renewed("Logs prüfen bis 10.12.2026 täglich", today)).toBe("Logs prüfen bis 11.12.2026 täglich");
+  });
+
+  it("reads the due date like the task list does", () => {
+    expect(renewed("am 01.02.2026 besprochen, monatlich bis 05.12.2026", today)).toBe("am 01.02.2026 besprochen, monatlich bis 05.01.2027");
+    expect(renewed("Update monatlich bis 10.12.", today)).toBe("Update monatlich bis 10.01.2027");
+  });
+
   it("moves the date on by the rhythm", () => {
     expect(renewed("Backup-Band wechseln jeden Montag bis 07.12.2026", today)).toBe("Backup-Band wechseln jeden Montag bis 14.12.2026");
     expect(renewed("Logs prüfen täglich bis 03.12.2026", today)).toBe("Logs prüfen täglich bis 04.12.2026");
@@ -53,6 +65,35 @@ describe("recurring tasks", () => {
       expect(serializeEditor(editor).match(/14\.12\.2099/g)).toHaveLength(1);
     } finally {
       editor.destroy();
+    }
+  });
+
+  it("leaves a page alone that was reloaded from disk or is only read", () => {
+    const make = () =>
+      new Editor({
+        extensions: createExtensions({ resolveImage: (s) => s }),
+        content: "- [ ] Band wechseln wöchentlich bis 07.12.2099\n",
+        contentType: "markdown",
+      });
+    const first = (e: Editor) => {
+      let pos = -1;
+      e.state.doc.descendants((n, p) => {
+        if (pos < 0 && n.type.name === "taskItem") pos = p;
+      });
+      return pos;
+    };
+    const reloaded = make();
+    const ro = make();
+    try {
+      // Someone else ticked it off; the page comes in again (not typed here).
+      reloaded.view.dispatch(reloaded.state.tr.setNodeMarkup(first(reloaded), undefined, { checked: true }).setMeta("addToHistory", false));
+      expect(serializeEditor(reloaded)).not.toContain("14.12.2099");
+      ro.setEditable(false);
+      ro.view.dispatch(ro.state.tr.setNodeMarkup(first(ro), undefined, { checked: true }));
+      expect(serializeEditor(ro)).not.toContain("14.12.2099");
+    } finally {
+      reloaded.destroy();
+      ro.destroy();
     }
   });
 });

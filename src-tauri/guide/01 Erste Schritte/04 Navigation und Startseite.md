@@ -50,7 +50,7 @@ Beim ersten Start fragt Folio nach deinem Namen, dem Ort des Bücherregals, dem 
 Unter **Einstellungen → Allgemein → Im Hintergrund** stellst du ein, wie Folio nebenher mitläuft:
 
 - **Beim Schließen im Infobereich weiterlaufen:** Das Fenster verschwindet beim Schließen, Folio bleibt als Symbol unten rechts neben der Uhr. Ein Klick darauf öffnet es wieder, das Menü des Symbols hat **Schnellnotiz** und **Beenden**.
-- **Mit Windows starten:** Folio startet bei der Anmeldung, zusammen mit dem Infobereich unauffällig ohne Fenster.
+- **Mit Windows starten:** Folio startet bei der Anmeldung, zusammen mit dem Infobereich unauffällig ohne Fenster. (Nicht in der portablen Version, die nichts auf dem Rechner hinterlässt.)
 - **Windows-Benachrichtigungen:** Fällige Aufgaben und neue Erwähnungen meldet Windows, wenn Folio im Hintergrund ist.
 - **Strg+Alt+N auch in anderen Programmen:** gilt nach dem nächsten Start von Folio.
 

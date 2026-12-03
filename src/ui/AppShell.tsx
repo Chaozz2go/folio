@@ -438,7 +438,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             noteRef.current();
           }),
         )
-        .then(() => (globalNote.current = !disposed))
+        .then(() => {
+          // Gone meanwhile (the window was rebuilt): give the keys back right away.
+          if (disposed) return unregisterShortcut(GLOBAL_NOTE_KEYS);
+          globalNote.current = true;
+        })
         // Another program has these keys: Folio's own window still takes them.
         .catch(() => {});
     }

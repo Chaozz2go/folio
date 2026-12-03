@@ -9,11 +9,15 @@ vi.mock("../api/shelf", () => ({
   setShelfPath: vi.fn(),
   switchArea: () => Promise.resolve("C:/T"),
   teamInfo: () => Promise.reject(new Error("kein Backend")),
+  closeToTray: () => tray.close(),
+  cancelQuit: () => tray.cancel(),
 }));
+const tray = vi.hoisted(() => ({ close: vi.fn(() => Promise.resolve(false)), cancel: vi.fn(() => Promise.resolve()) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
 const win = vi.hoisted(() => ({
   onClose: null as null | ((e: { preventDefault(): void }) => Promise<void>),
   destroy: vi.fn(() => Promise.resolve()),
+  show: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -22,6 +26,7 @@ vi.mock("@tauri-apps/api/window", () => ({
       return Promise.resolve(() => {});
     },
     destroy: win.destroy,
+    show: win.show,
   }),
 }));
 
@@ -153,6 +158,23 @@ describe("tabs of the app", () => {
     await act(async () => win.onClose?.({ preventDefault() {} }));
     expect(win.destroy).not.toHaveBeenCalled();
     leftOk = true;
+    await act(async () => win.onClose?.({ preventDefault() {} }));
+    expect(win.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("only hides when Folio keeps running in the notification area, and shows an unanswered save", async () => {
+    await setup();
+    win.destroy.mockClear();
+    let saved = false;
+    act(() => app.setCloser?.("links", async () => saved));
+    await act(async () => win.onClose?.({ preventDefault() {} }));
+    // Saving needs an answer: the (maybe hidden) window comes back, quitting is called off.
+    expect(win.show).toHaveBeenCalled();
+    expect(tray.cancel).toHaveBeenCalled();
+    saved = true;
+    tray.close.mockResolvedValueOnce(true);
+    await act(async () => win.onClose?.({ preventDefault() {} }));
+    expect(win.destroy).not.toHaveBeenCalled();
     await act(async () => win.onClose?.({ preventDefault() {} }));
     expect(win.destroy).toHaveBeenCalledTimes(1);
   });

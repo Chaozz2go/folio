@@ -562,6 +562,16 @@ describe("AppShell", () => {
       expect(api.quickNote).toHaveBeenCalledTimes(1);
     });
 
+    it("gives the keys back when Folio's window goes before they were taken", async () => {
+      let done!: () => void;
+      bg.register.mockImplementationOnce(() => new Promise<void>((r) => (done = r)));
+      const view = render(<AppShell>x</AppShell>);
+      await act(async () => {});
+      view.unmount();
+      await act(async () => done());
+      expect(bg.unregister).toHaveBeenCalledWith("CommandOrControl+Alt+N");
+    });
+
     it("can be left to Folio's own window", async () => {
       localStorage.setItem("folio.globalNote", "0");
       render(<AppShell>x</AppShell>);

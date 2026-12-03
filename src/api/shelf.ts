@@ -291,3 +291,7 @@ export const trayEnabled = () => invoke<boolean>("tray_enabled");
 export const setTray = (on: boolean) => invoke<void>("set_tray", { on });
 /** Asked when the window closes: true = it is only hidden (Folio keeps running). */
 export const closeToTray = () => invoke<boolean>("close_to_tray");
+/** "Beenden" from the tray is called off (saving needed an answer first). */
+export const cancelQuit = () => invoke<void>("cancel_quit");
+/** Whether Folio runs as the portable version (next to its exe). */
+export const isPortable = () => invoke<boolean>("is_portable");

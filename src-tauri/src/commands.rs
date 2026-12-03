@@ -2406,3 +2406,16 @@ pub async fn close_to_tray(state: State<'_, AppState>) -> Result<bool, String> {
     use std::sync::atomic::Ordering::SeqCst;
     Ok(crate::background::closes_to_tray(state.tray.load(SeqCst), state.quitting.load(SeqCst)))
 }
+
+/// "Beenden" from the tray is called off: saving needed an answer first.
+#[tauri::command]
+pub async fn cancel_quit(state: State<'_, AppState>) -> Result<(), String> {
+    state.quitting.store(false, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// Whether Folio runs as the portable version (it then leaves nothing on the computer).
+#[tauri::command]
+pub async fn is_portable(app: AppHandle) -> Result<bool, String> {
+    Ok(settings_location(&app)?.portable)
+}

@@ -289,7 +289,10 @@ pub fn complete(md: &str, line: usize, text: &str, next: Option<&str>) -> Result
     if let Some(next) = next {
         let indent: String = lines[at].chars().take_while(|c| c.is_whitespace()).collect();
         let bullet = if lines[at].trim_start().starts_with('*') { '*' } else { '-' };
-        lines.insert(at + 1, format!("{indent}{bullet} [ ] {}", next.trim()));
+        // Below the task's own subtasks (the lines indented deeper), which stay with it.
+        let deeper = |l: &str| !l.trim().is_empty() && l.chars().take_while(|c| c.is_whitespace()).count() > indent.len();
+        let below = lines[at + 1..].iter().take_while(|l| deeper(l)).count();
+        lines.insert(at + 1 + below, format!("{indent}{bullet} [ ] {}", next.trim()));
     }
     let out = lines.join("\n");
     Ok(if crlf { out.replace('\n', "\r\n") } else { out })
@@ -353,6 +356,12 @@ mod tests {
         assert_eq!(
             done,
             "# Woche\r\n\r\n  - [x] Band wechseln jeden Montag bis 07.12.2026\r\n  - [ ] Band wechseln jeden Montag bis 14.12.2026\r\n  - [ ] Anderes\r\n"
+        );
+        // Below its own subtasks, which stay with it.
+        let nested = "- [ ] Server patchen monatlich\n  - [ ] DC01\n  - [ ] DC02\n- [ ] Anderes\n";
+        assert_eq!(
+            complete(nested, 0, "Server patchen monatlich", Some("Server patchen monatlich bis 03.01.2027")).unwrap(),
+            "- [x] Server patchen monatlich\n  - [ ] DC01\n  - [ ] DC02\n- [ ] Server patchen monatlich bis 03.01.2027\n- [ ] Anderes\n"
         );
         // Only a single line of text is taken in.
         assert!(complete(md, 2, "Band wechseln jeden Montag bis 07.12.2026", Some("a\n- [ ] b")).is_err());

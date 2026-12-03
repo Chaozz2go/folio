@@ -20,8 +20,12 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // A second start (or the autostart while Folio runs) brings the open window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| background::show_main(app)))
+        // A second start brings the open window forward (not the autostart at login).
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == background::AUTOSTART_ARG) {
+                background::show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -115,6 +119,8 @@ pub fn run() {
             commands::tray_enabled,
             commands::set_tray,
             commands::close_to_tray,
+            commands::cancel_quit,
+            commands::is_portable,
             commands::list_comments,
             commands::add_comment,
             commands::resolve_comment,

@@ -15,11 +15,23 @@ const addMonths = (d: Date, n: number) => {
 };
 
 const RHYTHM =
-  /(?:^|[\s(])(täglich|jeden tag|wöchentlich|jede woche|monatlich|jeden monat|jährlich|jedes jahr|jeden (montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|alle (\d{1,3}) (tage|wochen|monate|jahre))(?=$|[\s,.;)])/i;
+  /(?:^|[\s(])(täglich|jeden tag|wöchentlich|jede woche|monatlich|jeden monat|jährlich|jedes jahr|jeden (montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|alle (\d{1,3}) (tage|wochen|monate|jahre))(?=$|[\s,.;)])/gi;
 
-/** How the task steps on, or null if it has no rhythm. */
+/**
+ * After the rhythm only the due date, who it is for and punctuation may follow:
+ * "Logs prüfen täglich — Anna bis 10.12.2026", but not "Backup täglich fehlschlägt".
+ */
+const onlyDueAndPerson = (tail: string) =>
+  /^[\s.,;!)]*$/.test(
+    tail
+      .replace(/\bbis\s+\d{1,2}\.\d{1,2}\.(\d{4})?/gi, "")
+      .replace(/@\S+/g, "")
+      .replace(/[—–]\s*[\p{L}' -]+/gu, ""),
+  );
+
+/** How the task steps on, or null if it has no rhythm (at its end). */
 function stepOf(text: string): Step | null {
-  const m = RHYTHM.exec(text);
+  const m = [...text.matchAll(RHYTHM)].find((x) => onlyDueAndPerson(text.slice((x.index ?? 0) + x[0].length)));
   if (!m) return null;
   const what = m[1].toLowerCase();
   if (m[2]) {
@@ -40,6 +52,8 @@ function stepOf(text: string): Step | null {
   return (d) => addMonths(d, 12);
 }
 
+/** The due date: after "bis" (also without the year), else the first full date. */
+const DUE = /\bbis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})?/i;
 const DATE = /(\d{1,2})\.(\d{1,2})\.(\d{4})/;
 
 const fmt = (d: Date) =>
@@ -50,9 +64,12 @@ export function renewed(text: string, today = new Date()): string | null {
   const step = stepOf(text);
   if (!step) return null;
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const m = DATE.exec(text);
-  const due = m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+  const bis = DUE.exec(text);
+  const any = bis ? null : DATE.exec(text);
+  const m = bis ?? any;
+  const due = m ? new Date(m[3] ? Number(m[3]) : day.getFullYear(), Number(m[2]) - 1, Number(m[1])) : null;
   let next = step(due && !Number.isNaN(due.getTime()) ? due : day);
   for (let i = 0; next <= day && i < 5000; i++) next = step(next);
-  return m ? text.replace(DATE, fmt(next)) : `${text.trimEnd()} bis ${fmt(next)}`;
+  if (!m) return `${text.trimEnd()} bis ${fmt(next)}`;
+  return text.slice(0, m.index) + (bis ? `bis ${fmt(next)}` : fmt(next)) + text.slice(m.index + m[0].length);
 }

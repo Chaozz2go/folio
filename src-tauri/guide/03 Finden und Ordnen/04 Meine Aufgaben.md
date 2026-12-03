@@ -29,7 +29,7 @@ Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klic
 
 ## Wiederkehrende Aufgaben
 
-Steht ein Rhythmus in der Aufgabe, kommt sie nach dem Abhaken mit dem nächsten Termin direkt darunter wieder, egal ob du sie auf der Seite oder unter **Meine Aufgaben** abhakst:
+Steht am Ende der Aufgabe ein Rhythmus (dahinter darf nur noch das Datum oder die Person stehen), kommt sie nach dem Abhaken mit dem nächsten Termin direkt darunter wieder, egal ob du sie auf der Seite oder unter **Meine Aufgaben** abhakst:
 
 ```markdown
 - [ ] Backup-Band wechseln jeden Montag bis 07.12.2026

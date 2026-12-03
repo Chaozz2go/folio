@@ -26,11 +26,15 @@ const lineOf = (item: PmNode) => item.firstChild?.textContent.trim() ?? "";
 export const RecurringTasks = Extension.create({
   name: "recurringTasks",
   addProseMirrorPlugins() {
+    const editor = this.editor;
     return [
       new Plugin({
         key: new PluginKey("recurringTasks"),
         appendTransaction(trs, oldState, newState) {
           if (!trs.some((t) => t.docChanged)) return null;
+          // Only what is ticked off here: not a page loaded again from disk (someone else
+          // ticked it off, and the next turn is there already) and not a page only read.
+          if (!editor.isEditable || trs.some((t) => t.getMeta("addToHistory") === false || t.getMeta("preventUpdate"))) return null;
           const before = items(oldState.doc);
           const after = items(newState.doc);
           // Ticking off changes no item count; anything else is typing, pasting, …
