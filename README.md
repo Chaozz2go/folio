@@ -1,14 +1,25 @@
 # Folio
 
-**Folio ist ein digitales Bücherregal für deine eigenen Texte, Anleitungen, Bilder, PDFs und Medien, für dich allein oder gemeinsam im Team.**
+**Folio ist ein digitales Bücherregal für Anleitungen, Notizen, Störungen und Akten – für dich allein oder gemeinsam im Team.**
 Du legst Bücher an, teilst sie in Kapitel und Seiten und schreibst darin wie auf Papier.
-Alles bleibt als ganz normale Dateien auf deinem Rechner oder im Team-Ordner. Es gibt keine Cloud, kein Konto und keine Datenbank.
+Alles bleibt als ganz normale Dateien auf deinem Rechner oder im Team-Ordner: keine Cloud, kein Konto, keine Datenbank.
 
 Folio läuft unter **Windows** und **Linux**.
 
 ➡️ **[Zum Download (neueste Version)](../../releases/latest)**
 
-![Das Bücherregal von Folio](docs/screenshots/regal.png)
+![Die Startseite von Folio: Aufgaben, zuletzt bearbeitete Seiten und die eigenen Bücher](docs/screenshots/startseite.png)
+
+## Auf einen Blick
+
+- 📚 **Bücher statt Dateichaos:** Regale, Bücher, Kapitel und Seiten. Im Explorer sieht alles genauso aus.
+- ✍️ **Schreiben wie auf Papier:** Checklisten, Tabellen, Codeblöcke, Hinweisboxen, Diagramme, Bilder und PDFs.
+- 🔎 **Alles wiederfinden:** Volltextsuche über alle Bücher, auch in PDFs, mit Tippfehler-Toleranz.
+- ✅ **Meine Aufgaben:** Was dich nennt (`@Chris`, `— Chris bis 15.12.`), aus allen Büchern, nach Fälligkeit sortiert. Auch wiederkehrend.
+- 👥 **Im Team:** ein gemeinsamer Ordner auf dem Netzlaufwerk, Sperren beim Bearbeiten, Kommentare und eine Team-Übersicht.
+- 🚨 **Incidents:** Störungen mit Phasen, Rollen, Zeitlinie, Runbooks und Bericht, dazu eine Übersicht über alle.
+- 🗂️ **Akten:** Scans hineinziehen, zuordnen, automatisch benennen und als eine PDF drucken.
+- 🛟 **Sicher:** tägliche Sicherungen, Verlauf jeder Seite und ein Papierkorb, der Gelöschtes 30 Tage aufhebt.
 
 ---
 
@@ -16,21 +27,23 @@ Folio läuft unter **Windows** und **Linux**.
 
 | | |
 |---|---|
-| ![Eine Seite im Lesemodus mit Diagramm, Hinweisbox, Gliederung und Backlinks](docs/screenshots/buch.png) | ![Bearbeiten mit Werkzeugleiste, Codeblock und dem /-Menü](docs/screenshots/bearbeiten.png) |
-| **Lesen:** Kapitel links, Gliederung und Backlinks rechts, Diagramme direkt im Text. | **Bearbeiten:** Werkzeugleiste, farbige Codeblöcke und das `/`-Menü. |
-| ![Volltextsuche über alle Bücher](docs/screenshots/suche.png) | ![Folio im dunklen Modus](docs/screenshots/dunkel.png) |
-| **Suche:** `Strg + K` durchsucht alle Bücher auf einmal. | **Dunkler Modus:** wahlweise automatisch wie das System. |
+| ![Eine Seite im Lesemodus mit Checkliste, Codeblock, Gliederung und Backlinks](docs/screenshots/buch.png) | ![Bearbeiten mit Werkzeugleiste, Codeblock und Hinweisboxen](docs/screenshots/bearbeiten.png) |
+| **Lesen:** Kapitel links, Gliederung und Backlinks rechts. Oben der Pfad bis zur Seite. | **Bearbeiten:** Werkzeugleiste, farbige Codeblöcke, Hinweisboxen und das `/`-Menü. |
+| ![Das Bücherregal mit „Neu im Team“](docs/screenshots/regal.png) | ![Volltextsuche über alle Bücher](docs/screenshots/suche.png) |
+| **Bücherregal:** Einbände mit Symbol und Motiv, Regale als Reiter, Suche und Sortierung. | **Suche:** `Strg + K` durchsucht alle Bücher auf einmal und springt zur Fundstelle. |
+| ![Meine Aufgaben, nach Fälligkeit sortiert](docs/screenshots/aufgaben.png) | ![Die Team-Übersicht mit Mitgliedern, Aktivität und Aufgaben](docs/screenshots/team.png) |
+| **Meine Aufgaben:** alles, was dich nennt, aus allen Büchern und beiden Bereichen. | **Team-Übersicht:** wer gerade was bearbeitet, was sich getan hat und was ansteht. |
 
-### Im Team und bei Störungen
+### Incidents, Akten und mehr
 
 | | |
 |---|---|
-| ![Das Team-Regal mit „Neu im Team“](docs/screenshots/team.png) | ![Meine Aufgaben, nach Fälligkeit sortiert](docs/screenshots/aufgaben.png) |
-| **Team-Regal:** gemeinsame Bücher, „Neu im Team“ und ein Punkt an Büchern mit Neuem. | **Meine Aufgaben:** alles, was dich nennt, aus allen Büchern. |
-| ![Die Übersicht eines Incident-Buchs als Tafel](docs/screenshots/incidents.png) | ![Ein Incident mit Phase, Rollen, Runbooks und Zeitlinie](docs/screenshots/incident.png) |
-| **Incident-Buch:** Tafel nach Phasen, Monatszahlen, offene Folgeaufgaben. | **Ein Incident:** Phase, Rollen, Runbooks und eine farbige Zeitlinie. |
-| ![Kommentare am Rand einer Seite](docs/screenshots/kommentare.png) | |
-| **Kommentare:** Textstelle markieren und kommentieren, ohne die Seite zu sperren. | |
+| ![Die Incidents-Übersicht im dunklen Modus](docs/screenshots/dunkel.png) | ![Ein Incident mit Phase, Rollen, Runbooks und Zeitlinie](docs/screenshots/incident.png) |
+| **Incidents-Übersicht** (hier im dunklen Modus): Kennzahlen, offene Störungen, Timeline und passende Runbooks. | **Ein Incident:** Phase, Priorität, Rollen, Runbooks und eine farbige Zeitlinie. |
+| ![Eine Akte mit Dokumenten, die noch zugeordnet werden](docs/screenshots/akte.png) | ![Der Papierkorb mit gelöschten Büchern, Kapiteln und Seiten](docs/screenshots/papierkorb.png) |
+| **Akten:** Dateien hineinziehen, zuordnen, nach Dokumentliste benennen und drucken. | **Papierkorb:** Gelöschtes bleibt 30 Tage und lässt sich an seinen Platz zurückholen. |
+| ![Die Einstellungen mit Darstellung, Hintergrund und Einrichtung](docs/screenshots/einstellungen.png) | |
+| **Einstellungen:** Darstellung, Folio im Hintergrund, Sicherungen, Protokoll und Tastenkürzel. | |
 
 <sub>Die Bilder zeigen Beispielbücher.</sub>
 
@@ -38,94 +51,95 @@ Folio läuft unter **Windows** und **Linux**.
 
 ## Was Folio kann
 
-> Beim ersten Start liegt das Buch **„Willkommen bei Folio“** im Regal: eine Startseite mit allen Funktionen und je einer Seite zum Ausprobieren. Unter **Einstellungen → Einführungsbuch anlegen** holst du es jederzeit neu.
+> Beim ersten Start legt Folio sein Bücherregal selbst an und stellt das Buch **„Willkommen bei Folio“** hinein: jede Funktion mit einer Seite zum Ausprobieren. Der **Einrichtungsassistent** fragt nach Name, Speicherort, Backup-Ordner und Team-Ordner. Mit **Später** geht es sofort los.
 
 ### Lesen und Schreiben
 
-- **Durchblättern wie ein Buch:** Am Ende einer Seite weiterscrollen öffnet die nächste (Text, PDF, Datei – in Kapitelreihenfolge), die Nachbarseiten sind schon vorgeladen.
-- **Tabs nur auf Wunsch:** Alles öffnet im selben Fenster; neue Tabs per Strg-/Mausrad-Klick oder „In neuem Tab öffnen“. Verweise in andere Bücher und Runbooks aus Incidents öffnen einen Tab, Tabs wechseln wie im Browser, zwei lassen sich nebeneinander zeigen.
-- **Im Explorer öffnen:** Buchordner, Kapitel oder Seite direkt im Datei-Explorer zeigen.
-- **Lesemodus:** Bücher öffnen sich zum Lesen. Erst **Bearbeiten** (oder `Strg + E`) erlaubt Änderungen, **Fertig** beendet sie. Folio speichert automatisch.
-- **Schreiben wie auf Papier:** Überschriften, Listen, Checklisten, Tabellen (Zeilen und Spalten per Werkzeugleiste), Zitate und Code.
-- **Codeblöcke** mit Sprachauswahl, farbiger Hervorhebung, Zeilennummern und Kopieren-Knopf.
-- **`/`-Menü** für Überschriften, Listen, Code, Tabellen, Hinweisboxen und Diagramme.
+- **Lesemodus und Bearbeiten:** Bücher öffnen sich zum Lesen, **Bearbeiten** (`Strg + E`) erlaubt Änderungen, **Fertig** beendet sie. Folio speichert automatisch.
+- **Durchblättern wie ein Buch:** Am Ende einer Seite weiterscrollen öffnet die nächste – Text, PDF oder Datei, in Kapitelreihenfolge.
+- **Schreiben:** Überschriften, Listen, Checklisten, Tabellen, Zitate und Code; das **`/`-Menü** fügt alles per Tastatur ein.
+- **Codeblöcke** mit Sprachauswahl, Hervorhebung, Zeilennummern und Kopieren-Knopf.
 - **Hinweisboxen** (Hinweis, Tipp, Wichtig, Warnung, Achtung), gespeichert wie auf GitHub: `> [!WARNING]`.
 - **Diagramme aus Text** (Mermaid): Abläufe, Netzwerkpläne, Zeitleisten.
-- **Bilder** einfügen und mit der Maus verkleinern, **Audio und Video** abspielen, **Dateien** anhängen.
+- **Bilder** einfügen (auch per `Strg + V`) und verkleinern, **Audio und Video** abspielen, **Dateien** anhängen.
 - **Verweise** mit `[[` auf andere Seiten; jede Seite zeigt, wo sie erwähnt wird (Backlinks).
-- **Suchen und Ersetzen** in der Seite (`Strg + F` / `Strg + H`), **Rechtschreibprüfung** (abschaltbar).
-- **Seitenleiste** mit Gliederung, Wortzahl und Lesezeit, Backlinks, Versionen und Kommentaren.
-- **Schriftgröße** mit `Strg + Mausrad`, **Fokusmodus**, **heller und dunkler Modus**.
+- **Tabs nur auf Wunsch** (Strg-Klick oder mittlere Maustaste), zwei Tabs auch nebeneinander.
+- **Suchen und Ersetzen** in der Seite, **Rechtschreibprüfung**, Schriftgröße mit `Strg + Mausrad`, Fokusmodus, heller und dunkler Modus.
 
 ### Ordnen und Finden
 
-- **Startseite:** Begrüßung, Weiterlesen, Meine Aufgaben, Zuletzt bearbeitet, aktive Incidents, Team-Aktivität und Meine Bücher – nur aus echten Daten.
-- **Incidents-Übersicht** über alle Incident-Bücher (Kennzahlen, offene Incidents mit Filtern, Timeline, Status, Priorität, passende Runbooks) und **Team-Übersicht** (Mitglieder, wer gerade bearbeitet, Aktivität, Aufgaben, Kommentare).
-- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, Regale als Reiter, Suche und Sortierung; dazu „Favoriten“ (auch als Liste in der Navigation). Ein Regal ist ein echter Ordner (z. B. eines pro Jahr), im Explorer sieht es also genauso aus. Jedes Buch steht in einem Regal, ohne Wahl im Standard-Regal **Allgemein**.
-- **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben. Gelöschtes holt **Rückgängig** ein paar Sekunden lang zurück.
-- **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
-- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** (`@Name` im Text, in Zeitlinien und Kommentaren) mit Hinweis, sobald jemand dich erwähnt. Beim Start erinnert Folio an Fälliges.
-- **Schnellnotiz:** `Strg + Alt + N` öffnet die Notizseite des Tages im eigenen Buch „Eingang“ und setzt eine Überschrift mit der Uhrzeit.
-- **Seitenvorlagen:** Vorlagen direkt unter „Vorlagen“ anlegen und bearbeiten oder eine Seite als Vorlage speichern, dann neue Seiten daraus anlegen.
-- **Beliebige Dateien ablegen:** Excel, ZIP, Bilder, Skripte … auf ein Kapitel ziehen. Sie liegen im Kapitelordner, stehen in der Kapitelleiste wie Seiten, zeigen eine Vorschau (Bilder, Medien, Text) und öffnen sich mit ihrem Programm.
-- **Import:** PDFs (lesen, durchsuchen, auf Wunsch als Textseite übernehmen) und **Word-Dateien** (.docx, mit Überschriften, Listen, Tabellen und Bildern).
+- **Startseite:** Begrüßung, Weiterlesen, Meine Aufgaben, Zuletzt bearbeitet, aktive Incidents, Team-Aktivität und deine Bücher – nur aus echten Daten.
+- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Bild. **Regale** sind echte Ordner (z. B. eines pro Jahr) und erscheinen als Reiter; dazu Suche, Sortierung und **Favoriten** in der Seitenleiste.
+- **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben.
+- **Volltextsuche** (`Strg + K`) über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt zur Fundstelle.
+- **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** aus Text, Zeitlinien und Kommentaren.
+- **Wiederkehrende Aufgaben:** `- [ ] Backup-Band wechseln jeden Montag bis 07.12.2026` kommt nach dem Abhaken mit dem nächsten Termin wieder (`täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag`, `alle 3 Monate` …).
+- **Glocke:** Erwähnungen, fällige Aufgaben und Hinweise zu den Sicherungen an einer Stelle.
+- **Schnellnotiz:** `Strg + Alt + N` – auch aus anderen Programmen – öffnet die Notizseite des Tages im Buch „Eingang“.
+- **Seitenvorlagen:** unter „Vorlagen“ anlegen oder eine Seite per Rechtsklick als Vorlage speichern.
+- **Beliebige Dateien** (Excel, ZIP, Skripte …) auf ein Kapitel ziehen: Sie stehen in der Kapitelleiste wie Seiten, mit Vorschau.
+- **Import** von PDFs (lesbar, durchsuchbar, auf Wunsch als Textseite) und **Word-Dateien** (.docx).
 
 ### Im Team
 
 - Jeder hat Folio auf seinem Rechner; dazu kommt ein gemeinsamer **Team-Ordner**, z. B. auf einem Netzlaufwerk. Oben links wechselst du zwischen **Privat** und **Team**.
-- **Sperren:** Wer eine Team-Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Nach 15 Minuten ohne Eingabe endet das Bearbeiten von selbst, abgestürzte Rechner geben ihre Sperren nach zwei Minuten frei, und im Notfall lässt sich eine Sperre aufheben.
-- **Neu im Team:** was die anderen zuletzt angelegt, geändert oder kommentiert haben.
-- **Kommentare am Rand:** Textstelle markieren und per Rechtsklick kommentieren, antworten, erledigen, ohne die Seite zu sperren.
-- **Rückfragen vor dem Entfernen:** Löschen und Entfernen (Seiten, Bücher, Kommentare, Vorlagen, Regale, Runbook-Markierung) fragt immer nach.
-- **Warnung bei Passwörtern:** Sieht etwas im Team-Bereich nach einem Passwort oder Schlüssel aus, weist Folio darauf hin.
-- Nur-Lese-Freigaben werden erkannt; eine Warnung erscheint, wenn im Team-Ordner schon eine neuere Folio-Version benutzt wurde.
-- Dein Name und der Team-Ordner stehen unter **Einstellungen**.
+- **Team-Übersicht:** Mitglieder und wer gerade was bearbeitet, gemeinsame Bücher, Aktivität, deine Aufgaben und die letzten Kommentare.
+- **Sperren:** Wer eine Seite bearbeitet, sperrt sie für die anderen („Anna bearbeitet diese Seite seit 14:02 Uhr“). Vergessene Sperren lösen sich nach 15 Minuten ohne Eingabe.
+- **Neu im Team** im Regal und ein Punkt an Büchern mit Neuem; **Kommentare am Rand**, ohne die Seite zu sperren.
+- **Netzlaufwerk weg?** Statt leerer Listen sagt Folio, dass der Team-Ordner nicht erreichbar ist, und öffnet die Team-Bücher von selbst wieder, sobald er da ist.
+- **Fertig eingestellt weitergeben:** Eine Datei `team.txt` neben der `Folio.exe` mit dem Pfad des Team-Ordners – der Einrichtungsassistent trägt ihn beim ersten Start ein.
+- Warnung bei Passwörtern im Team-Bereich, Nur-Lese-Freigaben werden erkannt, Hinweis bei neuerer Folio-Version im Team-Ordner.
 
-### Incident-Buch
+### Incidents
 
+- **Incidents-Übersicht** über alle Incident-Bücher: aktive, beobachtete und behobene Störungen, die längste laufende, offene Incidents mit Filtern, Timeline, Verteilung nach Status und Priorität, passende Runbooks.
 - Störungen mit fortlaufender Nummer, Priorität (P1–P4) und Phasen: Untersuchen → Beobachten → Nachbereitung → Abgeschlossen. „Dienst wiederhergestellt“ merkt sich die Uhrzeit für die Ausfalldauer.
-- Rollen **Leitung**, **Technik** und **Kommunikation** („Ich übernehme“).
-- **Checklisten je Priorität** und eine **Systemliste**, gepflegt als normale Seiten im Kapitel „Vorgaben“.
-- **Runbooks:** Jede Seite, z. B. im IT-Handbuch, lässt sich als Runbook für bestimmte Systeme markieren. Ein Incident mit diesen Systemen zeigt es von selbst an, weitere wählst du aus einer durchsuchbaren Liste; **Checkliste übernehmen** trägt die Prüfschritte unter „Maßnahmen“ ein. Fehlt eins, bietet der Incident „anlegen“ an. In der Nachbereitung fragt Folio, ob das Runbook funktioniert hat: „Im Einsatz geprüft am …“ im Runbook, oder eine Folgeaufgabe zur Korrektur.
-- **Zeitlinie** mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation), wichtigen und ausgeblendeten Einträgen, mehrzeilig und mit Screenshots (Strg+V). Einträge gehen auch, während jemand anderes den Incident bearbeitet.
-- **Statusmeldung** zum Kopieren, **Folgeaufgaben** mit Person und Datum.
-- Übersicht als **Tafel** oder Liste, mit Monatszahlen und allen offenen Folgeaufgaben; **Bericht** als PDF oder Word.
+- Rollen **Leitung**, **Technik** und **Kommunikation**, **Checklisten je Priorität** und eine **Systemliste**.
+- **Runbooks:** Jede Seite lässt sich als Runbook für bestimmte Systeme markieren und erscheint dann im passenden Incident; **Checkliste übernehmen** trägt die Prüfschritte ein. In der Nachbereitung fragt Folio, ob das Runbook funktioniert hat.
+- **Zeitlinie** mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation) und Screenshots – auch während jemand anderes den Incident bearbeitet.
+- **Statusmeldung** zum Kopieren, **Folgeaufgaben** mit Person und Datum, **Bericht** als PDF oder Word.
 
 ### Akten
 
-- Neue Buchart **Akte**, z. B. für BAföG-Akten: Dateien aus Scanner oder Mail hineinziehen oder mit dem Explorer in den Akten-Ordner kopieren.
-- **Zuordnen** mit Vorschau und Auswahlfeld; Folio benennt die Datei nach der **Dokumentliste** (eine Tabelle auf einer Folio-Seite) und sortiert sie an ihren Platz.
-- **Akte drucken:** die gewählten Dokumente als eine PDF in fester Reihenfolge, geöffnet im PDF-Programm.
-- Vorhandene Ordner `Jahr/Person/*.pdf` lassen sich mit einem Klick als Akten übernehmen.
+- Buchart **Akte**, z. B. für BAföG-Akten: Dateien aus Scanner oder Mail hineinziehen oder in den Akten-Ordner kopieren.
+- **Zuordnen** mit Vorschau; Folio benennt die Datei nach der **Dokumentliste** (eine Tabelle auf einer Folio-Seite) und sortiert sie an ihren Platz.
+- **Akte drucken:** die gewählten Dokumente als eine PDF in fester Reihenfolge.
 
-### Sicherheit und Export
+### Sicherheit und Daten
 
-- **Export:** ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.
-- **Einrichtungsassistent** beim ersten Start: Name, Bücherregal, Backup-Ordner und optional der Team-Ordner. Unter Einstellungen jederzeit wieder aufrufbar.
-- **Tägliche Sicherung** als ZIP in einen Ordner deiner Wahl (z. B. USB-Stick oder OneDrive), die letzten 14 bleiben (im Team macht sie nur ein Rechner pro Tag). Ein Hinweis meldet sich, wenn die letzte Sicherung zu alt oder der Ordner nicht erreichbar ist. **Sicherung einspielen** holt das ganze Regal zurück; der Stand davor wird vorher selbst gesichert.
-- **Protokoll** unter Einstellungen: wer wann was gemacht hat (angelegt, geändert, verschoben, gelöscht …), filterbar nach Person, Zeitraum und Stichwort.
-- **Einstellungen** gegliedert in Allgemein, Bücherregale, Sicherungen, Protokoll und Tastenkürzel.
-- **Verlauf** pro Seite: wer zuletzt geändert hat (auch in privaten Büchern), frühere Fassungen mit Autor ansehen, mit der jetzigen vergleichen und wiederherstellen.
-- **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
+- **Sicherungen** als ZIP in einen Ordner deiner Wahl (USB-Stick, OneDrive …): stündlich bis wöchentlich, 7 bis 60 bleiben. **Sicherung einspielen** holt das ganze Regal zurück; der Stand davor wird vorher selbst gesichert.
+- **Papierkorb:** Gelöschte Bücher, Kapitel und Seiten bleiben 30 Tage und lassen sich an ihren Platz zurückholen. Im Team sieht man, wer was gelöscht hat.
+- **Verlauf** jeder Seite: frühere Fassungen mit Autor ansehen, vergleichen und wiederherstellen.
+- **Protokoll:** wer wann was gemacht hat (bis 7 Tage zurück), filterbar nach Person, Zeitraum und Stichwort.
+- **Export** eines Buchs, Kapitels oder einer Seite als **PDF** oder **Word**.
+- **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick, und hinterlässt nichts auf dem Rechner.
+
+### Im Hintergrund (Windows)
+
+- **Im Infobereich weiterlaufen:** Beim Schließen bleibt Folio unten rechts neben der Uhr, mit Menü für Öffnen, Schnellnotiz und Beenden.
+- **Mit Windows starten**, dann unauffällig ohne Fenster.
+- **Windows-Benachrichtigungen** für fällige Aufgaben und neue Erwähnungen.
+- **Update-Hinweis** in der Glocke, wenn auf GitHub eine neuere Version liegt (abschaltbar, von Haus aus aus).
+
+Alles einzeln unter **Einstellungen → Allgemein**.
 
 ### Deine Daten gehören dir
 
 Ein Buch ist ein Ordner, ein Kapitel ein Unterordner und eine Seite eine Markdown-Datei (`.md`).
-Bilder, PDFs und Anhänge liegen daneben. Auch Favoriten, Lesezeichen und die Gestaltung des Einbands
-stehen in der `buch.json` des Buchs, wandern also mit in Sicherungen und auf andere Rechner. Du kannst alles jederzeit mit dem Explorer,
-einem Texteditor oder einem anderen Programm öffnen. Folio sperrt nichts ein.
-Was nicht in die Seiten gehört (Verlauf, Vorlagen, Kommentare, im Team-Ordner Sperren und Änderungen), liegt als Textdateien im versteckten Ordner `.buchapp`.
+Bilder, PDFs und Anhänge liegen daneben, Favoriten, Lesezeichen und der Einband stehen in der `buch.json` des Buchs.
+Du kannst alles jederzeit mit dem Explorer, einem Texteditor oder einem anderen Programm öffnen – Folio sperrt nichts ein.
+Was nicht in die Seiten gehört (Verlauf, Vorlagen, Kommentare, Papierkorb, im Team-Ordner Sperren und Änderungen), liegt als Textdateien im versteckten Ordner `.buchapp`.
 
 ```
 Bücherregal/
 ├── 2025/                 ← ein Regal (Ordner mit Büchern)
-│   └── Akte A/
+│   └── Mustermann, Max/
 └── Allgemein/            ← das Standard-Regal
-    └── Mein Buch/
+    └── IT-Handbuch/
         ├── buch.json
-        ├── 01 Erstes Kapitel/
-        │   ├── 01 Einleitung.md
-        │   └── 02 Skript.pdf
+        ├── 01 Infrastruktur/
+        │   ├── 01 Netzwerk.md
+        │   └── 02 Netzplan.pdf
         ├── bilder/
         └── dateien/
 ```
@@ -152,7 +166,7 @@ Alle Dateien findest du unter **[Releases](../../releases/latest)**.
 
 1. `Folio_x.y.z_x64-setup.exe` herunterladen und doppelklicken.
 2. Den Schritten folgen. Danach steht Folio im Startmenü.
-3. Beim ersten Start wählst du, wo dein Bücherregal liegen soll.
+3. Beim ersten Start legt Folio sein Bücherregal unter `Dokumente\Folio\Bücherregal` an. Der Einrichtungsassistent fragt, ob du einen anderen Ort möchtest.
 
 > **„Der Computer wurde durch Windows geschützt“?**
 > Folio ist nicht mit einem kostenpflichtigen Zertifikat signiert. Deshalb warnt Windows bei neuen Programmen.
@@ -207,13 +221,13 @@ Eine Mac-Version gibt es derzeit nicht.
 
 ## Tipps
 
-- **Suche:** `Strg + K` oder oben auf „In allen Büchern suchen …“ klicken; `Strg + F` sucht nur in der offenen Seite.
-- **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich beim Lesen mit einem Klick, beim Bearbeiten mit `Strg + Klick`.
-- **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal, oder in dem Ordner, den du unter „Einstellungen → Sicherungen“ gewählt hast.
-  Dort findest du auch „Jetzt sichern“, „Sicherungen öffnen“ und „Sicherung einspielen…“.
-- **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
-- **Team einrichten:** Alle tragen unter **Einstellungen** denselben Team-Ordner ein (z. B. `\\server\freigabe\Folio`) und ihren Namen. Teilt nicht euren eigenen Regal-Ordner, sonst fehlen die Sperren.
+- **Suche:** `Strg + K` durchsucht alle Bücher, `Strg + F` nur die offene Seite.
+- **Verweis einfügen:** In einer Seite `[[` tippen. Beim Lesen öffnet ein Klick den Verweis, beim Bearbeiten `Strg + Klick`.
 - **Aufgaben verteilen:** `- [ ] Router tauschen — Anna bis 15.12.2026` erscheint bei Anna unter „Meine Aufgaben“.
+- **Gelöscht?** Unter **Papierkorb** in der Seitenleiste 30 Tage lang zurückholen.
+- **Frühere Fassungen** einer Seite: das Uhr-Symbol oben rechts.
+- **Team einrichten:** Alle tragen unter **Einstellungen** denselben Team-Ordner ein (z. B. `\\server\freigabe\Folio`), oder ihr legt eine `team.txt` neben die `Folio.exe`. Teilt nicht euren eigenen Regal-Ordner, sonst fehlen die Sperren.
+- **Hilfe:** das Fragezeichen oben rechts öffnet das Einführungsbuch.
 
 ---
 
@@ -241,10 +255,7 @@ GitHub baut alle Varianten (Windows-Installer, MSI, portable ZIP, AppImage, .deb
 
 1. Versionsnummer in `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` erhöhen
    (dann `npm install` und `cargo check` im Ordner `src-tauri`, damit die Lock-Dateien mitziehen).
-2. Committen, pushen und ein passendes Tag pushen:
-   ```bash
-   git tag v0.3.0
-   git push origin main v0.3.0
-   ```
-3. Unter **Actions** läuft der Workflow „Release“ (ca. 15–20 Minuten).
-   Danach liegt unter **Releases** ein Entwurf mit allen Dateien. Prüfen und auf **Publish release** klicken.
+2. Committen und pushen, dann unter **Actions → Release → Run workflow** das Tag eintragen (z. B. `v0.21.0`),
+   oder ein passendes Tag pushen: `git tag v0.21.0 && git push origin v0.21.0`.
+3. Der Workflow testet und baut alles (ca. 15–20 Minuten). Danach liegt unter **Releases** ein Entwurf mit allen Dateien.
+   Als Beschreibung den Text aus `docs/release-notes/vX.Y.Z.md` einfügen, prüfen und auf **Publish release** klicken.
