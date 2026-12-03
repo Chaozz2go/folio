@@ -97,9 +97,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (area: Area) => {
       const path = await openArea(area);
       setShelfPathState(path);
-      // The tabs belong to the other area's shelf.
+      // The tabs belong to the other area's shelf; its start page comes first.
       setTabs(NO_TABS);
-      setOnShelf({});
+      setOnShelf({ section: "home" });
       await refreshTeam();
     },
     [refreshTeam],
