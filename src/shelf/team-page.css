@@ -59,3 +59,7 @@
 .team-act {
   cursor: default;
 }
+
+.team-act:hover strong {
+  color: inherit;
+}
