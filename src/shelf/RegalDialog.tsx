@@ -42,14 +42,6 @@ export function RegalDialog({ bookTitle, current, regale, onPick, onCancel }: Pr
               {r}
             </button>
           ))}
-          <button
-            type="button"
-            className={choice(current === null)}
-            aria-pressed={current === null}
-            onClick={() => onPick(null)}
-          >
-            Kein Regal
-          </button>
         </div>
         <div className="regal-new">
           <input

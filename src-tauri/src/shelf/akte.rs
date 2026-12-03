@@ -213,7 +213,7 @@ pub fn example_list(root: &Path) -> Result<String> {
             None => create_chapter(root, &b.id, "Listen")?.id,
         },
         None => {
-            let b = create_book(root, "Vorgaben")?;
+            let b = super::ops::create_book_standard(root, "Vorgaben")?;
             first_chapter_as(root, &b.id, "Listen")?
         }
     };

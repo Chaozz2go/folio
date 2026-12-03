@@ -224,6 +224,13 @@ fn regal_name(name: Option<&str>) -> Option<String> {
 /// Its folder moves; a book of the same name there makes it `Name (2)`. An older
 /// `regal` mark in buch.json goes. Returns the book under its new id.
 pub fn set_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<BookSummary> {
+    let new_id = move_to_regal(root, book_id, regal)?;
+    summary(root, &new_id)
+}
+
+/// Moves a book's folder into the Regal `regal` (none: the top level) and returns its new id.
+/// Once the folder moved, that counts: tidying up afterwards (the older mark) is best effort.
+fn move_to_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<String> {
     let dir = existing_dir(root, book_id, 1)?;
     let current = regal::regal_of(book_id);
     let wanted = regal_name(regal);
@@ -256,11 +263,81 @@ pub fn set_regal(root: &Path, book_id: &str, regal: Option<&str>) -> Result<Book
     };
     // The older mark goes once the book stands where it belongs.
     let new_dir = root.join(&new_id);
-    let mut meta = read_meta(&new_dir)?;
-    if meta.remove("regal").is_some() {
-        atomic_write(&new_dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    if let Ok(mut meta) = read_meta(&new_dir)
+        && meta.remove("regal").is_some()
+    {
+        let _ = buch_json_bytes(&meta).and_then(|b| atomic_write(&new_dir.join("buch.json"), &b));
     }
-    summary(root, &new_id)
+    Ok(new_id)
+}
+
+/// The Regal every book without one of its own stands in.
+pub const DEFAULT_REGAL: &str = "Allgemein";
+
+/// `regal`, or the standard Regal when none (or only blanks) is given.
+pub fn regal_or_default(regal: Option<&str>) -> &str {
+    regal.map(str::trim).filter(|r| !r.is_empty()).unwrap_or(DEFAULT_REGAL)
+}
+
+/// Whether new books can go into the standard Regal: not while a book of that name stands
+/// on the top level (a Regal cannot be called like a book). Then they stay on the top level.
+pub fn standard_regal_usable(root: &Path) -> bool {
+    let taken = fs::read_dir(root).into_iter().flatten().flatten().any(|e| {
+        e.file_name().to_string_lossy().to_lowercase() == DEFAULT_REGAL.to_lowercase() && e.path().is_dir()
+    });
+    !taken || regal::regale(root).iter().any(|r| r.to_lowercase() == DEFAULT_REGAL.to_lowercase())
+}
+
+/// A new book in the standard Regal, or on the top level while that cannot be used.
+pub fn create_book_standard(root: &Path, title: &str) -> Result<BookSummary> {
+    if standard_regal_usable(root) {
+        create_book_in(root, title, Some(DEFAULT_REGAL))
+    } else {
+        create_book(root, title)
+    }
+}
+
+/// Puts every book still on the top level into a Regal: its older mark's, else the standard one.
+/// Folders that are no books (no `buch.json`, no chapters) stay. The books without a mark go
+/// first, so a marked book finds its Regal's name free. Links are the caller's business
+/// (`with_links`). Says what moved and what had to stay (why).
+pub fn shelve_loose(root: &Path) -> Result<MigrateResult> {
+    let mut result = MigrateResult::default();
+    let usable = standard_regal_usable(root);
+    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    let mut loose: Vec<BookSummary> = scan_shelf(root)?.into_iter().filter(|b| !b.regal_folder && !b.id.contains('/')).collect();
+    // Unmarked ones first: they make room for the Regale the marked ones want.
+    loose.sort_by_key(|b| b.regal.is_some());
+    for book in loose {
+        if !regal::looks_like_book(&root.join(&book.id)) {
+            result.skipped.push((book.id.clone(), format!("„{}“ ist kein Folio-Buch (kein buch.json, keine Kapitel) und bleibt, wo es ist.", book.id)));
+            continue;
+        }
+        let to_default = |result: &mut MigrateResult| {
+            if !usable {
+                let why = if same(&book.id, DEFAULT_REGAL) {
+                    format!("Dieses Buch heißt wie das Standard-Regal „{DEFAULT_REGAL}“. Bitte umbenennen, dann lassen sich die Bücher einordnen.")
+                } else {
+                    format!("Es gibt ein Buch „{DEFAULT_REGAL}“, und ein Regal kann nicht genauso heißen. Bitte das Buch umbenennen, dann noch einmal.")
+                };
+                result.skipped.push((book.id.clone(), why));
+                return;
+            }
+            match move_to_regal(root, &book.id, Some(DEFAULT_REGAL)) {
+                Ok(id) => result.moved.push((book.id.clone(), id)),
+                Err(e) => result.skipped.push((book.id.clone(), e.to_string())),
+            }
+        };
+        match book.regal.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+            // Its older mark; when that Regal cannot be made (a book has that name), the standard one.
+            Some(mark) => match move_to_regal(root, &book.id, Some(mark)) {
+                Ok(id) => result.moved.push((book.id.clone(), id)),
+                Err(_) => to_default(&mut result),
+            },
+            None => to_default(&mut result),
+        }
+    }
+    Ok(result)
 }
 
 /// A new book, standing in the Regal `regal` (if given). Refused Regal names leave no
@@ -717,7 +794,7 @@ pub fn quick_note(root: &Path, title: &str) -> Result<String> {
         Some(b) => b.id,
         None => {
             // A new book comes with "Kapitel 1" and an empty "Seite 1": that page is the first note.
-            let book = create_book(root, INBOX)?;
+            let book = create_book_standard(root, INBOX)?;
             let _ = set_book_style(root, &book.id, Some("Schnelle Notizen, später einsortieren"), Some("inbox"));
             let fresh = load_book(root, &book.id)?;
             if let Some(chapter) = fresh.chapters.first() {
@@ -785,16 +862,19 @@ pub fn move_book_to_shelf(root: &Path, book_id: &str, other: &Path) -> Result<St
     if !other.is_dir() {
         return Err(ShelfError::NotFound(other.to_string_lossy().into_owned()));
     }
-    // A book in a Regal lands in the Regal of the same name over there.
-    let regal = regal::regal_of(book_id);
-    let target = match regal {
+    // A book in a Regal lands in the Regal of the same name over there; one without in the standard Regal.
+    let own = regal::regal_of(book_id);
+    if let Some(r) = own {
+        regal::ensure_marker(root, r);
+    }
+    // Without a Regal folder: its older mark's Regal, else the standard one.
+    let mark = if own.is_none() { summary(root, book_id).ok().and_then(|b| b.regal) } else { None };
+    let into = own.or(mark.as_deref()).or(standard_regal_usable(other).then_some(DEFAULT_REGAL));
+    let target = match into {
         Some(r) => ensure_regal(other, r)?,
         None => other.to_path_buf(),
     };
-    let regal = regal.map(|r| target.file_name().and_then(|n| n.to_str()).unwrap_or(r));
-    if let Some(r) = regal {
-        regal::ensure_marker(root, r);
-    }
+    let regal = into.map(|r| target.file_name().and_then(|n| n.to_str()).unwrap_or(r));
     let folder = book_id.rsplit('/').next().unwrap_or(book_id);
     let name = unique_name(&target, folder, "");
     // Copy under a hidden name first, so the other side never sees half a book.
@@ -1311,17 +1391,142 @@ mod tests {
     }
 
     #[test]
+    fn loose_books_go_into_the_standard_regal() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_book_in(root, "Go", Some("Code")).unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert_eq!(result.moved, vec![("Rust".to_string(), "Allgemein/Rust".to_string())]);
+        assert!(result.skipped.is_empty());
+        assert!(regal::is_regal(root, DEFAULT_REGAL));
+        assert!(root.join("Code/Go").is_dir());
+        assert!(root.join("Allgemein/Rust/buch.json").is_file());
+        // nothing is left on the top level, and the second run has nothing to do
+        assert!(shelve_loose(root).unwrap().moved.is_empty());
+    }
+
+    #[test]
+    fn folders_that_are_no_books_stay_where_they_are() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        fs::create_dir_all(root.join("Scans")).unwrap();
+        fs::write(root.join("Scans/scan.pdf"), "pdf").unwrap();
+        fs::create_dir_all(root.join("Leer")).unwrap();
+        // a book made in the Explorer: numbered chapters, no buch.json
+        fs::create_dir_all(root.join("Handmade/01 Kapitel")).unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert_eq!(result.moved, vec![("Handmade".to_string(), "Allgemein/Handmade".to_string())]);
+        assert!(root.join("Scans/scan.pdf").is_file());
+        assert!(root.join("Leer").is_dir());
+        assert!(result.skipped.iter().any(|(id, why)| id == "Scans" && why.contains("kein Folio-Buch")));
+    }
+
+    #[test]
+    fn a_moved_book_counts_as_moved_even_if_tidying_up_fails() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        fs::write(root.join("Rust/buch.json"), "{ kaputt").unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert_eq!(result.moved, vec![("Rust".to_string(), "Allgemein/Rust".to_string())]);
+        assert!(result.skipped.is_empty());
+    }
+
+    #[test]
+    fn marked_books_wait_until_the_loose_ones_made_room() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let a = create_book(root, "Aaa").unwrap();
+        set_meta_key(root, &a.id, "regal", Value::String("IT".into())).unwrap();
+        create_book(root, "IT").unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert!(result.skipped.is_empty(), "{:?}", result.skipped);
+        assert!(root.join("IT/Aaa").is_dir());
+        assert!(root.join("Allgemein/IT").is_dir());
+    }
+
+    #[test]
+    fn a_book_marked_with_its_own_name_goes_to_the_standard_regal() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let b = create_book(root, "IT").unwrap();
+        set_meta_key(root, &b.id, "regal", Value::String("IT".into())).unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert_eq!(result.moved, vec![("IT".to_string(), "Allgemein/IT".to_string())]);
+    }
+
+    #[test]
+    fn a_marked_book_moved_to_the_other_area_lands_in_its_regal() {
+        let tmp = TempDir::new().unwrap();
+        let other = TempDir::new().unwrap();
+        let b = create_book(tmp.path(), "Linux").unwrap();
+        set_meta_key(tmp.path(), &b.id, "regal", Value::String("IT".into())).unwrap();
+        assert_eq!(move_book_to_shelf(tmp.path(), "Linux", other.path()).unwrap(), "IT/Linux");
+    }
+
+    #[test]
+    fn a_book_called_allgemein_does_not_block_new_notes_or_moves() {
+        let tmp = TempDir::new().unwrap();
+        let other = TempDir::new().unwrap();
+        create_book(tmp.path(), "Allgemein").unwrap();
+        create_book(other.path(), "Allgemein").unwrap();
+        assert!(!standard_regal_usable(tmp.path()));
+        assert_eq!(quick_note(tmp.path(), "Notiz").unwrap(), "Eingang/01 Notizen/01 Notiz.md");
+        create_book(tmp.path(), "Rust").unwrap();
+        assert_eq!(move_book_to_shelf(tmp.path(), "Rust", other.path()).unwrap(), "Rust");
+        let fresh = TempDir::new().unwrap();
+        assert!(standard_regal_usable(fresh.path()));
+    }
+
+    #[test]
+    fn a_loose_book_keeps_its_older_regal_mark() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let b = create_book(root, "Linux").unwrap();
+        set_meta_key(root, &b.id, "regal", Value::String("IT".into())).unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert_eq!(result.moved, vec![("Linux".to_string(), "IT/Linux".to_string())]);
+    }
+
+    #[test]
+    fn a_book_called_like_the_standard_regal_is_named_clearly() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Allgemein").unwrap();
+        create_book(root, "Rust").unwrap();
+        let result = shelve_loose(root).unwrap();
+        assert!(result.moved.is_empty());
+        let why = |id: &str| result.skipped.iter().find(|(i, _)| i == id).map(|(_, w)| w.clone()).unwrap_or_default();
+        assert!(why("Allgemein").contains("umbenennen"), "{}", why("Allgemein"));
+        assert!(why("Rust").contains("Buch „Allgemein“") && why("Rust").contains("umbenennen"), "{}", why("Rust"));
+        assert!(root.join("Rust").is_dir());
+    }
+
+    #[test]
+    fn a_loose_book_moved_to_the_other_area_lands_in_the_standard_regal() {
+        let tmp = TempDir::new().unwrap();
+        let other = TempDir::new().unwrap();
+        create_book(tmp.path(), "Rust").unwrap();
+        let id = move_book_to_shelf(tmp.path(), "Rust", other.path()).unwrap();
+        assert_eq!(id, "Allgemein/Rust");
+        assert!(regal::is_regal(other.path(), "Allgemein"));
+        assert!(!tmp.path().join("Allgemein").exists());
+    }
+
+    #[test]
     fn quick_notes_go_into_the_inbox() {
         let tmp = TempDir::new().unwrap();
         let root = tmp.path();
         create_book(root, "Rust").unwrap();
         let first = quick_note(root, "Notiz 1").unwrap();
-        assert_eq!(first, "Eingang/01 Notizen/01 Notiz 1.md");
-        let inbox = load_book(root, "Eingang").unwrap();
+        // Every book stands in a Regal: the inbox in the standard one.
+        assert_eq!(first, "Allgemein/Eingang/01 Notizen/01 Notiz 1.md");
+        let inbox = load_book(root, "Allgemein/Eingang").unwrap();
         assert_eq!(inbox.summary.icon.as_deref(), Some("inbox"));
         assert_eq!(inbox.chapters[0].pages.len(), 1);
         let second = quick_note(root, "Notiz 2").unwrap();
-        assert_eq!(second, "Eingang/01 Notizen/02 Notiz 2.md");
+        assert_eq!(second, "Allgemein/Eingang/01 Notizen/02 Notiz 2.md");
         assert_eq!(fs::read_to_string(root.join(&second)).unwrap(), "");
     }
 
@@ -1866,8 +2071,8 @@ mod tests {
         create_page(a, &ch.id, "Zweite", None, "").unwrap();
         fs::create_dir_all(a.join("Netz/bilder")).unwrap();
         fs::write(a.join("Netz/bilder/fritz.png"), "png").unwrap();
-        // a book with the same name is in the team shelf already
-        create_book(b, "Netz").unwrap();
+        // a book with the same name is in the team shelf's standard Regal already
+        create_book_in(b, "Netz", Some(DEFAULT_REGAL)).unwrap();
         let target = create_book(b, "Team").unwrap();
         let tch = create_chapter(b, &target.id, "Allgemein").unwrap();
 
@@ -1882,8 +2087,8 @@ mod tests {
         assert!(router.pages[0].id.ends_with("/01 Zweite.md"));
 
         let id = move_book_to_shelf(a, &book.id, b).unwrap();
-        assert_eq!(id, "Netz (2)");
-        assert!(b.join(format!("Netz (2)/{}", router.pages[0].id.split_once('/').unwrap().1)).is_file());
+        assert_eq!(id, "Allgemein/Netz (2)");
+        assert!(b.join(format!("Allgemein/Netz (2)/{}", router.pages[0].id.split_once('/').unwrap().1)).is_file());
         assert!(!a.join("Netz").exists());
         assert!(fs::read_dir(b).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".buchapp-tmp")));
     }

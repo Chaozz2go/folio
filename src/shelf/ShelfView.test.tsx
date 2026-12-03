@@ -16,6 +16,7 @@ vi.mock("../api/shelf", () => ({
   listRegale: vi.fn(),
   removeRegal: vi.fn(),
   migrateRegale: vi.fn(),
+  shelveLoose: vi.fn(),
   updateBook: vi.fn(),
   setCover: vi.fn(),
   setBookStyle: vi.fn(),
@@ -195,26 +196,52 @@ describe("ShelfView", () => {
       await waitFor(() => expect(screen.queryByRole("region", { name: "2026" })).toBeNull());
     });
 
-    it("offers to turn older Regal marks into folders", async () => {
-      api.scanShelf.mockResolvedValue([mk("Rust", { regal: "Code" }), mk("IT")]);
-      api.listRegale.mockResolvedValue([]);
-      api.migrateRegale.mockResolvedValue({ moved: [["Rust", "Code/Rust"]], skipped: [] });
+    it("offers to put every book without a Regal folder into one", async () => {
+      api.scanShelf.mockResolvedValue([mk("Rust", { regal: "Code" }), mk("IT"), mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true })]);
+      api.listRegale.mockResolvedValue(["Code"]);
+      api.shelveLoose.mockResolvedValue({ moved: [["Rust", "Code/Rust"], ["IT", "Allgemein/IT"]], skipped: [] });
       render(<ShelfView />);
       const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
-      api.scanShelf.mockResolvedValue([mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }), mk("IT")]);
-      api.listRegale.mockResolvedValue(["Code"]);
-      fireEvent.click(within(hint).getByRole("button", { name: "Regale als Ordner anlegen" }));
-      await waitFor(() => expect(api.migrateRegale).toHaveBeenCalled());
+      expect(hint.textContent).toMatch(/2 Bücher stehen in keinem Regal/);
+      api.scanShelf.mockResolvedValue([
+        mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }),
+        mk("Allgemein/IT", { title: "IT", regal: "Allgemein", regalFolder: true }),
+        mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true }),
+      ]);
+      api.listRegale.mockResolvedValue(["Allgemein", "Code"]);
+      fireEvent.click(within(hint).getByRole("button", { name: "In Regale einordnen" }));
+      await waitFor(() => expect(api.shelveLoose).toHaveBeenCalled());
+      await waitFor(() => expect(mockForwardTabs).toHaveBeenCalledWith("IT", "Allgemein/IT"));
       await waitFor(() => expect(screen.queryByRole("region", { name: "Regale als Ordner" })).toBeNull());
+    });
+
+    it("asks first in the team area: it reorders the books for everyone", async () => {
+      mockTeam = { area: "team", userName: "Chris" };
+      try {
+        api.teamChanges.mockResolvedValue([]);
+        api.scanShelf.mockResolvedValue([mk("IT")]);
+        api.listRegale.mockResolvedValue([]);
+        api.shelveLoose.mockResolvedValue({ moved: [["IT", "Allgemein/IT"]], skipped: [] });
+        render(<ShelfView />);
+        const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
+        fireEvent.click(within(hint).getByRole("button", { name: "In Regale einordnen" }));
+        expect(api.shelveLoose).not.toHaveBeenCalled();
+        const ask = screen.getByRole("dialog");
+        expect(ask.textContent).toMatch(/ganze Team/);
+        fireEvent.click(within(ask).getByRole("button", { name: "Einordnen" }));
+        await waitFor(() => expect(api.shelveLoose).toHaveBeenCalled());
+      } finally {
+        mockTeam = null;
+      }
     });
 
     it("says which books had to stay", async () => {
       api.scanShelf.mockResolvedValue([mk("Linux", { regal: "IT" }), mk("IT")]);
       api.listRegale.mockResolvedValue([]);
-      api.migrateRegale.mockResolvedValue({ moved: [], skipped: [["Linux", "Es gibt schon ein Buch „IT“ ohne Regal."]] });
+      api.shelveLoose.mockResolvedValue({ moved: [], skipped: [["Linux", "Es gibt schon ein Buch „IT“ ohne Regal."]] });
       render(<ShelfView />);
       const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
-      fireEvent.click(within(hint).getByRole("button", { name: "Regale als Ordner anlegen" }));
+      fireEvent.click(within(hint).getByRole("button", { name: "In Regale einordnen" }));
       expect(await screen.findByText(/„Linux“ blieb, wo es war: Es gibt schon ein Buch „IT“ ohne Regal/)).toBeInTheDocument();
     });
 
@@ -313,10 +340,10 @@ describe("ShelfView", () => {
       fireEvent.click(screen.getByText("Hineinstellen"));
       await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Rust", "Systeme"));
 
+      // every book stands in a Regal: there is no "Kein Regal" any more
       fireEvent.contextMenu(screen.getByText("Git", CAPTION));
       fireEvent.click(screen.getByText("In Regal stellen…"));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kein Regal" }));
-      await waitFor(() => expect(api.setRegal).toHaveBeenCalledWith("Git", null));
+      expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Kein Regal" })).toBeNull();
     });
 
     it("renames a shelf from its heading", async () => {

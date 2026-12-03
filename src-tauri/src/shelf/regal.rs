@@ -30,7 +30,8 @@ fn subdirs(dir: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// A folder that is a book: it has a `buch.json` or numbered chapter folders.
-fn looks_like_book(dir: &Path) -> bool {
+/// Whether a folder is a book: it has a `buch.json` or numbered chapters ("01 …").
+pub fn looks_like_book(dir: &Path) -> bool {
     dir.join("buch.json").is_file() || subdirs(dir).iter().any(|(n, _)| split_prefix(n).0.is_some())
 }
 

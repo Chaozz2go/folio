@@ -59,7 +59,7 @@ Folio läuft unter **Windows** und **Linux**.
 
 ### Ordnen und Finden
 
-- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, in mehreren Regalen; dazu „Zuletzt bearbeitet“, „Favoriten“ und **Weiterlesen**. Ein Regal ist ein echter Ordner (z. B. eines pro Jahr), im Explorer sieht es also genauso aus.
+- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, in mehreren Regalen; dazu „Zuletzt bearbeitet“, „Favoriten“ und **Weiterlesen**. Ein Regal ist ein echter Ordner (z. B. eines pro Jahr), im Explorer sieht es also genauso aus. Jedes Buch steht in einem Regal, ohne Wahl im Standard-Regal **Allgemein**.
 - **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben. Gelöschtes holt **Rückgängig** ein paar Sekunden lang zurück.
 - **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
 - **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar. Beim Start erinnert Folio an Fälliges.
@@ -115,13 +115,14 @@ Was nicht in die Seiten gehört (Verlauf, Vorlagen, Kommentare, im Team-Ordner S
 Bücherregal/
 ├── 2025/                 ← ein Regal (Ordner mit Büchern)
 │   └── Akte A/
-└── Mein Buch/
-    ├── buch.json
-    ├── 01 Erstes Kapitel/
-    │   ├── 01 Einleitung.md
-    │   └── 02 Skript.pdf
-    ├── bilder/
-    └── dateien/
+└── Allgemein/            ← das Standard-Regal
+    └── Mein Buch/
+        ├── buch.json
+        ├── 01 Erstes Kapitel/
+        │   ├── 01 Einleitung.md
+        │   └── 02 Skript.pdf
+        ├── bilder/
+        └── dateien/
 ```
 
 ---

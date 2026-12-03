@@ -18,7 +18,7 @@ import {
   renameRegal,
   listRegale,
   removeRegal,
-  migrateRegale,
+  shelveLoose,
   scanShelf,
   setRegal,
   createGuideBook,
@@ -73,13 +73,15 @@ type Dialog =
   | { kind: "style"; book: BookSummary }
   | { kind: "delete"; book: BookSummary }
   | { kind: "moveArea"; book: BookSummary }
-  | { kind: "export"; book: Book };
+  | { kind: "export"; book: Book }
+  | { kind: "shelveTeam" };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const UNSORTED = "Unsortiert";
 /** "Später" on the hint to turn Regal marks into folders, per shelf. */
-const REGAL_HINT_KEY = "folio.regalHint.";
+// New key: "Später" on the older hint (marks only) does not hide this one (every loose book).
+const REGAL_HINT_KEY = "folio.looseHint.";
 
 interface Group {
   regal: string | null;
@@ -531,8 +533,8 @@ export function ShelfView() {
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label={regal ? `Neues Buch in ${regal}` : "Neues Buch ohne Regal"}
-                    title="Neues Buch in diesem Regal"
+                    aria-label={regal ? `Neues Buch in ${regal}` : "Neues Buch (kommt nach Allgemein)"}
+                    title={regal ? "Neues Buch in diesem Regal" : "Neues Buch – es kommt ins Regal „Allgemein“"}
                     onClick={() => setDialog({ kind: "new", regal })}
                   >
                     <Plus size={16} />
@@ -566,6 +568,19 @@ export function ShelfView() {
     </>
   );
 
+  /** Puts every book without a Regal folder into one; recent pages and tabs follow. */
+  const shelve = () =>
+    void run(async () => {
+      const result = await shelveLoose();
+      for (const [from, to] of result?.moved ?? []) bookMoved(from, to);
+      const stayed = result?.skipped ?? [];
+      if (stayed.length > 0) {
+        setNotice(stayed.map(([id, why]) => `„${books.find((b) => b.id === id)?.title ?? id}“ blieb, wo es war: ${why}`).join(" "));
+      }
+      await refresh();
+    });
+  /** Books not (yet) in a Regal folder: on the top level of the shelf. */
+  const looseCount = books.filter((b) => !b.regalFolder && !b.id.includes("/")).length;
   return (
     <div className="library">
       <div className="library-scroll">
@@ -585,29 +600,20 @@ export function ShelfView() {
             </button>
           </div>
         )}
-        {section === "shelf" && !regalHintOff && books.some((b) => b.regal && !b.regalFolder) && (
+        {section === "shelf" && !regalHintOff && looseCount > 0 && (
           <section className="regal-hint" aria-label="Regale als Ordner">
             <FolderTree size={18} />
             <span>
-              Deine Regale sind bisher nur Markierungen. Als echte Ordner siehst du dieselbe Ordnung auch im Explorer; Verweise
-              passt Folio dabei an.
+              {looseCount === 1 ? "1 Buch steht" : `${looseCount} Bücher stehen`} in keinem Regal-Ordner. Folio stellt sie in
+              ihr bisheriges Regal oder in „Allgemein“, damit die Ordnung im Explorer immer gleich aussieht; Verweise passt
+              Folio dabei an.
             </span>
             <button
               type="button"
               className="btn-primary"
-              onClick={() =>
-                void run(async () => {
-                  const result = await migrateRegale();
-                  for (const [from, to] of result?.moved ?? []) bookMoved(from, to);
-                  const stayed = result?.skipped ?? [];
-                  if (stayed.length > 0) {
-                    setNotice(stayed.map(([id, why]) => `„${books.find((b) => b.id === id)?.title ?? id}“ blieb, wo es war: ${why}`).join(" "));
-                  }
-                  await refresh();
-                })
-              }
+              onClick={() => (team?.area === "team" ? setDialog({ kind: "shelveTeam" }) : shelve())}
             >
-              Regale als Ordner anlegen
+              In Regale einordnen
             </button>
             <button
               type="button"
@@ -770,6 +776,19 @@ export function ShelfView() {
               }
               await refresh();
             });
+          }}
+        />
+      )}
+      {dialog?.kind === "shelveTeam" && (
+        <ConfirmDialog
+          label="Bücher in Regale einordnen"
+          message="Die Bücher im Team-Ordner in Regale einordnen? Das ändert die Ordner für das ganze Team."
+          detail="Bücher ohne Regal kommen nach „Allgemein“, Bücher mit alter Regal-Markierung in ihr Regal; Verweise passt Folio an. Wer gerade eine Seite offen hat, sollte sie vorher schließen, und alle sollten Folio 0.16 oder neuer benutzen."
+          confirmLabel="Einordnen"
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            setDialog(null);
+            shelve();
           }}
         />
       )}

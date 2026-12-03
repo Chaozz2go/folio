@@ -127,6 +127,7 @@ pub fn run() {
             commands::list_regale,
             commands::remove_regal,
             commands::migrate_regale,
+            commands::shelve_loose,
             commands::resolve_link,
             commands::backlinks,
             commands::store_pdf_text,

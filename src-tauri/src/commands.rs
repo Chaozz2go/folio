@@ -593,14 +593,22 @@ fn timeline_line(user: &str, text: &str, kind: Option<&str>, important: bool) ->
 
 /// Puts a book just made into the Regal `regal`; a refused Regal leaves no book behind.
 fn into_regal(state: &AppState, root: &Path, book: BookSummary, regal: Option<&str>) -> Result<BookSummary, String> {
-    if !regal.is_some_and(|r| !r.trim().is_empty()) {
+    // Every book stands in a Regal: without a choice, in the standard one (while a book of that
+    // name blocks it, or it cannot be made, a new book stays on the top level instead of failing).
+    let chosen = regal.map(str::trim).filter(|r| !r.is_empty());
+    if chosen.is_none() && !shelf::ops::standard_regal_usable(root) {
         return Ok(book);
     }
-    match shelf::ops::set_regal(root, &book.id, regal) {
+    let target = shelf::ops::regal_or_default(chosen);
+    // Our own moves are no outside changes: mark before they happen.
+    mark_own(state, target);
+    mark_own(state, &format!("{target}/{}", book.id));
+    match shelf::ops::set_regal(root, &book.id, Some(target)) {
         Ok(moved) => {
             mark_own(state, &moved.id);
             Ok(moved)
         }
+        Err(_) if chosen.is_none() => Ok(book),
         Err(e) => {
             let _ = std::fs::remove_dir_all(root.join(&book.id));
             Err(e.to_string())
@@ -1069,6 +1077,8 @@ pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: Strin
         return Ok(QuickNote { page_id: s(result)?, area: Area::Privat });
     }
     mark_own(&state, shelf::ops::INBOX);
+    mark_own(&state, &format!("{}/{}", shelf::ops::DEFAULT_REGAL, shelf::ops::INBOX));
+    mark_own(&state, shelf::ops::DEFAULT_REGAL);
     let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title))?;
     let book = book_of(&state, &id).to_string();
     mark_own(&state, &book);
@@ -1691,6 +1701,8 @@ pub async fn create_guide_book(state: State<'_, AppState>) -> Result<BookSummary
     let root = root_of(&state)?;
     let book = s(shelf::guide::create_guide(&root))?;
     mark_own(&state, &book.id);
+    // Like every book, it stands in a Regal (the standard one).
+    let book = into_regal(&state, &root, book, None)?;
     let id = book.id.clone();
     indexed(&state, &[&id], Ok(book))
 }
@@ -1742,6 +1754,8 @@ pub async fn set_regal(
 ) -> Result<BookSummary, String> {
     guard(&state, &[&book_id])?;
     mark_own(&state, &book_id);
+    // "Kein Regal" no longer exists: a book taken out of its Regal goes to the standard one.
+    let regal = Some(shelf::ops::regal_or_default(regal.as_deref()).to_string());
     let result = with_links(&app, &state, |root| shelf::ops::set_regal(root, &book_id, regal.as_deref()));
     let new_id = result.as_ref().map(|b| b.id.clone()).unwrap_or_default();
     if !new_id.is_empty() {
@@ -1790,6 +1804,39 @@ pub async fn list_regale(state: State<'_, AppState>) -> Result<Vec<String>, Stri
 pub async fn remove_regal(state: State<'_, AppState>, name: String) -> Result<(), String> {
     mark_own(&state, &name);
     s(shelf::ops::remove_regal(&root_of(&state)?, &name))
+}
+
+/// Puts every book still on the top level into a Regal (its older mark's, else "Allgemein"),
+/// links adjusted: which books moved where, which stayed (why).
+#[tauri::command]
+pub async fn shelve_loose(app: AppHandle, state: State<'_, AppState>) -> Result<shelf::ops::MigrateResult, String> {
+    let root = root_of(&state)?;
+    let loose: Vec<String> = s(shelf::scan::scan_shelf(&root))?
+        .into_iter()
+        .filter(|b| !b.regal_folder && !b.id.contains('/'))
+        .map(|b| b.id)
+        .collect();
+    let ids: Vec<&str> = loose.iter().map(String::as_str).collect();
+    guard(&state, &ids)?;
+    for id in &loose {
+        mark_own(&state, id);
+    }
+    mark_own(&state, shelf::ops::DEFAULT_REGAL);
+    // Also the Regale of the older marks and where each book will stand there.
+    for b in s(shelf::scan::scan_shelf(&root))?.iter().filter(|b| loose.contains(&b.id)) {
+        let target = shelf::ops::regal_or_default(b.regal.as_deref());
+        mark_own(&state, target);
+        mark_own(&state, &format!("{target}/{}", b.id));
+        mark_own(&state, &format!("{}/{}", shelf::ops::DEFAULT_REGAL, b.id));
+    }
+    let result = with_links(&app, &state, shelf::ops::shelve_loose);
+    if let Ok(r) = &result {
+        for (_, id) in &r.moved {
+            mark_own(&state, id);
+        }
+        rebuild_index(&state, &root);
+    }
+    result
 }
 
 /// Turns the older Regal marks into Regal folders: which books moved where, and which stayed (why).

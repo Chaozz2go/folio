@@ -42,6 +42,8 @@ export const listRegale = () => invoke<string[]>("list_regale");
 export const removeRegal = (name: string) => invoke<void>("remove_regal", { name });
 /** Turns the older Regal marks into folders: which books moved where, which stayed (and why). */
 export const migrateRegale = () => invoke<MigrateResult>("migrate_regale");
+/** Puts every book still without a Regal folder into one (its older mark's, else "Allgemein"). */
+export const shelveLoose = () => invoke<MigrateResult>("shelve_loose");
 /** Moves a book into the Regal folder `regal` (or out of it); returns it under its new id. */
 export const setRegal = (bookId: string, regal: string | null) =>
   invoke<BookSummary>("set_regal", { bookId, regal });
