@@ -10,6 +10,7 @@ import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
 import { newRunbookMarkdown } from "../runbook/runbook";
 import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
 import { COMMENT_CLICKED } from "../comments/CommentMarks";
+import { COMMENTS_CHANGED } from "../comments/QuickComment";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -520,6 +521,10 @@ export function BookView() {
     }
   }, [bookId]);
   useEffect(loadCommentCounts, [loadCommentCounts, book]);
+  useEffect(() => {
+    window.addEventListener(COMMENTS_CHANGED, loadCommentCounts);
+    return () => window.removeEventListener(COMMENTS_CHANGED, loadCommentCounts);
+  }, [loadCommentCounts]);
   const [activeComment, setActiveComment] = useState<string | null>(null);
   useEffect(() => setActiveComment(null), [page?.id]);
   useEffect(() => {

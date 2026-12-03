@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { Check, CornerDownRight, MessageSquarePlus, RotateCcw, Trash2 } from "lucide-react";
 import { addComment, deleteComment, listComments, resolveComment } from "../api/shelf";
+import { COMMENTS_CHANGED } from "./QuickComment";
 import type { Comment } from "../api/types";
 import { findMatches } from "../editor/FindReplace";
 import { relativeTime } from "../ui/time";
@@ -57,6 +58,14 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
   const load = useCallback(() => {
     listComments(pageId).then(setComments, (e) => onError(errText(e)));
   }, [pageId, onError]);
+  // A comment added with the right mouse button on the page.
+  useEffect(() => {
+    const changed = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === pageId) load();
+    };
+    window.addEventListener(COMMENTS_CHANGED, changed);
+    return () => window.removeEventListener(COMMENTS_CHANGED, changed);
+  }, [load, pageId]);
   useEffect(() => {
     setComments(null);
     load();

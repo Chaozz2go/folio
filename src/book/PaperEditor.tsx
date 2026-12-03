@@ -25,6 +25,7 @@ import {
 import { useApp, useShelfChanged } from "../state/AppState";
 import { takeText } from "./pageCache";
 import { takeEditAtEnd } from "./editRequest";
+import { QuickComment } from "../comments/QuickComment";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
@@ -759,6 +760,7 @@ export function PaperEditor({
             {editor &&
               header?.({ frontMatter: fmState, setFrontMatter, editable: !effectiveReadOnly, editor, reload })}
             <EditorContent editor={editor} />
+            <QuickComment editor={editor} pageId={pageId} onError={(m) => callbacks.current.onError(m)} />
             <LastEdit pageId={pageId} onClick={() => setShowHistory(true)} />
           </div>
           {pageView.zoom !== 1 && (

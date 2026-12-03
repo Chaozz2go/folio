@@ -143,3 +143,66 @@
 .paper-content .comment-mark.active {
   background: color-mix(in srgb, #e0a030 32%, transparent);
 }
+
+/* ---------- Commenting with the right mouse button ---------- */
+
+.quick-comment-menu,
+.quick-comment {
+  position: fixed;
+  z-index: 70;
+  border: 1px solid var(--c-border);
+  border-radius: 9px;
+  background: var(--c-surface);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.2);
+}
+.quick-comment-menu {
+  padding: 5px;
+}
+.quick-comment-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.quick-comment-menu button:hover {
+  background: var(--c-hover, rgb(128 128 128 / 0.12));
+}
+.quick-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 320px;
+  padding: 10px;
+}
+.quick-comment blockquote {
+  margin: 0;
+  padding: 2px 0 2px 9px;
+  border-left: 3px solid var(--accent);
+  font-size: 12.5px;
+  opacity: 0.8;
+  max-height: 54px;
+  overflow: hidden;
+}
+.quick-comment textarea {
+  min-height: 64px;
+  padding: 7px 9px;
+  border: 1px solid var(--c-border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--c-text);
+  font: 13px var(--ui-font);
+  resize: vertical;
+}
+.quick-comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
