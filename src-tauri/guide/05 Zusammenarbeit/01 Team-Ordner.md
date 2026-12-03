@@ -10,7 +10,7 @@ Am einfachsten im **Einrichtungsassistenten**: Er fragt beim ersten Start nach d
 2. **Einstellungen → Team-Ordner:** Den gemeinsamen Ordner eintragen, zum Beispiel `\\server\freigabe\Folio`, oder über **Durchsuchen…** wählen und **Übernehmen** klicken.
 3. Oben links erscheint der Schalter **Privat | Team**. Ein Klick wechselt den Bereich.
 
-Alle im Team tragen denselben Ordner ein. Wer den Team-Ordner öffnet, hinterlässt dort seinen Namen. So kennt Folio alle im Team und schlägt die Namen bei `@` und bei den Rollen eines Incidents vor. Unter **Einstellungen** siehst du, wer schon bekannt ist.
+Alle im Team tragen denselben Ordner ein. Wer Folio an andere weitergibt, kann neben die `Folio.exe` eine Datei `team.txt` legen, in deren erster Zeile der Team-Ordner steht. Der Einrichtungsassistent trägt ihn dann beim ersten Start von selbst ein. Wer den Team-Ordner öffnet, hinterlässt dort seinen Namen. So kennt Folio alle im Team und schlägt die Namen bei `@` und bei den Rollen eines Incidents vor. Unter **Einstellungen** siehst du, wer schon bekannt ist.
 
 ## Wer bearbeitet gerade?
 
@@ -40,8 +40,9 @@ Eine **Schnellnotiz** (`Strg + Alt + N`) landet immer in deinem eigenen Buch „
 ## Nur lesen und Versionen
 
 - Hast du im Team-Ordner nur Leserechte, zeigt Folio das oben an. Du kannst alles lesen, aber nichts ändern.
+- Gelöschtes landet im **Papierkorb** des Team-Ordners. Dort sehen alle, wer was gelöscht hat, und jeder kann es 30 Tage lang zurückholen.
 - Folio merkt sich im Team-Ordner, welche Version ihn zuletzt benutzt hat. Hat jemand schon eine neuere Version, erscheint ein Hinweis: Bitte aktualisiere dann, bevor du etwas änderst.
 
 ## Wenn das Netzlaufwerk fehlt
 
-Ohne Netzwerk oder VPN ist der Team-Bereich nicht erreichbar; der Schalter zeigt das an. Deine privaten Bücher funktionieren ganz normal weiter. Die tägliche Sicherung des Team-Ordners macht nur ein Rechner pro Tag.
+Ohne Netzwerk oder VPN ist der Team-Bereich nicht erreichbar; der Schalter zeigt das an. Statt leerer Listen erscheint dann der Hinweis **Team-Ordner nicht erreichbar**. Folio prüft alle paar Sekunden weiter und öffnet die Team-Bücher von selbst, sobald der Ordner wieder da ist. Mit **Zu meinen Büchern** wechselst du solange nach Privat. Deine privaten Bücher funktionieren ganz normal weiter. Die tägliche Sicherung des Team-Ordners macht nur ein Rechner pro Tag.

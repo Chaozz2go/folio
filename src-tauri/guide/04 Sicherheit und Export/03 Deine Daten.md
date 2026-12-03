@@ -27,6 +27,10 @@ Du kannst jederzeit alles mit dem Explorer, einem Texteditor oder einem anderen 
 
 Folio läuft auf Wunsch komplett aus einem Ordner, zum Beispiel von einem USB-Stick. Dafür gibt es die portable Version: Liegt eine leere Datei `portable.txt` neben dem Programm, speichert Folio alles in diesem Ordner.
 
+## Neue Versionen
+
+Gibt es eine neuere Folio-Version, meldet das die **Glocke** oben rechts. Ein Klick öffnet die Download-Seite. Deine Bücher und Einstellungen bleiben beim Aktualisieren, wo sie sind. Folio schaut dafür beim Start und einmal am Tag bei GitHub nach; ohne Internet bleibt es einfach still.
+
 ## Bücherregal-Ordner ändern
 
 Unter **Einstellungen** → **Regal-Ordner ändern…** (oder im **Einrichtungsassistenten** unter **Einstellungen → Einrichtung**) wählst du einen anderen Ordner, zum Beispiel einen, der mit OneDrive oder Nextcloud abgeglichen wird.
