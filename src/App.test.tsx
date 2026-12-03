@@ -15,6 +15,13 @@ vi.mock("./api/shelf", () => ({
   teamInfo: vi.fn(),
   scanShelf: vi.fn(),
   bookAbsPath: vi.fn(),
+  // the start page
+  myTasks: vi.fn(),
+  completeTask: vi.fn(),
+  listIncidents: vi.fn(),
+  activityLog: vi.fn(),
+  teamChanges: vi.fn(),
+  fileUrl: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
@@ -55,13 +62,13 @@ describe("App", () => {
   it("shows the shelf when a path is set", async () => {
     api.getShelfPath.mockResolvedValue("C:/Regal");
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Guten (Morgen|Tag|Abend)/ })).toBeInTheDocument();
   });
 
   it("extracts pdf text again for every external change batch except pure page edits", async () => {
     api.getShelfPath.mockResolvedValue("C:/Regal");
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Bücherregal" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Guten (Morgen|Tag|Abend)/ })).toBeInTheDocument();
     const runs = vi.mocked(runBackgroundExtraction);
     await vi.waitFor(() => expect(runs).toHaveBeenCalledTimes(1));
     const emit = (ids: string[]) =>
