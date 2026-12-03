@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { AppShell } from "./AppShell";
 import * as shelfApi from "../api/shelf";
 
@@ -10,7 +10,15 @@ const app = vi.hoisted(() => ({
   requestLeave: vi.fn(),
   switchArea: vi.fn(),
   refreshTeam: vi.fn(),
-  team: null as null | { userName: string; loginName: string; teamPath: string | null; teamReachable: boolean; area: string; showSetup?: boolean },
+  team: null as null | {
+    userName: string;
+    loginName: string;
+    teamPath: string | null;
+    teamReachable: boolean;
+    area: string;
+    showSetup?: boolean;
+    presetTeam?: string | null;
+  },
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
@@ -23,9 +31,10 @@ vi.mock("../api/shelf", () => ({
   finishSetup: vi.fn(),
 }));
 vi.mock("../setup/SetupWizard", () => ({
-  SetupWizard: (p: { firstRun?: boolean; onCancel(off?: boolean): void; onDone(): void }) => (
+  SetupWizard: (p: { firstRun?: boolean; initial?: { team: string | null }; onCancel(off?: boolean): void; onDone(): void }) => (
     <div role="dialog" aria-label="Einrichtung">
       {p.firstRun && "Erster Start"}
+      {p.initial?.team && ` Team: ${p.initial.team}`}
       <button onClick={() => p.onCancel(false)}>Später</button>
       <button onClick={() => p.onCancel(true)}>Aus</button>
       <button onClick={() => p.onDone()}>Fertig</button>
@@ -37,6 +46,10 @@ vi.mock("../state/AppState", () => ({
   useShelfChanged: () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
+const upd = vi.hoisted(() => ({ newer: vi.fn(() => Promise.resolve(null as null | { version: string; url: string })), openUrl: vi.fn(() => Promise.resolve()) }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: () => Promise.resolve("0.20.0") }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: upd.openUrl }));
+vi.mock("./updateCheck", () => ({ newerRelease: upd.newer }));
 
 const api = vi.mocked(shelfApi);
 
@@ -442,5 +455,63 @@ describe("AppShell", () => {
     });
     expect(api.finishSetup).toHaveBeenLastCalledWith(false);
     expect(app.refreshTeam).toHaveBeenCalled();
+  });
+
+  it("takes the team folder from team.txt into the first setup", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: null, teamReachable: false, area: "privat", showSetup: true, presetTeam: "//server/it/Folio-Team" };
+    render(<AppShell>x</AppShell>);
+    expect(screen.getByRole("dialog", { name: "Einrichtung" }).textContent).toContain("Team: //server/it/Folio-Team");
+  });
+
+  describe("team folder out of reach", () => {
+    const away = { userName: "Chris", loginName: "chris", teamPath: "//server/team", teamReachable: false, area: "team" };
+
+    it("says so instead of showing empty lists, and leads back to the own books", async () => {
+      app.team = away;
+      render(<AppShell>x</AppShell>);
+      const banner = screen.getByRole("alert", { name: "Team-Ordner nicht erreichbar" });
+      expect(banner.textContent).toContain("//server/team");
+      expect(screen.queryByText("x")).toBeNull();
+      fireEvent.click(within(banner).getByRole("button", { name: "Zu meinen Büchern" }));
+      app.requestLeave.mock.calls[0][0]();
+      expect(app.switchArea).toHaveBeenCalledWith("privat");
+    });
+
+    it("keeps checking and opens the team books again once the folder is back", async () => {
+      vi.useFakeTimers();
+      try {
+        app.team = away;
+        const { rerender } = render(<AppShell>x</AppShell>);
+        app.refreshTeam.mockClear();
+        await act(async () => {
+          vi.advanceTimersByTime(15_000);
+        });
+        expect(app.refreshTeam).toHaveBeenCalled();
+        expect(app.switchArea).not.toHaveBeenCalled();
+        app.team = { ...away, teamReachable: true };
+        app.switchArea.mockRejectedValueOnce(new Error("weg"));
+        rerender(<AppShell>x</AppShell>);
+        // Open pages are saved first.
+        expect(app.switchArea).not.toHaveBeenCalled();
+        app.refreshTeam.mockClear();
+        await act(async () => app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]());
+        expect(app.switchArea).toHaveBeenCalledWith("team");
+        // The folder went again right away: keep checking.
+        expect(app.refreshTeam).toHaveBeenCalled();
+        expect(screen.queryByRole("alert", { name: "Team-Ordner nicht erreichbar" })).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it("looks for a newer Folio once and offers it in the bell", async () => {
+    upd.newer.mockResolvedValueOnce({ version: "0.21.0", url: "https://github.com/Chaozz2go/folio/releases/tag/v0.21.0" });
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(upd.newer).toHaveBeenCalledWith("0.20.0");
+    fireEvent.click(await screen.findByRole("button", { name: /Benachrichtigungen \(\d+ neu\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Folio 0\.21\.0 ist da/ }));
+    expect(upd.openUrl).toHaveBeenCalledWith("https://github.com/Chaozz2go/folio/releases/tag/v0.21.0");
   });
 });

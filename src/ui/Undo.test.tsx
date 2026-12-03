@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { UNDO_MS, UndoProvider, useOfferUndo } from "./Undo";
 import * as shelfApi from "../api/shelf";
 
-vi.mock("../api/shelf", () => ({ restoreDeleted: vi.fn(), finishDeleted: vi.fn() }));
+vi.mock("../api/shelf", () => ({ restoreDeleted: vi.fn() }));
 const api = vi.mocked(shelfApi);
 
 function Deleter({ onRestored = vi.fn(), onError = vi.fn(), token = "ab12" }) {
@@ -19,7 +19,6 @@ describe("undo after deleting", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.useFakeTimers();
-    api.finishDeleted.mockResolvedValue(undefined);
   });
   afterEach(() => {
     cleanup();
@@ -36,11 +35,9 @@ describe("undo after deleting", () => {
     expect(api.restoreDeleted).toHaveBeenCalledWith("ab12");
     expect(onRestored).toHaveBeenCalledWith("B/01 K/02 Seite.md");
     expect(screen.queryByRole("status")).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(UNDO_MS + 100));
-    expect(api.finishDeleted).not.toHaveBeenCalled();
   });
 
-  it("sends it to the trash when the time is over, or the next deletion comes", async () => {
+  it("hides the offer when the time is over or the next deletion comes (the Papierkorb keeps the entry)", async () => {
     render(
       <UndoProvider>
         <Deleter />
@@ -49,10 +46,8 @@ describe("undo after deleting", () => {
     );
     fireEvent.click(screen.getAllByText("löschen")[0]);
     fireEvent.click(screen.getAllByText("löschen")[1]);
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(api.finishDeleted).toHaveBeenCalledWith("ab12");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
     await act(() => vi.advanceTimersByTimeAsync(UNDO_MS + 100));
-    expect(api.finishDeleted).toHaveBeenCalledWith("cd34");
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -63,12 +58,5 @@ describe("undo after deleting", () => {
     fireEvent.click(screen.getByText("löschen"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Rückgängig/ })));
     expect(onError).toHaveBeenCalledWith("Zurückholen fehlgeschlagen: Kapitel fehlt");
-  });
-
-  it("without the frame (tests, old views) goes to the trash at once", async () => {
-    render(<Deleter />);
-    fireEvent.click(screen.getByText("löschen"));
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(api.finishDeleted).toHaveBeenCalledWith("ab12");
   });
 });

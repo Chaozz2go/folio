@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Archive, AtSign, Bell as BellIcon, ListChecks } from "lucide-react";
+import { Archive, AtSign, Bell as BellIcon, Download, ListChecks } from "lucide-react";
 import type { MyMention } from "../api/types";
+import type { Update } from "./updateCheck";
 import { mentionKey } from "./mentions";
 import "./bell.css";
 
@@ -14,15 +15,18 @@ interface Props {
   onMention(m: MyMention): void;
   onTasks(): void;
   onBackups(): void;
+  /** A newer Folio on GitHub, or null. */
+  update?: Update | null;
+  onUpdate?(): void;
 }
 
 /** The bell in the title bar: what wants attention, in one list. */
-export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups }: Props) {
+export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups, update, onUpdate }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   // One per entry in the list (the due tasks are one entry).
-  const count = mentions.length + (urgent > 0 ? 1 : 0) + (backup ? 1 : 0);
+  const count = mentions.length + (urgent > 0 ? 1 : 0) + (backup ? 1 : 0) + (update ? 1 : 0);
 
   useEffect(() => {
     if (!open) return;
@@ -74,6 +78,15 @@ export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups }
               <span>
                 <strong>Backup prüfen</strong>
                 <small>{backup}</small>
+              </span>
+            </button>
+          )}
+          {update && (
+            <button type="button" className="bell-item" onClick={go(() => onUpdate?.())}>
+              <Download size={16} />
+              <span>
+                <strong>Folio {update.version} ist da</strong>
+                <small>Zum Herunterladen öffnen. Deine Bücher und Einstellungen bleiben, wo sie sind.</small>
               </span>
             </button>
           )}

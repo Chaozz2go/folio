@@ -32,6 +32,7 @@ import {
 import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
 import { libraryChanged } from "../ui/libraryChanged";
+import { BinPage } from "./BinPage";
 import { HomePage } from "./HomePage";
 import { TeamPage } from "./TeamPage";
 import { IncidentsOverview } from "../incident/IncidentsOverview";
@@ -767,6 +768,8 @@ export function ShelfView() {
           <TasksPage onError={setError} />
         ) : section === "templates" ? (
           <TemplatesPage onError={setError} />
+        ) : section === "papierkorb" ? (
+          <BinPage onError={setError} />
         ) : section === "backups" ? (
           <BackupsPage
             backingUp={backingUp}

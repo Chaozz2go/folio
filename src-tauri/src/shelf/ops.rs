@@ -995,8 +995,18 @@ fn copy_media(from_book: &Path, to_book: &Path, md: &str) -> Result<String> {
     Ok(out)
 }
 
-/// Where deleted entries wait a few seconds for "Rückgängig" (hidden, inside the shelf).
-const HELD_DIR: &str = ".buchapp/geloescht";
+/// The shelf's Papierkorb: deleted entries wait here (hidden, inside the shelf)
+/// for [`KEEP_DELETED_DAYS`] and can be brought back until then.
+/// (Not the old `.buchapp/geloescht`: Folio before 0.20 sends everything there to the
+/// system trash after a minute, and on a team folder some may still use it.)
+const HELD_DIR: &str = ".buchapp/papierkorb";
+/// Where Folio before 0.20 held deleted entries for its few seconds of "Rückgängig".
+const OLD_HELD_DIR: &str = ".buchapp/geloescht";
+/// A file whose time, set by the folder's own computer, checks this computer's clock.
+const CLOCK_PROBE: &str = ".uhr";
+/// How long the Papierkorb keeps a deleted entry.
+pub const KEEP_DELETED_DAYS: u64 = 30;
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Held {
@@ -1007,12 +1017,40 @@ struct Held {
     /// 1 book, 2 chapter, 3 page (0 in entries from before Regal folders: count the parts).
     #[serde(default)]
     level: usize,
+    /// When it was deleted (ms since 1970; 0 from older versions: the folder's time counts).
+    #[serde(default)]
+    deleted_ms: u64,
+    /// Who deleted it.
+    #[serde(default)]
+    by: String,
+}
+
+/// One entry in the Papierkorb.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedEntry {
+    /// For [`restore_deleted`] and [`purge_deleted`].
+    pub token: String,
+    /// The id it had.
+    pub id: String,
+    pub title: String,
+    /// 1 book, 2 chapter, 3 page.
+    pub level: usize,
+    /// Where it was, e.g. "Rust › Kapitel 1" (empty for a book on top).
+    pub place: String,
+    pub deleted_ms: u64,
+    pub by: String,
 }
 
 /// Deletes a book, chapter or page so that it can still be brought back: it moves
 /// into a hidden holding folder and the siblings are renumbered. Returns a token
-/// for [`restore_deleted`]; [`finish_deleted`] sends it on to the trash.
+/// for [`restore_deleted`]; the Papierkorb keeps it for [`KEEP_DELETED_DAYS`].
 pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
+    delete_kept(root, id, "", crate::locks::now_ms())
+}
+
+/// [`delete_entry_undoable`], noting who deleted it and when.
+pub fn delete_kept(root: &Path, id: &str, by: &str, now_ms: u64) -> Result<String> {
     let depth = regal::level_no(root, id).unwrap_or(0);
     if !(1..=3).contains(&depth) {
         return Err(invalid("id", id));
@@ -1032,7 +1070,7 @@ pub fn delete_entry_undoable(root: &Path, id: &str) -> Result<String> {
     if let Some(r) = regal::regal_of(id).filter(|_| depth == 1) {
         regal::ensure_marker(root, r);
     }
-    let info = serde_json::to_vec(&Held { id: id.to_string(), index, level: depth })
+    let info = serde_json::to_vec(&Held { id: id.to_string(), index, level: depth, deleted_ms: now_ms, by: by.to_string() })
         .map_err(|e| ShelfError::Invalid(e.to_string()))?;
     atomic_write(&hold.join("info.json"), &info)?;
     // A plain move: the entry leaves the shelf, nothing to rewrite or follow.
@@ -1078,9 +1116,14 @@ pub fn restore_deleted(root: &Path, token: &str) -> Result<String> {
         format!("{prefix}{folder}")
     } else {
         let parent_id = info.id.rsplit_once('/').map(|(p, _)| p).unwrap_or_default();
-        let parent = existing_dir(root, parent_id, depth - 1).map_err(|_| {
-            ShelfError::Invalid(format!("„{parent_id}“ gibt es nicht mehr, deshalb kann nichts zurückgeholt werden."))
-        })?;
+        let parent = existing_dir(root, parent_id, depth - 1)
+            .ok()
+            .or_else(|| chapter_by_title(root, parent_id, depth))
+            .ok_or_else(|| {
+                ShelfError::Invalid(format!("„{parent_id}“ gibt es nicht mehr, deshalb kann nichts zurückgeholt werden."))
+            })?;
+        // (The chapter may have another number by now.)
+        let parent_id = &crate::shelf::links::id_of(root, &parent).unwrap_or_else(|| parent_id.to_string());
         let (stem, ext) = match name.rsplit_once('.') {
             Some((s, e)) if depth == 3 => (s.to_string(), e.to_string()),
             _ => (name.clone(), String::new()),
@@ -1097,33 +1140,125 @@ pub fn restore_deleted(root: &Path, token: &str) -> Result<String> {
     Ok(id)
 }
 
-/// Sends a held entry on to the trash (the undo time is over).
-pub fn finish_deleted(root: &Path, token: &str) -> Result<()> {
-    let hold = held_dir(root, token)?;
-    for e in fs::read_dir(&hold)?.filter_map(|e| e.ok()) {
-        if e.file_name() != "info.json" {
-            to_trash(&e.path())?;
-        }
-    }
-    fs::remove_dir_all(&hold)?;
+/// Deletes one entry from the Papierkorb for good.
+pub fn purge_deleted(root: &Path, token: &str) -> Result<()> {
+    fs::remove_dir_all(held_dir(root, token)?)?;
     Ok(())
 }
 
-/// Sends everything still held (e.g. the app was closed during the undo time) to the trash.
-pub fn finish_all_deleted(root: &Path) {
-    let Ok(entries) = fs::read_dir(root.join(HELD_DIR)) else { return };
-    // On a shared shelf someone else may be within their "Rückgängig" time right now:
-    // only entries older than that are left over.
+/// Empties the Papierkorb; fails if something could not be deleted.
+pub fn empty_deleted(root: &Path) -> Result<()> {
+    let mut failed = None;
+    for d in list_deleted(root) {
+        if let Err(e) = purge_deleted(root, &d.token) {
+            failed = Some(e);
+        }
+    }
+    failed.map_or(Ok(()), Err)
+}
+
+/// Takes over what an older Folio holds for its "Rückgängig" (left alone for `grace`,
+/// it may still be within that time), so that it is not sent away there.
+pub fn adopt_old_holds(root: &Path, grace: std::time::Duration) {
+    let Ok(entries) = fs::read_dir(root.join(OLD_HELD_DIR)) else { return };
     let old_enough = |e: &fs::DirEntry| {
+        e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_none_or(|age| age >= grace)
+    };
+    for e in entries.filter_map(|e| e.ok()).filter(old_enough) {
+        let dest = root.join(HELD_DIR).join(e.file_name());
+        if !dest.exists() && fs::create_dir_all(root.join(HELD_DIR)).is_ok() {
+            let _ = fs::rename(e.path(), dest);
+        }
+    }
+}
+
+/// Whether this computer's clock agrees with the folder's (within a day): a wrong
+/// clock must not decide what is deleted for good, least of all on a team folder.
+fn clock_agrees(root: &Path, now_ms: u64) -> bool {
+    let probe = root.join(HELD_DIR).join(CLOCK_PROBE);
+    if fs::write(&probe, b"").is_err() {
+        return false;
+    }
+    let Some(folder_ms) = fs::metadata(&probe)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+    else {
+        return false;
+    };
+    now_ms.abs_diff(folder_ms) < DAY_MS
+}
+
+/// Deletes for good what has been in the Papierkorb longer than [`KEEP_DELETED_DAYS`]
+/// (and takes over what an older Folio holds).
+pub fn purge_old_deleted(root: &Path, now_ms: u64) {
+    adopt_old_holds(root, std::time::Duration::from_secs(60));
+    if list_deleted(root).is_empty() || !clock_agrees(root, now_ms) {
+        return;
+    }
+    let limit = now_ms.saturating_sub(KEEP_DELETED_DAYS * DAY_MS);
+    for d in list_deleted(root).into_iter().filter(|d| d.deleted_ms < limit) {
+        let _ = purge_deleted(root, &d.token);
+    }
+}
+
+/// What is in the Papierkorb, newest first.
+pub fn list_deleted(root: &Path) -> Vec<DeletedEntry> {
+    let Ok(entries) = fs::read_dir(root.join(HELD_DIR)) else { return Vec::new() };
+    let mut out: Vec<DeletedEntry> = entries.filter_map(|e| e.ok()).filter_map(|e| deleted_entry(&e)).collect();
+    out.sort_by(|a, b| b.deleted_ms.cmp(&a.deleted_ms).then_with(|| a.title.cmp(&b.title)));
+    out
+}
+
+fn deleted_entry(e: &fs::DirEntry) -> Option<DeletedEntry> {
+    let token = e.file_name().to_string_lossy().into_owned();
+    let dir = e.path();
+    let info: Held = serde_json::from_slice(&fs::read(dir.join("info.json")).ok()?).ok()?;
+    let name = fs::read_dir(&dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n != "info.json")?;
+    let level = if info.level > 0 { info.level } else { info.id.split('/').count() };
+    let title = if level == 1 {
+        name
+    } else {
+        let stem = if level == 3 { name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s) } else { name.as_str() };
+        split_prefix(stem).1.to_string()
+    };
+    let parts: Vec<&str> = info.id.split('/').collect();
+    let above = &parts[..parts.len().saturating_sub(1)];
+    let place = above
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            // The book and those above it keep their names; chapters lose their number.
+            if level == 3 && i + 1 == above.len() { split_prefix(p).1 } else { p }
+        })
+        .collect::<Vec<_>>()
+        .join(" › ");
+    let deleted_ms = if info.deleted_ms > 0 {
+        info.deleted_ms
+    } else {
         e.metadata()
             .and_then(|m| m.modified())
             .ok()
-            .and_then(|t| t.elapsed().ok())
-            .is_none_or(|age| age > std::time::Duration::from_secs(60))
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(1, |d| d.as_millis() as u64)
     };
-    for e in entries.filter_map(|e| e.ok()).filter(old_enough) {
-        let _ = finish_deleted(root, &e.file_name().to_string_lossy());
+    Some(DeletedEntry { token, id: info.id, title, level, place, deleted_ms, by: info.by })
+}
+
+/// A page's chapter found by its title, when its number changed since the page was deleted.
+fn chapter_by_title(root: &Path, chapter_id: &str, depth: usize) -> Option<PathBuf> {
+    if depth != 3 {
+        return None;
     }
+    let (book_id, chapter) = chapter_id.rsplit_once('/')?;
+    let book = existing_dir(root, book_id, 1).ok()?;
+    let title = split_prefix(chapter).1;
+    chapter_names(&book).ok()?.into_iter().find(|n| split_prefix(n).1 == title).map(|n| book.join(n))
 }
 
 fn held_dir(root: &Path, token: &str) -> Result<PathBuf> {
@@ -1642,7 +1777,107 @@ mod tests {
         assert!(restore_deleted(root, &page).is_err());
         assert!(restore_deleted(root, &chapter).is_ok());
         assert!(restore_deleted(root, "../../etc").is_err());
-        assert!(finish_deleted(root, "zz").is_err());
+        assert!(purge_deleted(root, "zz").is_err());
+    }
+
+    #[test]
+    fn the_bin_lists_what_was_deleted_newest_first() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_page(root, "Rust/01 Kapitel 1", "Zwei", None, "zwei").unwrap();
+        let page = delete_kept(root, "Rust/01 Kapitel 1/02 Zwei.md", "Chris", 1_000).unwrap();
+        let book = delete_kept(root, "Rust", "Sam", 2_000).unwrap();
+        let bin = list_deleted(root);
+        assert_eq!(bin.len(), 2);
+        assert_eq!((bin[0].token.as_str(), bin[0].title.as_str(), bin[0].level, bin[0].by.as_str(), bin[0].deleted_ms), (book.as_str(), "Rust", 1, "Sam", 2_000));
+        assert_eq!((bin[1].token.as_str(), bin[1].title.as_str(), bin[1].level, bin[1].place.as_str()), (page.as_str(), "Zwei", 3, "Rust › Kapitel 1"));
+        // Kept, not sent on: the undo time no longer matters.
+        assert_eq!(restore_deleted(root, &book).unwrap(), "Rust");
+        assert_eq!(list_deleted(root).len(), 1);
+    }
+
+    #[test]
+    fn the_bin_forgets_after_thirty_days_and_can_be_emptied() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Alt").unwrap();
+        create_book(root, "Neu").unwrap();
+        create_book(root, "Mittel").unwrap();
+        let day = 24 * 60 * 60 * 1000;
+        let now = crate::locks::now_ms();
+        delete_kept(root, "Alt", "Chris", now - 31 * day).unwrap();
+        let neu = delete_kept(root, "Neu", "Chris", now - day).unwrap();
+        let mittel = delete_kept(root, "Mittel", "Chris", now - 2 * day).unwrap();
+        purge_old_deleted(root, now);
+        let left: Vec<String> = list_deleted(root).into_iter().map(|d| d.title).collect();
+        assert_eq!(left, ["Neu", "Mittel"]);
+        purge_deleted(root, &neu).unwrap();
+        assert_eq!(list_deleted(root).len(), 1);
+        assert!(restore_deleted(root, &neu).is_err());
+        empty_deleted(root).unwrap();
+        assert!(list_deleted(root).is_empty());
+        assert!(restore_deleted(root, &mittel).is_err());
+        assert!(scan_shelf(root).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_computer_with_a_wrong_clock_deletes_nothing_for_good() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        let day = 24 * 60 * 60 * 1000;
+        let now = crate::locks::now_ms();
+        delete_kept(root, "Rust", "Chris", now).unwrap();
+        // This computer thinks it is two months later than the folder does.
+        purge_old_deleted(root, now + 60 * day);
+        assert_eq!(list_deleted(root).len(), 1);
+    }
+
+    #[test]
+    fn what_an_older_folio_held_moves_into_the_bin_where_it_leaves_it_alone() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        let old = root.join(".buchapp/geloescht/ab12");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("info.json"), r#"{"id":"Rust/01 Kapitel 1/01 Seite 1.md","index":0,"level":3}"#).unwrap();
+        fs::rename(root.join("Rust/01 Kapitel 1/01 Seite 1.md"), old.join("01 Seite 1.md")).unwrap();
+        adopt_old_holds(root, std::time::Duration::ZERO);
+        assert!(!old.exists());
+        assert_ne!(HELD_DIR, ".buchapp/geloescht", "older versions empty that folder");
+        let bin = list_deleted(root);
+        assert_eq!((bin.len(), bin[0].title.as_str()), (1, "Seite 1"));
+        assert_eq!(restore_deleted(root, "ab12").unwrap(), "Rust/01 Kapitel 1/01 Seite 1.md");
+    }
+
+    #[test]
+    fn a_page_finds_its_chapter_again_after_the_chapters_were_renumbered() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        create_page(root, "Rust/01 Kapitel 1", "Zwei", None, "zwei").unwrap();
+        let token = delete_entry_undoable(root, "Rust/01 Kapitel 1/02 Zwei.md").unwrap();
+        // Later a chapter is put in front: "Kapitel 1" is now number 02.
+        create_chapter(root, "Rust", "Vorne").unwrap();
+        reorder_chapters(root, "Rust", &["Rust/02 Vorne".to_string(), "Rust/01 Kapitel 1".to_string()]).unwrap();
+        assert_eq!(chapter_names(&root.join("Rust")).unwrap(), ["01 Vorne", "02 Kapitel 1"]);
+        assert_eq!(restore_deleted(root, &token).unwrap(), "Rust/02 Kapitel 1/02 Zwei.md");
+    }
+
+    #[test]
+    fn entries_held_by_an_older_folio_count_from_their_folder_time() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_book(root, "Rust").unwrap();
+        let token = delete_entry_undoable(root, "Rust").unwrap();
+        // An older Folio wrote no time: the hold is as old as its folder (just now).
+        let info = root.join(HELD_DIR).join(&token).join("info.json");
+        fs::write(&info, r#"{"id":"Rust","index":0,"level":1}"#).unwrap();
+        purge_old_deleted(root, crate::locks::now_ms());
+        let bin = list_deleted(root);
+        assert_eq!(bin.len(), 1);
+        assert!(bin[0].deleted_ms > 0);
     }
 
     #[test]

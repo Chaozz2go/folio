@@ -30,6 +30,7 @@ import {
   Star,
   Sun,
   X,
+  Trash2,
 } from "lucide-react";
 import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
 import type { BookSummary, MyMention } from "../api/types";
@@ -40,6 +41,9 @@ import { AppTabs } from "./AppTabs";
 import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
 import { Bell } from "./Bell";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { newerRelease, type Update } from "./updateCheck";
 import { SetupWizard } from "../setup/SetupWizard";
 import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
@@ -63,6 +67,7 @@ const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
 ];
 const NAV_ADMIN: typeof NAV = [
   { section: "templates", label: "Vorlagen", Icon: Layers },
+  { section: "papierkorb", label: "Papierkorb", Icon: Trash2 },
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
 /** The sections that stand for one kind of book: one such book opens straight away. */
@@ -223,12 +228,62 @@ export function WindowButtons() {
  * The frame around everything: the library navigation on the left, the title bar
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
+/** How often Folio looks for a newer version while it runs. */
+const UPDATE_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** A newer Folio on GitHub (looked for at the start and once a day; quiet when offline). */
+function useUpdate(): Update | null {
+  const [update, setUpdate] = useState<Update | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const look = () =>
+      void Promise.resolve()
+        .then(() => getVersion())
+        .then((v) => newerRelease(v))
+        .then((u) => !cancelled && setUpdate(u))
+        .catch(() => {});
+    look();
+    const every = setInterval(look, UPDATE_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(every);
+    };
+  }, []);
+  return update;
+}
+
+/** How often an unreachable team folder is checked again. */
+const TEAM_RETRY_MS = 15_000;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { view, shelfPath, openShelf, openBook, requestLeave, team, switchArea, refreshTeam } = useApp();
   // A new installation: the assistant opens by itself (until gone through or turned off).
   const [setupLater, setSetupLater] = useState(false);
   const showSetup = !!team?.showSetup && !setupLater;
   const area = team?.area ?? "privat";
+  const update = useUpdate();
+  // The team folder is out of reach (network, VPN): say so, keep checking, and open
+  // the team books again on their own once it is back.
+  const teamAway = area === "team" && !!team && !!team.teamPath && !team.teamReachable;
+  const wasAway = useRef(false);
+  useEffect(() => {
+    if (!teamAway) return;
+    const every = setInterval(() => void refreshTeam?.(), TEAM_RETRY_MS);
+    return () => clearInterval(every);
+  }, [teamAway, refreshTeam]);
+  useEffect(() => {
+    if (teamAway) wasAway.current = true;
+    else if (wasAway.current) {
+      wasAway.current = false;
+      // Open pages are saved first; if the folder is gone again at once, keep checking.
+      if (area === "team" && switchArea)
+        requestLeave(() =>
+          void Promise.resolve()
+            .then(() => switchArea("team"))
+            .catch(() => refreshTeam?.()),
+        );
+    }
+  }, [teamAway, area, switchArea, requestLeave, refreshTeam]);
   const toArea = (a: "privat" | "team") => {
     if (a === area || !switchArea) return;
     requestLeave(() => {
@@ -473,6 +528,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               mentions={taskCount.open}
               urgent={taskCount.urgent}
               backup={backupWarning}
+              update={update}
+              onUpdate={() => update && void openUrl(update.url).catch(() => {})}
               onMention={(m) =>
                 requestLeave(() => {
                   markSeen(m);
@@ -522,7 +579,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="dialog-overlay">
             <SetupWizard
               firstRun
-              initial={{ name: team.userName, shelf: team.ownShelf ?? shelfPath, backup: team.backupPath ?? null, team: team.teamPath ?? null }}
+              // A team folder named in team.txt next to Folio is taken over.
+              initial={{ name: team.userName, shelf: team.ownShelf ?? shelfPath, backup: team.backupPath ?? null, team: team.teamPath ?? team.presetTeam ?? null }}
               onCancel={(off) => {
                 setSetupLater(true);
                 if (off) void Promise.resolve().then(() => finishSetup(true)).catch(() => {});
@@ -538,9 +596,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-content">
-          <ErrorBoundary resetKey={viewKey} onHome={() => go("home")}>
-            <UndoProvider>{children}</UndoProvider>
-          </ErrorBoundary>
+          {teamAway ? (
+            <div className="team-away" role="alert" aria-label="Team-Ordner nicht erreichbar">
+              <WifiOff size={36} strokeWidth={1.5} aria-hidden />
+              <h2>Team-Ordner nicht erreichbar</h2>
+              <p>
+                Folio kommt gerade nicht an <code>{team.teamPath}</code>. Ist das Netzwerk oder das VPN verbunden?
+                <br />
+                Folio prüft es weiter und öffnet die Team-Bücher von selbst, sobald der Ordner wieder da ist.
+              </p>
+              <div className="team-away-actions">
+                <button type="button" className="btn-secondary" onClick={() => void refreshTeam?.()}>
+                  Jetzt prüfen
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => requestLeave(() => void switchArea?.("privat")?.catch(() => {}))}
+                >
+                  Zu meinen Büchern
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ErrorBoundary resetKey={viewKey} onHome={() => go("home")}>
+              <UndoProvider>{children}</UndoProvider>
+            </ErrorBoundary>
+          )}
         </div>
         <Reminders
           urgentTasks={taskCount.urgent}

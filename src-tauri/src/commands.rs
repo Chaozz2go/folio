@@ -445,6 +445,8 @@ pub struct TeamInfo {
     backup_path: Option<String>,
     /// The setup assistant opens at the start (new installation, not yet gone through).
     show_setup: bool,
+    /// The team folder named in `team.txt` next to the program (for the setup assistant).
+    preset_team: Option<String>,
 }
 
 #[tauri::command]
@@ -475,6 +477,10 @@ pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<Tea
         own_shelf: settings::load_shelf(&loc).map(|p| p.to_string_lossy().into_owned()),
         backup_path: settings::load_backup(&loc).map(|p| p.to_string_lossy().into_owned()),
         show_setup: state.show_setup.load(std::sync::atomic::Ordering::SeqCst),
+        preset_team: std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().and_then(settings::preset_team))
+            .map(|p| p.to_string_lossy().into_owned()),
     })
 }
 
@@ -852,8 +858,8 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
         *root = Some(path.clone());
     }
     rebuild_index(state, &path);
-    // Deleted entries left from last time (the app closed during "Rückgängig").
-    shelf::ops::finish_all_deleted(&path);
+    // The Papierkorb forgets what is older than 30 days.
+    shelf::ops::purge_old_deleted(&path, locks::now_ms());
     // A backup if one is due, in the background so the app opens right away.
     backup_if_due(app);
     restart_watcher(app, path);
@@ -1333,7 +1339,7 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
     let result = marked(
         &state,
         &book_of(&state, &id),
-        with_links(&app, &state, |root| shelf::ops::delete_entry_undoable(root, &id)),
+        with_links(&app, &state, |root| shelf::ops::delete_kept(root, &id, &me_of(&state).user, locks::now_ms())),
     );
     if result.is_ok() {
         log(&state, "gelöscht", &id, "in den Papierkorb");
@@ -1344,6 +1350,11 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
 /// Brings a just deleted entry back; returns its id.
 #[tauri::command]
 pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: String) -> Result<String, String> {
+    // Coming back renumbers the pages or chapters around it: not while someone edits there.
+    let held = shelf::ops::list_deleted(&root_of(&state)?).into_iter().find(|d| d.token == token);
+    if let Some((parent, _)) = held.as_ref().filter(|d| d.level > 1).and_then(|d| d.id.rsplit_once('/')) {
+        guard(&state, &[parent])?;
+    }
     let result = with_links(&app, &state, |root| shelf::ops::restore_deleted(root, &token))?;
     let book = book_of(&state, &result).to_string();
     mark_own(&state, &book);
@@ -1351,10 +1362,30 @@ pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: 
     indexed(&state, &[&book], Ok(result))
 }
 
-/// The undo time is over: the deleted entry goes to the trash.
+/// What is in the shelf's Papierkorb, newest first.
 #[tauri::command]
-pub async fn finish_deleted(state: State<'_, AppState>, token: String) -> Result<(), String> {
-    s(shelf::ops::finish_deleted(&root_of(&state)?, &token))
+pub async fn list_deleted(state: State<'_, AppState>) -> Result<Vec<shelf::ops::DeletedEntry>, String> {
+    Ok(shelf::ops::list_deleted(&root_of(&state)?))
+}
+
+/// Deletes one entry from the Papierkorb for good.
+#[tauri::command]
+pub async fn purge_deleted(state: State<'_, AppState>, token: String) -> Result<(), String> {
+    let root = root_of(&state)?;
+    let id = shelf::ops::list_deleted(&root).into_iter().find(|d| d.token == token).map(|d| d.id);
+    let result = shelf::ops::purge_deleted(&root, &token);
+    if let (Ok(()), Some(id)) = (&result, id) {
+        log(&state, "endgültig gelöscht", &id, "aus dem Papierkorb");
+    }
+    s(result)
+}
+
+/// Empties the Papierkorb.
+#[tauri::command]
+pub async fn empty_deleted(state: State<'_, AppState>) -> Result<(), String> {
+    let result = shelf::ops::empty_deleted(&root_of(&state)?);
+    log(&state, "Papierkorb geleert", "", "");
+    s(result)
 }
 
 #[tauri::command]

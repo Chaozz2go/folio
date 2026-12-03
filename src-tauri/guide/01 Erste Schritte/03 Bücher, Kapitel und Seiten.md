@@ -15,7 +15,7 @@ Ein Gedanke, der schnell festgehalten werden muss? Oben in der Titelleiste auf *
 
 ## Gelöscht? Rückgängig!
 
-Nach dem Löschen eines Buchs, Kapitels oder einer Seite erscheint unten ein Hinweis mit **Rückgängig**. Ein paar Sekunden lang holst du damit alles zurück, danach landet es im Papierkorb des Rechners.
+Nach dem Löschen eines Buchs, Kapitels oder einer Seite erscheint unten ein Hinweis mit **Rückgängig**. Auch danach ist nichts verloren: Alles Gelöschte liegt 30 Tage im **Papierkorb** (links in der Seitenleiste). Dort holst du es mit **Zurückholen** an seinen alten Platz zurück oder löschst es endgültig. Nach 30 Tagen entfernt Folio es von selbst.
 
 ## Regale
 
