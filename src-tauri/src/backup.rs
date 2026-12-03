@@ -18,7 +18,7 @@ pub const BEFORE_KEEP: usize = 5;
 pub const WORK: &str = ".folio-wiederherstellung";
 
 /// Not worth backing up: a cache that is rebuilt from the PDFs.
-const SKIP: &[&str] = &[".buchapp/pdftext"];
+const SKIP: &[&str] = &[".buchapp/pdftext", crate::locks::LOCK_DIR];
 /// Already compressed: storing them as they are is much faster.
 const STORED: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "pdf", "mp3", "m4a", "aac", "ogg", "oga", "opus",
@@ -50,6 +50,9 @@ pub fn create_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
 }
 
 fn create_in_unpruned(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
+    if inside_each_other(root, dir) {
+        return Err(io::Error::other("Backup-Ordner und Regal dürfen nicht ineinander liegen."));
+    }
     let dir = dir.to_path_buf();
     fs::create_dir_all(&dir)?;
     let target = dir.join(format!("{PREFIX}{stamp}.zip"));
@@ -244,7 +247,11 @@ pub fn daily_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<Option<PathB
             }
             // The other program gave up (closed mid-backup): try again.
             let _ = fs::remove_file(&claim);
-            let _ = fs::OpenOptions::new().write(true).create_new(true).open(&claim);
+            match fs::OpenOptions::new().write(true).create_new(true).open(&claim) {
+                Ok(_) => {},
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
+                Err(e) => return Err(e),
+            }
         }
         Err(e) => return Err(e),
     }
@@ -257,7 +264,9 @@ pub fn daily_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<Option<PathB
             }
         }
     }
-    create_in(root, &dir, stamp).map(Some)
+    let result = create_in(root, &dir, stamp).map(Some);
+    let _ = fs::remove_file(&claim);
+    result
 }
 
 /// How the backups in `dir` look: the newest one's time (Unix ms) and how many there are.
@@ -312,11 +321,24 @@ fn prune_before(dir: &Path, keep: usize, spare: &[&Path]) {
     }
 }
 
+fn open_for_backup(path: &Path) -> io::Result<fs::File> {
+    for attempt in 0..5 {
+        match fs::File::open(path) {
+            Ok(file) => return Ok(file),
+            Err(e) if attempt < 4 && matches!(e.raw_os_error(), Some(32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            Err(e) => return Err(io::Error::new(e.kind(), format!("{}: {e}", path.display()))),
+        }
+    }
+    unreachable!()
+}
+
 fn write_zip(root: &Path, out: &Path) -> io::Result<()> {
     let mut zip = zip::ZipWriter::new(fs::File::create(out)?);
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let mut entries: Vec<_> = fs::read_dir(&dir)?.filter_map(|e| e.ok()).collect();
+        let mut entries: Vec<_> = fs::read_dir(&dir)?.collect::<io::Result<Vec<_>>>()?;
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
             let path = entry.path();
@@ -344,7 +366,12 @@ fn write_zip(root: &Path, out: &Path) -> io::Result<()> {
                     .compression_method(method)
                     .large_file(entry.metadata()?.len() >= u32::MAX as u64);
                 zip.start_file(rel, options).map_err(io::Error::other)?;
-                io::copy(&mut fs::File::open(&path)?, &mut zip)?;
+                // Retry the read before writing anything into the archive. A failed
+                // read must never leave a partially successful backup.
+                let mut source = open_for_backup(&path)?;
+                io::copy(&mut source, &mut zip).map_err(|e| {
+                    io::Error::new(e.kind(), format!("{}: {e}", path.display()))
+                })?;
             }
         }
     }
@@ -364,6 +391,7 @@ mod tests {
             ("B/01 K/01 Seite.md", "Hallo"),
             ("B/bilder/a.png", "png"),
             (".buchapp/pdftext/x.txt", "cache"),
+            (".buchapp/sperren/test.json", "lock"),
             (".buchapp/verlauf/B/01 K/01 Seite.md/1.md", "alt"),
             ("B/01 K/02 x.md.buchapp-tmp", "halb"),
         ] {
