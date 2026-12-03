@@ -109,7 +109,7 @@ describe("AppShell", () => {
     render(<AppShell>x</AppShell>);
     await act(async () => {});
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Schnellnotiz/ }));
     });
     expect(api.quickNote).toHaveBeenCalledWith(expect.stringMatching(/^Notizen \d\d\.\d\d\.\d{4}$/), expect.stringMatching(/^\d\d:\d\d$/));
     expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/02 Notiz.md");
@@ -124,7 +124,7 @@ describe("AppShell", () => {
     api.quickNote.mockRejectedValue(new Error("kein Platz"));
     render(<AppShell>x</AppShell>);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Schnellnotiz/ }));
     });
     expect(screen.getByRole("alert")).toHaveTextContent("kein Platz");
   });
@@ -167,7 +167,7 @@ describe("AppShell", () => {
     api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/01 Notiz.md", area: "privat" });
     render(<AppShell>x</AppShell>);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Schnellnotiz/ }));
     });
     expect(app.switchArea).toHaveBeenCalledWith("privat");
     expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/01 Notiz.md");
@@ -245,5 +245,35 @@ describe("AppShell", () => {
     expect(screen.queryByRole("button", { name: "Backups" })).toBeNull();
     expect(screen.getByRole("button", { name: "Vorlagen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Einstellungen" })).toBeInTheDocument();
+  });
+
+  it("opens the guide book from Hilfe, or makes it first", async () => {
+    api.scanShelf.mockResolvedValue([book("Willkommen bei Folio")]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Hilfe");
+    expect(app.openBook).toHaveBeenCalledWith("Willkommen bei Folio");
+    expect(api.createGuideBook).not.toHaveBeenCalled();
+    app.openBook.mockClear();
+    api.scanShelf.mockResolvedValue([book("Handbuch")]);
+    api.createGuideBook.mockResolvedValue(book("Allgemein/Willkommen bei Folio") as never);
+    await clickNav("Hilfe");
+    expect(api.createGuideBook).toHaveBeenCalled();
+    expect(app.openBook).toHaveBeenCalledWith("Allgemein/Willkommen bei Folio");
+  });
+
+  it("has the bell, which opens a mentioned page and marks it seen", async () => {
+    const m = { area: "privat", pageId: "B/01 K/01 Netz.md", bookId: "B", bookTitle: "Handbuch", pageTitle: "Netz", line: 0, text: "@Ich hallo", comment: "c1", by: "Lisa", at: 1 };
+    api.myTasks.mockResolvedValue([]);
+    api.myMentions.mockResolvedValue([m] as never);
+    render(<AppShell>x</AppShell>);
+    const bell = await screen.findByRole("button", { name: "Benachrichtigungen (1 neu)" });
+    fireEvent.click(bell);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Lisa hat dich erwähnt/ }));
+    });
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    expect(app.openBook).toHaveBeenCalledWith("B", "B/01 K/01 Netz.md");
+    expect(await screen.findByRole("button", { name: "Benachrichtigungen" })).toBeInTheDocument();
+    localStorage.clear();
   });
 });

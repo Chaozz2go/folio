@@ -590,3 +590,7 @@
   text-overflow: ellipsis;
   opacity: 0.8;
 }
+
+.brand-leaf {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+}

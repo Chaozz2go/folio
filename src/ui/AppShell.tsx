@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   BookOpen,
   ChevronDown,
+  CircleHelp,
   ChevronRight,
   FolderOpen,
   Leaf,
@@ -29,13 +30,14 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
+import { createGuideBook, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
 import type { BookSummary, MyMention } from "../api/types";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
-import { MENTIONS_SEEN, takeNew, unseen } from "./mentions";
+import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
+import { Bell } from "./Bell";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
@@ -64,20 +66,28 @@ const KIND_OF: Partial<Record<ShelfSection, string>> = { incidents: "incident", 
 
 const NAV_KEY = "folio.navCollapsed";
 const FAV_KEY = "folio.favOpen";
+/** Title of the introduction book (made by `create_guide_book`). */
+const GUIDE_TITLE = "Willkommen bei Folio";
 
 /** How many tasks "Meine Aufgaben" has, and how many are due today or late. */
 /** Mentions are looked for this often too: a colleague's comment changes no page. */
 const MENTIONS_EVERY_MS = 60_000;
 
 function useTaskCount(shelfPath: string | null, user: string | undefined, openPage: string | null) {
-  const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[] });
+  const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[], open: [] as MyMention[] });
   const last = useRef<{ tasks: number; urgent: number; mentions: MyMention[] }>({ tasks: 0, urgent: 0, mentions: [] });
   const openRef = useRef(openPage);
   openRef.current = openPage;
   /** The badge from what was read last ("Gesehen" needs no new look through all books). */
   const recount = useCallback((fresh: MyMention[] = []) => {
-    const open = unseen(last.current.mentions).length;
-    setCount((old) => ({ total: last.current.tasks + open, urgent: last.current.urgent, mentions: open, fresh: fresh.length ? fresh : old.fresh }));
+    const open = unseen(last.current.mentions);
+    setCount((old) => ({
+      total: last.current.tasks + open.length,
+      urgent: last.current.urgent,
+      mentions: open.length,
+      fresh: fresh.length ? fresh : old.fresh,
+      open,
+    }));
   }, []);
   const load = useCallback(() => {
     try {
@@ -226,6 +236,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         },
         () => openShelf(section),
       );
+    });
+  /** Hilfe: the introduction book, made first if this shelf has none. */
+  const help = () =>
+    requestLeave(() => {
+      scanShelf()
+        .then(async (books) => {
+          const guide = books.find((b) => b.title === GUIDE_TITLE);
+          openBook(guide ? guide.id : (await createGuideBook()).id);
+        })
+        .catch((e) => setNoteError(`Einführungsbuch ließ sich nicht öffnen: ${e instanceof Error ? e.message : String(e)}`));
     });
   const [favOpen, setFavOpen] = useState(() => localStorage.getItem(FAV_KEY) !== "0");
   const toggleFav = () =>
@@ -391,7 +411,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="titlebar-actions" data-tauri-drag-region>
             <button type="button" className="titlebar-note" title="Schnellnotiz im Buch „Eingang“ (Strg+Alt+N)" onClick={newNote}>
               <SquarePen size={15} />
-              <span>Notiz</span>
+              <span>Schnellnotiz</span>
+            </button>
+            <Bell
+              mentions={taskCount.open}
+              urgent={taskCount.urgent}
+              backup={backupWarning}
+              onMention={(m) => {
+                markSeen(m);
+                // Another area's page: the task page shows it with the way over.
+                if (m.area !== area) go("tasks");
+                else requestLeave(() => openBook(m.bookId, m.pageId));
+              }}
+              onTasks={() => go("tasks")}
+              onBackups={() => go("backups")}
+            />
+            <button type="button" className="icon-btn" aria-label="Hilfe" title="Hilfe: Einführungsbuch öffnen" onClick={help}>
+              <CircleHelp size={18} strokeWidth={1.7} />
             </button>
             <ThemeIconButton className="icon-btn">
               {(t) => (t === "dark" ? <Moon size={17} /> : t === "light" ? <Sun size={17} /> : <Monitor size={17} />)}
