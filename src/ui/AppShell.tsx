@@ -63,7 +63,7 @@ const NAV_ADMIN: typeof NAV = [
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
 /** The sections that stand for one kind of book: one such book opens straight away. */
-const KIND_OF: Partial<Record<ShelfSection, string>> = { incidents: "incident", akten: "akte" };
+const KIND_OF: Partial<Record<ShelfSection, string>> = { akten: "akte" };
 
 const NAV_KEY = "folio.navCollapsed";
 const FAV_KEY = "folio.favOpen";

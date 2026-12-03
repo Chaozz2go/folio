@@ -324,17 +324,21 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
   );
 }
 
-function NewIncidentDialog({
+export function NewIncidentDialog({
   onCancel,
   onCreate,
+  books,
 }: {
   onCancel(): void;
-  onCreate(title: string, priority: string, systems: string): void;
+  onCreate(title: string, priority: string, systems: string, bookId?: string): void;
+  /** Several incident books: which one gets it. */
+  books?: { id: string; title: string }[];
 }) {
+  const [bookId, setBookId] = useState(books?.[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("P3");
   const [systems, setSystems] = useState("");
-  const submit = () => title.trim() && onCreate(title.trim(), priority, systems.trim());
+  const submit = () => title.trim() && onCreate(title.trim(), priority, systems.trim(), bookId || undefined);
   return (
     <div className="dialog-overlay" onClick={onCancel}>
       <div
@@ -348,6 +352,18 @@ function NewIncidentDialog({
         }}
       >
         <h2>Neuer Incident</h2>
+        {books && books.length > 1 && (
+          <label className="field">
+            <span>Incident-Buch</span>
+            <select aria-label="Incident-Buch" value={bookId} onChange={(e) => setBookId(e.target.value)}>
+              {books.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field">
           <span>Was ist gestört?</span>
           <input autoFocus aria-label="Titel" placeholder="z. B. Mailserver nicht erreichbar" value={title} onChange={(e) => setTitle(e.target.value)} />
