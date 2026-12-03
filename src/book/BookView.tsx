@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { bookAbsPath, commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, pageAbsPath, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
+import { commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
 import { neighbors } from "./flip";
 import { FlipBar, useFlip, type FlipDir } from "./useFlip";
 import { forget, forgetAll, keep, prefetch } from "./pageCache";
@@ -13,7 +13,8 @@ import { COMMENT_CLICKED } from "../comments/CommentMarks";
 import { COMMENTS_CHANGED } from "../comments/QuickComment";
 import type { Book, Page } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
@@ -41,8 +42,6 @@ import "./book.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Windows paths (C:\…, \\server\…) with backslashes only, as the Explorer expects them. */
-const nativePath = (path: string) => (/^([A-Za-z]:|\\\\)/.test(path) ? path.replace(/\//g, "\\") : path);
 const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
@@ -453,8 +452,7 @@ export function BookView() {
     if (!shelfPath) return;
     const failed = (e: unknown) => setError(`Explorer konnte nicht geöffnet werden: ${errText(e)}`);
     // The book: its folder opens. A chapter or page: its folder opens with it selected.
-    if (id === bookId) openPath(nativePath(bookAbsPath(shelfPath, id))).catch(failed);
-    else revealItemInDir(nativePath(pageAbsPath(shelfPath, id))).catch(failed);
+    invoke<void>("reveal_shelf_item", { id, select: id !== bookId }).catch(failed);
   };
   const [confirmTakeOver, setConfirmTakeOver] = useState(false);
   const [idleNote, setIdleNote] = useState(false);
