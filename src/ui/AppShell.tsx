@@ -5,11 +5,11 @@ import {
   BookOpen,
   ChevronDown,
   CircleHelp,
+  House,
   ChevronRight,
   FolderOpen,
   Leaf,
   TriangleAlert,
-  Clock,
   Copy,
   Database,
   Layers,
@@ -51,11 +51,11 @@ import "./dialogs.css";
 import "../search/search.css";
 
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
+  { section: "home", label: "Startseite", Icon: House },
   { section: "shelf", label: "Bücherregal", Icon: BookOpen },
   { section: "tasks", label: "Meine Aufgaben", Icon: ListChecks },
   { section: "incidents", label: "Incidents", Icon: TriangleAlert },
   { section: "akten", label: "Akten", Icon: FolderOpen },
-  { section: "recent", label: "Zuletzt bearbeitet", Icon: Clock },
 ];
 const NAV_ADMIN: typeof NAV = [
   { section: "templates", label: "Vorlagen", Icon: Layers },
