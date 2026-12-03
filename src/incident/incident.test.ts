@@ -55,7 +55,7 @@ describe("timeline entries", () => {
   it("keep their lines, and lines that look like Markdown stay text", () => {
     const d = new Date(2026, 11, 1, 9, 5);
     const line = timelineLine("Anna", "erste\n\n- zweite\n#3\n1. vier\n![Screenshot 09:05](../bilder/s.png)", d);
-    expect(line).toBe("**01.12. 09:05** Anna: erste  \n  \\- zweite  \n  #3  \n  1\\. vier  \n  ![Screenshot 09:05](../bilder/s.png)");
+    expect(line).toBe("**01.12. 09:05** Anna: erste  \n  \\- zweite  \n  #3  \n  1\\. vier\n\n  ![Screenshot 09:05](../bilder/s.png)");
     // one entry in the timeline, the lines and the picture inside it
     const doc = parseMarkdown(`## Zeitlinie\n\n- ${line}\n`) as { content: { type: string; content?: unknown[] }[] };
     const list = doc.content.find((n) => n.type === "bulletList")!;
