@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpenText, Clock, ImagePlus, ListPlus, Megaphone, Plus, Search, Star, UserCheck, X } from "lucide-react";
 import { appendTimeline, incidentChecklist, markRunbookChecked, readPage, saveImage } from "../api/shelf";
 import type { Runbook } from "../api/types";
-import { hrefFor, runbookTasks, runbooksFor, splitSystems } from "../runbook/runbook";
+import { hrefFor, runbookTasks, runbooksFor } from "../runbook/runbook";
 import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
 import { runbooksChanged } from "../runbook/useRunbooks";
 import "../runbook/runbook.css";
 import type { PageHeaderContext } from "../book/PaperEditor";
 import { serializeEditor } from "../editor/markdown";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import {
   KINDS,
   appendToSection,
@@ -60,6 +61,9 @@ interface Props {
   onError(message: string): void;
 }
 
+/** Pictures a timeline entry takes, and their file extension. */
+const IMAGE_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** What the button for the next phase says and does. */
@@ -103,7 +107,18 @@ export function IncidentBar({
   const [message, setMessage] = useState<string | null>(null);
   const [review, setReview] = useState<Runbook[] | null>(null);
   const [picking, setPicking] = useState(false);
+  const [askRemove, setAskRemove] = useState<string | null>(null);
+  const [storing, setStoring] = useState(0);
   const [shots, setShots] = useState<{ href: string; preview: string }[]>([]);
+  // Previews are freed when the incident closes.
+  const shotsRef = useRef(shots);
+  shotsRef.current = shots;
+  useEffect(
+    () => () => {
+      for (const s of shotsRef.current) if (s.preview) URL.revokeObjectURL(s.preview);
+    },
+    [],
+  );
   const [taken, setTaken] = useState<string | null>(null);
   const [, tick] = useState(0);
   useEffect(
@@ -216,10 +231,11 @@ export function IncidentBar({
 
   /** Screenshots pasted or dropped into the entry: stored in the book's pictures right away. */
   const addShots = async (files: File[]) => {
-    const images = files.filter((f) => f.type.startsWith("image/"));
+    const images = files.filter((f) => IMAGE_EXT[f.type]);
     for (const file of images) {
+      setStoring((n) => n + 1);
       try {
-        const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "") || "png";
+        const ext = IMAGE_EXT[file.type];
         const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
         const name = `screenshot-${stamp}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
         const href = await saveImage(bookId, name, new Uint8Array(await file.arrayBuffer()));
@@ -227,6 +243,8 @@ export function IncidentBar({
         setShots((old) => [...old, { href, preview }]);
       } catch (e) {
         onError(`Bild nicht gespeichert: ${errText(e)}`);
+      } finally {
+        setStoring((n) => n - 1);
       }
     }
     return images.length > 0;
@@ -237,7 +255,8 @@ export function IncidentBar({
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     // The text, then each screenshot on a line of its own (inside the same entry).
     const text = [entry.trim(), ...shots.map((s) => `![Screenshot ${time}](${s.href})`)].filter(Boolean).join("\n");
-    if (!text || sending) return;
+    // A picture still being stored would land in the next entry.
+    if (!text || sending || storing > 0) return;
     const done = () => {
       setEntry("");
       setImportant(false);
@@ -273,13 +292,14 @@ export function IncidentBar({
     .filter(Boolean);
   const { found: bySystem, missing: notFound } = runbooksFor(allRunbooks, chosenNames);
   // Runbooks picked from the list (by title), besides those of the chosen systems.
-  const picked = splitSystems(f.runbooks);
+  // Titles separated by " | " (a title may have a comma).
+  const picked = (f.runbooks ?? "").split("|").map((t) => t.trim()).filter(Boolean);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const pickedFound = allRunbooks.filter((r) => picked.some((t) => same(t, r.title)) && !bySystem.includes(r));
   const pickedGone = picked.filter((t) => !allRunbooks.some((r) => same(r.title, t)));
   const found = [...bySystem, ...pickedFound];
   const pickable = allRunbooks.filter((r) => !found.includes(r));
-  const setPicked = (titles: string[], note?: string) => change({ runbooks: titles.join(", ") }, note);
+  const setPicked = (titles: string[], note?: string) => change({ runbooks: titles.join(" | ") }, note);
   // Older books link runbooks from "Vorgaben / Systeme": still offered for systems without a runbook page.
   const runbooks = systems.filter((s) => s.href && chosen.includes(s.name.toLowerCase()) && notFound.some((m) => m.toLowerCase() === s.name.toLowerCase()));
   const missing = notFound.filter((m) => !runbooks.some((s) => s.name.toLowerCase() === m.toLowerCase()));
@@ -391,7 +411,7 @@ export function IncidentBar({
                 className="incident-runbook-remove"
                 aria-label={`Runbook „${r.title}“ entfernen`}
                 title="Vom Incident lösen"
-                onClick={() => setPicked(picked.filter((t) => !same(t, r.title)))}
+                onClick={() => setAskRemove(r.title)}
               >
                 <X size={13} />
               </button>
@@ -460,6 +480,21 @@ export function IncidentBar({
         ))}
       </div>
 
+      {askRemove && (
+        <ConfirmDialog
+          label="Runbook entfernen"
+          message={`„${askRemove}“ von diesem Incident lösen?`}
+          detail="Das Runbook selbst bleibt; es steht nur nicht mehr bei diesem Incident."
+          confirmLabel="Entfernen"
+          danger
+          onCancel={() => setAskRemove(null)}
+          onConfirm={() => {
+            const title = askRemove;
+            setAskRemove(null);
+            setPicked(picked.filter((t) => !same(t, title)), `Runbook entfernt: ${title}`);
+          }}
+        />
+      )}
       {taken && (
         <p className="incident-note" role="status">
           {taken}
@@ -504,8 +539,10 @@ export function IncidentBar({
               value={entry}
               onChange={(e) => setEntry(e.target.value)}
               onPaste={(e) => {
+                // Excel and Word put text and a picture of it on the clipboard: the text wins.
+                if (e.clipboardData?.getData("text/plain")) return;
                 const files = Array.from(e.clipboardData?.files ?? []);
-                if (files.some((f) => f.type.startsWith("image/"))) {
+                if (files.some((f) => IMAGE_EXT[f.type])) {
                   e.preventDefault();
                   void addShots(files);
                 }
@@ -515,13 +552,13 @@ export function IncidentBar({
               }}
               onDrop={(e) => {
                 const files = Array.from(e.dataTransfer?.files ?? []);
-                if (files.some((f) => f.type.startsWith("image/"))) {
+                if (files.some((f) => IMAGE_EXT[f.type])) {
                   e.preventDefault();
                   void addShots(files);
                 }
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void addEntry();
                 }
@@ -532,7 +569,7 @@ export function IncidentBar({
               <span className="sr-only">Bild anhängen</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/gif,image/webp"
                 multiple
                 hidden
                 onChange={(e) => {
@@ -542,7 +579,7 @@ export function IncidentBar({
                 }}
               />
             </label>
-            <button type="button" className="incident-btn" disabled={(!entry.trim() && shots.length === 0) || sending} onClick={() => void addEntry()}>
+            <button type="button" className="incident-btn" disabled={(!entry.trim() && shots.length === 0) || sending || storing > 0} onClick={() => void addEntry()}>
               <Plus size={15} />
               Eintragen
             </button>
@@ -629,12 +666,23 @@ function StatusMessageDialog({ text, canLog, onLog, onClose }: { text: string; c
 /** A searchable list of all runbooks (title, systems, owner) to pick one for the incident. */
 function RunbookPicker({ runbooks, onPick, onClose }: { runbooks: Runbook[]; onPick(r: Runbook): void; onClose(): void }) {
   const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  // A click elsewhere closes the list.
+  useEffect(() => {
+    const away = (e: Event) => {
+      // (the button that opened it toggles it itself)
+      const t = e.target as Element | null;
+      if (!box.current?.contains(t) && !t?.closest?.(".incident-runbook-pick")) onClose();
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [onClose]);
   const needle = q.trim().toLowerCase();
   const shown = runbooks
     .filter((r) => !needle || [r.title, r.owner, ...r.systems].some((x) => x.toLowerCase().includes(needle)))
     .sort((a, b) => a.title.localeCompare(b.title, "de"));
   return (
-    <div className="runbook-picker" role="dialog" aria-label="Runbook wählen" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div ref={box} className="runbook-picker" role="dialog" aria-label="Runbook wählen" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <label className="runbook-picker-search">
         <Search size={14} />
         <input
@@ -645,7 +693,7 @@ function RunbookPicker({ runbooks, onPick, onClose }: { runbooks: Runbook[]; onP
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && shown.length > 0) onPick(shown[0]);
+            if (e.key === "Enter" && needle && shown.length > 0) onPick(shown[0]);
           }}
         />
       </label>

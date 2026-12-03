@@ -95,7 +95,7 @@ fn section<'a>(md: &'a str, title: &str) -> Vec<&'a str> {
     let mut out = Vec::new();
     let mut inside = false;
     for line in md.lines() {
-        if line.starts_with('#') {
+        if is_heading(line) {
             inside = line.starts_with("##") && line.trim_start_matches('#').trim().eq_ignore_ascii_case(title);
             continue;
         }
@@ -335,10 +335,8 @@ fn claim_number(root: &Path, book_id: &str, year: &str) -> Result<String> {
     Err(ShelfError::Invalid("Keine freie Incident-Nummer".into()))
 }
 
-/// Adds `line` as the last entry of the timeline (creating the section if needed).
 /// The text of a timeline entry as one list item: further lines become line breaks inside it
-/// (indented, blank lines dropped), and a line that would start Markdown of its own (a list,
-/// a heading, a quote) is kept as text.
+/// (indented, blank lines dropped), and a line that would start Markdown of its own is kept as text.
 pub fn entry_text(text: &str) -> String {
     let lines: Vec<String> = text
         .split('\n')
@@ -350,24 +348,47 @@ pub fn entry_text(text: &str) -> String {
     lines.join("  \n  ")
 }
 
-/// Escapes what would make a line a list item, heading or quote of its own.
+/// Escapes what would make a line a list item, heading, quote, numbered item, code fence or
+/// heading underline of its own (same rules as the editor's `keepLineAsText`).
 fn keep_as_text(line: &str) -> String {
-    let starts_block = line.starts_with(['-', '*', '+', '#', '>']);
-    if starts_block {
+    let rest_is_gap = |rest: &str| rest.is_empty() || rest.starts_with(char::is_whitespace);
+    // "- x", "* x", "+ x", "> x", "# x" … "###### x"
+    if let Some(c) = line.chars().next()
+        && "-*+>".contains(c)
+        && rest_is_gap(&line[1..])
+    {
         return format!("\\{line}");
     }
-    // "1. x" / "2) x": an ordered list
+    let hashes = line.chars().take_while(|&c| c == '#').count();
+    if (1..=6).contains(&hashes) && rest_is_gap(&line[hashes..]) {
+        return format!("\\{line}");
+    }
+    // "1. x" / "2) x"
     let digits = line.chars().take_while(char::is_ascii_digit).count();
-    if digits > 0 && line[digits..].starts_with(['.', ')']) {
+    if digits > 0 && line[digits..].starts_with(['.', ')']) && rest_is_gap(&line[digits + 1..]) {
         return format!("{}\\{}", &line[..digits], &line[digits..]);
+    }
+    // a code fence, or a line only of - or = (a heading underline / rule)
+    if line.starts_with("```") || line.starts_with("~~~") {
+        return format!("\\{line}");
+    }
+    let bare = line.trim_end();
+    if bare.len() >= 2 && (bare.chars().all(|c| c == '-') || bare.chars().all(|c| c == '=')) {
+        return format!("\\{line}");
     }
     line.to_string()
 }
 
+/// A Markdown heading line ("## Zeitlinie"); "#4711" in an entry's text is none.
+fn is_heading(line: &str) -> bool {
+    let hashes = line.chars().take_while(|&c| c == '#').count();
+    (1..=6).contains(&hashes) && line[hashes..].chars().next().is_none_or(char::is_whitespace)
+}
+
+/// Adds `line` as the last entry of the timeline (creating the section if needed).
 pub fn add_timeline_line(md: &str, line: &str) -> String {
     let entry = format!("- {}", entry_text(line));
     let lines: Vec<&str> = md.split('\n').collect();
-    let is_heading = |l: &str| l.starts_with('#');
     let Some(head) = lines.iter().position(|l| {
         l.starts_with("##") && l.trim_start_matches('#').trim().eq_ignore_ascii_case(TIMELINE)
     }) else {
@@ -376,10 +397,15 @@ pub fn add_timeline_line(md: &str, line: &str) -> String {
         return out;
     };
     let end = lines[head + 1..].iter().position(|l| is_heading(l)).map_or(lines.len(), |i| head + 1 + i);
-    // After the last line of the section's list: its items and their continuations, which the
-    // editor writes without indent after a line break.
-    let has_items = (head + 1..end).any(|i| lines[i].starts_with("- "));
-    let last_item = if has_items { (head + 1..end).rev().find(|&i| !lines[i].trim().is_empty()) } else { None };
+    // After the last entry of the section's list with the lines continuing it (the editor writes
+    // them without indent after a line break), up to the first blank line.
+    let last_item = (head + 1..end).rev().find(|&i| lines[i].starts_with("- ")).map(|first| {
+        let mut i = first;
+        while i + 1 < end && !lines[i + 1].trim().is_empty() && !lines[i + 1].starts_with("- ") {
+            i += 1;
+        }
+        i
+    });
     let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
     match last_item {
         Some(i) => out.insert(i + 1, entry),
@@ -487,6 +513,14 @@ mod tests {
     #[test]
     fn a_timeline_entry_keeps_its_lines_and_stays_one_entry() {
         assert_eq!(entry_text("Kopf: erste\r\n\n- zweite\n# drei\n2) vier\n![Bild](../bilder/s.png)"), "Kopf: erste  \n  \\- zweite  \n  \\# drei  \n  2\\) vier  \n  ![Bild](../bilder/s.png)");
+        // only what really starts Markdown (same rules as the editor)
+        assert_eq!(entry_text("a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n```\n---"), "a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\```  \n  \\---");
+        // a line "#4711 …" in an entry does not end the timeline
+        let md = "## Zeitlinie\n\n- **1** a  \n#4711 eröffnet\n- **2** b\n\n## Ursache\n";
+        assert_eq!(add_timeline_line(md, "**3** c"), "## Zeitlinie\n\n- **1** a  \n#4711 eröffnet\n- **2** b\n- **3** c\n\n## Ursache\n");
+        // text after the list stays after the new entry
+        let md = "## Zeitlinie\n\n- **1** a\n\nNachtrag\n";
+        assert_eq!(add_timeline_line(md, "**2** b"), "## Zeitlinie\n\n- **1** a\n- **2** b\n\nNachtrag\n");
         // after an entry whose second line the editor wrote without indent
         let md = "## Zeitlinie\n\n- **1** a  \nzweite Zeile  \n![x](../bilder/x.png)\n\n## Ursache\n";
         assert_eq!(

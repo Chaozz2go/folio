@@ -28,33 +28,8 @@ export function htmlToMarkdown(html: string): string {
 }
 
 // Files end with exactly one newline; an empty document stays empty.
-const finish = (md: string) => (md.trim() === "" ? "" : protectBreaks(md).replace(/\n*$/, "\n"));
+const finish = (md: string) => (md.trim() === "" ? "" : md.replace(/\n*$/, "\n"));
 
-/**
- * After a line break inside a paragraph ("  " or "\\" at the end of a line) the next line is
- * still that paragraph's text; but if it starts like a list item, heading, quote or numbered
- * item, Markdown reads it as one. The serializer does not escape that: here it is (code left alone).
- */
-function protectBreaks(md: string): string {
-  const lines = md.split("\n");
-  let fence: string | null = null;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const opens = /^\s*(`{3,}|~{3,})/.exec(line);
-    if (fence) {
-      if (opens && opens[1][0] === fence[0] && opens[1].length >= fence.length) fence = null;
-      continue;
-    }
-    if (opens) {
-      fence = opens[1];
-      continue;
-    }
-    const prev = lines[i - 1];
-    if (i === 0 || !(prev.endsWith("  ") || prev.endsWith("\\")) || prev.trim() === "") continue;
-    lines[i] = line.replace(/^(\s*)([-*+>]|#{1,6})(?=\s|$)/, "$1\\$2").replace(/^(\s*\d+)([.)])(?=\s|$)/, "$1\\$2");
-  }
-  return lines.join("\n");
-}
 
 /** Serializes a TipTap document to GFM Markdown (with a trailing newline). */
 export function serializeMarkdown(doc: JSONContent): string {

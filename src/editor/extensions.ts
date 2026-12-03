@@ -7,6 +7,16 @@ import { Markdown } from "@tiptap/markdown";
 import { BookImage } from "./BookImage";
 import { CodeBlock } from "./CodeBlock";
 import { QuoteOrCallout } from "./Callout";
+import Paragraph from "@tiptap/extension-paragraph";
+import { keepBrokenLinesAsText } from "./lineStarts";
+
+// After a line break (Shift+Enter) the next line is still the paragraph's text; one starting
+// like "- …" or "# …" would be read as a list item or heading when the file is opened again.
+const TextParagraph = Paragraph.extend({
+  renderMarkdown(node, helpers, ctx) {
+    return keepBrokenLinesAsText(this.parent?.(node, helpers, ctx) ?? "");
+  },
+});
 
 // The stock table serializer wraps its output in newlines, which leaves an extra
 // blank line around every table. Trim them so a table is separated from its
@@ -33,7 +43,9 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
       // Replaced by the highlighting code block and the quote that can be a notice box.
       codeBlock: false,
       blockquote: false,
+      paragraph: false,
     }),
+    TextParagraph,
     CodeBlock,
     QuoteOrCallout,
     TaskList,

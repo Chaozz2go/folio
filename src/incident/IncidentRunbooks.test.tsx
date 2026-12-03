@@ -76,14 +76,25 @@ describe("IncidentBar with runbooks", () => {
     expect(screen.queryByRole("dialog", { name: "Runbook wählen" })).toBeNull();
   });
 
+  it("keeps a runbook whose title has a comma whole", () => {
+    const BACKUP: Runbook = { ...MAIL, pageId: "IT/01 Dienste/06 Backup, Restore.md", title: "Backup, Restore", systems: ["Veeam"] };
+    const { ctx } = setup(FM.replace("systeme:", "runbooks: Mailserver\nsysteme:"), [SHIB, MAIL, BACKUP]);
+    fireEvent.click(screen.getByRole("button", { name: "Runbook wählen…" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook wählen" })).getByRole("option", { name: /Backup, Restore/ }));
+    expect(ctx.setFrontMatter).toHaveBeenCalledWith(expect.stringContaining("runbooks: Mailserver | Backup, Restore\n"));
+  });
+
   it("shows a chosen runbook, and one that is gone, each removable", () => {
-    const { ctx, onOpenPage } = setup(FM.replace("systeme:", "runbooks: Mailserver, Alt\nsysteme:"), [SHIB, MAIL]);
+    const { ctx, onOpenPage } = setup(FM.replace("systeme:", "runbooks: Mailserver | Alt\nsysteme:"), [SHIB, MAIL]);
     fireEvent.click(screen.getByRole("button", { name: "Runbook Mailserver" }));
     expect(onOpenPage).toHaveBeenCalledWith(MAIL.pageId);
     expect(screen.getByText("Runbook „Alt“ gibt es nicht mehr")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Runbook „Alt“ entfernen" }));
     expect(ctx.setFrontMatter).toHaveBeenLastCalledWith(expect.stringContaining("runbooks: Mailserver\n"));
+    // taking a runbook off the incident asks first
     fireEvent.click(screen.getByRole("button", { name: "Runbook „Mailserver“ entfernen" }));
+    expect(ctx.setFrontMatter).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook entfernen" })).getByRole("button", { name: "Entfernen" }));
     expect(ctx.setFrontMatter).toHaveBeenLastCalledWith(expect.not.stringContaining("Mailserver"));
   });
 

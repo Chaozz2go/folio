@@ -134,7 +134,7 @@ describe("IncidentBar", () => {
     const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
     const shot = new File([new Uint8Array([137, 80, 78, 71])], "image.png", { type: "image/png" });
     await act(async () => {
-      fireEvent.paste(input, { clipboardData: { files: [shot], items: [], types: ["Files"] } });
+      fireEvent.paste(input, { clipboardData: { files: [shot], items: [], types: ["Files"], getData: () => "" } });
     });
     expect(api.saveImage).toHaveBeenCalledWith("I", expect.stringMatching(/^screenshot-.*\.png$/), expect.any(Uint8Array));
     expect(screen.getByRole("img", { name: /Screenshot/ })).toBeInTheDocument();
@@ -151,6 +151,33 @@ describe("IncidentBar", () => {
     expect(screen.queryByRole("img", { name: /Screenshot/ })).toBeNull();
   });
 
+  it("pastes text, not a picture, when the clipboard holds both (Excel, Word)", async () => {
+    setup({ editable: false });
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
+    const bitmap = new File([new Uint8Array([1])], "image.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.paste(input, { clipboardData: { files: [bitmap], items: [], types: ["text/plain", "Files"], getData: (t: string) => (t === "text/plain" ? "A1\tB1" : "") } });
+    });
+    expect(api.saveImage).not.toHaveBeenCalled();
+  });
+
+  it("does not enter while a picture is still being stored", async () => {
+    let store: (href: string) => void = () => {};
+    api.saveImage.mockImplementation(() => new Promise((r) => (store = r)));
+    api.appendTimeline.mockResolvedValue(undefined);
+    setup({ editable: false });
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
+    fireEvent.change(input, { target: { value: "Fehlerbild" } });
+    await act(async () => {
+      fireEvent.paste(input, { clipboardData: { files: [new File([new Uint8Array([1])], "x.png", { type: "image/png" })], items: [], types: ["Files"], getData: () => "" } });
+    });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(api.appendTimeline).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Eintragen/ })).toBeDisabled();
+    await act(async () => store("../bilder/x.png"));
+    expect(screen.getByRole("button", { name: /Eintragen/ })).not.toBeDisabled();
+  });
+
   it("can remove a screenshot before entering, and enter a screenshot alone", async () => {
     api.saveImage.mockResolvedValueOnce("../bilder/a.png").mockResolvedValueOnce("../bilder/b.png");
     api.appendTimeline.mockResolvedValue(undefined);
@@ -158,10 +185,10 @@ describe("IncidentBar", () => {
     const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
     const png = () => new File([new Uint8Array([1])], "x.png", { type: "image/png" });
     await act(async () => {
-      fireEvent.paste(input, { clipboardData: { files: [png()], items: [], types: ["Files"] } });
+      fireEvent.paste(input, { clipboardData: { files: [png()], items: [], types: ["Files"], getData: () => "" } });
     });
     await act(async () => {
-      fireEvent.paste(input, { clipboardData: { files: [png()], items: [], types: ["Files"] } });
+      fireEvent.paste(input, { clipboardData: { files: [png()], items: [], types: ["Files"], getData: () => "" } });
     });
     fireEvent.click(screen.getAllByRole("button", { name: "Screenshot entfernen" })[0]);
     await act(async () => {

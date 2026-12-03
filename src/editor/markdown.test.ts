@@ -219,6 +219,28 @@ describe("a line break before something that looks like Markdown", () => {
     expect(JSON.stringify(doc)).toContain('"text":"- b"');
   });
 
+  it("leaves lists, tasks, quotes and callouts with line ends alone", () => {
+    for (const md of [
+      "- a  \n- b\n",
+      "- [ ] a  \n- [ ] b\n",
+      "- Pfad C:\\\\\n- b\n",
+      "> a  \n> b\n",
+      "> [!NOTE]\n> a  \n> b\n",
+      "> a\\\n> \\- b\n",
+      "1. a  \n2. b\n",
+    ]) {
+      const once = serializeMarkdown(parseMarkdown(md));
+      expect(serializeMarkdown(parseMarkdown(once)), md).toBe(once);
+      expect(parseMarkdown(once), md).toEqual(parseMarkdown(md));
+    }
+  });
+
+  it("keeps a broken line that looks like a fence, a rule or a heading underline as text", () => {
+    const doc = parseMarkdown("a\\\n\\```\\\n\\---\\\nb\n");
+    const once = serializeMarkdown(doc);
+    expect(parseMarkdown(once)).toEqual(doc);
+  });
+
   it("leaves code blocks alone", () => {
     const md = "```\nx  \n- y\n```\n";
     expect(serializeMarkdown(parseMarkdown(md))).toBe(md);

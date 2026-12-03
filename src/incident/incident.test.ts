@@ -55,13 +55,37 @@ describe("timeline entries", () => {
   it("keep their lines, and lines that look like Markdown stay text", () => {
     const d = new Date(2026, 11, 1, 9, 5);
     const line = timelineLine("Anna", "erste\n\n- zweite\n#3\n1. vier\n![Screenshot 09:05](../bilder/s.png)", d);
-    expect(line).toBe("**01.12. 09:05** Anna: erste  \n  \\- zweite  \n  \\#3  \n  1\\. vier  \n  ![Screenshot 09:05](../bilder/s.png)");
+    expect(line).toBe("**01.12. 09:05** Anna: erste  \n  \\- zweite  \n  #3  \n  1\\. vier  \n  ![Screenshot 09:05](../bilder/s.png)");
     // one entry in the timeline, the lines and the picture inside it
     const doc = parseMarkdown(`## Zeitlinie\n\n- ${line}\n`) as { content: { type: string; content?: unknown[] }[] };
     const list = doc.content.find((n) => n.type === "bulletList")!;
     expect(list.content).toHaveLength(1);
     expect(JSON.stringify(list)).toContain('"type":"image"');
     expect(JSON.stringify(list)).toContain("- zweite");
+  });
+
+  it("escape only what would really start Markdown of its own", () => {
+    const d = new Date(2026, 11, 1, 9, 5);
+    const line = timelineLine("Anna", "a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n- Liste\n```\n---", d);
+    expect(line).toBe("**01.12. 09:05** Anna: a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\- Liste  \n  \\```  \n  \\---");
+  });
+
+  it("are taken over whole into an open editor, also with more lines", () => {
+    const base = "# T\n\n## Zeitlinie\n\n- **1** a\n\n## Ursache\n\nx\n";
+    const theirs = base.replace("- **1** a\n", "- **1** a\n- **2** b  \n  zweite  \n  ![Screenshot](../bilder/s.png)\n- **3** c\n");
+    expect(timelineAdditions(base, theirs)).toEqual(["**2** b  \n  zweite  \n  ![Screenshot](../bilder/s.png)", "**3** c"]);
+  });
+
+  it("a line starting with # inside an entry does not end the timeline", () => {
+    const body = "## Zeitlinie\n\n- **01.12. 09:05** Anna · ausgeblendet: geheim  \nPasswort 1234  \n#4711 eröffnet\n- **01.12. 09:10** Max: offen\n- **01.12. 09:20** Anna · ausgeblendet: auch geheim  \n  weiter geheim\n\n## Ursache\n\nDNS\n";
+    const out = withFieldTable(FM, body);
+    expect(out).not.toContain("geheim");
+    expect(out).not.toContain("1234");
+    expect(out).not.toContain("#4711");
+    expect(out).toContain("Max: offen");
+    expect(out).toContain("DNS");
+    const msg = statusMessage(readFields(FM), "INC-2026-0001 Mail", body.replace(/ · ausgeblendet/g, ""));
+    expect(msg).toContain("auch geheim");
   });
 
   it("are written and read with kind and marks", () => {

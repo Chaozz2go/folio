@@ -1,3 +1,4 @@
+import { keepLineAsText } from "../editor/lineStarts";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { parseMarkdown } from "../editor/markdown";
 
@@ -142,7 +143,7 @@ export function entryText(text: string): string {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((l, i) => (i === 0 ? l : l.replace(/^([-*+#>])/, "\\$1").replace(/^(\d+)([.)])/, "$1\\$2")))
+    .map((l, i) => (i === 0 ? l : keepLineAsText(l)))
     .join("  \n  ");
 }
 
@@ -188,6 +189,22 @@ export function entryHead(e: Pick<Entry, "user" | "kind" | "important" | "hidden
  * When `theirs` is `base` plus nothing but new timeline entries (someone added them
  * while this page was open), those entries; otherwise null.
  */
+/** A Markdown heading line ("## Zeitlinie"); "#4711" in an entry's text is none. */
+const isHeading = (line: string) => /^#{1,6}(\s|$)/.test(line);
+
+/**
+ * The lines of a timeline as whole entries: a "- " line with the lines that continue it
+ * (after a line break, written indented by the backend and without indent by the editor).
+ */
+function entriesOf(lines: string[]): string[][] {
+  const out: string[][] = [];
+  for (const line of lines) {
+    if (line.startsWith("- ")) out.push([line]);
+    else if (line.trim() !== "" && out.length > 0) out[out.length - 1].push(line);
+  }
+  return out;
+}
+
 export function timelineAdditions(base: string, theirs: string): string[] | null {
   if (base === theirs) return null;
   const a = base.split("\n");
@@ -198,14 +215,14 @@ export function timelineAdditions(base: string, theirs: string): string[] | null
   while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
   // Something of base was changed or removed: not just additions.
   if (a.length - start - end !== 0) return null;
-  const added = b.slice(start, b.length - end);
-  const items = added.filter((l) => l !== "");
-  if (items.length === 0 || !items.every((l) => l.startsWith("- "))) return null;
+  const added = b.slice(start, b.length - end).filter((l) => l !== "");
+  // Only whole new entries (an entry with more lines comes with them).
+  if (added.length === 0 || !added[0].startsWith("- ") || added.some(isHeading)) return null;
   // The additions must lie in the timeline section.
   const before = b.slice(0, start);
-  const heading = [...before].reverse().find((l) => l.startsWith("#"));
+  const heading = [...before].reverse().find(isHeading);
   if (!heading || heading.replace(/^#+/, "").trim().toLowerCase() !== TIMELINE.toLowerCase()) return null;
-  return items.map((l) => l.slice(2));
+  return entriesOf(added).map((entry) => [entry[0].slice(2), ...entry.slice(1)].join("\n"));
 }
 
 /** Where a section's list ends in the editor (to append to it), or where its heading ends. */
@@ -268,7 +285,7 @@ export function sectionText(md: string, title: string): string {
   const out: string[] = [];
   let inside = false;
   for (const line of md.split("\n")) {
-    if (line.startsWith("#")) {
+    if (isHeading(line)) {
       inside = /^##/.test(line) && line.replace(/^#+/, "").trim().toLowerCase() === title.toLowerCase();
       continue;
     }
@@ -278,7 +295,11 @@ export function sectionText(md: string, title: string): string {
 }
 
 /** Markdown without emphasis markers and link targets, for plain text. */
-const plain = (s: string) => s.replace(/\*\*|__|`/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+const plain = (s: string) =>
+  s
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "(Bild)")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 
 /** A short status message for mail or chat. */
 export function statusMessage(fields: Record<string, string>, title: string, body: string, now = new Date()): string {
@@ -321,11 +342,25 @@ export function withFieldTable(frontMatter: string, body: string): string {
     "| Leitung | Technik | Kommunikation |\n" +
     "| --- | --- | --- |\n" +
     `| ${cell(f.leitung)} | ${cell(f.technik)} | ${cell(f.kommunikation)} |\n`;
+  // Hidden entries stay out, with all their lines (text, pictures).
   let inTimeline = false;
+  let skipping = false;
   const lines = body.split("\n").filter((l) => {
-    if (l.startsWith("#")) inTimeline = l.replace(/^#+/, "").trim().toLowerCase() === TIMELINE.toLowerCase();
-    if (!inTimeline || !l.startsWith("- ")) return true;
-    return !parseEntry(plain(l.slice(2)))?.hidden;
+    if (isHeading(l)) {
+      inTimeline = l.replace(/^#+/, "").trim().toLowerCase() === TIMELINE.toLowerCase();
+      skipping = false;
+      return true;
+    }
+    if (!inTimeline) return true;
+    if (l.startsWith("- ")) {
+      skipping = !!parseEntry(plain(l.slice(2)))?.hidden;
+      return !skipping;
+    }
+    if (l.trim() === "") {
+      skipping = false;
+      return true;
+    }
+    return !skipping;
   });
   const at = lines.findIndex((l) => l.startsWith("# "));
   if (at < 0) return `${table}\n${lines.join("\n")}`;
