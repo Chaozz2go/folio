@@ -5,7 +5,7 @@ import * as shelfApi from "../api/shelf";
 import type { SearchHit } from "../api/types";
 
 const openBook = vi.fn();
-vi.mock("../api/shelf", () => ({ search: vi.fn() }));
+vi.mock("../api/shelf", () => ({ search: vi.fn(), scanShelf: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => ({ openBook }) }));
 const jump = vi.hoisted(() => vi.fn());
 vi.mock("./jump", () => ({ requestJump: jump }));
@@ -57,6 +57,21 @@ describe("SearchPalette", () => {
     fireEvent.click(options[1]);
     expect(jump).toHaveBeenCalledWith("B2/01 K/01 S.md", "körperverletzung");
     expect(openBook).toHaveBeenCalledWith("B2", "B2/01 K/01 S.md");
+  });
+
+  it("finds Akten by name without full-text search and opens the Akte directly", async () => {
+    api.scanShelf.mockResolvedValue([
+      { id: "Akten/Müller", title: "Müller, Anna", kind: "akte", regal: "Akten", color: "", cover: null, chapterCount: 0, pageCount: 0 },
+      { id: "Buch", title: "Müller Handbuch", regal: null, color: "", cover: null, chapterCount: 0, pageCount: 0 },
+    ]);
+    const input = await openPalette();
+    fireEvent.click(screen.getByRole("button", { name: "Aktenname" }));
+    await type(input, "Mueller");
+    expect(api.search).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("option"));
+    expect(openBook).toHaveBeenCalledWith("Akten/Müller", null);
+    expect(jump).not.toHaveBeenCalled();
   });
 
   it("shows no heading when every hit is exact", async () => {
