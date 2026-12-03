@@ -370,4 +370,37 @@ describe("AppShell", () => {
     app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
     expect(app.openShelf).toHaveBeenCalledWith("team");
   });
+
+  it("keeps the frame when a view breaks, says so, and gets going again", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    let broken = true;
+    const View = () => {
+      if (broken) throw new Error("Cannot read properties of undefined (reading '0')");
+      return <p>Wieder da</p>;
+    };
+    const { rerender } = render(
+      <AppShell>
+        <View />
+      </AppShell>,
+    );
+    await act(async () => {});
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Diese Ansicht ließ sich nicht anzeigen");
+    expect(alert.textContent).toContain("reading '0'");
+    // the navigation still works
+    expect(screen.getByRole("button", { name: "Bücherregal" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zur Startseite" }));
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    expect(app.openShelf).toHaveBeenCalledWith("home");
+    // another view: a fresh try
+    broken = false;
+    app.view = { kind: "shelf", section: "home" };
+    rerender(
+      <AppShell>
+        <View />
+      </AppShell>,
+    );
+    expect(screen.getByText("Wieder da")).toBeInTheDocument();
+    quiet.mockRestore();
+  });
 });

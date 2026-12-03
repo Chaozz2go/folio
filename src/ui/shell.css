@@ -594,3 +594,52 @@
 .brand-leaf {
   fill: color-mix(in srgb, var(--accent) 22%, transparent);
 }
+
+/* A view that broke while drawing: a note instead of a white window. */
+.view-broken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  margin: 12vh auto;
+  padding: 28px;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  text-align: center;
+}
+
+.view-broken > svg {
+  color: #c0392b;
+}
+
+.view-broken h2 {
+  margin: 0;
+  font-family: var(--page-font);
+  font-size: 20px;
+}
+
+.view-broken p {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+
+.view-broken code {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--c-hover);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-broken-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}

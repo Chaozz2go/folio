@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as shelfApi from "../api/shelf";
 import { SettingsPage } from "./LibraryPages";
 
@@ -142,5 +142,16 @@ describe("Einstellungen", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Im Protokoll suchen" }), { target: { value: "linux" } });
     expect(rows()).toHaveLength(1);
     expect(rows()[0].textContent).toContain("→ IT/Linux");
+  });
+
+  it("looks back a week at most", async () => {
+    api.activityLog.mockResolvedValue([]);
+    show({ initialTab: "protokoll" });
+    const range = await screen.findByRole("radiogroup", { name: "Zeitraum" });
+    expect(within(range).getAllByRole("radio").map((r) => r.textContent)).toEqual(["24 Stunden", "3 Tage", "7 Tage"]);
+    await waitFor(() => expect(api.activityLog).toHaveBeenLastCalledWith(7));
+    fireEvent.click(within(range).getByRole("radio", { name: "3 Tage" }));
+    await waitFor(() => expect(api.activityLog).toHaveBeenLastCalledWith(3));
+    expect(screen.getByText(/höchstens 7 Tage/)).toBeInTheDocument();
   });
 });

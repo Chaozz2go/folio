@@ -1652,3 +1652,9 @@
   color: var(--c-muted);
   font-size: 13px;
 }
+
+.activity-note {
+  margin: 4px 0 10px;
+  color: var(--c-muted);
+  font-size: 12.5px;
+}
