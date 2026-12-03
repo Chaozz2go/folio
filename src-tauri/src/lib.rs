@@ -169,6 +169,7 @@ pub fn run() {
             commands::import_files,
             commands::import_file_bytes,
             commands::open_page_file,
+            commands::reveal_shelf_item,
             commands::page_file_info,
         ])
         .run(tauri::generate_context!())
