@@ -50,6 +50,8 @@ import {
   Pencil,
   Plus,
   Star,
+  FolderOpen,
+  TriangleAlert,
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay, relativeTime } from "../ui/time";
@@ -306,7 +308,9 @@ export function ShelfView() {
       ? books.filter((b) => favorites.includes(b.id))
       : section === "recent"
         ? books.filter((b) => b.modified).sort((x, y) => (y.modified ?? 0) - (x.modified ?? 0))
-        : books;
+        : section === "incidents" || section === "akten"
+          ? books.filter((b) => b.kind === (section === "incidents" ? "incident" : "akte"))
+          : books;
   const groups: Group[] =
     section !== "shelf"
       ? [{ regal: null, books: visibleBooks }]
@@ -420,12 +424,26 @@ export function ShelfView() {
         : ["Bücherregal", "Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort."],
     recent: ["Zuletzt bearbeitet", "Die Bücher, in denen zuletzt etwas geändert wurde."],
     favorites: ["Favoriten", "Deine markierten Bücher. Markieren: Lesezeichen oben rechts auf dem Einband."],
+    incidents: ["Incidents", "Deine Incident-Bücher: Störungen erfassen, verfolgen und nachbereiten."],
+    akten: ["Akten", "Deine Akten-Bücher: Unterlagen geordnet nach Dokumentliste."],
   };
 
-  const library = (sec: "shelf" | "recent" | "favorites") => (
+  const library = (sec: "shelf" | "recent" | "favorites" | "incidents" | "akten") => (
     <>
       <LibraryHeader
-        icon={sec === "recent" ? <Clock size={30} strokeWidth={1.4} /> : sec === "favorites" ? <Star size={30} strokeWidth={1.4} /> : <BookOpen size={32} strokeWidth={1.4} />}
+        icon={
+          sec === "recent" ? (
+            <Clock size={30} strokeWidth={1.4} />
+          ) : sec === "favorites" ? (
+            <Star size={30} strokeWidth={1.4} />
+          ) : sec === "incidents" ? (
+            <TriangleAlert size={30} strokeWidth={1.4} />
+          ) : sec === "akten" ? (
+            <FolderOpen size={30} strokeWidth={1.4} />
+          ) : (
+            <BookOpen size={32} strokeWidth={1.4} />
+          )
+        }
         title={headerFor[sec][0]}
         subtitle={headerFor[sec][1]}
       />
@@ -513,7 +531,11 @@ export function ShelfView() {
               ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
               : sec === "recent"
                 ? "Noch nichts bearbeitet."
-                : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
+                : sec === "incidents"
+                  ? "Noch kein Incident-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Incident-Buch“."
+                  : sec === "akten"
+                    ? "Noch kein Akten-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Akte“."
+                    : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
           </p>
         </div>
       )}

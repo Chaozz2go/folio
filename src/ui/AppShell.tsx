@@ -3,6 +3,11 @@ import { bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   BookOpen,
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  Leaf,
+  TriangleAlert,
   Clock,
   Copy,
   Database,
@@ -22,11 +27,10 @@ import {
   SquarePen,
   Star,
   Sun,
-  Archive,
   X,
 } from "lucide-react";
 import { myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
-import type { MyMention } from "../api/types";
+import type { BookSummary, MyMention } from "../api/types";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
@@ -47,16 +51,19 @@ import "../search/search.css";
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "shelf", label: "Bücherregal", Icon: BookOpen },
   { section: "tasks", label: "Meine Aufgaben", Icon: ListChecks },
+  { section: "incidents", label: "Incidents", Icon: TriangleAlert },
+  { section: "akten", label: "Akten", Icon: FolderOpen },
   { section: "recent", label: "Zuletzt bearbeitet", Icon: Clock },
-  { section: "favorites", label: "Favoriten", Icon: Star },
-  { section: "templates", label: "Vorlagen", Icon: Layers },
 ];
 const NAV_ADMIN: typeof NAV = [
-  { section: "backups", label: "Backups", Icon: Archive },
+  { section: "templates", label: "Vorlagen", Icon: Layers },
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
+/** The sections that stand for one kind of book: one such book opens straight away. */
+const KIND_OF: Partial<Record<ShelfSection, string>> = { incidents: "incident", akten: "akte" };
 
 const NAV_KEY = "folio.navCollapsed";
+const FAV_KEY = "folio.favOpen";
 
 /** How many tasks "Meine Aufgaben" has, and how many are due today or late. */
 /** Mentions are looked for this often too: a colleague's comment changes no page. */
@@ -122,11 +129,16 @@ function useTaskCount(shelfPath: string | null, user: string | undefined, openPa
 
 /** Number of books and pages for the footer of the navigation. */
 function useLibraryStats(shelfPath: string | null) {
-  const [stats, setStats] = useState<{ books: number; pages: number } | null>(null);
+  const [stats, setStats] = useState<{ books: number; pages: number; favorites: BookSummary[] } | null>(null);
   const load = useCallback(() => {
     if (!shelfPath) return;
     scanShelf().then(
-      (books) => setStats({ books: books.length, pages: books.reduce((n, b) => n + b.pageCount, 0) }),
+      (books) =>
+        setStats({
+          books: books.length,
+          pages: books.reduce((n, b) => n + b.pageCount, 0),
+          favorites: books.filter((b) => b.favorite).sort((a, b) => a.title.localeCompare(b.title, "de")),
+        }),
       () => setStats(null),
     );
   }, [shelfPath]);
@@ -201,7 +213,30 @@ export function AppShell({ children }: { children: ReactNode }) {
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
-  const go = (section: ShelfSection) => requestLeave(() => openShelf(section));
+  const go = (section: ShelfSection) =>
+    requestLeave(() => {
+      const kind = KIND_OF[section];
+      if (!kind) return openShelf(section);
+      // Incidents, Akten: the only book of that kind opens straight away, else the list of them.
+      scanShelf().then(
+        (books) => {
+          const ofKind = books.filter((b) => b.kind === kind);
+          if (ofKind.length === 1) openBook(ofKind[0].id);
+          else openShelf(section);
+        },
+        () => openShelf(section),
+      );
+    });
+  const [favOpen, setFavOpen] = useState(() => localStorage.getItem(FAV_KEY) !== "0");
+  const toggleFav = () =>
+    setFavOpen((o) => {
+      try {
+        localStorage.setItem(FAV_KEY, o ? "0" : "1");
+      } catch {
+        // storage unavailable: just not remembered
+      }
+      return !o;
+    });
   const [noteError, setNoteError] = useState<string | null>(null);
   const newNote = useCallback(
     () =>
@@ -250,11 +285,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     >
       <Icon size={18} strokeWidth={1.6} />
       <span>{label}</span>
-      {section === "backups" && backupWarning && (
-        <span className="nav-count warn" title={backupWarning}>
-          !
-        </span>
-      )}
       {section === "tasks" && taskCount.total > 0 && (
         <span className={`nav-count${taskCount.urgent ? " urgent" : ""}`} title={taskCount.urgent ? `${taskCount.urgent} fällig oder überfällig` : undefined}>
           {taskCount.total}
@@ -267,7 +297,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className={`app-shell${collapsed ? " nav-collapsed" : ""}`}>
       <aside className="app-nav" aria-label="Navigation">
         <div className="app-brand" data-tauri-drag-region>
-          <BookOpen size={24} strokeWidth={1.5} />
+          <Leaf size={24} strokeWidth={1.6} className="brand-leaf" />
           <span>Folio</span>
           <button
             type="button"
@@ -305,6 +335,35 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <nav className="nav-group">{NAV.map(item)}</nav>
+        <div className="nav-sep" />
+        <div className="nav-favs">
+          <div className="nav-fav-head">
+            {item({ section: "favorites", label: "Favoriten", Icon: Star })}
+            {!collapsed && (stats?.favorites.length ?? 0) > 0 && (
+              <button
+                type="button"
+                className="icon-btn nav-fav-toggle"
+                aria-label={favOpen ? "Favoritenliste einklappen" : "Favoritenliste ausklappen"}
+                aria-expanded={favOpen}
+                onClick={toggleFav}
+              >
+                {favOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+            )}
+          </div>
+          {!collapsed && favOpen && (stats?.favorites.length ?? 0) > 0 && (
+            <ul className="nav-fav-list" aria-label="Favoriten-Bücher">
+              {stats!.favorites.map((b) => (
+                <li key={b.id}>
+                  <button type="button" className="nav-fav" title={b.title} onClick={() => requestLeave(() => openBook(b.id))}>
+                    <span className="nav-fav-swatch" style={{ background: b.color }} aria-hidden="true" />
+                    <span>{b.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="nav-sep" />
         <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
         <div className="nav-footer" title={collapsed && stats ? `${stats.books} Bücher · ${stats.pages} Seiten` : undefined}>

@@ -124,6 +124,23 @@ describe("ShelfView", () => {
     expect(await screen.findByText("alles gelöst")).toBeInTheDocument();
   });
 
+  it("shows only the books of a kind under Incidents and Akten, and says when there is none", async () => {
+    api.scanShelf.mockResolvedValue([mk("Rust"), mk("Störungen", { kind: "incident" }), mk("Netz-Störungen", { kind: "incident" }), mk("Personal", { kind: "akte" })]);
+    mockView = { kind: "shelf", section: "incidents" };
+    render(<ShelfView />);
+    expect(await screen.findByRole("heading", { name: "Incidents" })).toBeInTheDocument();
+    expect(await screen.findByText("Störungen", CAPTION)).toBeInTheDocument();
+    expect(screen.getByText("Netz-Störungen", CAPTION)).toBeInTheDocument();
+    expect(screen.queryByText("Rust", CAPTION)).toBeNull();
+    expect(screen.queryByText("Personal", CAPTION)).toBeNull();
+    cleanup();
+    api.scanShelf.mockResolvedValue([mk("Rust")]);
+    mockView = { kind: "shelf", section: "akten" };
+    render(<ShelfView />);
+    expect(await screen.findByRole("heading", { name: "Akten" })).toBeInTheDocument();
+    expect(await screen.findByText(/Noch kein Akten-Buch/)).toBeInTheDocument();
+  });
+
   it("disables submit for blank titles", async () => {
     render(<ShelfView />);
     await screen.findByText("Rust", CAPTION);

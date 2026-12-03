@@ -13,7 +13,7 @@ const app = vi.hoisted(() => ({
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
-vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn(), myMentions: vi.fn(() => Promise.resolve([])) }));
+vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn(), myMentions: vi.fn(() => Promise.resolve([])), createGuideBook: vi.fn() }));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea }),
   useShelfChanged: () => {},
@@ -189,5 +189,61 @@ describe("AppShell", () => {
     const badge = screen.getByRole("button", { name: /Meine Aufgaben/ }).querySelector(".nav-count")!;
     expect(badge).toHaveTextContent("3");
     expect(badge).toHaveClass("urgent");
+  });
+
+  const book = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: id, color: "#336699", cover: null, chapterCount: 1, pageCount: 1, regal: null, ...extra });
+  const clickNav = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    await act(async () => {});
+  };
+
+  it("jumps straight into the only incident book", async () => {
+    api.scanShelf.mockResolvedValue([book("Störungen", { kind: "incident" }), book("Handbuch")]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Incidents");
+    expect(app.openBook).toHaveBeenCalledWith("Störungen");
+    expect(app.openShelf).not.toHaveBeenCalled();
+  });
+
+  it("lists several akten books (and none, too)", async () => {
+    api.scanShelf.mockResolvedValue([book("A1", { kind: "akte" }), book("A2", { kind: "akte" })]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Akten");
+    expect(app.openShelf).toHaveBeenCalledWith("akten");
+    api.scanShelf.mockResolvedValue([book("Handbuch")]);
+    await clickNav("Incidents");
+    expect(app.openShelf).toHaveBeenLastCalledWith("incidents");
+    expect(app.openBook).not.toHaveBeenCalled();
+  });
+
+  it("lists favourite books and opens one; folded, only the symbols stay", async () => {
+    api.scanShelf.mockResolvedValue([book("Netz", { favorite: true }), book("Alt")]);
+    render(<AppShell>x</AppShell>);
+    const fav = await screen.findByRole("button", { name: "Netz" });
+    expect(screen.queryByRole("button", { name: "Alt" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(fav);
+    });
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    expect(app.openBook).toHaveBeenCalledWith("Netz");
+    // the list folds away and stays folded
+    fireEvent.click(screen.getByRole("button", { name: "Favoritenliste einklappen" }));
+    expect(screen.queryByRole("button", { name: "Netz" })).toBeNull();
+    expect(localStorage.getItem("folio.favOpen")).toBe("0");
+    fireEvent.click(screen.getByRole("button", { name: "Favoritenliste ausklappen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Navigation einklappen" }));
+    expect(screen.queryByRole("button", { name: "Netz" })).toBeNull();
+    localStorage.clear();
+  });
+
+  it("has no Backups entry any more (the bell and the settings cover it)", async () => {
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Backups" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Vorlagen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Einstellungen" })).toBeInTheDocument();
   });
 });

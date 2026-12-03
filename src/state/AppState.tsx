@@ -7,7 +7,7 @@ import type { Area, TeamInfo } from "../api/types";
 import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
-export type ShelfSection = "shelf" | "tasks" | "recent" | "favorites" | "templates" | "backups" | "settings";
+export type ShelfSection = "shelf" | "tasks" | "incidents" | "akten" | "recent" | "favorites" | "templates" | "backups" | "settings";
 
 export type View =
   | { kind: "shelf"; section?: ShelfSection }
