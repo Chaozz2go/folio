@@ -199,7 +199,7 @@ fn read_meta(dir: &Path) -> Result<Map<String, Value>> {
 
 /// The folder of the Regal `name`, made (with its `regal.json`) when missing.
 /// A book of that name outside any Regal is in the way: refused.
-fn ensure_regal(root: &Path, name: &str) -> Result<PathBuf> {
+pub(crate) fn ensure_regal(root: &Path, name: &str) -> Result<PathBuf> {
     let dir = root.join(name);
     // Windows and macOS ignore letter case: "programmieren" is the Regal "Programmieren".
     if let Some(existing) = regal::regale(root).into_iter().find(|r| r.to_lowercase() == name.to_lowercase()) {
