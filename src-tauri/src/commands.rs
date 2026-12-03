@@ -835,13 +835,14 @@ pub async fn complete_task(
     page_id: String,
     line: usize,
     text: String,
+    next: Option<String>,
 ) -> Result<(), String> {
     let root = area_path(&app, area)?;
     if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
         return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
     }
     let old = s(shelf::ops::read_page(&root, &page_id))?;
-    let new = s(crate::tasks::complete(&old, line, &text))?;
+    let new = s(crate::tasks::complete(&old, line, &text, next.as_deref()))?;
     let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
     s(shelf::ops::write_page(&root, &page_id, &new))?;
     if area == area_of(&state) {
