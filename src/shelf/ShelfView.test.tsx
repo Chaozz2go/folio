@@ -470,6 +470,28 @@ describe("ShelfView", () => {
       expect(captions()).toEqual(["Alt", "Leer", "Neu"]);
     });
 
+    it("searches across Regale without calling a Regal empty, and says when nothing matches in a tab", async () => {
+      api.scanShelf.mockResolvedValue([mk("Netzplan", { regal: "Privat" }), mk("Steuern", { regal: "Arbeit" }), mk("Lose")]);
+      api.listRegale.mockResolvedValue(["Arbeit", "Privat"]);
+      render(<ShelfView />);
+      await screen.findByText("Netzplan", CAPTION);
+      fireEvent.change(screen.getByRole("searchbox", { name: "Bücher durchsuchen" }), { target: { value: "netz" } });
+      expect(captions()).toEqual(["Netzplan"]);
+      expect(screen.queryByText(/Leeres Regal/)).toBeNull();
+      expect(screen.queryByRole("button", { name: /Regal entfernen/ })).toBeNull();
+      fireEvent.click(screen.getByRole("tab", { name: /Arbeit/ }));
+      expect(screen.getByText(/Kein Buch passt zu „netz“/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: /Unsortiert/ }));
+      expect(screen.getByText(/Kein Buch passt zu „netz“/)).toBeInTheDocument();
+      // without a search, an empty Regal folder still says so (and can go)
+      cleanup();
+      api.listRegale.mockResolvedValue(["Arbeit", "Leer"]);
+      render(<ShelfView />);
+      await screen.findByText("Netzplan", CAPTION);
+      fireEvent.click(screen.getByRole("tab", { name: /Leer/ }));
+      expect(screen.getByText(/Leeres Regal/)).toBeInTheDocument();
+    });
+
     it("finds books by title or subtitle and sorts them as chosen (remembered)", async () => {
       api.scanShelf.mockResolvedValue([
         mk("Alt", { modified: now - 9 * day, pageCount: 50 }),

@@ -178,7 +178,7 @@ export function ShelfView() {
   const [filter, setFilter] = useState<string>("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>(() => {
-    const v = localStorage.getItem(SORT_KEY);
+    const v = readPref(SORT_KEY);
     return v === "modified" || v === "pages" ? v : "title";
   });
   const chooseSort = (v: SortKey) => {
@@ -357,9 +357,11 @@ export function ShelfView() {
   const groups: Group[] =
     section !== "shelf"
       ? [{ regal: null, books: visibleBooks }]
-      : groupByRegal(visibleBooks, section === "shelf" ? regalFolders : []).filter(
-          (g) => !regalFilter || (g.regal ?? "__loose") === regalFilter,
+      : // While searching, a Regal without hits is not "empty" (and must not offer to be removed).
+        groupByRegal(visibleBooks, needle ? [] : regalFolders).filter(
+          (g) => (!regalFilter || (g.regal ?? "__loose") === regalFilter) && (!needle || g.books.length > 0),
         );
+  const shownCount = groups.reduce((n, g) => n + g.books.length, 0);
   const withHeadings = section === "shelf" && !regalFilter && groups.some((g) => g.regal !== null);
 
   const openMenuAt = (book: BookSummary, el: HTMLElement) => {
@@ -490,7 +492,7 @@ export function ShelfView() {
         title={headerFor[sec][0]}
         subtitle={headerFor[sec][1]}
       />
-      {sec === "shelf" && (regale.length > 0 || hasLoose) && (
+      {sec === "shelf" && regale.length > 0 && (
         <div className="regal-tabs" role="tablist" aria-label="Regale">
           {[
             { id: "", label: "Alle Bücher", count: books.length },
@@ -587,11 +589,11 @@ export function ShelfView() {
           </div>
         </section>
       )}
-      {visibleBooks.length === 0 && (
+      {(visibleBooks.length === 0 || (needle && shownCount === 0)) && (
         <div className="lib-empty">
           {sec === "favorites" ? <Star size={28} strokeWidth={1.3} /> : <BookOpen size={28} strokeWidth={1.3} />}
           <p>
-            {needle && sectionBooks.length > 0
+            {needle && sectionBooks.length > 0 && shownCount === 0
               ? `Kein Buch passt zu „${query.trim()}“.`
               : sec === "favorites"
               ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
@@ -605,7 +607,7 @@ export function ShelfView() {
           </p>
         </div>
       )}
-      {visibleBooks.length > 0 &&
+      {visibleBooks.length > 0 && (!needle || shownCount > 0) &&
         groups.map(({ regal, books: shelfBooks }) => {
           const name = regal ?? UNSORTED;
           const isCollapsed = withHeadings && collapsed.has(name);
