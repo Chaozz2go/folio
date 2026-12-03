@@ -39,6 +39,7 @@ import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
 import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
 import { Bell } from "./Bell";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
@@ -235,6 +236,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const backup = useBackupInfo(shelfPath);
   const backupWarning = backupProblem(backup.info);
   // An open book belongs to the shelf.
+  // A broken view starts afresh as soon as another one is shown.
+  const viewKey = JSON.stringify(view);
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
   // What is shown now: a scan that comes back after the user went elsewhere does nothing.
@@ -512,7 +515,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <AppTabs />
         <div className="app-content">
-          <UndoProvider>{children}</UndoProvider>
+          <ErrorBoundary resetKey={viewKey} onHome={() => go("home")}>
+            <UndoProvider>{children}</UndoProvider>
+          </ErrorBoundary>
         </div>
         <Reminders
           urgentTasks={taskCount.urgent}
