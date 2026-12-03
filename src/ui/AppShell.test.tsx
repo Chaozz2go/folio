@@ -46,6 +46,10 @@ vi.mock("../state/AppState", () => ({
   useShelfChanged: () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
+const upd = vi.hoisted(() => ({ newer: vi.fn(() => Promise.resolve(null as null | { version: string; url: string })), openUrl: vi.fn(() => Promise.resolve()) }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: () => Promise.resolve("0.20.0") }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: upd.openUrl }));
+vi.mock("./updateCheck", () => ({ newerRelease: upd.newer }));
 
 const api = vi.mocked(shelfApi);
 
@@ -492,5 +496,15 @@ describe("AppShell", () => {
         vi.useRealTimers();
       }
     });
+  });
+
+  it("looks for a newer Folio once and offers it in the bell", async () => {
+    upd.newer.mockResolvedValueOnce({ version: "0.21.0", url: "https://github.com/Chaozz2go/folio/releases/tag/v0.21.0" });
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(upd.newer).toHaveBeenCalledWith("0.20.0");
+    fireEvent.click(await screen.findByRole("button", { name: /Benachrichtigungen \(\d+ neu\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Folio 0\.21\.0 ist da/ }));
+    expect(upd.openUrl).toHaveBeenCalledWith("https://github.com/Chaozz2go/folio/releases/tag/v0.21.0");
   });
 });

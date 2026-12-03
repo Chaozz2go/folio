@@ -41,6 +41,9 @@ import { AppTabs } from "./AppTabs";
 import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
 import { Bell } from "./Bell";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { newerRelease, type Update } from "./updateCheck";
 import { SetupWizard } from "../setup/SetupWizard";
 import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
@@ -225,6 +228,30 @@ export function WindowButtons() {
  * The frame around everything: the library navigation on the left, the title bar
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
+/** How often Folio looks for a newer version while it runs. */
+const UPDATE_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** A newer Folio on GitHub (looked for at the start and once a day; quiet when offline). */
+function useUpdate(): Update | null {
+  const [update, setUpdate] = useState<Update | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const look = () =>
+      void Promise.resolve()
+        .then(() => getVersion())
+        .then((v) => newerRelease(v))
+        .then((u) => !cancelled && setUpdate(u))
+        .catch(() => {});
+    look();
+    const every = setInterval(look, UPDATE_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(every);
+    };
+  }, []);
+  return update;
+}
+
 /** How often an unreachable team folder is checked again. */
 const TEAM_RETRY_MS = 15_000;
 
@@ -234,6 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [setupLater, setSetupLater] = useState(false);
   const showSetup = !!team?.showSetup && !setupLater;
   const area = team?.area ?? "privat";
+  const update = useUpdate();
   // The team folder is out of reach (network, VPN): say so, keep checking, and open
   // the team books again on their own once it is back.
   const teamAway = area === "team" && !!team && !!team.teamPath && !team.teamReachable;
@@ -494,6 +522,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               mentions={taskCount.open}
               urgent={taskCount.urgent}
               backup={backupWarning}
+              update={update}
+              onUpdate={() => update && void openUrl(update.url).catch(() => {})}
               onMention={(m) =>
                 requestLeave(() => {
                   markSeen(m);
