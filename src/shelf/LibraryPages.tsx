@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
@@ -345,6 +346,18 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           </button>
         </section>
       </div>
+      {busy &&
+        createPortal(
+          // Nothing may be opened or edited while the shelf is swapped: it would land in the old one.
+          <div className="restore-wait" role="alertdialog" aria-modal="true" aria-busy="true" aria-label="Sicherung wird eingespielt">
+            <div className="restore-wait-box">
+              <ArchiveRestore size={22} />
+              <strong>Sicherung wird eingespielt …</strong>
+              <span>Das kann bei einem großen Regal einige Minuten dauern. Bitte Folio nicht schließen.</span>
+            </div>
+          </div>,
+          document.body,
+        )}
       {restoring && (
         <ConfirmDialog
           label="Sicherung einspielen"

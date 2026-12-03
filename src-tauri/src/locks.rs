@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 pub const LOCK_DIR: &str = ".buchapp/sperren";
 /// A lock not refreshed for this long is considered abandoned.
 pub const STALE_MS: u64 = 2 * 60 * 1000;
+/// The lock of the whole shelf (while a backup is put back): nobody else starts editing.
+pub const SHELF: &str = "*";
 
 /// Who edits which page since when.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -77,6 +79,9 @@ fn serialize(info: &LockInfo) -> Vec<u8> {
 /// Locks `page_id` for `me`. Returns `None` when the lock is ours now, or the
 /// other person's lock when someone else edits the page.
 pub fn acquire(root: &Path, page_id: &str, me: &Me, now: u64) -> Result<Option<LockInfo>> {
+    if let Some(whole) = holder(root, SHELF, me, now).filter(|_| page_id != SHELF) {
+        return Ok(Some(whole));
+    }
     let path = file(root, page_id);
     fs::create_dir_all(path.parent().unwrap_or(root))?;
     let mine = LockInfo {
@@ -114,6 +119,21 @@ pub fn acquire(root: &Path, page_id: &str, me: &Me, now: u64) -> Result<Option<L
         let _ = fs::remove_file(&path);
     }
     Err(ShelfError::Io(std::io::Error::other("Die Sperre der Seite lässt sich nicht anlegen")))
+}
+
+/// Holds the whole shelf for `me` for up to `for_ms` (it counts as live that long without
+/// a heartbeat). Released like a page lock, with [`SHELF`].
+pub fn hold_shelf(root: &Path, me: &Me, now: u64, for_ms: u64) -> Result<()> {
+    let path = file(root, SHELF);
+    fs::create_dir_all(path.parent().unwrap_or(root))?;
+    let info = LockInfo {
+        page_id: SHELF.to_string(),
+        user: me.user.clone(),
+        session: me.session.clone(),
+        since: now,
+        beat: now + for_ms,
+    };
+    atomic_write(&path, &serialize(&info))
 }
 
 /// Keeps our lock alive. `false`: the lock is gone or someone else took it over.
@@ -221,6 +241,23 @@ mod tests {
         Me { session: s.into(), user: format!("Nutzer {s}") }
     }
     const P: &str = "B/01 K/01 Seite.md";
+
+    #[test]
+    fn nobody_starts_editing_while_the_shelf_is_held() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (me("a"), me("b"));
+        hold_shelf(tmp.path(), &a, 1000, 60 * 60 * 1000).unwrap();
+        // long after the usual stale time, still held
+        let theirs = acquire(tmp.path(), P, &b, 1000 + 10 * STALE_MS).unwrap().unwrap();
+        assert_eq!(theirs.user, "Nutzer a");
+        assert_eq!(theirs.page_id, SHELF);
+        assert!(!file(tmp.path(), P).exists());
+        // the holder itself may still lock pages
+        assert_eq!(acquire(tmp.path(), P, &a, 2000).unwrap(), None);
+        release(tmp.path(), P, &a);
+        release(tmp.path(), SHELF, &a);
+        assert_eq!(acquire(tmp.path(), P, &b, 3000).unwrap(), None);
+    }
 
     #[test]
     fn only_one_person_edits_a_page() {
