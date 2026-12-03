@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { Check, CornerDownRight, MessageSquarePlus, RotateCcw, Trash2 } from "lucide-react";
 import { addComment, deleteComment, listComments, resolveComment } from "../api/shelf";
 import { COMMENTS_CHANGED } from "./QuickComment";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Comment } from "../api/types";
 import { findMatches } from "../editor/FindReplace";
 import { relativeTime } from "../ui/time";
@@ -47,6 +48,7 @@ function showPassage(editor: Editor | null, quote: string) {
 
 /** Comments in the margin: on a passage or the page, with answers; marking done keeps them. */
 export function CommentsPanel({ pageId, editor, userName, active = null, onChanged, onError }: Props) {
+  const [askDelete, setAskDelete] = useState<{ id: string; answer: boolean } | null>(null);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [quote, setQuote] = useState("");
   const [text, setText] = useState("");
@@ -158,7 +160,7 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
                 className="comment-icon"
                 aria-label={x === c ? "Kommentar löschen" : "Antwort löschen"}
                 title="Löschen"
-                onClick={() => void run(() => deleteComment(pageId, x.id))}
+                onClick={() => setAskDelete({ id: x.id, answer: x !== c })}
               >
                 <Trash2 size={13} />
               </button>
@@ -246,6 +248,20 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
         </button>
       )}
       {showDone && done.map(thread)}
+      {askDelete && (
+        <ConfirmDialog
+          label={askDelete.answer ? "Antwort löschen" : "Kommentar löschen"}
+          message={askDelete.answer ? "Diese Antwort löschen?" : "Diesen Kommentar mit allen Antworten löschen?"}
+          confirmLabel="Löschen"
+          danger
+          onCancel={() => setAskDelete(null)}
+          onConfirm={() => {
+            const id = askDelete.id;
+            setAskDelete(null);
+            void run(() => deleteComment(pageId, id));
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -166,6 +166,17 @@ describe("ShelfView", () => {
     expect(mockOpenBook).toHaveBeenCalledWith("Rust", null, { newTab: true });
   });
 
+  it("asks before taking the cover off", async () => {
+    api.scanShelf.mockResolvedValue([mk("Rust", { cover: "C:/Regal/Rust/cover.jpg" })]);
+    api.removeCover.mockResolvedValue(mk("Rust"));
+    render(<ShelfView />);
+    fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cover entfernen" }));
+    expect(api.removeCover).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Cover entfernen" })).getByRole("button", { name: "Entfernen" }));
+    await waitFor(() => expect(api.removeCover).toHaveBeenCalledWith("Rust"));
+  });
+
   it("renames via the context menu", async () => {
     api.updateBook.mockResolvedValue(mk("Rust", { title: "Rust 2" }));
     render(<ShelfView />);
@@ -192,6 +203,8 @@ describe("ShelfView", () => {
       expect(within(empty).getByText("Leeres Regal")).toBeInTheDocument();
       api.listRegale.mockResolvedValue(["2025"]);
       fireEvent.click(within(empty).getByRole("button", { name: "Regal 2026 entfernen" }));
+      expect(api.removeRegal).not.toHaveBeenCalled();
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Regal entfernen" })).getByRole("button", { name: "Entfernen" }));
       await waitFor(() => expect(api.removeRegal).toHaveBeenCalledWith("2026"));
       await waitFor(() => expect(screen.queryByRole("region", { name: "2026" })).toBeNull());
     });

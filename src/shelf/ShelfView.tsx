@@ -74,7 +74,9 @@ type Dialog =
   | { kind: "delete"; book: BookSummary }
   | { kind: "moveArea"; book: BookSummary }
   | { kind: "export"; book: Book }
-  | { kind: "shelveTeam" };
+  | { kind: "shelveTeam" }
+  | { kind: "removeRegal"; regal: string }
+  | { kind: "removeCover"; book: BookSummary };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -547,13 +549,7 @@ export function ShelfView() {
                   <button
                     type="button"
                     aria-label={`Regal ${regal} entfernen`}
-                    onClick={() =>
-                      void run(async () => {
-                        await removeRegal(regal);
-                        if (regalFilter === regal) setFilter("");
-                        await refresh();
-                      })
-                    }
+                    onClick={() => setDialog({ kind: "removeRegal", regal })}
                   >
                     Regal entfernen
                   </button>
@@ -663,9 +659,7 @@ export function ShelfView() {
           onMoveArea={team?.teamPath && team.teamReachable ? () => setDialog({ kind: "moveArea", book: menuBook }) : undefined}
           moveAreaLabel={team?.area === "team" ? "In Privat verschieben…" : "Ins Team verschieben…"}
           onChangeCover={() => void changeCover(menuBook)}
-          onRemoveCover={() =>
-            void run(async () => replaceBook(menuBook.id, await removeCover(menuBook.id)))
-          }
+          onRemoveCover={() => setDialog({ kind: "removeCover", book: menuBook })}
           onColor={(c) =>
             void run(async () => replaceBook(menuBook.id, await updateBook(menuBook.id, null, c)))
           }
@@ -776,6 +770,40 @@ export function ShelfView() {
               }
               await refresh();
             });
+          }}
+        />
+      )}
+      {dialog?.kind === "removeRegal" && (
+        <ConfirmDialog
+          label="Regal entfernen"
+          message={`Das leere Regal „${dialog.regal}“ entfernen?`}
+          detail="Der Ordner wird gelöscht; Bücher sind keine darin."
+          confirmLabel="Entfernen"
+          danger
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const regal = dialog.regal;
+            setDialog(null);
+            void run(async () => {
+              await removeRegal(regal);
+              if (regalFilter === regal) setFilter("");
+              await refresh();
+            });
+          }}
+        />
+      )}
+      {dialog?.kind === "removeCover" && (
+        <ConfirmDialog
+          label="Cover entfernen"
+          message={`Das Titelbild von „${dialog.book.title}“ entfernen?`}
+          detail="Das Buch zeigt dann wieder sein Motiv."
+          confirmLabel="Entfernen"
+          danger
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const book = dialog.book;
+            setDialog(null);
+            void run(async () => replaceBook(book.id, await removeCover(book.id)));
           }}
         />
       )}

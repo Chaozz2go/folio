@@ -91,8 +91,10 @@ describe("CommentsPanel", () => {
     expect(within(first).getByText("Ja, seit Mai.")).toBeInTheDocument();
     // Anna's comment: no delete; Chris's answer: delete
     expect(within(first).queryByRole("button", { name: "Kommentar löschen" })).toBeNull();
+    fireEvent.click(within(first).getByRole("button", { name: "Antwort löschen" }));
+    expect(api.deleteComment).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(first).getByRole("button", { name: "Antwort löschen" }));
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Antwort löschen" })).getByRole("button", { name: "Löschen" }));
     });
     expect(api.deleteComment).toHaveBeenCalledWith(P, "2");
     fireEvent.click(within(first).getByRole("button", { name: /Antworten/ }));

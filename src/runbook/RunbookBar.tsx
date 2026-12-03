@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BookOpenText, CircleCheck, CircleDashed, X } from "lucide-react";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Runbook } from "../api/types";
 import type { PageHeaderContext } from "../book/PaperEditor";
 import { readFields, writeField } from "../incident/incident";
@@ -31,6 +32,7 @@ export function removeField(frontMatter: string, key: string): string {
 
 /** Fields of a runbook page: its systems, who looks after it, when it last worked. */
 export function RunbookBar({ ctx, info, people = [], knownSystems = [], readOnly = false }: Props) {
+  const [askOff, setAskOff] = useState(false);
   const f = readFields(ctx.frontMatter);
   const [systems, setSystems] = useState(f.systeme ?? "");
   const [owner, setOwner] = useState(f.verantwortlich ?? "");
@@ -116,11 +118,24 @@ export function RunbookBar({ ctx, info, people = [], knownSystems = [], readOnly
             type="button"
             className="runbook-off"
             title="Wieder eine gewöhnliche Seite (der Text bleibt)"
-            onClick={() => ctx.setFrontMatter(removeField(ctx.frontMatter, "art"))}
+            onClick={() => setAskOff(true)}
           >
             <X size={14} />
             Kein Runbook mehr
           </button>
+        )}
+        {askOff && (
+          <ConfirmDialog
+            label="Runbook-Markierung entfernen"
+            message="Diese Seite ist dann kein Runbook mehr. Der Text bleibt; Incidents finden sie aber nicht mehr über ihre Systeme."
+            confirmLabel="Markierung entfernen"
+            danger
+            onCancel={() => setAskOff(false)}
+            onConfirm={() => {
+              setAskOff(false);
+              ctx.setFrontMatter(removeField(ctx.frontMatter, "art"));
+            }}
+          />
         )}
       </div>
     </div>

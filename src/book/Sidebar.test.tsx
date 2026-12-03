@@ -137,6 +137,20 @@ describe("Sidebar", () => {
     expect(p.onOpenPage).toHaveBeenCalledTimes(2);
   });
 
+  it("asks before a page stops being a runbook; marking one needs no question", () => {
+    const onToggleRunbook = vi.fn();
+    const id = "B/01 Einstieg/02 Erstes Programm.md";
+    renderSidebar({ onToggleRunbook, runbookIds: new Set([id]) });
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kein Runbook mehr" }));
+    expect(onToggleRunbook).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook-Markierung entfernen" })).getByRole("button", { name: "Markierung entfernen" }));
+    expect(onToggleRunbook).toHaveBeenCalledWith(id, false);
+    fireEvent.contextMenu(screen.getByText("Installation"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Als Runbook markieren" }));
+    expect(onToggleRunbook).toHaveBeenLastCalledWith("B/01 Einstieg/01 Installation.md", true);
+  });
+
   it("offers no new tab for a chapter", () => {
     renderSidebar();
     fireEvent.contextMenu(screen.getByText("Einstieg"));
@@ -388,8 +402,10 @@ describe("Sidebar", () => {
       fireEvent.click(within(dialog).getByText("Tagesplan"));
     });
     api.listTemplates.mockResolvedValue([]);
+    fireEvent.click(within(dialog).getByText("Vorlage löschen"));
+    expect(api.deleteTemplate).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(dialog).getByText("Vorlage löschen"));
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Vorlage löschen" })).getByRole("button", { name: "Löschen" }));
     });
     expect(api.deleteTemplate).toHaveBeenCalledWith("Tagesplan");
     expect(screen.queryByText("Aus Vorlage…")).toBeNull();

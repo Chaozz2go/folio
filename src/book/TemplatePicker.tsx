@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { readTemplate } from "../api/shelf";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "../ui/dialog.css";
 
 interface Props {
@@ -14,6 +15,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Picks a template for a new page: list on the left, its text on the right. */
 export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props) {
+  const [askDelete, setAskDelete] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(templates[0] ?? null);
   const [text, setText] = useState<string | null>(null);
   const [title, setTitle] = useState(templates[0] ?? "");
@@ -88,7 +90,7 @@ export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props
             type="button"
             className="danger template-delete"
             disabled={chosen === null}
-            onClick={() => chosen && void onDelete(chosen).catch((e) => setError(errText(e)))}
+            onClick={() => chosen && setAskDelete(chosen)}
           >
             Vorlage löschen
           </button>
@@ -100,6 +102,20 @@ export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props
           </button>
         </div>
       </div>
+      {askDelete && (
+        <ConfirmDialog
+          label="Vorlage löschen"
+          message={`Die Vorlage „${askDelete}“ löschen? Seiten, die schon daraus entstanden sind, bleiben.`}
+          confirmLabel="Löschen"
+          danger
+          onCancel={() => setAskDelete(null)}
+          onConfirm={() => {
+            const name = askDelete;
+            setAskDelete(null);
+            void onDelete(name).catch((e) => setError(errText(e)));
+          }}
+        />
+      )}
     </div>
   );
 }

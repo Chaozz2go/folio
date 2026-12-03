@@ -399,6 +399,7 @@ export function Sidebar(props: Props) {
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [bookMenu, setBookMenu] = useState<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
+  const [confirmRunbookOff, setConfirmRunbookOff] = useState<Entry | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
   const [moveFor, setMoveFor] = useState<Entry | null>(null);
   const [docxDrop, setDocxDrop] = useState<{ chapterId: string; files: File[] } | null>(null);
@@ -899,7 +900,9 @@ export function Sidebar(props: Props) {
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  onToggleRunbook(menu.entry.id, !runbookIds?.has(menu.entry.id));
+                  // Taking the mark off asks first; setting it does not.
+                  if (runbookIds?.has(menu.entry.id)) setConfirmRunbookOff(menu.entry);
+                  else onToggleRunbook(menu.entry.id, true);
                   setMenu(null);
                 }}
               >
@@ -1050,6 +1053,20 @@ export function Sidebar(props: Props) {
           pageTitle={moveFor.title}
           onCancel={() => setMoveFor(null)}
           onMove={(chapterId, area) => void moveToBook(moveFor, chapterId, area)}
+        />
+      )}
+      {confirmRunbookOff && (
+        <ConfirmDialog
+          label="Runbook-Markierung entfernen"
+          message={`„${confirmRunbookOff.title}“ ist dann kein Runbook mehr. Der Text bleibt; Incidents finden die Seite aber nicht mehr über ihre Systeme.`}
+          confirmLabel="Markierung entfernen"
+          danger
+          onCancel={() => setConfirmRunbookOff(null)}
+          onConfirm={() => {
+            const entry = confirmRunbookOff;
+            setConfirmRunbookOff(null);
+            onToggleRunbook?.(entry.id, false);
+          }}
         />
       )}
       {confirmDelete && (

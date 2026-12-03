@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 import { createExtensions } from "../editor/extensions";
 import type { PageHeaderContext } from "../book/PaperEditor";
@@ -36,6 +36,9 @@ describe("RunbookBar", () => {
     fireEvent.blur(systems);
     expect(vi.mocked(ctx.setFrontMatter).mock.calls[0][0]).toContain("systeme: Shibboleth, LDAP\n");
     fireEvent.click(screen.getByRole("button", { name: /Kein Runbook mehr/ }));
+    // only after asking
+    expect(vi.mocked(ctx.setFrontMatter).mock.calls).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook-Markierung entfernen" })).getByRole("button", { name: "Markierung entfernen" }));
     expect(vi.mocked(ctx.setFrontMatter).mock.calls[1][0]).not.toContain("art:");
   });
 
