@@ -1,5 +1,6 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import type {
+  DeletedEntry,
   Area,
   Incident,
   LockInfo,
@@ -103,7 +104,12 @@ export const deleteEntry = (id: string) => invoke<string>("delete_entry", { id }
 /** Brings a just deleted entry back to its place; returns its id. */
 export const restoreDeleted = (token: string) => invoke<string>("restore_deleted", { token });
 /** The undo time is over: the deleted entry goes to the trash. */
-export const finishDeleted = (token: string) => invoke<void>("finish_deleted", { token });
+/** What is in the shelf's Papierkorb (kept 30 days), newest first. */
+export const listDeleted = () => invoke<DeletedEntry[]>("list_deleted");
+/** Deletes one entry from the Papierkorb for good. */
+export const purgeDeleted = (token: string) => invoke<void>("purge_deleted", { token });
+/** Empties the Papierkorb. */
+export const emptyDeleted = () => invoke<void>("empty_deleted");
 
 export const readPage = (pageId: string) => invoke<string>("read_page", { pageId });
 export const writePage = (pageId: string, content: string) =>

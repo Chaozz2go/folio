@@ -1762,3 +1762,74 @@
   font-size: 12.5px;
   word-break: break-all;
 }
+
+/* Papierkorb */
+.bin-page .shelf-notice {
+  margin: 0 0 14px;
+}
+
+.bin-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.bin-empty {
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+
+.bin-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+}
+
+.bin-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.bin-list li + li {
+  border-top: 1px solid var(--c-border);
+}
+
+.bin-icon {
+  flex: none;
+  color: var(--c-text-3);
+}
+
+.bin-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bin-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bin-meta {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+}
+
+.bin-list .btn-secondary,
+.bin-actions .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bin-purge:hover {
+  color: #c0392b;
+}

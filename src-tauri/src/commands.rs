@@ -858,8 +858,8 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
         *root = Some(path.clone());
     }
     rebuild_index(state, &path);
-    // Deleted entries left from last time (the app closed during "Rückgängig").
-    shelf::ops::finish_all_deleted(&path);
+    // The Papierkorb forgets what is older than 30 days.
+    shelf::ops::purge_old_deleted(&path, locks::now_ms());
     // A backup if one is due, in the background so the app opens right away.
     backup_if_due(app);
     restart_watcher(app, path);
@@ -1339,7 +1339,7 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
     let result = marked(
         &state,
         &book_of(&state, &id),
-        with_links(&app, &state, |root| shelf::ops::delete_entry_undoable(root, &id)),
+        with_links(&app, &state, |root| shelf::ops::delete_kept(root, &id, &me_of(&state).user, locks::now_ms())),
     );
     if result.is_ok() {
         log(&state, "gelöscht", &id, "in den Papierkorb");
@@ -1357,10 +1357,23 @@ pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: 
     indexed(&state, &[&book], Ok(result))
 }
 
-/// The undo time is over: the deleted entry goes to the trash.
+/// What is in the shelf's Papierkorb, newest first.
 #[tauri::command]
-pub async fn finish_deleted(state: State<'_, AppState>, token: String) -> Result<(), String> {
-    s(shelf::ops::finish_deleted(&root_of(&state)?, &token))
+pub async fn list_deleted(state: State<'_, AppState>) -> Result<Vec<shelf::ops::DeletedEntry>, String> {
+    Ok(shelf::ops::list_deleted(&root_of(&state)?))
+}
+
+/// Deletes one entry from the Papierkorb for good.
+#[tauri::command]
+pub async fn purge_deleted(state: State<'_, AppState>, token: String) -> Result<(), String> {
+    s(shelf::ops::purge_deleted(&root_of(&state)?, &token))
+}
+
+/// Empties the Papierkorb.
+#[tauri::command]
+pub async fn empty_deleted(state: State<'_, AppState>) -> Result<(), String> {
+    shelf::ops::empty_deleted(&root_of(&state)?);
+    Ok(())
 }
 
 #[tauri::command]

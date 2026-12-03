@@ -30,6 +30,7 @@ import {
   Star,
   Sun,
   X,
+  Trash2,
 } from "lucide-react";
 import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
 import type { BookSummary, MyMention } from "../api/types";
@@ -63,6 +64,7 @@ const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
 ];
 const NAV_ADMIN: typeof NAV = [
   { section: "templates", label: "Vorlagen", Icon: Layers },
+  { section: "papierkorb", label: "Papierkorb", Icon: Trash2 },
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
 /** The sections that stand for one kind of book: one such book opens straight away. */

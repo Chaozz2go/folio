@@ -321,3 +321,17 @@ export interface ActivityEntry {
   target: string;
   detail?: string;
 }
+
+/** An entry in the shelf's Papierkorb. */
+export interface DeletedEntry {
+  token: string;
+  /** The id it had. */
+  id: string;
+  title: string;
+  /** 1 book, 2 chapter, 3 page. */
+  level: number;
+  /** Where it was, e.g. "Rust › Kapitel 1". */
+  place: string;
+  deletedMs: number;
+  by: string;
+}
