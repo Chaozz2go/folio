@@ -1819,6 +1819,24 @@ pub async fn import_file_bytes(
     indexed(&state, &[&book_of(&state, &chapter_id)], result)
 }
 
+/// Opens a shelf directory or the parent of a shelf file in the file manager.
+#[tauri::command]
+pub async fn reveal_shelf_item(app: AppHandle, state: State<'_, AppState>, id: String, select: bool) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let root = root_of(&state)?;
+    let path = s(shelf::fsutil::resolve(&root, &id))?;
+    let real_root = std::fs::canonicalize(&root).map_err(|e| e.to_string())?;
+    let real_path = std::fs::canonicalize(&path).map_err(|e| e.to_string())?;
+    if !real_path.starts_with(&real_root) {
+        return Err("Der Pfad liegt außerhalb des Regals.".into());
+    }
+    if select {
+        app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string())
+    } else {
+        app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+    }
+}
+
 /// Opens a file of a chapter with its program.
 #[tauri::command]
 pub async fn open_page_file(app: AppHandle, state: State<'_, AppState>, page_id: String) -> Result<(), String> {
