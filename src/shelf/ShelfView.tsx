@@ -203,6 +203,17 @@ export function ShelfView() {
   }, [dialog?.kind]);
   const [coverStamp, setCoverStamp] = useState<number | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
+  // Folio started afresh after a backup was put back.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("folio.restored")) {
+        sessionStorage.removeItem("folio.restored");
+        setNotice("Sicherung eingespielt. Der Stand davor liegt als „… vor Wiederherstellung“ im Backup-Ordner.");
+      }
+    } catch {
+      // only a note
+    }
+  }, []);
   const [backingUp, setBackingUp] = useState(false);
   /** Shelves folded away by the user (for this session). */
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
