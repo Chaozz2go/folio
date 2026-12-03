@@ -251,51 +251,6 @@ pub fn restore(
     Ok(before)
 }
 
-/// Moves everything of the shelf except the program's own files (see [`app_owned`]) into the
-/// new subfolder `name` and returns it: for a shelf that was the portable program folder.
-/// Only renames on the same drive; a failure puts back what was moved. Refused when the
-/// subfolder exists and is not empty.
-pub fn move_into_subfolder(root: &Path, name: &str) -> io::Result<PathBuf> {
-    let sub = root.join(name);
-    if sub.exists() && fs::read_dir(&sub)?.next().is_some() {
-        return Err(io::Error::other(format!("Der Ordner {} gibt es schon und er ist nicht leer.", sub.display())));
-    }
-    fs::create_dir_all(&sub)?;
-    let names: Vec<std::ffi::OsString> = fs::read_dir(root)?
-        .filter_map(|e| e.ok().map(|e| e.file_name()))
-        .filter(|n| {
-            let text = n.to_string_lossy();
-            text != name && text != WORK && !app_owned(&text)
-        })
-        .collect();
-    let mut moved = Vec::new();
-    for n in &names {
-        if let Err(e) = fs::rename(root.join(n), sub.join(n)) {
-            let mut failed = Vec::new();
-            for m in &moved {
-                if fs::rename(sub.join(m), root.join(m)).is_err() {
-                    failed.push(std::path::Path::new(m).display().to_string());
-                }
-            }
-            if failed.is_empty() {
-                let _ = fs::remove_dir(&sub);
-            }
-            return Err(if failed.is_empty() {
-                io::Error::other(format!("„{}“ ließ sich nicht verschieben: {e}. Es ist nichts verändert.", n.to_string_lossy()))
-            } else {
-                io::Error::other(format!(
-                    "„{}“ ließ sich nicht verschieben ({e}), und {} blieben in {}.",
-                    n.to_string_lossy(),
-                    failed.join(", "),
-                    sub.display()
-                ))
-            });
-        }
-        moved.push(n.clone());
-    }
-    Ok(sub)
-}
-
 /// One folder lies inside the other (or they are the same). Folders that do not exist yet
 /// count by their nearest existing parent.
 pub fn inside_each_other(a: &Path, b: &Path) -> bool {
@@ -602,31 +557,6 @@ mod tests {
         assert!(root.join(".buchapp-webview/EBWebView/Default/shared_proto_db/LOCK").exists());
         assert!(root.join("portable.txt").exists());
         assert!(root.join("B/buch.json").exists());
-    }
-
-    #[test]
-    fn moves_the_books_out_of_the_program_folder_into_a_subfolder() {
-        let (_tmp, root) = shelf();
-        for (rel, text) in [(".buchapp-webview/LOCK", "x"), ("Folio.exe", "p"), ("portable.txt", ""), ("settings.json", "{}")] {
-            let p = root.join(rel);
-            fs::create_dir_all(p.parent().unwrap()).unwrap();
-            fs::write(p, text).unwrap();
-        }
-        fs::create_dir_all(root.join(".buchapp/verlauf")).unwrap();
-        fs::write(root.join(".buchapp/verlauf/x"), "v").unwrap();
-        let sub = move_into_subfolder(&root, "Bücherregal").unwrap();
-        assert_eq!(sub, root.join("Bücherregal"));
-        assert_eq!(fs::read_to_string(sub.join("B/01 K/01 Seite.md")).unwrap(), "Hallo");
-        assert!(sub.join(".buchapp/verlauf/x").exists(), "history moves along");
-        assert!(!root.join("B").exists());
-        // the program stays where it is
-        for rel in [".buchapp-webview/LOCK", "Folio.exe", "portable.txt", "settings.json"] {
-            assert!(root.join(rel).exists(), "{rel}");
-        }
-        // a second time: the subfolder exists and is not empty, nothing happens
-        fs::create_dir_all(root.join("C")).unwrap();
-        assert!(move_into_subfolder(&root, "Bücherregal").is_err());
-        assert!(root.join("C").exists());
     }
 
     #[test]

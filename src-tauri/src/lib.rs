@@ -148,7 +148,6 @@ pub fn run() {
             commands::backup_info,
             commands::set_backup_schedule,
             commands::shelf_folder_suggestion,
-            commands::move_shelf_into_subfolder,
             commands::set_backup_path,
             commands::open_backups,
             commands::list_doc_lists,

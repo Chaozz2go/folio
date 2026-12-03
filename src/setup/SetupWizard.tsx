@@ -157,7 +157,7 @@ export function SetupWizard({ initial, onCancel, onDone }: Props) {
                   <Check size={15} /> <span>{shelf}</span>
                 </p>
               )}
-              {shelf && <ProgramFolderNote path={shelf} mode="choose" onUse={setShelf} />}
+              {shelf && <ProgramFolderNote path={shelf} onUse={setShelf} />}
             </>
           )}
 

@@ -17,7 +17,6 @@ vi.mock("../api/shelf", () => ({
   activityLog: vi.fn(),
   setBackupSchedule: vi.fn(),
   shelfFolderSuggestion: vi.fn(),
-  moveShelfIntoSubfolder: vi.fn(),
   setTeamPath: vi.fn(),
   setUserName: vi.fn(),
   deleteTemplate: vi.fn(),
@@ -186,18 +185,12 @@ describe("Einstellungen", () => {
     expect(screen.getByText(/nur noch, wenn du auf „Jetzt sichern“ klickst/)).toBeInTheDocument();
   });
 
-  it("offers to move the books out of the program folder", async () => {
+  it("notes when the open shelf is the program folder", async () => {
     api.shelfFolderSuggestion.mockResolvedValue("C:/Folio-Portable/Bücherregal");
-    api.moveShelfIntoSubfolder.mockResolvedValue("C:/Folio-Portable/Bücherregal");
-    const props = show({ initialTab: "regale" });
+    show({ initialTab: "regale" });
     const note = await screen.findByText(/Programmordner von Folio/);
     expect(api.shelfFolderSuggestion).toHaveBeenCalledWith(null);
-    fireEvent.click(within(note.closest("[role=alert]") as HTMLElement).getByRole("button", { name: /Bücher in den Unterordner umziehen/ }));
-    const ask = screen.getByRole("dialog", { name: "Bücher umziehen" });
-    await act(async () => {
-      fireEvent.click(within(ask).getByRole("button", { name: "Umziehen" }));
-    });
-    expect(api.moveShelfIntoSubfolder).toHaveBeenCalled();
-    expect(props.onRestored).toHaveBeenCalled();
+    expect(note.closest("[role=alert]")!.textContent).toContain("C:/Folio-Portable/Bücherregal");
+    expect(within(note.closest("[role=alert]") as HTMLElement).queryByRole("button")).toBeNull();
   });
 });

@@ -5,16 +5,15 @@ import { shelfFolderSuggestion } from "../api/shelf";
 interface Props {
   /** The folder to check; null: the open shelf. */
   path: string | null;
-  /** "choose": a folder about to be picked (take the subfolder instead); "move": the open shelf (move its books there). */
-  mode: "choose" | "move";
-  onUse(sub: string): void;
+  /** Take the subfolder instead (for a folder about to be chosen); without it the note only says so. */
+  onUse?(sub: string): void;
 }
 
 /**
  * A note when the shelf folder is Folio's own program folder (the portable one): the
  * program's files would mix with the books, and the webview keeps some of them locked.
  */
-export function ProgramFolderNote({ path, mode, onUse }: Props) {
+export function ProgramFolderNote({ path, onUse }: Props) {
   const [sub, setSub] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -35,13 +34,13 @@ export function ProgramFolderNote({ path, mode, onUse }: Props) {
       <TriangleAlert size={17} />
       <div>
         <strong>Das ist der Programmordner von Folio.</strong>{" "}
-        {mode === "choose"
-          ? "Bücher und Programmdateien würden sich dort mischen. Besser ist ein eigener Unterordner:"
-          : "Bücher und Programmdateien liegen hier gemischt. Folio kann die Bücher in einen eigenen Unterordner umziehen (das Programm bleibt, wo es ist):"}
+        Bücher und Programmdateien mischen sich dort. Besser ist ein eigener Unterordner:
         <code>{sub}</code>
-        <button type="button" className="btn-secondary" onClick={() => onUse(sub)}>
-          {mode === "choose" ? "Unterordner „Bücherregal“ nehmen" : "Bücher in den Unterordner umziehen…"}
-        </button>
+        {onUse && (
+          <button type="button" className="btn-secondary" onClick={() => onUse(sub)}>
+            Unterordner „Bücherregal“ nehmen
+          </button>
+        )}
       </div>
     </div>
   );

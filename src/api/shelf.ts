@@ -36,8 +36,6 @@ export const setBackupPath = (path: string | null) => invoke<void>("set_backup_p
 export const openBackups = () => invoke<void>("open_backups");
 /** If the folder (or the open shelf) is Folio's program folder: the subfolder to take instead. */
 export const shelfFolderSuggestion = (path: string | null) => invoke<string | null>("shelf_folder_suggestion", { path });
-/** Moves the books of a shelf that is the program folder into its subfolder; returns that. */
-export const moveShelfIntoSubfolder = () => invoke<string>("move_shelf_into_subfolder");
 export const setBackupSchedule = (everyHours: number, keep: number) => invoke<void>("set_backup_schedule", { everyHours, keep });
 /** Puts a backup (zip) back into the open shelf; returns the backup made of the state before. */
 export const restoreBackup = (path: string) => invoke<string>("restore_backup", { path });
