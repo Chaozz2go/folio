@@ -270,6 +270,11 @@ export const myMentions = () => invoke<MyMention[]>("my_mentions");
 /** Ticks a task off; a recurring one ("… jeden Montag bis …") comes back below with its next date. */
 export const completeTask = (t: Pick<MyTask, "area" | "pageId" | "line" | "text">) =>
   invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text, next: renewed(t.text) });
+/** A task in no particular book: at the end of the page "Aufgaben" (Eingang, or the team's book "Aufgaben"). */
+export const addTask = (area: Area, line: string) => invoke<string>("add_task", { area, line });
+/** A line that mentions the user is done: it leaves the page. */
+export const finishMention = (m: Pick<MyMention, "area" | "pageId" | "line" | "text">) =>
+  invoke<void>("finish_mention", { area: m.area, pageId: m.pageId, line: m.line, text: m.text });
 /** Names of everybody who uses the team folder (for `@` and roles). */
 export const teamMembers = () => invoke<string[]>("team_members");
 /** Pages the others changed in the team's shelf within the last `days` days. */

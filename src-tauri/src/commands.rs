@@ -858,6 +858,52 @@ pub async fn complete_task(
     Ok(())
 }
 
+/// A task that belongs in no particular book (Meine Aufgaben → Neue Aufgabe): at the end of
+/// the page "Aufgaben" in "Eingang" (own books) or in the team's book "Aufgaben". Returns its page.
+#[tauri::command]
+pub async fn add_task(app: AppHandle, state: State<'_, AppState>, area: Area, line: String) -> Result<String, String> {
+    let root = area_path(&app, area)?;
+    let book = if area == Area::Team { shelf::ops::TEAM_TASKS } else { shelf::ops::INBOX };
+    let page_id = s(shelf::ops::task_page(&root, book))?;
+    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
+        return Err(format!("{} bearbeitet die Aufgabenseite gerade; bitte gleich noch einmal.", l.user));
+    }
+    let new = s(shelf::ops::with_task(&s(shelf::ops::read_page(&root, &page_id))?, &line))?;
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
+    s(shelf::ops::write_page(&root, &page_id, &new))?;
+    if area == area_of(&state) {
+        note_change(&state, &page_id, "geändert");
+        reindex(&state, std::slice::from_ref(&page_id));
+    }
+    Ok(page_id)
+}
+
+/// A line that mentions the user is done: it leaves the page (the page before stays in its history).
+#[tauri::command]
+pub async fn finish_mention(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    area: Area,
+    page_id: String,
+    line: usize,
+    text: String,
+) -> Result<(), String> {
+    let root = area_path(&app, area)?;
+    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
+        return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
+    }
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let new = s(crate::tasks::finish_mention(&old, line, &text))?;
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
+    s(shelf::ops::write_page(&root, &page_id, &new))?;
+    if area == area_of(&state) {
+        log(&state, "erledigt", &page_id, &text.chars().take(80).collect::<String>());
+        note_change(&state, &page_id, "geändert");
+        reindex(&state, &[page_id]);
+    }
+    Ok(())
+}
+
 /// Makes `path` the current shelf: asset access, search index and watcher.
 pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
     allow_asset_scope(app, &path);
@@ -2395,9 +2441,11 @@ pub async fn tray_enabled(state: State<'_, AppState>) -> Result<bool, String> {
 /// Switches running on in the notification area on or off (icon included).
 #[tauri::command]
 pub async fn set_tray(app: AppHandle, state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    // The icon first: without it, a hidden Folio could not be opened again.
+    crate::background::set_tray_icon(&app, on).map_err(|e| format!("Kein Symbol im Infobereich möglich: {e}"))?;
     settings::set_tray(&settings_location(&app)?.dir, on).map_err(|e| e.to_string())?;
     state.tray.store(on, std::sync::atomic::Ordering::SeqCst);
-    crate::background::set_tray_icon(&app, on).map_err(|e| e.to_string())
+    Ok(())
 }
 
 /// Asked by the window when it is closed: true = it only hides (Folio keeps running).

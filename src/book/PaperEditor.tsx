@@ -23,6 +23,7 @@ import {
   splitFrontMatter,
 } from "../editor/markdown";
 import { useApp, useShelfChanged } from "../state/AppState";
+import { TaskDialog } from "../tasks/TaskDialog";
 import { takeText } from "./pageCache";
 import { EDIT_AT_END, takeEditAtEnd } from "./editRequest";
 import { QuickComment } from "../comments/QuickComment";
@@ -160,7 +161,8 @@ export function PaperEditor({
   people = [],
   ref,
 }: Props) {
-  const { shelfPath, paneActive = true } = useApp();
+  const { shelfPath, paneActive = true, team } = useApp();
+  const userName = team?.userName ?? "";
   // Two books side by side: keys belong to the one in front.
   const paneActiveRef = useRef(paneActive);
   paneActiveRef.current = paneActive;
@@ -262,7 +264,9 @@ export function PaperEditor({
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const peopleRef = useRef(people);
   peopleRef.current = people;
-  const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {} });
+  const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {}, insertTask: () => {} });
+  /** Where "Aufgabe für jemanden …" goes (the "/" menu's place). */
+  const [taskAt, setTaskAt] = useState<number | null>(null);
 
   const extensions = useMemo(
     () => [
@@ -648,7 +652,26 @@ export function PaperEditor({
       const { from, to } = ed.state.selection;
       setPicker({ from, to });
     },
+    insertTask: () => {
+      const ed = editorRef.current;
+      if (ed) setTaskAt(ed.state.selection.from);
+    },
   };
+
+  /** The task from the form, as an open checkbox where the "/" was. */
+  function insertTask(line: string) {
+    const at = taskAt;
+    setTaskAt(null);
+    const ed = editorRef.current;
+    if (at === null || !ed || ed.isDestroyed || readOnlyRef.current) return;
+    ed.chain()
+      .focus()
+      .insertContentAt(at, {
+        type: "taskList",
+        content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] }],
+      })
+      .run();
+  }
 
   // The spellcheck setting changed: redraw the page attributes.
   useEffect(
@@ -801,6 +824,19 @@ export function PaperEditor({
         {editor && panel?.(editor)}
       </div>
       {slash && <SlashMenu state={slash} keys={slashKeys} />}
+      {taskAt !== null && (
+        <TaskDialog
+          heading="Aufgabe einfügen"
+          submitLabel="Einfügen"
+          me={userName}
+          people={people}
+          onSubmit={(line) => insertTask(line)}
+          onCancel={() => {
+            setTaskAt(null);
+            editorRef.current?.commands.focus();
+          }}
+        />
+      )}
       {picker && (
         <LinkPicker
           fromPageId={pageId}

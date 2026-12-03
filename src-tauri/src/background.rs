@@ -46,6 +46,23 @@ pub fn quit(app: &AppHandle) {
     }
 }
 
+/// The first time the window goes to the notification area, Windows says where Folio is
+/// (new icons may wait behind the arrow ^ next to the clock).
+pub fn tell_once(app: &AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    let Ok(loc) = crate::commands::settings_location(app) else { return };
+    if crate::settings::load(&loc.dir).tray_told == Some(true) {
+        return;
+    }
+    let _ = crate::settings::update(&loc.dir, |s| s.tray_told = Some(true));
+    let _ = app
+        .notification()
+        .builder()
+        .title("Folio läuft im Hintergrund weiter")
+        .body("Das Symbol unten rechts neben der Uhr öffnet Folio wieder (eventuell hinter dem Pfeil ^). Beenden über sein Menü; abschaltbar unter Einstellungen → Allgemein.")
+        .show();
+}
+
 /// Shows or removes the icon in the notification area.
 pub fn set_tray_icon(app: &AppHandle, on: bool) -> tauri::Result<()> {
     if !on {
@@ -108,7 +125,9 @@ mod tests {
     #[test]
     fn the_tray_setting_is_kept() {
         let tmp = tempfile::tempdir().unwrap();
-        assert!(!crate::settings::tray_on(tmp.path()), "off unless switched on");
+        assert!(crate::settings::tray_on(tmp.path()), "on unless switched off");
+        crate::settings::set_tray(tmp.path(), false).unwrap();
+        assert!(!crate::settings::tray_on(tmp.path()));
         crate::settings::set_tray(tmp.path(), true).unwrap();
         assert!(crate::settings::tray_on(tmp.path()));
     }

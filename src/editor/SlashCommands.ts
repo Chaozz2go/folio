@@ -27,6 +27,8 @@ export interface SlashActions {
   insertImage(): void;
   insertFile(): void;
   insertReference(): void;
+  /** "Neue Aufgabe" with person, due date and rhythm. */
+  insertTask(): void;
 }
 
 const del = (editor: Editor, range: Range) => editor.chain().focus().deleteRange(range);
@@ -49,6 +51,14 @@ export function slashItems(actions: SlashActions): SlashItem[] {
     { id: "ul", label: "Aufzählung", icon: "list", keywords: ["liste", "punkte"], run: (e, r) => del(e, r).toggleBulletList().run() },
     { id: "ol", label: "Nummerierte Liste", icon: "list-ordered", keywords: ["liste", "nummer", "zahlen"], run: (e, r) => del(e, r).toggleOrderedList().run() },
     { id: "todo", label: "Aufgabenliste", icon: "checklist", keywords: ["checkliste", "todo", "aufgabe"], run: (e, r) => del(e, r).toggleTaskList().run() },
+    {
+      id: "task",
+      label: "Aufgabe für jemanden …",
+      hint: "mit Datum und Wiederholung",
+      icon: "checklist",
+      keywords: ["todo", "aufgabe", "wiederkehrend", "wiederholen", "termin", "person", "fällig"],
+      run: (e, r) => (del(e, r).run(), actions.insertTask()),
+    },
     ...callouts,
     { id: "quote", label: "Zitat", icon: "quote", keywords: ["blockquote"], run: (e, r) => del(e, r).setParagraph().toggleBlockquote().run() },
     { id: "code", label: "Codeblock", icon: "code", keywords: ["code", "programm", "skript"], run: (e, r) => del(e, r).setCodeBlock().run() },

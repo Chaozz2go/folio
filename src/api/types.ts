@@ -71,6 +71,8 @@ export interface MyMention {
   by: string;
   /** When the comment was written (ms; 0 for text). */
   at: number;
+  /** A line of text that leaves the page when it is done (not a comment or timeline). */
+  removable?: boolean;
 }
 
 export interface MyTask {

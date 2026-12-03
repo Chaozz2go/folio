@@ -179,6 +179,8 @@ pub struct Mention {
     pub by: String,
     /// When the comment was written (ms; 0 for the page's text).
     pub at: u64,
+    /// A line of text (no comment, no incident's timeline) that may leave the page when done.
+    pub removable: bool,
 }
 
 /// A line of Markdown as plain text: without list, quote and heading marks and emphasis.
@@ -228,7 +230,9 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
             if !page.id.to_lowercase().ends_with(".md") {
                 continue;
             }
+            let incident = summary.kind.as_deref() == Some(crate::shelf::incident::KIND);
             let mention = |line: usize, text: String, comment: Option<String>, by: String, at: u64| Mention {
+                removable: comment.is_none() && !incident,
                 page_id: page.id.clone(),
                 book_id: summary.id.clone(),
                 book_title: summary.title.clone(),
@@ -267,6 +271,35 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
     Ok(out)
 }
 
+/// Whether the text names someone with `@` (not a mail address like admin@firma.de).
+pub fn has_mention(text: &str) -> bool {
+    text.char_indices().any(|(i, c)| {
+        c == '@'
+            && text[i + 1..].chars().next().is_some_and(char::is_alphabetic)
+            && !text[..i].chars().next_back().is_some_and(|p| p.is_alphanumeric() || p == '.')
+    })
+}
+
+/// A plain line that mentions someone is done: it leaves the page. `text` is the line as the
+/// mention list shows it (see `plain_line`); looked up by it when the page changed since.
+pub fn finish_mention(md: &str, line: usize, text: &str) -> Result<String> {
+    let crlf = md.contains("\r\n");
+    let mut lines: Vec<String> = md.replace("\r\n", "\n").split('\n').map(str::to_string).collect();
+    let matches = |l: &str| !l.trim().is_empty() && plain_line(l) == text.trim();
+    let at = if lines.get(line).is_some_and(|l| matches(l)) {
+        line
+    } else {
+        lines.iter().position(|l| matches(l)).ok_or_else(|| ShelfError::NotFound(format!("Erwähnung „{text}“")))?
+    };
+    lines.remove(at);
+    // No double blank line where it stood.
+    if at > 0 && lines.get(at - 1).is_some_and(|l| l.trim().is_empty()) && lines.get(at).is_some_and(|l| l.trim().is_empty()) {
+        lines.remove(at);
+    }
+    let out = lines.join("\n");
+    Ok(if crlf { out.replace('\n', "\r\n") } else { out })
+}
+
 /// Ticks the task off: `- [ ]` at `line` becomes `- [x]`. When the page changed since,
 /// the task is looked up by its text. Returns the new page content.
 /// A recurring task's `next` turn goes in right below, as an open task.
@@ -285,14 +318,26 @@ pub fn complete(md: &str, line: usize, text: &str, next: Option<&str>) -> Result
     } else {
         lines.iter().position(|l| matches(l)).ok_or_else(|| ShelfError::NotFound(format!("Aufgabe „{text}“")))?
     };
-    lines[at] = lines[at].replacen("[ ]", "[x]", 1);
-    if let Some(next) = next {
-        let indent: String = lines[at].chars().take_while(|c| c.is_whitespace()).collect();
-        let bullet = if lines[at].trim_start().starts_with('*') { '*' } else { '-' };
-        // Below the task's own subtasks (the lines indented deeper), which stay with it.
-        let deeper = |l: &str| !l.trim().is_empty() && l.chars().take_while(|c| c.is_whitespace()).count() > indent.len();
-        let below = lines[at + 1..].iter().take_while(|l| deeper(l)).count();
-        lines.insert(at + 1 + below, format!("{indent}{bullet} [ ] {}", next.trim()));
+    let indent: String = lines[at].chars().take_while(|c| c.is_whitespace()).collect();
+    let bullet = if lines[at].trim_start().starts_with('*') { '*' } else { '-' };
+    // The task's own subtasks: the lines below indented deeper.
+    let deeper = |l: &str| !l.trim().is_empty() && l.chars().take_while(|c| c.is_whitespace()).count() > indent.len();
+    let below = lines[at + 1..].iter().take_while(|l| deeper(l)).count();
+    let next = next.map(|n| format!("{indent}{bullet} [ ] {}", n.trim()));
+    if has_mention(text) && below == 0 {
+        // A task for someone ("@Patrick …") goes once it is done; its next turn takes its place.
+        match next {
+            Some(n) => lines[at] = n,
+            None => {
+                lines.remove(at);
+            }
+        }
+    } else {
+        lines[at] = lines[at].replacen("[ ]", "[x]", 1);
+        if let Some(n) = next {
+            // Below its subtasks, which stay with it.
+            lines.insert(at + 1 + below, n);
+        }
     }
     let out = lines.join("\n");
     Ok(if crlf { out.replace('\n', "\r\n") } else { out })
@@ -365,6 +410,39 @@ mod tests {
         );
         // Only a single line of text is taken in.
         assert!(complete(md, 2, "Band wechseln jeden Montag bis 07.12.2026", Some("a\n- [ ] b")).is_err());
+    }
+
+    #[test]
+    fn a_task_for_someone_goes_when_it_is_ticked_off() {
+        let md = "# Woche\n\n- [ ] @Patrick Drucker tauschen\n- [ ] Checkliste ohne Namen\n- [ ] Firewall prüfen — Anna bis 15.12.2026\n";
+        let done = complete(md, 2, "@Patrick Drucker tauschen", None).unwrap();
+        assert_eq!(done, "# Woche\n\n- [ ] Checkliste ohne Namen\n- [ ] Firewall prüfen — Anna bis 15.12.2026\n");
+        // Without @ it stays, ticked off (checklists, an incident's follow-ups).
+        assert!(complete(md, 3, "Checkliste ohne Namen", None).unwrap().contains("- [x] Checkliste ohne Namen"));
+        assert!(complete(md, 4, "Firewall prüfen — Anna bis 15.12.2026", None).unwrap().contains("- [x] Firewall"));
+        // A recurring one: the next turn takes its place.
+        let weekly = "- [ ] Band wechseln @Chris jeden Montag bis 07.12.2026\n";
+        assert_eq!(
+            complete(weekly, 0, "Band wechseln @Chris jeden Montag bis 07.12.2026", Some("Band wechseln @Chris jeden Montag bis 14.12.2026")).unwrap(),
+            "- [ ] Band wechseln @Chris jeden Montag bis 14.12.2026\n"
+        );
+        // With subtasks it stays (they would lose their place), and a mail address is no mention.
+        let nested = "- [ ] @Patrick Server patchen\n  - [ ] DC01\n";
+        assert!(complete(nested, 0, "@Patrick Server patchen", None).unwrap().starts_with("- [x] @Patrick"));
+        assert!(complete("- [ ] Mail an admin@firma.de\n", 0, "Mail an admin@firma.de", None).unwrap().contains("[x]"));
+    }
+
+    #[test]
+    fn a_plain_mention_goes_when_it_is_done() {
+        let md = "# Notizen\n\nBitte prüfen:\n\n@Patrick mach das und das bitte\n\nDanke!\n";
+        assert_eq!(finish_mention(md, 4, "@Patrick mach das und das bitte").unwrap(), "# Notizen\n\nBitte prüfen:\n\nDanke!\n");
+        // Moved meanwhile: found by its text; gone already: an error.
+        let moved = format!("Neu\n{md}");
+        assert!(!finish_mention(&moved, 4, "@Patrick mach das und das bitte").unwrap().contains("@Patrick"));
+        assert!(finish_mention(md, 4, "gibt es nicht").is_err());
+        // A list item and formatting as the mention list shows it.
+        let list = "- **@Patrick** Drucker *bitte*\n- anderes\n";
+        assert_eq!(finish_mention(list, 0, "@Patrick Drucker *bitte*").unwrap(), "- anderes\n");
     }
 
     #[test]

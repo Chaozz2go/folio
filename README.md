@@ -73,7 +73,8 @@ Folio läuft unter **Windows** und **Linux**.
 - **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben.
 - **Volltextsuche** (`Strg + K`) über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt zur Fundstelle.
 - **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** aus Text, Zeitlinien und Kommentaren.
-- **Wiederkehrende Aufgaben:** `- [ ] Backup-Band wechseln jeden Montag bis 07.12.2026` kommt nach dem Abhaken mit dem nächsten Termin wieder (`täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag`, `alle 3 Monate` …).
+- **Neue Aufgabe** per Formular (für wen, fällig am, Wiederholung), ohne ein Buch zu wählen; im Editor über `/` → „Aufgabe für jemanden …“. Aufgaben mit `@Name` verschwinden beim Abhaken aus dem Buch.
+- **Wiederkehrende Aufgaben** (mit 🔁 gekennzeichnet): `- [ ] Backup-Band wechseln jeden Montag bis 07.12.2026` kommt nach dem Abhaken mit dem nächsten Termin wieder (`täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag`, `alle 3 Monate` …).
 - **Glocke:** Erwähnungen, fällige Aufgaben und Hinweise zu den Sicherungen an einer Stelle.
 - **Schnellnotiz:** `Strg + Alt + N` – auch aus anderen Programmen – öffnet die Notizseite des Tages im Buch „Eingang“.
 - **Seitenvorlagen:** unter „Vorlagen“ anlegen oder eine Seite per Rechtsklick als Vorlage speichern.
@@ -116,7 +117,7 @@ Folio läuft unter **Windows** und **Linux**.
 
 ### Im Hintergrund (Windows)
 
-- **Im Infobereich weiterlaufen:** Beim Schließen bleibt Folio unten rechts neben der Uhr, mit Menü für Öffnen, Schnellnotiz und Beenden.
+- **Im Infobereich weiterlaufen** (von Haus aus an): Beim Schließen bleibt Folio unten rechts neben der Uhr, mit Menü für Öffnen, Schnellnotiz und Beenden.
 - **Mit Windows starten**, dann unauffällig ohne Fenster.
 - **Windows-Benachrichtigungen** für fällige Aufgaben und neue Erwähnungen.
 - **Update-Hinweis** in der Glocke, wenn auf GitHub eine neuere Version liegt (abschaltbar, von Haus aus aus).

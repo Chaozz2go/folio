@@ -1833,3 +1833,28 @@
 .bin-purge:hover {
   color: #c0392b;
 }
+
+.task-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px 0 14px;
+}
+
+.task-toolbar .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-repeat {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(61, 122, 87, 0.12));
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
