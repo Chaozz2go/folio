@@ -53,6 +53,8 @@ import {
   Pencil,
   Plus,
   Star,
+  ArrowUpDown,
+  Search,
   FolderOpen,
   TriangleAlert,
 } from "lucide-react";
@@ -113,6 +115,17 @@ function groupByRegal(books: BookSummary[], folders: string[] = []): Group[] {
 
 const GUIDE_KEY = "folio.guideCreated.";
 
+type SortKey = "title" | "modified" | "pages";
+const SORT_KEY = "folio.shelfSort";
+
+function sortBooks(books: BookSummary[], by: SortKey): BookSummary[] {
+  const byTitle = (a: BookSummary, b: BookSummary) => a.title.localeCompare(b.title, "de", { sensitivity: "base", numeric: true });
+  const list = [...books];
+  if (by === "modified") return list.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0) || byTitle(a, b));
+  if (by === "pages") return list.sort((a, b) => b.pageCount - a.pageCount || byTitle(a, b));
+  return list.sort(byTitle);
+}
+
 function readPref(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -163,6 +176,19 @@ export function ShelfView() {
   };
   const section = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
   const [filter, setFilter] = useState<string>("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>(() => {
+    const v = readPref(SORT_KEY);
+    return v === "modified" || v === "pages" ? v : "title";
+  });
+  const chooseSort = (v: SortKey) => {
+    setSort(v);
+    try {
+      localStorage.setItem(SORT_KEY, v);
+    } catch {
+      // only a convenience
+    }
+  };
   const [layout, setLayoutState] = useState<"grid" | "list">(() =>
     readPref("folio.shelfLayout") === "list" ? "list" : "grid",
   );
@@ -314,7 +340,7 @@ export function ShelfView() {
   // A shelf that vanished (renamed elsewhere, last book moved) falls back to "all".
   const regalFilter = filter && (filter === "__loose" ? hasLoose : regale.includes(filter)) ? filter : "";
 
-  const visibleBooks =
+  const sectionBooks =
     section === "favorites"
       ? books.filter((b) => favorites.includes(b.id))
       : section === "recent"
@@ -322,12 +348,20 @@ export function ShelfView() {
         : section === "incidents" || section === "akten"
           ? books.filter((b) => b.kind === (section === "incidents" ? "incident" : "akte"))
           : books;
+  const needle = query.trim().toLowerCase();
+  const found = needle
+    ? sectionBooks.filter((b) => `${b.title}\n${b.subtitle ?? ""}`.toLowerCase().includes(needle))
+    : sectionBooks;
+  // "Zuletzt bearbeitet" keeps its own order (newest first).
+  const visibleBooks = section === "recent" ? found : sortBooks(found, sort);
   const groups: Group[] =
     section !== "shelf"
       ? [{ regal: null, books: visibleBooks }]
-      : groupByRegal(visibleBooks, section === "shelf" ? regalFolders : []).filter(
-          (g) => !regalFilter || (g.regal ?? "__loose") === regalFilter,
+      : // While searching, a Regal without hits is not "empty" (and must not offer to be removed).
+        groupByRegal(visibleBooks, needle ? [] : regalFolders).filter(
+          (g) => (!regalFilter || (g.regal ?? "__loose") === regalFilter) && (!needle || g.books.length > 0),
         );
+  const shownCount = groups.reduce((n, g) => n + g.books.length, 0);
   const withHeadings = section === "shelf" && !regalFilter && groups.some((g) => g.regal !== null);
 
   const openMenuAt = (book: BookSummary, el: HTMLElement) => {
@@ -458,25 +492,45 @@ export function ShelfView() {
         title={headerFor[sec][0]}
         subtitle={headerFor[sec][1]}
       />
+      {sec === "shelf" && regale.length > 0 && (
+        <div className="regal-tabs" role="tablist" aria-label="Regale">
+          {[
+            { id: "", label: "Alle Bücher", count: books.length },
+            ...regale.map((r) => ({ id: r, label: r, count: books.filter((b) => b.regal === r).length })),
+            ...(hasLoose && regale.length > 0 ? [{ id: "__loose", label: UNSORTED, count: books.filter((b) => !b.regal).length }] : []),
+          ].map((t) => (
+            <button
+              key={t.id || "__all"}
+              type="button"
+              role="tab"
+              aria-selected={regalFilter === t.id}
+              className={`regal-tab${regalFilter === t.id ? " active" : ""}`}
+              onClick={() => setFilter(t.id)}
+            >
+              {t.id === "" ? <BookOpen size={16} strokeWidth={1.6} /> : <Layers size={16} strokeWidth={1.6} />}
+              <span>{t.label}</span>
+              <span className="regal-tab-count">{t.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="lib-toolbar">
-        {sec === "shelf" ? (
-          <label className="regal-select">
-            <Layers size={16} strokeWidth={1.6} />
-            <select aria-label="Regal" value={regalFilter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="">Alle Regale</option>
-              {regale.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-              {hasLoose && <option value="__loose">{UNSORTED}</option>}
-            </select>
-            <ChevronDown size={15} className="regal-select-arrow" />
-          </label>
-        ) : (
-          <span />
-        )}
+        <label className="lib-search">
+          <Search size={16} strokeWidth={1.6} />
+          <input type="search" aria-label="Bücher durchsuchen" placeholder="Bücher durchsuchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
         <div className="lib-toolbar-right">
+          {sec !== "recent" && (
+            <label className="lib-sort">
+              <ArrowUpDown size={15} strokeWidth={1.6} />
+              <select aria-label="Sortieren" value={sort} onChange={(e) => chooseSort(e.target.value as SortKey)}>
+                <option value="title">Titel (A–Z)</option>
+                <option value="modified">Zuletzt geändert</option>
+                <option value="pages">Meiste Seiten</option>
+              </select>
+              <ChevronDown size={15} className="regal-select-arrow" />
+            </label>
+          )}
           <div className="view-toggle" role="group" aria-label="Ansicht">
             <button type="button" className="icon-btn" aria-label="Raster" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
               <LayoutGrid size={17} />
@@ -485,7 +539,7 @@ export function ShelfView() {
               <List size={17} />
             </button>
           </div>
-          <button type="button" className="btn-primary" onClick={() => setDialog({ kind: "createRegal" })}><Plus size={18} /> Regal erstellen</button>
+          <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: "createRegal" })}><Plus size={18} /> Regal erstellen</button>
           <button
             type="button"
             className="btn-primary"
@@ -535,11 +589,13 @@ export function ShelfView() {
           </div>
         </section>
       )}
-      {visibleBooks.length === 0 && (
+      {(visibleBooks.length === 0 || (needle && shownCount === 0)) && (
         <div className="lib-empty">
           {sec === "favorites" ? <Star size={28} strokeWidth={1.3} /> : <BookOpen size={28} strokeWidth={1.3} />}
           <p>
-            {sec === "favorites"
+            {needle && sectionBooks.length > 0 && shownCount === 0
+              ? `Kein Buch passt zu „${query.trim()}“.`
+              : sec === "favorites"
               ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
               : sec === "recent"
                 ? "Noch nichts bearbeitet."
@@ -551,7 +607,7 @@ export function ShelfView() {
           </p>
         </div>
       )}
-      {visibleBooks.length > 0 &&
+      {visibleBooks.length > 0 && (!needle || shownCount > 0) &&
         groups.map(({ regal, books: shelfBooks }) => {
           const name = regal ?? UNSORTED;
           const isCollapsed = withHeadings && collapsed.has(name);
