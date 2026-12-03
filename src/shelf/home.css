@@ -1,3 +1,14 @@
+/* Text colours that keep their contrast in both themes. */
+:root {
+  --home-danger: #a8322a;
+  --home-warn: #8a5508;
+}
+
+:root[data-theme="dark"] {
+  --home-danger: #ff9b8f;
+  --home-warn: #f4c06a;
+}
+
 /* The start page. */
 .home {
   max-width: 1240px;
@@ -174,7 +185,7 @@
 .home-due.late,
 .home-due.today {
   background: color-mix(in srgb, #c0392b 12%, transparent);
-  color: #b03a2e;
+  color: var(--home-danger);
 }
 
 .home-inc {
@@ -213,12 +224,12 @@
 
 .prio-p1 .home-prio {
   background: color-mix(in srgb, #c0392b 14%, transparent);
-  color: #b03a2e;
+  color: var(--home-danger);
 }
 
 .prio-p2 .home-prio {
   background: color-mix(in srgb, #d68910 16%, transparent);
-  color: #a3680a;
+  color: var(--home-warn);
 }
 
 .home-initials {
@@ -262,6 +273,17 @@
 
 .home-cover.small {
   zoom: 0.3;
+}
+
+/* Every cover as wide as on the shelf (else its width follows the title). */
+.home-cover .book-cover-large {
+  width: 220px;
+}
+
+.home-none {
+  margin: 4px 4px 10px;
+  color: var(--c-muted);
+  font-size: 13px;
 }
 
 .home-books {

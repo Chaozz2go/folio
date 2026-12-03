@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, Clock, FileText, ListChecks, Plus, TriangleAlert, Users } from "lucide-react";
 import { activityLog, completeTask, listIncidents, myTasks, teamChanges } from "../api/shelf";
 import type { ActivityEntry, BookSummary, Incident, MyTask, TeamChange } from "../api/types";
@@ -7,7 +7,7 @@ import { recentPages, type RecentPage } from "../ui/recent";
 import { relativeTime } from "../ui/time";
 import { BookCover } from "./BookCover";
 import { groupOf, TASKS_CHANGED } from "./TasksPage";
-import { duration, parseStamp, phaseLabel, phaseOf } from "../incident/incident";
+import { duration, parseStamp, phaseLabel, phaseOf, PRIORITIES } from "../incident/incident";
 import "./home.css";
 
 /** "Guten Morgen" until 11, "Guten Tag" until 18, else "Guten Abend". */
@@ -33,6 +33,12 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+
+/** P1 … P4 first, then without (or an unknown) priority. */
+const prioRank = (p: string) => {
+  const i = (PRIORITIES as readonly string[]).indexOf(p.trim().toUpperCase());
+  return i < 0 ? PRIORITIES.length : i;
+};
 
 const ORDER = { late: 0, today: 1, week: 2, later: 3, none: 4 } as const;
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -71,9 +77,17 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
   const [changes, setChanges] = useState<TeamChange[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  useShelfChanged(() => setReload((n) => n + 1));
+  // Many changes come in bursts (a colleague typing): read again once things are quiet.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useShelfChanged(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setReload((n) => n + 1), 1000);
+  });
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const incidentBooks = useMemo(() => books.filter((b) => b.kind === "incident").map((b) => b.id), [books]);
+  // A key that only changes when the incident books do (not with every new list of books).
+  const incidentKey = useMemo(() => books.filter((b) => b.kind === "incident").map((b) => b.id).join("\n"), [books]);
   useEffect(() => {
     let live = true;
     // Each card on its own: what fails (also at once) only leaves its card away.
@@ -84,7 +98,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
     else setChanges([]);
     // Every incident book on its own: one that cannot be read does not hide the others.
     Promise.all(
-      incidentBooks.map((bookId) =>
+      (incidentKey ? incidentKey.split("\n") : []).map((bookId) =>
         later(() => listIncidents(bookId)).then(
           (list) => (list ?? []).map((incident) => ({ bookId, incident })),
           () => [],
@@ -94,7 +108,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
     return () => {
       live = false;
     };
-  }, [area, incidentBooks, shelfPath, reload]);
+  }, [area, incidentKey, shelfPath, reload]);
 
   const go = (section: ShelfSection) => requestLeave(() => openShelf(section));
   const open = (bookId: string, pageId?: string) => requestLeave(() => (pageId ? openBook(bookId, pageId) : openBook(bookId)));
@@ -115,21 +129,35 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
 
   // Zuletzt bearbeitet: own page edits, each page once.
   const lastEdits = useMemo(() => {
+    const known = new Set(books.map((b) => b.id));
+    // Newest first: what was deleted, moved or renamed later is no longer there under that id.
+    const gone = new Set<string>();
     const seen = new Set<string>();
-    return edits
-      .filter((e) => e.user === me && (e.action === "geändert" || e.action === "angelegt") && e.target.endsWith(".md"))
-      .filter((e) => !seen.has(e.target) && !!seen.add(e.target))
-      .slice(0, 5);
-  }, [edits, me]);
+    const out: ActivityEntry[] = [];
+    for (const e of edits) {
+      if (["gelöscht", "verschoben", "umbenannt", "in Regal gestellt"].includes(e.action)) gone.add(e.target);
+      if (e.user !== me || !(e.action === "geändert" || e.action === "angelegt") || !e.target.endsWith(".md")) continue;
+      if (gone.has(e.target) || seen.has(e.target) || !known.has(placeOf(e.target).bookId)) continue;
+      seen.add(e.target);
+      out.push(e);
+    }
+    return out.slice(0, 5);
+  }, [edits, me, books]);
 
   const dueTasks = useMemo(() => [...tasks].sort((a, b) => ORDER[groupOf(a)] - ORDER[groupOf(b)]).slice(0, 4), [tasks]);
+  const taskKey = (t: MyTask) => `${t.area}|${t.pageId}|${t.line}`;
   const tick = async (t: MyTask) => {
+    // Once only: a second call would tick off the next open task with the same text.
+    if (busy) return;
+    setBusy(taskKey(t));
     try {
       await completeTask(t);
-      setTasks((old) => old.filter((x) => !(x.pageId === t.pageId && x.line === t.line)));
+      setTasks((old) => old.filter((x) => taskKey(x) !== taskKey(t)));
       window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
     } catch (e) {
       setError(`Aufgabe nicht abgehakt: ${errText(e)}`);
+    } finally {
+      setBusy(null);
     }
   };
   const openTask = (t: MyTask) =>
@@ -144,8 +172,8 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
         .filter(({ incident }) => phaseOf(incident.status) !== "abgeschlossen")
         .sort(
           (a, b) =>
-            a.incident.priority.localeCompare(b.incident.priority) ||
-            (parseStamp(a.incident.start)?.getTime() ?? 0) - (parseStamp(b.incident.start)?.getTime() ?? 0),
+            prioRank(a.incident.priority) - prioRank(b.incident.priority) ||
+            (parseStamp(a.incident.start)?.getTime() ?? Infinity) - (parseStamp(b.incident.start)?.getTime() ?? Infinity),
         )
         .slice(0, 4),
     [incidents],
@@ -197,7 +225,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                       </span>
                     )}
                     <span className="home-text">
-                      <strong>{p.bookTitle}</strong>
+                      <strong>{b?.title ?? p.bookTitle}</strong>
                       <small>
                         {placeOf(p.pageId).crumb.split(" › ")[1]} › {p.title}
                       </small>
@@ -209,13 +237,19 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
           </Card>
         )}
         {dueTasks.length > 0 && (
-          <Card title="Meine Aufgaben" Icon={ListChecks} more={["Alle anzeigen", () => go("tasks")]}>
+          <Card title="Meine Aufgaben" Icon={ListChecks} more={["Alle Aufgaben", () => go("tasks")]}>
             <ul className="home-list">
               {dueTasks.map((t) => {
                 const g = groupOf(t);
                 return (
-                  <li key={`${t.area}|${t.pageId}|${t.line}`} className="home-task">
-                    <input type="checkbox" aria-label={`${t.text} erledigt`} onChange={() => tick(t)} />
+                  <li key={taskKey(t)} className="home-task">
+                    <input
+                      type="checkbox"
+                      aria-label={`${t.text} erledigt`}
+                      checked={busy === taskKey(t)}
+                      disabled={busy !== null}
+                      onChange={() => void tick(t)}
+                    />
                     <button type="button" onClick={() => openTask(t)}>
                       <span className="home-text">
                         <strong>{t.text}</strong>
@@ -229,8 +263,9 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
             </ul>
           </Card>
         )}
-        {lastEdits.length > 0 && (
-          <Card title="Zuletzt bearbeitet" Icon={Clock} more={["Alle anzeigen", () => go("recent")]}>
+        {books.length > 0 && (
+          <Card title="Zuletzt bearbeitet" Icon={Clock} more={["Geänderte Bücher", () => go("recent")]}>
+            {lastEdits.length === 0 && <p className="home-none">In den letzten 7 Tagen hast du keine Seite geändert.</p>}
             <ul className="home-list">
               {lastEdits.map((e) => {
                 const place = placeOf(e.target);
@@ -257,7 +292,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                 const start = parseStamp(i.start);
                 return (
                   <li key={i.pageId}>
-                    <button type="button" className={`home-inc prio-${i.priority.toLowerCase()}`} onClick={() => open(bookId, i.pageId)}>
+                    <button type="button" className={`home-inc prio-${i.priority.trim().toLowerCase() || "none"}`} onClick={() => open(bookId, i.pageId)}>
                       <span className="home-inc-no">{i.number}</span>
                       <span className="home-text">
                         <strong>{i.title}</strong>
@@ -266,7 +301,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                           {start ? ` · seit ${duration(Math.max(0, Date.now() - start.getTime()))}` : ""}
                         </small>
                       </span>
-                      <span className="home-prio">{i.priority}</span>
+                      <span className="home-prio">{i.priority.trim().toUpperCase() || "–"}</span>
                     </button>
                   </li>
                 );
@@ -285,7 +320,7 @@ export function HomePage({ books, shelfPath, onNewBook }: Props) {
                     </span>
                     <span className="home-text">
                       <strong>
-                        {c.user} hat „{c.pageTitle}“ {c.kind === "neu" ? "angelegt" : "geändert"}
+                        {c.user} hat „{c.pageTitle}“ {c.kind === "neu" ? "angelegt" : c.kind === "kommentiert" ? "kommentiert" : "geändert"}
                       </strong>
                       <small>{relativeTime(c.at)}</small>
                     </span>
