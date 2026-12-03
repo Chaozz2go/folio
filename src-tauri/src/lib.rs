@@ -127,6 +127,7 @@ pub fn run() {
             commands::set_regal,
             commands::rename_regal,
             commands::list_regale,
+            commands::create_regal,
             commands::remove_regal,
             commands::migrate_regale,
             commands::shelve_loose,
