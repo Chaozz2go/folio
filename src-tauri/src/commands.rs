@@ -376,6 +376,8 @@ pub async fn set_shelf_path(
 ) -> Result<(), String> {
     let path = PathBuf::from(path);
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    // A new (empty) shelf gets the standard Regal and the introduction book.
+    s(shelf::guide::prepare_shelf(&path))?;
     let loc = settings_location(&app)?;
     settings::save_shelf(&loc, &path).map_err(|e| e.to_string())?;
     settings::update(&loc.dir, |s| s.area = None).map_err(|e| e.to_string())?;

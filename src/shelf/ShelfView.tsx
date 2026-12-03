@@ -117,7 +117,6 @@ function groupByRegal(books: BookSummary[], folders: string[] = []): Group[] {
   return groups;
 }
 
-const GUIDE_KEY = "folio.guideCreated.";
 
 type SortKey = "title" | "modified" | "pages";
 const SORT_KEY = "folio.shelfSort";
@@ -273,13 +272,8 @@ export function ShelfView() {
 
   const refresh = useCallback(async () => {
     try {
-      let found = await scanShelf();
-      // A new, empty shelf starts with the introduction book (once per shelf).
-      // Not in the team's shelf: there it would land for everybody.
-      if (found.length === 0 && shelfPath && team?.area !== "team" && !readFlag(GUIDE_KEY + shelfPath)) {
-        writeFlag(GUIDE_KEY + shelfPath, true);
-        found = [await createGuideBook()];
-      }
+      // (A new shelf gets its introduction book from the backend when Folio opens it.)
+      const found = await scanShelf();
       setBooks(await migrateFavorites(shelfPath, found));
       const folders = await Promise.resolve()
         .then(() => listRegale())

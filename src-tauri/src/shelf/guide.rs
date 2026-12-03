@@ -39,6 +39,32 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("05 Zusammenarbeit", "04 Akten.md", include_str!("../../guide/05 Zusammenarbeit/04 Akten.md")),
 ];
 
+/// Marks a shelf that Folio has set up (so a deleted guide does not come back).
+const PREPARED: &str = ".buchapp/eingerichtet";
+
+/// Sets a shelf up the first time Folio opens it: the folder, and — when it holds no books
+/// yet — the standard Regal with the introduction book in it. Once per shelf; returns the
+/// guide when it was made.
+pub fn prepare_shelf(root: &Path) -> Result<Option<BookSummary>> {
+    fs::create_dir_all(root)?;
+    let marker = root.join(PREPARED);
+    if marker.exists() {
+        return Ok(None);
+    }
+    let empty = super::scan::scan_shelf(root)?.is_empty();
+    let guide = if empty {
+        let book = create_guide(root)?;
+        Some(super::ops::set_regal(root, &book.id, Some(super::ops::DEFAULT_REGAL))?)
+    } else {
+        None
+    };
+    if let Some(dir) = marker.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::write(&marker, "")?;
+    Ok(guide)
+}
+
 /// Writes the guide as a new book (a new folder if the name is taken) and
 /// returns it. Links inside the guide are relative, so a renamed folder is fine.
 pub fn create_guide(root: &Path) -> Result<BookSummary> {
@@ -76,6 +102,26 @@ mod tests {
     use super::*;
     use crate::shelf::links::{markdown_pages, resolve};
     use tempfile::TempDir;
+
+    #[test]
+    fn a_new_shelf_gets_the_standard_regal_with_the_guide_once() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path().join("Bücherregal");
+        let guide = prepare_shelf(&root).unwrap().expect("a fresh shelf gets the guide");
+        assert_eq!(guide.id, format!("{}/{TITLE}", super::super::ops::DEFAULT_REGAL));
+        assert!(root.join(super::super::ops::DEFAULT_REGAL).join(super::super::regal::REGAL_FILE).is_file());
+        assert!(root.join(&guide.id).join("buch.json").is_file());
+        // once only: deleted later, it does not come back
+        fs::remove_dir_all(root.join(&guide.id)).unwrap();
+        assert!(prepare_shelf(&root).unwrap().is_none());
+        assert!(!root.join(&guide.id).exists());
+        // a shelf that has books already gets nothing
+        let full = tmp.path().join("Voll");
+        fs::create_dir_all(full.join("Handbuch")).unwrap();
+        fs::write(full.join("Handbuch/buch.json"), "{}").unwrap();
+        assert!(prepare_shelf(&full).unwrap().is_none());
+        assert!(!full.join(super::super::ops::DEFAULT_REGAL).exists());
+    }
 
     #[test]
     fn creates_the_guide_with_cover_favorite_and_bookmark() {

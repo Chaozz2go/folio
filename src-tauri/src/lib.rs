@@ -36,11 +36,24 @@ pub fn run() {
             if let (true, Ok(mut area)) = (start_team, state.area.lock()) {
                 *area = settings::Area::Team;
             }
-            if shelf.is_none() && loc.portable {
-                // A portable app starts right away with its own shelf next to the exe.
-                let own = loc.dir.join(settings::PORTABLE_SHELF);
-                if std::fs::create_dir_all(&own).is_ok() && settings::save_shelf(&loc, &own).is_ok() {
-                    shelf = Some(own);
+            if shelf.is_none() {
+                // Folio starts right away with its own shelf: next to a portable exe, else in
+                // the documents ("Dokumente\\Folio\\Bücherregal"). The assistant can change it.
+                let own = if loc.portable {
+                    Some(loc.dir.join(settings::PORTABLE_SHELF))
+                } else {
+                    app.path().document_dir().ok().map(|d| d.join("Folio").join(settings::PORTABLE_SHELF))
+                };
+                if let Some(own) = own {
+                    if std::fs::create_dir_all(&own).is_ok() && settings::save_shelf(&loc, &own).is_ok() {
+                        shelf = Some(own);
+                    }
+                }
+            }
+            // A new own shelf gets the standard Regal and the introduction book (once).
+            if let Some(own) = &shelf {
+                if let Err(e) = shelf::guide::prepare_shelf(own) {
+                    eprintln!("Regal {} nicht eingerichtet: {e}", own.display());
                 }
             }
             // The window is created here (not from the config) so a portable app can keep the

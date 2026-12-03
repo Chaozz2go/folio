@@ -175,7 +175,6 @@ describe("ShelfView", () => {
   });
 
   it("asks when the chosen shelf folder is Folio's program folder", async () => {
-    // (a shelf with a book: an empty one would get the guide book first)
     api.scanShelf.mockResolvedValue([mk("Rust")]);
     api.shelfFolderSuggestion.mockImplementation(async (p) => (p === "C:/Folio-Portable" ? "C:/Folio-Portable/Bücherregal" : null));
     vi.mocked(dialogApi.open).mockResolvedValue("C:/Folio-Portable");
@@ -624,17 +623,12 @@ describe("ShelfView", () => {
     const guide = mk("Willkommen bei Folio", { favorite: true, pageCount: 15 });
     beforeEach(() => localStorage.clear());
 
-    it("comes with a new, empty shelf, once", async () => {
+    it("is not made by the shelf view (Folio sets a new shelf up when it opens it)", async () => {
       api.scanShelf.mockResolvedValue([]);
       api.createGuideBook.mockResolvedValue(guide);
-      const { unmount } = render(<ShelfView />);
-      expect(await screen.findByText("Willkommen bei Folio", CAPTION)).toBeInTheDocument();
-      expect(api.createGuideBook).toHaveBeenCalledTimes(1);
-      unmount();
-      // Deleted again: the shelf stays empty.
       render(<ShelfView />);
       expect(await screen.findByText(/Noch keine Bücher/)).toBeInTheDocument();
-      expect(api.createGuideBook).toHaveBeenCalledTimes(1);
+      expect(api.createGuideBook).not.toHaveBeenCalled();
     });
 
     it("is not added to a shelf that has books", async () => {
