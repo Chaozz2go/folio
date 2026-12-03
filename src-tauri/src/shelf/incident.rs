@@ -345,7 +345,14 @@ pub fn entry_text(text: &str) -> String {
         .enumerate()
         .map(|(i, l)| if i == 0 { l.to_string() } else { keep_as_text(l) })
         .collect();
-    lines.join("  \n  ")
+    let mut out = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            out.push_str(if line.starts_with("![") { "\n\n  " } else { "  \n  " });
+        }
+        out.push_str(line);
+    }
+    out
 }
 
 /// Escapes what would make a line a list item, heading, quote, numbered item, code fence or
@@ -401,7 +408,16 @@ pub fn add_timeline_line(md: &str, line: &str) -> String {
     // them without indent after a line break), up to the first blank line.
     let last_item = (head + 1..end).rev().find(|&i| lines[i].starts_with("- ")).map(|first| {
         let mut i = first;
-        while i + 1 < end && !lines[i + 1].trim().is_empty() && !lines[i + 1].starts_with("- ") {
+        while i + 1 < end {
+            let next = lines[i + 1];
+            if next.starts_with("- ") { break; }
+            if next.trim().is_empty() {
+                if i + 2 < end && lines[i + 2].starts_with("  ![") {
+                    i += 1;
+                    continue;
+                }
+                break;
+            }
             i += 1;
         }
         i

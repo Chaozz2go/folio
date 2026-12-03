@@ -192,6 +192,13 @@ fn first_chapter_as(root: &Path, book_id: &str, title: &str) -> Result<String> {
 
 /// A new Akte: the kind, its document list (if given) and the chapter "01 Akte".
 pub fn create(root: &Path, title: &str, list_page: Option<&str>) -> Result<BookSummary> {
+    let available = lists(root);
+    let list_page = list_page.filter(|p| !p.is_empty()).or_else(|| {
+        (available.len() == 1).then(|| available[0].page_id.as_str())
+    });
+    if let Some(p) = list_page {
+        read_list(root, p).ok_or_else(|| ShelfError::Invalid(format!("„{p}“ ist keine Dokumentliste.")))?;
+    }
     let book = create_book(root, title)?;
     set_meta_key(root, &book.id, "art", Value::String(KIND.into()))?;
     if let Some(list) = list_page.filter(|l| !l.is_empty()) {
@@ -632,9 +639,27 @@ mod tests {
         assert_eq!(list_of(r, &akte.id).unwrap().page_id, "Vorgaben/01 K/01 Liste.md");
         write(r, "Vorgaben/01 K/02 Andere.md", "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 1 | X |\n");
         assert_eq!(lists(r).len(), 2);
-        assert!(list_of(r, &akte.id).is_none(), "two lists, none chosen");
+        assert_eq!(list_of(r, &akte.id).unwrap().page_id, "Vorgaben/01 K/01 Liste.md", "the original list stays assigned");
         let chosen = create(r, "Anna", Some("Vorgaben/01 K/02 Andere.md")).unwrap();
         assert_eq!(list_of(r, &chosen.id).unwrap().types[0].name, "X");
+    }
+
+    #[test]
+    fn multiple_akten_keep_the_same_document_list() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        let page = "Vorgaben/01 K/01 Liste.md";
+        write(r, page, LIST);
+        let a = create(r, "Anna", None).unwrap();
+        let b = create(r, "Max", None).unwrap();
+        let b = super::super::ops::set_regal(r, &b.id, Some("Akten")).unwrap();
+        assert_eq!(a.kind.as_deref(), Some(KIND));
+        assert_eq!(b.kind.as_deref(), Some(KIND));
+        for id in [&a.id, &b.id] {
+            let meta: Value = serde_json::from_str(&fs::read_to_string(r.join(id).join("buch.json")).unwrap()).unwrap();
+            assert_eq!(meta["liste"].as_str(), Some(page));
+            assert_eq!(list_of(r, id).unwrap().page_id, page);
+        }
     }
 
     #[test]

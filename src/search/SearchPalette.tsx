@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { search } from "../api/shelf";
-import type { SearchHit } from "../api/types";
+import { search, scanShelf } from "../api/shelf";
+import type { SearchHit, BookSummary } from "../api/types";
 import { useApp } from "../state/AppState";
 import { conflictOpen, UnresolvedConflictError } from "../book/ConflictDialog";
 import { highlight } from "./highlight";
@@ -42,6 +42,16 @@ export function SearchPalette() {
 function Palette({ onClose }: { onClose(): void }) {
   const { openBook } = useApp();
   const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<"content" | "akte" | "book" | "all">("content");
+  const catalog = useRef<Promise<BookSummary[]> | null>(null);
+  const names = async (q: string, scope: typeof mode): Promise<SearchHit[]> => {
+    catalog.current ??= scanShelf().catch(e => { catalog.current = null; throw e; });
+    const normalize = (s: string) => s.toLocaleLowerCase("de").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+    const words = normalize(q).split(/[,\s]+/).filter(Boolean);
+    return (await catalog.current).filter(b => (scope === "all" || (scope === "akte" ? b.kind === "akte" : b.kind !== "akte")) && words.every(w => normalize(b.title).includes(w)))
+      .sort((a,b) => a.title.localeCompare(b.title, "de"))
+      .map(b => ({ pageId: "", bookId: b.id, bookTitle: b.title, chapterTitle: b.regal ?? "", pageTitle: b.kind === "akte" ? "Akte" : "Buch", snippet: "", ranges: [], exact: true, words: [] }));
+  };
   const [hits, setHits] = useState<SearchHit[]>([]);
   /** The trimmed query `hits` belong to (null: no result yet). */
   const [answered, setAnswered] = useState<string | null>(null);
@@ -61,7 +71,8 @@ function Palette({ onClose }: { onClose(): void }) {
       return;
     }
     const timer = setTimeout(() => {
-      search(trimmed, LIMIT).then(
+      const pending = mode === "content" ? search(trimmed, LIMIT) : mode === "all" ? Promise.all([names(trimmed, mode), search(trimmed, LIMIT)]).then(([a,b]) => [...a,...b]) : names(trimmed, mode);
+      pending.then(
         (result) => {
           if (mine !== seq.current) return; // a newer query superseded this one
           setHits(result);
@@ -78,7 +89,7 @@ function Palette({ onClose }: { onClose(): void }) {
       );
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [trimmed]);
+  }, [trimmed, mode]);
 
   useEffect(() => {
     const el = listRef.current?.querySelectorAll('[role="option"]')[selected];
@@ -93,8 +104,8 @@ function Palette({ onClose }: { onClose(): void }) {
     }
     onClose();
     // The words as they are on the page (a typo in the query is not there).
-    requestJump(hit.pageId, hit.words.length > 0 ? hit.words.join(" ") : trimmed);
-    openBook(hit.bookId, hit.pageId);
+    if (hit.pageId) requestJump(hit.pageId, hit.words.length > 0 ? hit.words.join(" ") : trimmed);
+    openBook(hit.bookId, hit.pageId || null);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -130,6 +141,9 @@ function Palette({ onClose }: { onClose(): void }) {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
         />
+        <div className="search-modes" role="group" aria-label="Suchmodus">
+          {([["all","Alle"],["akte","Aktenname"],["book","Buchtitel"],["content","Inhalt"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => { ++seq.current; setHits([]); setAnswered(null); setSelected(0); setError(null); setMode(id); }}>{label}</button>)}
+        </div>
         {error && (
           <p className="search-error" role="alert">
             {error}
@@ -147,7 +161,7 @@ function Palette({ onClose }: { onClose(): void }) {
                 </li>
               ),
               <li
-                key={hit.pageId}
+                key={hit.pageId || `book:${hit.bookId}`}
                 className="search-hit"
                 role="option"
                 aria-selected={i === selected}
@@ -155,9 +169,9 @@ function Palette({ onClose }: { onClose(): void }) {
                 onClick={() => pick(hit)}
               >
                 <div className="search-hit-path">
-                  {hit.bookTitle} › {hit.chapterTitle} › {hit.pageTitle}
+                  {hit.pageId ? `${hit.bookTitle} › ${hit.chapterTitle} › ${hit.pageTitle}` : hit.bookTitle}
                 </div>
-                <div className="search-hit-snippet">{highlight(hit.snippet, hit.ranges)}</div>
+                <div className="search-hit-snippet">{hit.pageId ? highlight(hit.snippet, hit.ranges) : [hit.chapterTitle, hit.pageTitle].filter(Boolean).join(" · ")}</div>
               </li>,
             ])}
           </ul>

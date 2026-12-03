@@ -16,6 +16,7 @@ import {
   loadBook,
   removeCover,
   renameRegal,
+  createRegal,
   listRegale,
   removeRegal,
   shelveLoose,
@@ -66,6 +67,7 @@ import { backupChanged } from "../ui/backupWatch";
 import "./shelf.css";
 
 type Dialog =
+  | { kind: "createRegal" }
   | { kind: "new"; regal: string | null }
   | { kind: "regal"; book: BookSummary }
   | { kind: "renameRegal"; regal: string }
@@ -456,6 +458,7 @@ export function ShelfView() {
               <List size={17} />
             </button>
           </div>
+          <button type="button" className="btn-primary" onClick={() => setDialog({ kind: "createRegal" })}><Plus size={18} /> Regal erstellen</button>
           <button
             type="button"
             className="btn-primary"
@@ -713,22 +716,27 @@ export function ShelfView() {
           submitLabel="Anlegen"
           offerKinds
           docLists={docLists}
+          regale={regale}
+          initialRegal={dialog.regal}
           onCancel={() => setDialog(null)}
-          onSubmit={(title, kind, list) => {
+          onSubmit={(title, kind, list, targetRegal) => {
             setDialog(null);
             void run(async () => {
               const created =
                 kind === "incident"
-                  ? await createIncidentBook(title, dialog.regal)
+                  ? await createIncidentBook(title, targetRegal)
                   : kind === "akte"
-                    ? await createAkte(title, dialog.regal, list)
-                    : await createBook(title, dialog.regal);
+                    ? await createAkte(title, targetRegal, list)
+                    : await createBook(title, targetRegal);
               setBooks((bs) => [...bs, created]);
               // A new book comes with an empty first page: start writing right away.
               openBook(created.id);
             });
           }}
         />
+      )}
+      {dialog?.kind === "createRegal" && (
+        <NewBookDialog heading="Regal erstellen" submitLabel="Erstellen" onCancel={() => setDialog(null)} onSubmit={(name) => { setDialog(null); void run(async () => { await createRegal(name); await refresh(); }); }} />
       )}
       {dialog?.kind === "rename" && (
         <NewBookDialog

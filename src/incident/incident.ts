@@ -143,8 +143,11 @@ export function entryText(text: string): string {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((l, i) => (i === 0 ? l : keepLineAsText(l)))
-    .join("  \n  ");
+    .reduce((out, l, i) => {
+      if (i === 0) return l;
+      const image = /^!\[[^\]]*\]\(/.test(l);
+      return out + (image ? "\n\n  " : "  \n  ") + keepLineAsText(l);
+    }, "");
 }
 
 /** A timeline entry, read from the plain text of its list item. */

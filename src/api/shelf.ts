@@ -53,6 +53,7 @@ export const shelveLoose = () => invoke<MigrateResult>("shelve_loose");
 /** Moves a book into the Regal folder `regal` (or out of it); returns it under its new id. */
 export const setRegal = (bookId: string, regal: string | null) =>
   invoke<BookSummary>("set_regal", { bookId, regal });
+export const createRegal = (name: string) => invoke<void>("create_regal", { name });
 export const renameRegal = (old: string, newName: string) =>
   invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>

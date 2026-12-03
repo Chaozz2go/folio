@@ -62,7 +62,7 @@ export function AkteView({ bookId, title, onOpenPage, onError }: Props) {
       (e) => onError(errText(e)),
     );
   useShelfChanged((ids) => {
-    if (ids.some((id) => id === bookId || id.startsWith(`${bookId}/`) || bookId.startsWith(`${id}/`))) load();
+    if (ids.length) { load(); loadLists(); }
   });
   // Files still being copied: look again in a moment.
   const settling = view?.loose.some((l) => l.settling) ?? false;
