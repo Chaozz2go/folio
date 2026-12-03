@@ -246,8 +246,7 @@
   cursor: pointer;
 }
 
-.ov-list tbody tr:hover,
-.ov-list tbody tr.chosen {
+.ov-list tbody tr:hover {
   background: var(--c-hover);
 }
 
@@ -443,4 +442,54 @@
 
 .ov-bar > .prio-p3 {
   background: #9cbf7a;
+}
+
+.ov-list tbody tr.chosen {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.ov-list tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ov-list {
+  overflow-x: auto;
+}
+
+.ov-books {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 18px;
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+
+.ov-book {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 14px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 13px;
+}
+
+.ov-book:hover {
+  background: var(--c-hover);
+}
+
+.ov-book-dot {
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.ov-book-new {
+  border-style: dashed;
+  color: var(--accent);
 }

@@ -37,8 +37,9 @@ const runbook = (title: string, systems: string[]): Runbook => ({
   uses: 0,
 });
 
+const onNewBook = vi.fn();
 const show = async (books = [book("Störungen")]) => {
-  render(<IncidentsOverview books={books} />);
+  render(<IncidentsOverview books={books} onNewBook={onNewBook} />);
   await act(async () => {});
 };
 const kpi = (label: string) => screen.getByRole("group", { name: label });
@@ -139,5 +140,70 @@ describe("IncidentsOverview", () => {
     await show([book("Störungen"), book("Kaputt")]);
     expect(numbers()).toEqual(["INC-1"]);
     expect(screen.getByRole("alert").textContent).toContain("Kaputt");
+  });
+
+  it("gives no all-clear while loading or when no book can be read", async () => {
+    let answer!: (l: Incident[]) => void;
+    api.listIncidents.mockReturnValue(new Promise((r) => (answer = r)) as never);
+    render(<IncidentsOverview books={[book("Störungen")]} onNewBook={onNewBook} />);
+    expect(kpi("Aktiv").textContent).toContain("–");
+    expect(screen.queryByText(/Keine offenen Incidents/)).toBeNull();
+    expect(screen.getByText(/Lädt/)).toBeInTheDocument();
+    await act(async () => answer([]));
+    expect(screen.getByText(/Keine offenen Incidents/)).toBeInTheDocument();
+    cleanup();
+    api.listIncidents.mockRejectedValue(new Error("weg"));
+    await show([book("A"), book("B")]);
+    expect(kpi("Aktiv").textContent).toContain("–");
+    expect(screen.queryByText(/Keine offenen Incidents/)).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/Kein Incident-Buch ließ sich lesen/);
+    expect(screen.getByRole("alert").textContent).not.toMatch(/übrigen/);
+  });
+
+  it("says when the timeline cannot be read, and keeps names with underscores", async () => {
+    api.readPage.mockImplementation(async (id: string) => {
+      if (id.endsWith("INC-2.md")) throw new Error("gesperrt");
+      return "## Zeitlinie\n\n- 03.12. 09:24 Lisa: Dienst srv\\_mail\\_01 und app_db neu gestartet, **sofort**\n";
+    });
+    await show();
+    const first = await screen.findByRole("region", { name: "Timeline INC-1" });
+    expect(await within(first).findByText("Dienst srv_mail_01 und app_db neu gestartet, sofort")).toBeInTheDocument();
+    fireEvent.click(rows()[1]);
+    const card = await screen.findByRole("region", { name: "Timeline INC-2" });
+    expect(await within(card).findByText(/ließ sich nicht lesen/)).toBeInTheDocument();
+  });
+
+  it("chooses with the keyboard: focus shows the timeline, arrows move, Enter opens", async () => {
+    await show();
+    const [r1, r2] = rows();
+    act(() => r2.focus());
+    expect(await screen.findByRole("region", { name: "Timeline INC-2" })).toBeInTheDocument();
+    expect(r2).toHaveAttribute("aria-current", "true");
+    fireEvent.keyDown(r2, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(r1);
+    fireEvent.keyDown(r1, { key: "Enter" });
+    expect(app.openBook).toHaveBeenCalledWith("Störungen", "Störungen/02 2026/INC-1.md");
+  });
+
+  it("treats a missing priority as P3 (like the board), and the shown one follows the filter", async () => {
+    await show();
+    const prio = screen.getByRole("list", { name: "Nach Priorität" });
+    expect(within(prio).getByText("P3").closest("li")!.textContent).toContain("3");
+    const last = rows()[4];
+    expect(last.textContent).toContain("P3");
+    fireEvent.click(rows()[1]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Priorität" }), { target: { value: "P1" } });
+    expect(screen.getByRole("region", { name: "Timeline INC-1" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Incident suchen" }), { target: { value: "gibtsnicht" } });
+    expect(screen.getByText(/Kein offener Incident passt/)).toBeInTheDocument();
+  });
+
+  it("leads to each incident book's board and to a new incident book", async () => {
+    await show([book("Störungen"), book("Netz")]);
+    const boards = screen.getByRole("navigation", { name: "Incident-Bücher" });
+    fireEvent.click(within(boards).getByRole("button", { name: "Netz" }));
+    expect(app.openBook).toHaveBeenCalledWith("Netz");
+    fireEvent.click(within(boards).getByRole("button", { name: /Neues Incident-Buch/ }));
+    expect(onNewBook).toHaveBeenCalled();
   });
 });

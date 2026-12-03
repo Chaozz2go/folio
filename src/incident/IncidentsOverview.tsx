@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, CircleAlert, CircleCheck, Clock, Eye, Plus, Search, Siren } from "lucide-react";
 import { createIncident, listIncidents, listRunbooks, readPage } from "../api/shelf";
 import type { BookSummary, Incident, Runbook } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { duration, KINDS, parseEntry, parseStamp, phaseLabel, phaseOf, PHASES, PRIORITIES, sectionText, showStamp, TIMELINE, type Entry } from "./incident";
+import { duration, KINDS, parseEntry, plain, parseStamp, phaseLabel, phaseOf, PHASES, PRIORITIES, sectionText, showStamp, TIMELINE, type Entry } from "./incident";
 import { NewIncidentDialog } from "./IncidentBoard";
+import { bookOfPage } from "../shelf/ids";
 import "./overview.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -15,24 +16,16 @@ interface Found {
   incident: Incident;
 }
 
-/** P1 … P4 first, then without (or an unknown) priority; within, the oldest first. */
-const prioRank = (p: string) => {
-  const i = (PRIORITIES as readonly string[]).indexOf(p.trim().toUpperCase());
-  return i < 0 ? PRIORITIES.length : i;
+/** The priority as the board shows it: P1 … P4, and P3 for none or an unknown one. */
+const prioOf = (p: string) => {
+  const v = p.trim().toUpperCase();
+  return (PRIORITIES as readonly string[]).includes(v) ? v : "P3";
 };
+const prioRank = (p: string) => (PRIORITIES as readonly string[]).indexOf(prioOf(p));
 const startOf = (i: Incident) => parseStamp(i.start)?.getTime() ?? null;
 
-/** "Allgemein/Runbooks/01 Betrieb/02 X.md" → "Allgemein/Runbooks". */
-const bookOfPage = (pageId: string) => pageId.split("/").slice(0, -2).join("/");
-
-/** Markdown of a list item, as plain text. */
-const plainLine = (md: string) =>
-  md
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "(Bild)")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1")
-    .replace(/(\*\*|__|\*|_|`)/g, "")
-    .trim();
+/** A list item's Markdown as plain text: no emphasis, links as their text, escapes undone (srv\\_01 → srv_01). */
+const plainLine = (md: string) => plain(md).replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1").trim();
 
 /** The visible timeline entries of an incident page, oldest first. */
 function timelineOf(md: string): Entry[] {
@@ -107,9 +100,11 @@ function StatusRing({ counts, total }: { counts: [string, number][]; total: numb
 }
 
 /** All incident books of the area at a glance: what runs, what was fixed, where to look. */
-export function IncidentsOverview({ books }: { books: BookSummary[] }) {
+export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; onNewBook(): void }) {
   const { openBook, requestLeave } = useApp();
-  const [found, setFound] = useState<Found[]>([]);
+  // null while loading: no all-clear before anything was read.
+  const [loaded, setLoaded] = useState<Found[] | null>(null);
+  const found = loaded ?? [];
   const [failed, setFailed] = useState<string[]>([]);
   const [runbooks, setRunbooks] = useState<Runbook[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -117,12 +112,29 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
   const [prio, setPrio] = useState("");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
-  const [timeline, setTimeline] = useState<{ pageId: string; entries: Entry[] | null } | null>(null);
+  const [timeline, setTimeline] = useState<{ pageId: string; entries: Entry[] | null | "error" } | null>(null);
   const [creating, setCreating] = useState(false);
   const [reload, setReload] = useState(0);
-  useShelfChanged(() => setReload((n) => n + 1));
-
+  const [reloadRunbooks, setReloadRunbooks] = useState(0);
   const ids = useMemo(() => books.map((b) => b.id).join("\n"), [books]);
+  // Only what concerns it, and once a burst of changes is over (team folders on a share change often).
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef({ incidents: false, runbooks: false });
+  useShelfChanged((changed) => {
+    const mine = idsRef.current ? idsRef.current.split("\n") : [];
+    const inBook = (id: string) => mine.some((b) => id === b || id.startsWith(`${b}/`));
+    if (changed.length === 0 || changed.some(inBook)) pending.current.incidents = true;
+    if (changed.length === 0 || changed.some((id) => !inBook(id))) pending.current.runbooks = true;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (pending.current.incidents) setReload((n) => n + 1);
+      if (pending.current.runbooks) setReloadRunbooks((n) => n + 1);
+      pending.current = { incidents: false, runbooks: false };
+    }, 800);
+  });
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   useEffect(() => {
     let live = true;
     const later = <T,>(f: () => Promise<T>) => Promise.resolve().then(f);
@@ -136,15 +148,28 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
       ),
     ).then((all) => {
       if (!live) return;
-      setFound(all.flatMap((a) => a.list));
+      setLoaded(all.flatMap((a) => a.list));
       setFailed(all.filter((a) => !a.ok).map((a) => a.bookId));
     });
-    later(listRunbooks).then((r) => live && setRunbooks(r ?? []), () => {});
     return () => {
       live = false;
     };
   }, [ids, reload]);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve()
+      .then(listRunbooks)
+      .then((r) => live && setRunbooks(r ?? []), () => {});
+    return () => {
+      live = false;
+    };
+  }, [reloadRunbooks]);
 
+  const names = (list: string[]) => list.map((id) => books.find((b) => b.id === id)?.title ?? id).join(", ");
+  const allFailed = books.length > 0 && failed.length === books.length;
+  // Numbers only from what was read: "–" while loading or when nothing could be read.
+  const known = loaded !== null && !allFailed;
+  const num = (n: number) => (known ? n : "–");
   const now = Date.now();
   const active = found.filter((f) => phaseOf(f.incident.status) === "untersuchen");
   const fresh = active.filter((f) => (startOf(f.incident) ?? 0) > now - DAY).length;
@@ -172,10 +197,11 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
   const shown = open.filter(
     ({ incident: i }) =>
       (!status || phaseOf(i.status) === status) &&
-      (!prio || i.priority.trim().toUpperCase() === prio) &&
+      (!prio || prioOf(i.priority) === prio) &&
       (!needle || `${i.number}\n${i.title}\n${i.systems}`.toLowerCase().includes(needle)),
   );
-  const selected = open.find((f) => f.incident.pageId === chosen) ?? shown[0] ?? null;
+  // The chosen one, as long as filter and search still show it.
+  const selected = shown.find((f) => f.incident.pageId === chosen) ?? shown[0] ?? null;
 
   useEffect(() => {
     if (!selected) return setTimeline(null);
@@ -186,7 +212,7 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
       .then(() => readPage(pageId))
       .then(
         (md) => live && setTimeline({ pageId, entries: timelineOf(md ?? "") }),
-        () => live && setTimeline({ pageId, entries: [] }),
+        () => live && setTimeline({ pageId, entries: "error" }),
       );
     return () => {
       live = false;
@@ -194,7 +220,7 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
   }, [selected?.incident.pageId, reload]);
 
   const phaseCounts: [string, number][] = PHASES.map((p) => [p.id, found.filter((f) => phaseOf(f.incident.status) === p.id).length]);
-  const prioCounts = PRIORITIES.map((p) => [p, open.filter((f) => f.incident.priority.trim().toUpperCase() === p).length] as const);
+  const prioCounts = PRIORITIES.map((p) => [p, open.filter((f) => prioOf(f.incident.priority) === p).length] as const);
   const maxPrio = Math.max(1, ...prioCounts.map(([, n]) => n));
 
   // Runbooks for the systems of open incidents first.
@@ -226,9 +252,26 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
         </button>
       </div>
 
+      <nav className="ov-books" aria-label="Incident-Bücher">
+        <span>Incident-Bücher:</span>
+        {books.map((b) => (
+          <button key={b.id} type="button" className="ov-book" onClick={() => requestLeave(() => openBook(b.id))}>
+            <span className="ov-book-dot" style={{ background: b.color }} aria-hidden="true" />
+            {b.title}
+          </button>
+        ))}
+        <button type="button" className="ov-book ov-book-new" onClick={onNewBook}>
+          <Plus size={14} /> Neues Incident-Buch
+        </button>
+      </nav>
+
       {failed.length > 0 && (
         <div className="shelf-error" role="alert">
-          <span>Nicht lesbar: {failed.map((id) => books.find((b) => b.id === id)?.title ?? id).join(", ")}. Die übrigen Incident-Bücher sind vollständig.</span>
+          <span>
+            {allFailed
+              ? `Kein Incident-Buch ließ sich lesen (${names(failed)}). Bitte später noch einmal versuchen.`
+              : `Nicht lesbar: ${names(failed)}. Die übrigen Incident-Bücher sind vollständig.`}
+          </span>
         </div>
       )}
       {error && (
@@ -241,15 +284,21 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
       )}
 
       <div className="ov-kpis">
-        <Kpi label="Aktiv" Icon={CircleAlert} tone="red" value={active.length} note={fresh ? `+${fresh} seit 24 h` : "keine neuen seit 24 h"} />
-        <Kpi label="Beobachten & Nachbereitung" Icon={Eye} tone="amber" value={watching} />
-        <Kpi label="Behoben (7 Tage)" Icon={CircleCheck} tone="green" value={fixedWeek} />
+        <Kpi
+          label="Aktiv"
+          Icon={CircleAlert}
+          tone="red"
+          value={num(active.length)}
+          note={!known ? undefined : fresh ? `+${fresh} seit 24 h` : "keine neuen seit 24 h"}
+        />
+        <Kpi label="Beobachten & Nachbereitung" Icon={Eye} tone="amber" value={num(watching)} />
+        <Kpi label="Behoben (7 Tage)" Icon={CircleCheck} tone="green" value={num(fixedWeek)} />
         <Kpi
           label="Längste Störung"
           Icon={Clock}
           tone="grey"
           value={longest ? duration(now - startOf(longest.incident)!) : "–"}
-          note={longest ? `${longest.incident.number} · ${longest.incident.title}` : "keine aktive Störung"}
+          note={longest ? `${longest.incident.number} · ${longest.incident.title}` : known ? "keine aktive Störung" : undefined}
         />
       </div>
 
@@ -280,8 +329,14 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
               <input type="search" aria-label="Incident suchen" placeholder="Incident suchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
           </div>
-          {open.length === 0 ? (
+          {loaded === null ? (
+            <p className="ov-empty">Lädt …</p>
+          ) : allFailed ? (
+            <p className="ov-empty">Keine Incident-Daten lesbar.</p>
+          ) : open.length === 0 ? (
             <p className="ov-empty">Keine offenen Incidents. 🎉</p>
+          ) : shown.length === 0 ? (
+            <p className="ov-empty">Kein offener Incident passt zu Filter und Suche.</p>
           ) : (
             <table aria-label="Offene Incidents">
               <thead>
@@ -296,23 +351,34 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
               </thead>
               <tbody>
                 {shown.map(({ bookId, incident: i }) => {
-                  const p = i.priority.trim().toUpperCase();
+                  const p = prioOf(i.priority);
                   return (
                     <tr
                       key={i.pageId}
                       tabIndex={0}
-                      aria-selected={selected?.incident.pageId === i.pageId}
-                      className={`prio-row prio-${(PRIORITIES as readonly string[]).includes(p) ? p.toLowerCase() : "none"}${selected?.incident.pageId === i.pageId ? " chosen" : ""}`}
+                      aria-current={selected?.incident.pageId === i.pageId ? "true" : undefined}
+                      className={`prio-row prio-${p.toLowerCase()}${selected?.incident.pageId === i.pageId ? " chosen" : ""}`}
                       onClick={() => setChosen(i.pageId)}
                       onDoubleClick={() => openPage(bookId, i.pageId)}
-                      onKeyDown={(e) => e.key === "Enter" && openPage(bookId, i.pageId)}
+                      onFocus={() => setChosen(i.pageId)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") openPage(bookId, i.pageId);
+                        else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                          e.preventDefault();
+                          const row = e.currentTarget;
+                          const next = (e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling) as HTMLElement | null;
+                          next?.focus();
+                        }
+                      }}
                     >
                       <td>{i.number}</td>
                       <td>
                         <strong>{i.title}</strong>
                         {i.systems && <small>{i.systems}</small>}
                       </td>
-                      <td>{p ? <span className={`ov-prio prio-${p.toLowerCase()}`}>{p}</span> : "–"}</td>
+                      <td>
+                        <span className={`ov-prio prio-${p.toLowerCase()}`}>{p}</span>
+                      </td>
                       <td>
                         <span className={`ov-phase ${phaseOf(i.status)}`}>{phaseLabel(i.status)}</span>
                       </td>
@@ -336,6 +402,8 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
             </header>
             {timeline?.entries === null || timeline?.pageId !== selected.incident.pageId ? (
               <p className="ov-empty">Lädt …</p>
+            ) : timeline.entries === "error" ? (
+              <p className="ov-empty">Die Seite ließ sich nicht lesen.</p>
             ) : timeline.entries.length === 0 ? (
               <p className="ov-empty">Noch keine Einträge in der Zeitlinie.</p>
             ) : (
