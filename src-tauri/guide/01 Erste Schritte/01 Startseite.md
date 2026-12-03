@@ -6,7 +6,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 > Du bist gerade im **Lesemodus**. Klicke oben rechts auf **Bearbeiten** (oder drücke `Strg + E`), um diese Seite zu ändern. Keine Sorge, du kannst nichts kaputt machen: Unter **Verlauf** findest du jede frühere Fassung.
 
 > [!TIP]
-> Im Bücherregal stehen oben unter **Weiterlesen** die Seiten, die du zuletzt geöffnet hast. Ein Klick, und du bist wieder da. Was du noch zu erledigen hast, sammelt **Meine Aufgaben** in der Navigation.
+> Folio startet auf der **Startseite**: Unter **Weiterlesen** stehen die Seiten, die du zuletzt geöffnet hast, daneben deine Aufgaben, zuletzt bearbeitete Seiten, aktive Incidents und deine Bücher. Alles, was du noch erledigen musst, sammelt **Meine Aufgaben** in der Navigation; Neues zeigt die **Glocke** oben rechts.
 
 ## Erste Schritte
 

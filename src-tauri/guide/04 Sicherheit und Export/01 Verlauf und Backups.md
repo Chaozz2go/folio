@@ -17,7 +17,7 @@ Folio hebt beim Speichern frühere Fassungen jeder Seite auf, höchstens alle 10
 
 Einmal am Tag sichert Folio dein ganzes Bücherregal als ZIP-Datei. Die letzten 14 Sicherungen bleiben erhalten.
 
-- Unter **Backups** in der Navigation siehst du, wann die letzte Sicherung war. **Jetzt sichern** legt sofort eine an.
+- Unter **Einstellungen → Sicherungen** siehst du, wann die letzte Sicherung war. **Jetzt sichern** legt sofort eine an. Stimmt etwas nicht, zeigt es die Glocke oben rechts.
 - **Ordner ändern…** legt fest, wohin die Sicherungen gehen, zum Beispiel auf einen USB-Stick, eine externe Festplatte oder in OneDrive. **Wieder neben das Regal** stellt den Standard wieder her.
 - **Sicherungen öffnen** zeigt den Ordner mit allen ZIP-Dateien.
 - **Sicherung einspielen…** (unter **Backups** oder **Einstellungen → Sicherungen**) holt das ganze Regal auf den Stand einer ZIP-Datei zurück. Folio fragt vorher nach und legt den jetzigen Stand als eigene Sicherung „… vor Wiederherstellung“ ab; damit lässt sich das Einspielen wieder rückgängig machen. Bearbeitet gerade jemand im Regal eine Seite, wartet Folio, bis sie frei ist; während des Einspielens kann niemand im Regal etwas öffnen oder bearbeiten. Diese Sicherungen „… vor Wiederherstellung“ zählen nicht zu den 14 täglichen, von ihnen bleiben die letzten 5. Das Protokoll bleibt beim Einspielen erhalten. Der Backup-Ordner muss außerhalb des Regals liegen.

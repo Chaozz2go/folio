@@ -59,7 +59,9 @@ Folio läuft unter **Windows** und **Linux**.
 
 ### Ordnen und Finden
 
-- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, in mehreren Regalen; dazu „Zuletzt bearbeitet“, „Favoriten“ und **Weiterlesen**. Ein Regal ist ein echter Ordner (z. B. eines pro Jahr), im Explorer sieht es also genauso aus. Jedes Buch steht in einem Regal, ohne Wahl im Standard-Regal **Allgemein**.
+- **Startseite:** Begrüßung, Weiterlesen, Meine Aufgaben, Zuletzt bearbeitet, aktive Incidents, Team-Aktivität und Meine Bücher – nur aus echten Daten.
+- **Incidents-Übersicht** über alle Incident-Bücher (Kennzahlen, offene Incidents mit Filtern, Timeline, Status, Priorität, passende Runbooks) und **Team-Übersicht** (Mitglieder, wer gerade bearbeitet, Aktivität, Aufgaben, Kommentare).
+- **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Titelbild, Regale als Reiter, Suche und Sortierung; dazu „Favoriten“ (auch als Liste in der Navigation). Ein Regal ist ein echter Ordner (z. B. eines pro Jahr), im Explorer sieht es also genauso aus. Jedes Buch steht in einem Regal, ohne Wahl im Standard-Regal **Allgemein**.
 - **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben. Gelöschtes holt **Rückgängig** ein paar Sekunden lang zurück.
 - **Volltextsuche** über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt genau zur Fundstelle.
 - **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), aus allen Büchern, nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** (`@Name` im Text, in Zeitlinien und Kommentaren) mit Hinweis, sobald jemand dich erwähnt. Beim Start erinnert Folio an Fälliges.
@@ -207,7 +209,7 @@ Eine Mac-Version gibt es derzeit nicht.
 
 - **Suche:** `Strg + K` oder oben auf „In allen Büchern suchen …“ klicken; `Strg + F` sucht nur in der offenen Seite.
 - **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich beim Lesen mit einem Klick, beim Bearbeiten mit `Strg + Klick`.
-- **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal, oder in dem Ordner, den du unter „Backups“ gewählt hast.
+- **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal, oder in dem Ordner, den du unter „Einstellungen → Sicherungen“ gewählt hast.
   Dort findest du auch „Jetzt sichern“, „Sicherungen öffnen“ und „Sicherung einspielen…“.
 - **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
 - **Team einrichten:** Alle tragen unter **Einstellungen** denselben Team-Ordner ein (z. B. `\\server\freigabe\Folio`) und ihren Namen. Teilt nicht euren eigenen Regal-Ordner, sonst fehlen die Sperren.
