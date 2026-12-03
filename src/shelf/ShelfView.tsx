@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -29,6 +29,7 @@ import {
 } from "../api/shelf";
 import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
+import { libraryChanged } from "../ui/libraryChanged";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
@@ -173,6 +174,13 @@ export function ShelfView() {
   const visitBook = (id: string) => openBook(id);
   const offerUndo = useOfferUndo();
   const [books, setBooks] = useState<BookSummary[]>([]);
+  // Folio's own changes (favourite, new, renamed, deleted) reach no watcher: tell the navigation.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    const sig = books.map((b) => `${b.id}|${b.title}|${b.color}|${b.favorite ? 1 : 0}|${b.pageCount}`).join("\n");
+    if (shown.current !== null && shown.current !== sig) libraryChanged();
+    shown.current = sig;
+  }, [books]);
   /** The Regal folders of the shelf (also empty ones). */
   const [regalFolders, setRegalFolders] = useState<string[]>([]);
   const [regalHintOff, setRegalHintOff] = useState(() => readFlag(REGAL_HINT_KEY + shelfPath));

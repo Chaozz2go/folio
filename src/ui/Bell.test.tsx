@@ -49,6 +49,7 @@ describe("Bell", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Nichts Neues");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(bell);
     fireEvent.click(bell);
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole("dialog")).toBeNull();

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Archive, AtSign, Bell as BellIcon, ListChecks } from "lucide-react";
 import type { MyMention } from "../api/types";
+import { mentionKey } from "./mentions";
 import "./bell.css";
 
 interface Props {
@@ -19,19 +20,26 @@ interface Props {
 export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
   // One per entry in the list (the due tasks are one entry).
   const count = mentions.length + (urgent > 0 ? 1 : 0) + (backup ? 1 : 0);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Only the list closes (not the editor's or the search's Escape as well).
+      e.stopPropagation();
+      setOpen(false);
+      btn.current?.focus();
+    };
     const onDown = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onDown);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousedown", onDown);
     };
   }, [open]);
@@ -44,8 +52,10 @@ export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups }
   return (
     <div className="bell" ref={box}>
       <button
+        ref={btn}
         type="button"
         className="icon-btn bell-btn"
+        aria-haspopup="dialog"
         aria-label={count ? `Benachrichtigungen (${count} neu)` : "Benachrichtigungen"}
         aria-expanded={open}
         title="Benachrichtigungen"
@@ -79,7 +89,7 @@ export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups }
           {mentions.map((m) => (
             <button
               type="button"
-              key={`${m.pageId}|${m.comment ?? m.line}`}
+              key={`${mentionKey(m)}|${m.line}`}
               className="bell-item"
               onClick={go(() => onMention(m))}
             >

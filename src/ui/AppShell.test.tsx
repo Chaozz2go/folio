@@ -276,4 +276,83 @@ describe("AppShell", () => {
     expect(await screen.findByRole("button", { name: "Benachrichtigungen" })).toBeInTheDocument();
     localStorage.clear();
   });
+
+  it("updates the favourites when the library changes inside Folio", async () => {
+    api.scanShelf.mockResolvedValue([book("Netz", { favorite: true })]);
+    render(<AppShell>x</AppShell>);
+    await screen.findByRole("button", { name: "Netz" });
+    api.scanShelf.mockResolvedValue([book("Netz"), book("Neu", { favorite: true })]);
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent("folio:library-changed"));
+    });
+    expect(await screen.findByRole("button", { name: "Neu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Netz" })).toBeNull();
+  });
+
+  it("goes over to the other area for a mention there, and marks it seen only when it leaves", async () => {
+    const m = { area: "team", pageId: "T/01 K/01 CRL.md", bookId: "T", bookTitle: "PKI", pageTitle: "CRL", line: 0, text: "@Ich", comment: "c9", by: "Lisa", at: 1 };
+    api.myTasks.mockResolvedValue([]);
+    api.myMentions.mockResolvedValue([m] as never);
+    app.switchArea.mockResolvedValue(undefined);
+    render(<AppShell>x</AppShell>);
+    fireEvent.click(await screen.findByRole("button", { name: "Benachrichtigungen (1 neu)" }));
+    fireEvent.click(screen.getByRole("button", { name: /Lisa hat dich erwähnt/ }));
+    // not left yet (the open page could not be saved): still new
+    expect(localStorage.getItem("folio.mentions.seen") ?? "").not.toContain("c9");
+    await act(async () => {
+      app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    });
+    expect(app.switchArea).toHaveBeenCalledWith("team");
+    expect(app.openBook).toHaveBeenCalledWith("T", "T/01 K/01 CRL.md");
+    localStorage.clear();
+  });
+
+  it("makes the guide book once only, and in the team area looks for it in the own books", async () => {
+    let made!: (b: unknown) => void;
+    api.scanShelf.mockResolvedValue([book("Handbuch")]);
+    api.createGuideBook.mockReturnValue(new Promise((r) => (made = r)) as never);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe" }));
+    await act(async () => {
+      for (const c of app.requestLeave.mock.calls) c[0]();
+    });
+    await act(async () => made(book("Willkommen bei Folio")));
+    expect(api.createGuideBook).toHaveBeenCalledTimes(1);
+    expect(app.openBook).toHaveBeenCalledWith("Willkommen bei Folio");
+    cleanup();
+    vi.mocked(api.createGuideBook).mockClear();
+    app.openBook.mockClear();
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team" };
+    app.switchArea.mockResolvedValue(undefined);
+    api.scanShelf.mockResolvedValue([book("Team-Handbuch")]);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe" }));
+    api.scanShelf
+      .mockResolvedValueOnce([book("Team-Handbuch")])
+      .mockResolvedValue([book("Allgemein/Willkommen bei Folio", { title: "Willkommen bei Folio" })]);
+    await act(async () => {
+      app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    });
+    expect(app.switchArea).toHaveBeenCalledWith("privat");
+    expect(api.createGuideBook).not.toHaveBeenCalled();
+    expect(app.openBook).toHaveBeenCalledWith("Allgemein/Willkommen bei Folio");
+  });
+
+  it("does not pull away when the user went elsewhere before the books were read", async () => {
+    let scanned!: (b: unknown) => void;
+    const { rerender } = render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    api.scanShelf.mockReturnValue(new Promise((r) => (scanned = r)) as never);
+    fireEvent.click(screen.getByRole("button", { name: "Akten" }));
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    // meanwhile somewhere else
+    app.view = { kind: "shelf", section: "templates" };
+    rerender(<AppShell>x</AppShell>);
+    await act(async () => scanned([book("A1", { kind: "akte" })]));
+    expect(app.openBook).not.toHaveBeenCalled();
+    expect(app.openShelf).not.toHaveBeenCalled();
+  });
 });

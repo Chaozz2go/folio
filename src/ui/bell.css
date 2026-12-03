@@ -59,6 +59,10 @@
   text-align: left;
 }
 
+.bell-item:hover {
+  background: var(--c-hover);
+}
+
 .bell-item svg {
   flex: none;
   margin-top: 2px;

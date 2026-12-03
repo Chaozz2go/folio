@@ -38,6 +38,7 @@ import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
 import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
 import { Bell } from "./Bell";
+import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
@@ -140,20 +141,32 @@ function useTaskCount(shelfPath: string | null, user: string | undefined, openPa
 /** Number of books and pages for the footer of the navigation. */
 function useLibraryStats(shelfPath: string | null) {
   const [stats, setStats] = useState<{ books: number; pages: number; favorites: BookSummary[] } | null>(null);
+  const seq = useRef(0);
   const load = useCallback(() => {
     if (!shelfPath) return;
+    const mine = ++seq.current;
     scanShelf().then(
-      (books) =>
+      (books) => {
+        // A slower, older scan (e.g. of the area before) must not win.
+        if (mine !== seq.current) return;
         setStats({
           books: books.length,
           pages: books.reduce((n, b) => n + b.pageCount, 0),
           favorites: books.filter((b) => b.favorite).sort((a, b) => a.title.localeCompare(b.title, "de")),
-        }),
-      () => setStats(null),
+        });
+      },
+      () => mine === seq.current && setStats(null),
     );
   }, [shelfPath]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    setStats(null);
+    load();
+  }, [load]);
   useShelfChanged(load);
+  useEffect(() => {
+    window.addEventListener(LIBRARY_CHANGED, load);
+    return () => window.removeEventListener(LIBRARY_CHANGED, load);
+  }, [load]);
   return stats;
 }
 
@@ -223,30 +236,62 @@ export function AppShell({ children }: { children: ReactNode }) {
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
+  // What is shown now: a scan that comes back after the user went elsewhere does nothing.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const stillHere = () => {
+    const at = viewRef.current;
+    return () => viewRef.current === at;
+  };
   const go = (section: ShelfSection) =>
     requestLeave(() => {
       const kind = KIND_OF[section];
       if (!kind) return openShelf(section);
       // Incidents, Akten: the only book of that kind opens straight away, else the list of them.
+      const here = stillHere();
       scanShelf().then(
         (books) => {
+          if (!here()) return;
           const ofKind = books.filter((b) => b.kind === kind);
           if (ofKind.length === 1) openBook(ofKind[0].id);
           else openShelf(section);
         },
-        () => openShelf(section),
+        () => here() && openShelf(section),
       );
     });
-  /** Hilfe: the introduction book, made first if this shelf has none. */
-  const help = () =>
+  /**
+   * Hilfe: the introduction book. In the team area the team's own copy if there is one, else
+   * the one in the own books (nothing is written into the shared folder for it). Made once
+   * if there is none.
+   */
+  const helping = useRef(false);
+  const help = () => {
+    if (helping.current) return;
+    helping.current = true;
     requestLeave(() => {
-      scanShelf()
-        .then(async (books) => {
-          const guide = books.find((b) => b.title === GUIDE_TITLE);
-          openBook(guide ? guide.id : (await createGuideBook()).id);
-        })
-        .catch((e) => setNoteError(`Einführungsbuch ließ sich nicht öffnen: ${e instanceof Error ? e.message : String(e)}`));
+      const isGuide = (b: BookSummary) => b.title === GUIDE_TITLE || b.id.split("/").pop() === GUIDE_TITLE;
+      const here = stillHere();
+      (async () => {
+        let guide = (await scanShelf()).find(isGuide);
+        if (!here()) return;
+        if (!guide && area === "team" && switchArea) {
+          await switchArea("privat");
+          guide = (await scanShelf()).find(isGuide);
+        }
+        if (!guide) {
+          guide = await createGuideBook();
+          libraryChanged();
+        }
+        openBook(guide.id);
+      })()
+        .catch((e) => setNoteError(`Einführungsbuch ließ sich nicht öffnen: ${e instanceof Error ? e.message : String(e)}`))
+        .finally(() => (helping.current = false));
     });
+    // A guard that keeps the user (unsaved page) never calls back: allow the next click.
+    setTimeout(() => {
+      if (helping.current) helping.current = false;
+    }, 15_000);
+  };
   const [favOpen, setFavOpen] = useState(() => localStorage.getItem(FAV_KEY) !== "0");
   const toggleFav = () =>
     setFavOpen((o) => {
@@ -417,12 +462,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               mentions={taskCount.open}
               urgent={taskCount.urgent}
               backup={backupWarning}
-              onMention={(m) => {
-                markSeen(m);
-                // Another area's page: the task page shows it with the way over.
-                if (m.area !== area) go("tasks");
-                else requestLeave(() => openBook(m.bookId, m.pageId));
-              }}
+              onMention={(m) =>
+                requestLeave(() => {
+                  markSeen(m);
+                  if (m.area !== area && switchArea)
+                    switchArea(m.area).then(
+                      () => openBook(m.bookId, m.pageId),
+                      (e) => setNoteError(e instanceof Error ? e.message : String(e)),
+                    );
+                  else openBook(m.bookId, m.pageId);
+                })
+              }
               onTasks={() => go("tasks")}
               onBackups={() => go("backups")}
             />

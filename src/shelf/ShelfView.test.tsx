@@ -424,9 +424,15 @@ describe("ShelfView", () => {
       render(<ShelfView />);
       await screen.findByText("Neu", CAPTION);
       const tile = screen.getByText("Neu", CAPTION).closest(".shelf-slot") as HTMLElement;
+      const changed = vi.fn();
+      window.addEventListener("folio:library-changed", changed);
+      changed.mockClear();
       fireEvent.click(within(tile).getByRole("button", { name: "Zu Favoriten hinzufügen" }));
       expect(tile.querySelector(".cover-ribbon")).not.toBeNull();
       await waitFor(() => expect(api.setFavorite).toHaveBeenCalledWith("Neu", true));
+      // the favourites in the navigation follow
+      await waitFor(() => expect(changed).toHaveBeenCalled());
+      window.removeEventListener("folio:library-changed", changed);
     });
 
     it("lists only favorites in Favoriten", async () => {
