@@ -78,6 +78,5 @@ describe("going from one PDF to the next", () => {
     await settle();
     const views = [...document.querySelectorAll<HTMLElement>(".pdf-view")];
     expect(views.map((v) => v.dataset.page)).toEqual(["A/01 K/02 Bescheid.pdf"]);
-    expect(document.querySelectorAll(".folio-tabs .folio-tab")).toHaveLength(1);
   });
 });

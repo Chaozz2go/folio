@@ -158,7 +158,10 @@ export function PaperEditor({
   people = [],
   ref,
 }: Props) {
-  const { shelfPath } = useApp();
+  const { shelfPath, paneActive = true } = useApp();
+  // Two books side by side: keys belong to the one in front.
+  const paneActiveRef = useRef(paneActive);
+  paneActiveRef.current = paneActive;
   const [conflict, setConflictState] = useState(false);
   const conflictRef = useRef(false);
   const setConflict = (value: boolean) => {
@@ -439,7 +442,7 @@ export function PaperEditor({
   const { zoomBy, setZoom } = pageView;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || !paneActiveRef.current) return;
       const k = e.key.toLowerCase();
       if (k === "e" && callbacks.current.onEditingChange) {
         e.preventDefault();

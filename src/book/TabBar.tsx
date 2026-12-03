@@ -22,7 +22,8 @@ interface Props {
   tabs: Page[];
   activeId: string | null;
   onOpen(pageId: string): void;
-  onClose(tab: Page): void;
+  /** Without it the tab cannot be closed (the open page; books are closed in the app's tab bar). */
+  onClose?(tab: Page): void;
   /** Unsaved edits on the open page. */
   dirty: boolean;
   /** When the open page was last saved (ms), if known. */
@@ -70,15 +71,15 @@ export function TabBar(p: Props) {
               )}
               <span>{tab.title}</span>
             </button>
-            <button
+            {p.onClose && <button
               type="button"
               className="tab-close"
               aria-label={`Tab ${tab.title} schließen`}
               disabled={tab.id === p.activeId && p.tabs.length === 1}
-              onClick={() => p.onClose(tab)}
+              onClick={() => p.onClose?.(tab)}
             >
               <X size={13} />
-            </button>
+            </button>}
           </div>
         ))}
       </nav>

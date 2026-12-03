@@ -34,9 +34,19 @@ Du kannst ein Buch von vorne bis hinten durchlesen wie ein gedrucktes Buch: Bist
 
 ## Tabs
 
-Jede Textseite, die du öffnest, bekommt einen Tab über dem Text. So springst du schnell zwischen mehreren Seiten hin und her.
+Folio öffnet alles im selben Fenster, ohne Tab-Flut: Ein Klick in der Kapitelleiste, ein Verweis im selben Buch, die Suche oder das Blättern zeigen die Seite einfach dort, wo du gerade bist.
 
-Beim Blättern bleibt es bei einem Tab: Er zeigt einfach die nächste Seite. PDFs und Dateien aus der Kapitelleiste teilen sich ebenfalls einen Tab, statt jedes Mal einen neuen zu öffnen.
+Einen **neuen Tab** gibt es nur, wenn du ihn willst – oder wenn du sonst dein Buch verlassen würdest:
+
+- **Strg + Klick** oder **Mausrad-Klick** auf eine Seite in der Kapitelleiste, oder Rechtsklick → **In neuem Tab öffnen**.
+- Im Bücherregal: Rechtsklick auf ein Buch → **In neuem Tab öffnen**.
+- Ein **Verweis in ein anderes Buch** öffnet immer einen neuen Tab, und ein **Runbook aus einem Incident** auch – der Incident bleibt offen.
+
+Die Tabs stehen oben über allem und wechseln wie im Browser, auch zurück aus dem Bücherregal. Mausrad-Klick oder × schließt einen Tab.
+
+### Zwei Bücher nebeneinander
+
+Rechtsklick auf einen Tab → **Nebeneinander anzeigen** zeigt ihn rechts neben dem aktuellen, zum Beispiel ein Runbook neben dem Incident. Ein Klick in eine Hälfte macht sie aktiv: Tastenkürzel, Suchen in der Seite und Blättern wirken nur dort. **Nebeneinander beenden** steht oben rechts in der Tab-Leiste.
 
 ## Im Explorer öffnen
 

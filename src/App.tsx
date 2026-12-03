@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { runBackgroundExtraction } from "./pdf/backgroundExtract";
-import { AppStateProvider, useApp, useShelfChanged } from "./state/AppState";
+import { AppStateProvider, Pane, useApp, useShelfChanged } from "./state/AppState";
 import FirstStart from "./setup/FirstStart";
 import { ShelfView } from "./shelf/ShelfView";
 import { BookView } from "./book/BookView";
@@ -31,9 +31,37 @@ function Root() {
     );
   return (
     <>
-      <AppShell>{view.kind === "shelf" ? <ShelfView /> : <BookView />}</AppShell>
+      <AppShell>{view.kind === "shelf" ? <ShelfView /> : <BookPanes />}</AppShell>
       <SearchPalette />
     </>
+  );
+}
+
+/** The open book, or two side by side; a click into a half brings it to the front (keys go there). */
+function BookPanes() {
+  const { tabs, selectTab } = useApp();
+  if (!tabs || !tabs.active) return <BookView />;
+  const pair = tabs.tabs.filter((t) => t.key === tabs.active || t.key === tabs.split);
+  return (
+    <div className={`book-panes${pair.length > 1 ? " split" : ""}`}>
+      {pair.map((t) => {
+        const active = t.key === tabs.active;
+        return (
+          <div
+            key={t.key}
+            className={`book-pane${active ? " active" : ""}`}
+            data-tab={t.key}
+            onPointerDownCapture={() => {
+              if (!active) selectTab?.(t.key);
+            }}
+          >
+            <Pane tabKey={t.key} active={active}>
+              <BookView />
+            </Pane>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

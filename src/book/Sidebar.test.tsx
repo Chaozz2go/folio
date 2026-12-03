@@ -123,6 +123,26 @@ describe("Sidebar", () => {
     expect(p.onOpenPage).toHaveBeenCalledWith("B/01 Einstieg/02 Erstes Programm.md");
   });
 
+  it("opens a page in a new tab on request: Ctrl+click, middle click, or from its menu", () => {
+    const p = renderSidebar();
+    const id = "B/01 Einstieg/02 Erstes Programm.md";
+    fireEvent.click(screen.getByText("Erstes Programm"), { ctrlKey: true });
+    expect(p.onOpenPage).toHaveBeenLastCalledWith(id, { newTab: true });
+    vi.mocked(p.onOpenPage).mockClear();
+    fireEvent(screen.getByText("Erstes Programm"), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(p.onOpenPage).toHaveBeenLastCalledWith(id, { newTab: true });
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "In neuem Tab öffnen" }));
+    expect(p.onOpenPage).toHaveBeenLastCalledWith(id, { newTab: true });
+    expect(p.onOpenPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers no new tab for a chapter", () => {
+    renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Einstieg"));
+    expect(screen.queryByRole("menuitem", { name: "In neuem Tab öffnen" })).toBeNull();
+  });
+
   it("+ Seite creates a page with the default title and opens it", async () => {
     const created = {
       id: "B/02 Variablen/02 Neue Seite.md",

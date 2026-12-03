@@ -65,7 +65,7 @@ describe("pageCache", () => {
     mocks.getDocument.mockReturnValue(task);
     const shown = openPdf("B/K/03.pdf");
     await shown.doc;
-    keep(["B/K/09.md"]);
+    keep("main", ["B/K/09.md"]);
     expect(doc.destroy).not.toHaveBeenCalled();
     shown.release();
     await Promise.resolve();
@@ -77,9 +77,29 @@ describe("pageCache", () => {
     mocks.getDocument.mockReturnValue(task);
     prefetch(pdf("B/K/03.pdf"), "start");
     await Promise.resolve();
-    keep(["B/K/09.md"]);
+    keep("main", ["B/K/09.md"]);
     await Promise.resolve();
     expect(doc.destroy).toHaveBeenCalled();
+  });
+
+  it("keeps what either of two halves wants", async () => {
+    const left = fakePdf();
+    const right = fakePdf();
+    mocks.getDocument.mockReturnValueOnce(left.task).mockReturnValueOnce(right.task);
+    // Each half says what it keeps, then reads ahead (as the book view does).
+    keep("links", ["A/K/01.md", "A/K/02.pdf"]);
+    prefetch(pdf("A/K/02.pdf"), "start");
+    await left.task.promise;
+    keep("rechts", ["B/K/01.md", "B/K/02.pdf"]);
+    prefetch(pdf("B/K/02.pdf"), "start");
+    await right.task.promise;
+    await Promise.resolve();
+    expect(left.doc.destroy).not.toHaveBeenCalled();
+    expect(right.doc.destroy).not.toHaveBeenCalled();
+    keep("rechts", []);
+    await Promise.resolve();
+    expect(right.doc.destroy).toHaveBeenCalled();
+    expect(left.doc.destroy).not.toHaveBeenCalled();
   });
 
   it("tries again after a PDF could not be opened", async () => {

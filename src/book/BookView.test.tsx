@@ -219,7 +219,7 @@ describe("BookView references", () => {
     await follow("../../Z/");
     expect(api.resolveLink).toHaveBeenCalledWith("B/01 K/01 Seite.md", "../../Z/");
     expect(mocks.flush).toHaveBeenCalled();
-    expect(mocks.openBook).toHaveBeenCalledWith("Z", "Z/01 K/01 S.md");
+    expect(mocks.openBook).toHaveBeenCalledWith("Z", "Z/01 K/01 S.md", { newTab: true });
   });
 
   it("says so when the target is gone", async () => {

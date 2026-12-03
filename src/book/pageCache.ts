@@ -95,9 +95,17 @@ export function openPdf(id: string): { doc: Promise<PDFDocumentProxy>; release()
   };
 }
 
-/** Keeps only these pages (the open one and its neighbours); the rest is let go. */
-export function keep(ids: string[]) {
-  const wanted = new Set(ids);
+/** What each open book half wants kept. */
+const kept = new Map<string, string[]>();
+
+/**
+ * Keeps only these pages for `owner` (a half: the open page and its neighbours); what no half wants
+ * any more is let go.
+ */
+export function keep(owner: string, ids: string[]) {
+  if (ids.length) kept.set(owner, ids);
+  else kept.delete(owner);
+  const wanted = new Set([...kept.values()].flat());
   for (const id of [...texts.keys()]) if (!wanted.has(id)) texts.delete(id);
   for (const id of [...pdfs.keys()]) if (!wanted.has(id)) drop(id);
 }
@@ -112,5 +120,6 @@ export function forget(ids: string[]) {
 /** Forgets everything read ahead (the book changed on disk, or another book opens). */
 export function forgetAll() {
   texts.clear();
+  kept.clear();
   for (const id of [...pdfs.keys()]) drop(id);
 }

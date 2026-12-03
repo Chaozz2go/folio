@@ -29,6 +29,7 @@ import { myTasks, quickNote, scanShelf } from "../api/shelf";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
+import { AppTabs } from "./AppTabs";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
@@ -322,6 +323,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
+        <AppTabs />
         <div className="app-content">
           <UndoProvider>{children}</UndoProvider>
         </div>

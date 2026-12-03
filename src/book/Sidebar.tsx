@@ -74,7 +74,8 @@ interface Props {
   onExport?(): void;
   /** Shows the book (its id), a chapter or a page in the Explorer. */
   onReveal?(id: string): void;
-  onOpenPage(pageId: string): void;
+  /** `newTab`: in a tab of its own (Ctrl+click, middle click, "In neuem Tab öffnen"). */
+  onOpenPage(pageId: string, opts?: { newTab?: boolean }): void;
   /** Runs before every structural change (flushes the editor); a rejection aborts the change. */
   onBeforeChange(): Promise<void>;
   /** The book after a change, and the (possibly renamed) page to keep open; null = none. */
@@ -154,7 +155,8 @@ interface PageRowProps {
   active: boolean;
   dirty: boolean;
   renaming: boolean;
-  onOpen(): void;
+  /** `newTab`: Ctrl+click or the middle button. */
+  onOpen(newTab: boolean): void;
   onRename(title: string | null): void;
   onStartRename(): void;
   onMenu(x: number, y: number): void;
@@ -175,7 +177,17 @@ function PageRow(p: PageRowProps) {
       style={{ transform: dragTransform(transform), transition }}
       {...attributes}
       {...listeners}
-      onClick={p.onOpen}
+      onClick={(e) => p.onOpen(e.ctrlKey || e.metaKey)}
+      onMouseDown={(e) => {
+        // The middle button opens a tab, it does not start scrolling.
+        if (e.button === 1) e.preventDefault();
+      }}
+      onAuxClick={(e) => {
+        if (e.button === 1) {
+          e.preventDefault();
+          p.onOpen(true);
+        }
+      }}
       onDoubleClick={p.onStartRename}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -230,7 +242,7 @@ interface ChapterBlockProps {
   activeDirty: boolean;
   editing: Editing | null;
   setEditing(e: Editing | null): void;
-  onOpenPage(id: string): void;
+  onOpenPage(id: string, opts?: { newTab?: boolean }): void;
   onRename(entry: Entry, title: string): void;
   onCreatePage(chapterId: string, title: string): void;
   onImportPdf(chapterId: string): void;
@@ -308,7 +320,7 @@ function ChapterBlock(p: ChapterBlockProps) {
             active={pg.id === p.activePageId}
             dirty={p.activeDirty}
             renaming={p.editing?.kind === "rename" && p.editing.id === pg.id}
-            onOpen={() => p.onOpenPage(pg.id)}
+            onOpen={(newTab) => (newTab ? p.onOpenPage(pg.id, { newTab: true }) : p.onOpenPage(pg.id))}
             onStartRename={() => p.setEditing({ kind: "rename", id: pg.id })}
             onRename={(t) => {
               stopEditing();
@@ -848,6 +860,18 @@ export function Sidebar(props: Props) {
             }}
           />
           <FitMenu x={menu.x} y={menu.y}>
+            {book.chapters.some((c) => c.pages.some((pg) => pg.id === menu.entry.id)) && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  props.onOpenPage(menu.entry.id, { newTab: true });
+                  setMenu(null);
+                }}
+              >
+                In neuem Tab öffnen
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

@@ -68,20 +68,16 @@ async function settle() {
   for (let i = 0; i < 4; i++) await act(async () => {});
 }
 
-const tabTitles = () =>
-  Array.from(document.querySelectorAll(".folio-tabs .folio-tab span")).map((s) => s.textContent);
 
 describe("turning the pages of a book", () => {
-  it("turns to the next page in the same tab, across chapters, and back", async () => {
+  it("turns to the next page, across chapters, and back", async () => {
     const ui = render(<BookView />);
     state.rerender = () => ui.rerender(<BookView />);
     await settle();
-    expect(tabTitles()).toEqual(["Eins"]);
 
     fireEvent.keyDown(window, { key: "PageDown" });
     await settle();
     expect(state.view.pageId).toBe("A/01 K/02 Zwei.md");
-    expect(tabTitles()).toEqual(["Zwei"]);
 
     fireEvent.keyDown(window, { key: "PageDown" });
     await settle();
@@ -94,7 +90,6 @@ describe("turning the pages of a book", () => {
     fireEvent.keyDown(window, { key: "PageUp" });
     await settle();
     expect(state.view.pageId).toBe("A/01 K/02 Zwei.md");
-    expect(tabTitles()).toEqual(["Zwei"]);
     ui.unmount();
   });
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { bookAbsPath, commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, pageAbsPath, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
-import { neighbors, nextTabs } from "./flip";
+import { neighbors } from "./flip";
 import { FlipBar, useFlip, type FlipDir } from "./useFlip";
 import { forget, forgetAll, keep, prefetch } from "./pageCache";
 import { RunbookBar } from "../runbook/RunbookBar";
@@ -46,7 +46,9 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf, shelfPath, setLeaveGuard, team } = useApp();
+  const { view, openBook, openShelf, shelfPath, setLeaveGuard, team, paneKey, paneActive = true, paneSplit = false, setTabTitle } = useApp();
+  /** Read-ahead belongs to this half (two halves keep each other's neighbours). */
+  const cacheOwner = paneKey ?? "main";
   /** A shared shelf: pages are locked while someone edits them. */
   const shared = team?.area === "team";
   const people = usePeople(team?.teamPath, team?.userName);
@@ -77,7 +79,6 @@ export function BookView() {
   const editorRef = useRef<PaperEditorHandle>(null);
   const [showExport, setShowExport] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
-  const [tabs, setTabs] = useState<string[]>([]);
 
   const flushAll = useCallback(async () => {
     await editorRef.current?.flush();
@@ -126,32 +127,26 @@ export function BookView() {
 
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
 
-  useEffect(() => {
-    setTabs([]);
-    return () => forgetAll();
-  }, [bookId]);
+  // What this half read ahead is let go when it shows another book or closes.
+  useEffect(() => () => keep(cacheOwner, []), [bookId]);
   // "Was ist neu?": what the others changed counts as seen once the book was open.
   useEffect(() => {
     if (!bookId) return;
     markVisited(shelfPath, bookId);
     return () => markVisited(shelfPath, bookId);
   }, [bookId, shelfPath]);
-  /** Turning the page: the tab of this page gets the new one. */
-  const replaceTab = useRef<string | null>(null);
+  // The app's tab shows the page's (or the book's) name and the book's colour.
   useEffect(() => {
-    if (!page || !book) return;
-    const replace = replaceTab.current;
-    replaceTab.current = null;
-    setTabs((old) => nextTabs(old, allPages(book), page.id, replace));
-  }, [page?.id, bookId]);
-  const openTabs = book ? tabs.flatMap(id => allPages(book).filter(p => p.id === id)) : [];
+    if (!paneKey || !book) return;
+    setTabTitle?.(paneKey, page?.title ?? book.summary.title, book.summary.color, book.summary.title);
+  }, [paneKey, book?.summary.title, book?.summary.color, page?.title]);
 
   // Turning pages in the order of the sidebar; the pages before and after are read ahead.
   const [aheadGen, setAheadGen] = useState(0);
   const around = book && page ? neighbors(allPages(book), page.id) : { prev: null, next: null };
   useEffect(() => {
     if (!page) return;
-    keep([around.prev?.id, page.id, around.next?.id].filter((id): id is string => !!id));
+    keep(cacheOwner, [around.prev?.id, page.id, around.next?.id].filter((id): id is string => !!id));
     if (around.next) prefetch(around.next, "start");
     if (around.prev) prefetch(around.prev, "end");
   }, [page?.id, around.prev?.id, around.next?.id, aheadGen]);
@@ -200,7 +195,9 @@ export function BookView() {
     // Once per loaded book.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.summary.id, legacyKey]);
-  const [detailsOpen, setDetailsOpen] = useState(true);
+  // Side by side each half is narrow: the page details (outline, backlinks …) start closed there.
+  const [detailsOpen, setDetailsOpen] = useState(!paneSplit);
+  useEffect(() => setDetailsOpen(!paneSplit), [paneSplit]);
   const positionKey = lastPageKey(shelfPath, bookId);
   useEffect(() => {
     if (!page || !book) return;
@@ -282,7 +279,7 @@ export function BookView() {
   }, [flushAll]);
 
   /** Ctrl+click on a link in the page: web links go to the browser, references open in the app. */
-  async function followLink(href: string, from: string | null = page?.id ?? null) {
+  async function followLink(href: string, from: string | null = page?.id ?? null, newTab = false) {
     if (/^(https?|mailto):/i.test(href)) {
       openUrl(href).catch((e) => setError(`Link konnte nicht geöffnet werden: ${errText(e)}`));
       return;
@@ -298,7 +295,8 @@ export function BookView() {
     try {
       const target = await resolveLink(from, href);
       if (!target) setError("Verweis-Ziel gibt es nicht mehr.");
-      else await leave(() => openBook(target.bookId, target.pageId));
+      // Another book (or a runbook from an incident) opens in a tab of its own: this one stays.
+      else await leave(() => openBook(target.bookId, target.pageId, { newTab: newTab || target.bookId !== bookId }));
     } catch (e) {
       setError(`Verweis konnte nicht geöffnet werden: ${errText(e)}`);
     }
@@ -382,6 +380,7 @@ export function BookView() {
   const turning = useRef(false);
   const flip = useFlip(mainRef, {
     enabled: !!page && !editing,
+    keys: paneActive,
     prev: around.prev,
     next: around.next,
     page: page?.id ?? null,
@@ -390,10 +389,8 @@ export function BookView() {
       // One turn at a time, even when saving the page takes a while.
       if (!target || !page || turning.current) return;
       turning.current = true;
-      const from = page.id;
       void leave(() => {
-        // Only a turn that happens marks its tab and where to arrive (a refused save leaves both alone).
-        replaceTab.current = from;
+        // Only a turn that happens says where to arrive (a refused save leaves it alone).
         arriveAtEnd.current = dir === "prev";
         openBook(bookId, target.id);
       }).finally(() => {
@@ -541,15 +538,6 @@ export function BookView() {
       />
     ) : null;
 
-  const closeTab = (tab: Page) => {
-    const next = openTabs.filter((p) => p.id !== tab.id);
-    if (tab.id === pageId) {
-      void leave(() => {
-        setTabs((old) => old.filter((id) => id !== tab.id));
-        openBook(bookId, next[next.length - 1].id);
-      });
-    } else setTabs((old) => old.filter((id) => id !== tab.id));
-  };
 
   return (
     <div className={`book-view${focusMode ? " folio-focus" : ""}${reading ? " reading" : ""}`}>
@@ -601,8 +589,9 @@ export function BookView() {
             onBack={() => void leave(() => openShelf())}
             // Save first, so the export has the latest text.
             onExport={() => void leave(() => setShowExport(true))}
-            onOpenPage={(id) => {
-              if (id !== pageId) void leave(() => openBook(bookId, id));
+            onOpenPage={(id, opts) => {
+              if (opts?.newTab) void leave(() => openBook(bookId, id, { newTab: true }));
+              else if (id !== pageId) void leave(() => openBook(bookId, id));
             }}
             onReveal={reveal}
             onBeforeChange={async () => {
@@ -643,12 +632,9 @@ export function BookView() {
         <main className="book-main" ref={mainRef}>
           <FlipBar state={flip} prev={around.prev} next={around.next} />
           <TabBar
-            tabs={openTabs}
+            tabs={[]}
             activeId={pageId}
-            onOpen={(id) => {
-              if (id !== pageId) void leave(() => openBook(bookId, id));
-            }}
-            onClose={closeTab}
+            onOpen={() => {}}
             dirty={dirty}
             savedAt={savedAt}
             editable={page?.kind === "markdown" && !readOnlyArea}
@@ -746,9 +732,9 @@ export function BookView() {
                         bookId={bookId}
                         title={page.title}
                         systems={systems}
-                        onOpenRunbook={(href) => void followLink(href, systemsPageId)}
+                        onOpenRunbook={(href) => void followLink(href, systemsPageId, true)}
                         runbooks={runbooks}
-                        onOpenPage={(id) => void leave(() => openBook(bookOfPage(id), id))}
+                        onOpenPage={(id) => void leave(() => openBook(bookOfPage(id), id, { newTab: true }))}
                         onCreateRunbook={setNewRunbookFor}
                         userName={team?.userName ?? ""}
                         blockedBy={editedByOther?.user}

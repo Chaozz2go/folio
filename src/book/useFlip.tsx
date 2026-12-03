@@ -20,6 +20,8 @@ export interface FlipState {
 
 interface Options {
   enabled: boolean;
+  /** Whether keys turn pages here (two books side by side: only the half in front). Default true. */
+  keys?: boolean;
   prev: Page | null;
   next: Page | null;
   /** The page shown: a new page starts fresh. */
@@ -141,7 +143,8 @@ export function useFlip(box: RefObject<HTMLElement | null>, o: Options): FlipSta
       forget.current = setTimeout(reset, FORGET_MS);
     };
     const onKey = (e: KeyboardEvent) => {
-      const { enabled, prev, next } = opts.current;
+      const { enabled, prev, next, keys = true } = opts.current;
+      if (!keys) return;
       // A held key does not run through the book.
       if (!enabled || e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       if (typingIn(e.target) || dialogOpen()) return;

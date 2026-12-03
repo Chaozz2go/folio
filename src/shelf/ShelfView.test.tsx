@@ -152,6 +152,13 @@ describe("ShelfView", () => {
     await vi.waitFor(() => expect(screen.queryByText("Rust", CAPTION)).toBeNull());
   });
 
+  it("opens a book in a new tab from its menu", async () => {
+    render(<ShelfView />);
+    fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
+    fireEvent.click(screen.getByRole("menuitem", { name: "In neuem Tab öffnen" }));
+    expect(mockOpenBook).toHaveBeenCalledWith("Rust", null, { newTab: true });
+  });
+
   it("renames via the context menu", async () => {
     api.updateBook.mockResolvedValue(mk("Rust", { title: "Rust 2" }));
     render(<ShelfView />);

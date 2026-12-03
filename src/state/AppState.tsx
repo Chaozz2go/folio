@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, teamInfo } from "../api/shelf";
 import type { Area, TeamInfo } from "../api/types";
+import { NO_TABS, closeTab as closeIn, focus, openIn, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
 export type ShelfSection = "shelf" | "tasks" | "recent" | "favorites" | "templates" | "backups" | "settings";
@@ -21,7 +22,25 @@ interface AppContextValue {
   loaded: boolean;
   view: View;
   openShelf(section?: ShelfSection): void;
-  openBook(bookId: string, pageId?: string | null): void;
+  /** Opens a book (page) in the tab in front, or with `newTab` in a new tab. */
+  openBook(bookId: string, pageId?: string | null, opts?: { newTab?: boolean }): void;
+  /** The open tabs (books kept open side by side like in a browser). */
+  tabs?: Tabs;
+  /** Brings a tab to the front (side by side: focuses its half). */
+  selectTab?(key: string): void;
+  closeTab?(key: string): void;
+  /** Shows a tab beside the one in front (null: one again). */
+  splitWith?(key: string | null): void;
+  /** What a tab shows: its title, the book's colour and title. */
+  setTabTitle?(key: string, title: string, color: string | null, book?: string): void;
+  /** Registers the leave guard of one half (by its tab key). */
+  setGuardOf?(owner: string, guard: LeaveGuard | null): void;
+  /** Inside a half: the tab it shows (undefined outside). */
+  paneKey?: string;
+  /** Whether keys go to this half (always true outside halves). */
+  paneActive?: boolean;
+  /** Two books are shown side by side (each half is narrow). */
+  paneSplit?: boolean;
   setShelfPath(path: string): Promise<void>;
   /** The open book registers how to leave it safely (saving first); null when closed. */
   setLeaveGuard(guard: LeaveGuard | null): void;
@@ -40,7 +59,16 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [shelfPath, setShelfPathState] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [view, setView] = useState<View>({ kind: "shelf" });
+  const [onShelf, setOnShelf] = useState<{ section?: ShelfSection } | null>({});
+  const [tabs, setTabs] = useState<Tabs>(NO_TABS);
+  const front = tabs.tabs.find((t) => t.key === tabs.active) ?? null;
+  const view: View = useMemo(
+    () =>
+      onShelf || !front
+        ? { kind: "shelf", ...(onShelf?.section ? { section: onShelf.section } : {}) }
+        : { kind: "book", bookId: front.bookId, pageId: front.pageId },
+    [onShelf, front?.bookId, front?.pageId],
+  );
   const [team, setTeam] = useState<TeamInfo | null>(null);
   const refreshTeam = useCallback(async () => {
     try {
@@ -56,7 +84,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (area: Area) => {
       const path = await openArea(area);
       setShelfPathState(path);
-      setView({ kind: "shelf" });
+      // The tabs belong to the other area's shelf.
+      setTabs(NO_TABS);
+      setOnShelf({});
       await refreshTeam();
     },
     [refreshTeam],
@@ -77,32 +107,55 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const openShelf = useCallback(
-    (section: ShelfSection = "shelf") => setView({ kind: "shelf", section }),
-    [],
-  );
-  const guard = useRef<LeaveGuard | null>(null);
-  const setLeaveGuard = useCallback((g: LeaveGuard | null) => {
-    guard.current = g;
+  const openShelf = useCallback((section: ShelfSection = "shelf") => setOnShelf({ section }), []);
+  // Every open half registers how to leave it safely; leaving the app's view saves them all.
+  const guards = useRef(new Map<string, LeaveGuard>());
+  const setGuardOf = useCallback((owner: string, g: LeaveGuard | null) => {
+    if (g) guards.current.set(owner, g);
+    else guards.current.delete(owner);
   }, []);
+  const setLeaveGuard = useCallback((g: LeaveGuard | null) => setGuardOf("", g), [setGuardOf]);
   const requestLeave = useCallback((next: () => void) => {
-    if (guard.current) guard.current(next);
-    else next();
+    const chain = [...guards.current.values()].reduceRight<() => void>((then, g) => () => g(then), next);
+    chain();
   }, []);
-  const openBook = useCallback(
-    (bookId: string, pageId: string | null = null) => setView({ kind: "book", bookId, pageId }),
-    [],
-  );
+  const openBook = useCallback((bookId: string, pageId: string | null = null, opts?: { newTab?: boolean }) => {
+    setTabs((t) => openIn(t, bookId, pageId, !!opts?.newTab));
+    setOnShelf(null);
+  }, []);
+  const selectTab = useCallback((key: string) => {
+    setTabs((t) => focus(t, key));
+    setOnShelf(null);
+  }, []);
+  const closeTab = useCallback((key: string) => {
+    setTabs((t) => {
+      const next = closeIn(t, key);
+      if (next.tabs.length === 0) setOnShelf({});
+      return next;
+    });
+  }, []);
+  const splitWith = useCallback((key: string | null) => {
+    setTabs((t) => (key === null ? { ...t, split: null } : key === t.active ? t : { ...t, split: key }));
+    setOnShelf(null);
+  }, []);
+  const setTabTitle = useCallback((key: string, title: string, color: string | null, book?: string) => {
+    setTabs((t) => retitle(t, key, title, color, book));
+  }, []);
   const setShelfPath = useCallback(async (path: string) => {
     await saveShelfPath(path);
     setShelfPathState(path);
-    setView({ kind: "shelf" });
+    setTabs(NO_TABS);
+    setOnShelf({});
     void refreshTeam();
   }, [refreshTeam]);
 
   const value = useMemo(
-    () => ({ shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea }),
-    [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea],
+    () => ({
+      shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea,
+      tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf, paneActive: true,
+    }),
+    [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea,
+      tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
@@ -134,4 +187,34 @@ export function useShelfChanged(cb: (ids: string[]) => void) {
       unlisten?.();
     };
   }, []);
+}
+
+/**
+ * One half of the book area: everything inside sees its own tab as the open book, opens in that tab,
+ * and registers its own leave guard. `active`: keys go here.
+ */
+export function Pane({ tabKey, active, children }: { tabKey: string; active: boolean; children: ReactNode }) {
+  const app = useApp();
+  const tab = app.tabs?.tabs.find((t) => t.key === tabKey);
+  const { openBook, selectTab, setGuardOf } = app;
+  const value = useMemo<AppContextValue>(
+    () => ({
+      ...app,
+      view: tab ? { kind: "book", bookId: tab.bookId, pageId: tab.pageId } : app.view,
+      openBook: (bookId, pageId = null, opts) => {
+        if (opts?.newTab) openBook(bookId, pageId, opts);
+        else {
+          // Opens in this half: it comes to the front first.
+          selectTab?.(tabKey);
+          openBook(bookId, pageId);
+        }
+      },
+      setLeaveGuard: (g) => setGuardOf?.(tabKey, g),
+      paneKey: tabKey,
+      paneActive: active,
+      paneSplit: !!app.tabs?.split,
+    }),
+    [app, tab?.bookId, tab?.pageId, tabKey, active, openBook, selectTab, setGuardOf],
+  );
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

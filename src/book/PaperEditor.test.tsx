@@ -24,8 +24,9 @@ vi.mock("../api/shelf", () => ({
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("./LastEdit", () => ({ LastEdit: () => null, announceSaved: () => {} }));
 const changed = vi.hoisted(() => ({ cb: null as null | ((ids: string[]) => void) }));
+const app = vi.hoisted(() => ({ shelfPath: "C:/Regal", paneActive: true }));
 vi.mock("../state/AppState", () => ({
-  useApp: () => ({ shelfPath: "C:/Regal" }),
+  useApp: () => app,
   useShelfChanged: (cb: (ids: string[]) => void) => {
     changed.cb = cb;
   },
@@ -135,6 +136,19 @@ describe("PaperEditor", () => {
     act(() => setSpellcheck(false));
     expect(body).toHaveAttribute("spellcheck", "false");
     act(() => setSpellcheck(true));
+  });
+
+  it("leaves Ctrl+F to the other book when two are side by side and this one is not in front", async () => {
+    app.paneActive = false;
+    try {
+      await renderEditor("eins zwei eins\n");
+      act(() => {
+        fireEvent.keyDown(document.body, { key: "f", ctrlKey: true });
+      });
+      expect(screen.queryByRole("textbox", { name: "Suchen" })).toBeNull();
+    } finally {
+      app.paneActive = true;
+    }
   });
 
   it("opens find and replace with Ctrl+F and highlights the matches", async () => {

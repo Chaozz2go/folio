@@ -645,6 +645,7 @@ export function ShelfView() {
           favorite={favorites.includes(menuBook.id)}
           onToggleFavorite={() => toggleFavorite(menuBook.id)}
           onStyle={() => setDialog({ kind: "style", book: menuBook })}
+          onOpenInNewTab={() => openBook(menuBook.id, null, { newTab: true })}
           onClose={() => setMenu(null)}
           onRename={() => setDialog({ kind: "rename", book: menuBook })}
           onRegal={() => setDialog({ kind: "regal", book: menuBook })}

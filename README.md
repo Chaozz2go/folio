@@ -42,7 +42,8 @@ Folio läuft unter **Windows** und **Linux**.
 
 ### Lesen und Schreiben
 
-- **Durchblättern wie ein Buch:** Am Ende einer Seite weiterscrollen öffnet die nächste (Text, PDF, Datei – in Kapitelreihenfolge), die Nachbarseiten sind schon vorgeladen. PDFs teilen sich einen Tab statt Tab-Flut.
+- **Durchblättern wie ein Buch:** Am Ende einer Seite weiterscrollen öffnet die nächste (Text, PDF, Datei – in Kapitelreihenfolge), die Nachbarseiten sind schon vorgeladen.
+- **Tabs nur auf Wunsch:** Alles öffnet im selben Fenster; neue Tabs per Strg-/Mausrad-Klick oder „In neuem Tab öffnen“. Verweise in andere Bücher und Runbooks aus Incidents öffnen einen Tab, Tabs wechseln wie im Browser, zwei lassen sich nebeneinander zeigen.
 - **Im Explorer öffnen:** Buchordner, Kapitel oder Seite direkt im Datei-Explorer zeigen.
 - **Lesemodus:** Bücher öffnen sich zum Lesen. Erst **Bearbeiten** (oder `Strg + E`) erlaubt Änderungen, **Fertig** beendet sie. Folio speichert automatisch.
 - **Schreiben wie auf Papier:** Überschriften, Listen, Checklisten, Tabellen (Zeilen und Spalten per Werkzeugleiste), Zitate und Code.
