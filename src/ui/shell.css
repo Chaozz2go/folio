@@ -31,7 +31,8 @@
 
 .app-brand span {
   color: var(--c-text);
-  font-size: 19px;
+  font-family: var(--page-font);
+  font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -73,13 +74,78 @@
 }
 
 .nav-item.active svg {
-  color: var(--c-text);
+  color: var(--accent);
 }
 
 .nav-sep {
   height: 1px;
   margin: 14px 10px;
   background: var(--c-border);
+}
+
+/* Favourites: the section, and below it the marked books. */
+.nav-favs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+.nav-fav-head {
+  display: flex;
+  align-items: center;
+}
+
+.nav-fav-head .nav-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-fav-toggle {
+  flex: none;
+  padding: 4px;
+  color: var(--c-text-3);
+}
+
+.nav-fav-list {
+  margin: 2px 0 0;
+  padding: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.nav-fav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 12px 6px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.nav-fav span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-fav:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.nav-fav-swatch {
+  flex: none;
+  width: 12px;
+  height: 16px;
+  border-radius: 2px 3px 3px 2px;
+  box-shadow: inset 2px 0 0 rgb(0 0 0 / 0.18);
 }
 
 .nav-footer {
@@ -523,4 +589,8 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   opacity: 0.8;
+}
+
+.brand-leaf {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
 }

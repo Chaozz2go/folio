@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -30,6 +30,7 @@ import {
 } from "../api/shelf";
 import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
+import { libraryChanged } from "../ui/libraryChanged";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
@@ -51,6 +52,8 @@ import {
   Pencil,
   Plus,
   Star,
+  FolderOpen,
+  TriangleAlert,
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay, relativeTime } from "../ui/time";
@@ -173,6 +176,13 @@ export function ShelfView() {
   const visitBook = (id: string) => openBook(id);
   const offerUndo = useOfferUndo();
   const [books, setBooks] = useState<BookSummary[]>([]);
+  // Folio's own changes (favourite, new, renamed, deleted) reach no watcher: tell the navigation.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    const sig = books.map((b) => `${b.id}|${b.title}|${b.color}|${b.favorite ? 1 : 0}|${b.pageCount}`).join("\n");
+    if (shown.current !== null && shown.current !== sig) libraryChanged();
+    shown.current = sig;
+  }, [books]);
   /** The Regal folders of the shelf (also empty ones). */
   const [regalFolders, setRegalFolders] = useState<string[]>([]);
   const [regalHintOff, setRegalHintOff] = useState(() => readFlag(REGAL_HINT_KEY + shelfPath));
@@ -308,7 +318,9 @@ export function ShelfView() {
       ? books.filter((b) => favorites.includes(b.id))
       : section === "recent"
         ? books.filter((b) => b.modified).sort((x, y) => (y.modified ?? 0) - (x.modified ?? 0))
-        : books;
+        : section === "incidents" || section === "akten"
+          ? books.filter((b) => b.kind === (section === "incidents" ? "incident" : "akte"))
+          : books;
   const groups: Group[] =
     section !== "shelf"
       ? [{ regal: null, books: visibleBooks }]
@@ -422,12 +434,26 @@ export function ShelfView() {
         : ["Bücherregal", "Deine digitale Bibliothek – Bücher, Kapitel und Notizen an einem Ort."],
     recent: ["Zuletzt bearbeitet", "Die Bücher, in denen zuletzt etwas geändert wurde."],
     favorites: ["Favoriten", "Deine markierten Bücher. Markieren: Lesezeichen oben rechts auf dem Einband."],
+    incidents: ["Incidents", "Deine Incident-Bücher: Störungen erfassen, verfolgen und nachbereiten."],
+    akten: ["Akten", "Deine Akten-Bücher: Unterlagen geordnet nach Dokumentliste."],
   };
 
-  const library = (sec: "shelf" | "recent" | "favorites") => (
+  const library = (sec: "shelf" | "recent" | "favorites" | "incidents" | "akten") => (
     <>
       <LibraryHeader
-        icon={sec === "recent" ? <Clock size={30} strokeWidth={1.4} /> : sec === "favorites" ? <Star size={30} strokeWidth={1.4} /> : <BookOpen size={32} strokeWidth={1.4} />}
+        icon={
+          sec === "recent" ? (
+            <Clock size={30} strokeWidth={1.4} />
+          ) : sec === "favorites" ? (
+            <Star size={30} strokeWidth={1.4} />
+          ) : sec === "incidents" ? (
+            <TriangleAlert size={30} strokeWidth={1.4} />
+          ) : sec === "akten" ? (
+            <FolderOpen size={30} strokeWidth={1.4} />
+          ) : (
+            <BookOpen size={32} strokeWidth={1.4} />
+          )
+        }
         title={headerFor[sec][0]}
         subtitle={headerFor[sec][1]}
       />
@@ -516,7 +542,11 @@ export function ShelfView() {
               ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
               : sec === "recent"
                 ? "Noch nichts bearbeitet."
-                : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
+                : sec === "incidents"
+                  ? "Noch kein Incident-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Incident-Buch“."
+                  : sec === "akten"
+                    ? "Noch kein Akten-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Akte“."
+                    : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
           </p>
         </div>
       )}

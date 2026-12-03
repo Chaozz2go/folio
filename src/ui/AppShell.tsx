@@ -3,6 +3,12 @@ import { bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   BookOpen,
+  ChevronDown,
+  CircleHelp,
+  ChevronRight,
+  FolderOpen,
+  Leaf,
+  TriangleAlert,
   Clock,
   Copy,
   Database,
@@ -22,16 +28,17 @@ import {
   SquarePen,
   Star,
   Sun,
-  Archive,
   X,
 } from "lucide-react";
-import { myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
-import type { MyMention } from "../api/types";
+import { createGuideBook, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
+import type { BookSummary, MyMention } from "../api/types";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
-import { MENTIONS_SEEN, takeNew, unseen } from "./mentions";
+import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
+import { Bell } from "./Bell";
+import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
@@ -47,30 +54,41 @@ import "../search/search.css";
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "shelf", label: "Bücherregal", Icon: BookOpen },
   { section: "tasks", label: "Meine Aufgaben", Icon: ListChecks },
+  { section: "incidents", label: "Incidents", Icon: TriangleAlert },
+  { section: "akten", label: "Akten", Icon: FolderOpen },
   { section: "recent", label: "Zuletzt bearbeitet", Icon: Clock },
-  { section: "favorites", label: "Favoriten", Icon: Star },
-  { section: "templates", label: "Vorlagen", Icon: Layers },
 ];
 const NAV_ADMIN: typeof NAV = [
-  { section: "backups", label: "Backups", Icon: Archive },
+  { section: "templates", label: "Vorlagen", Icon: Layers },
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
+/** The sections that stand for one kind of book: one such book opens straight away. */
+const KIND_OF: Partial<Record<ShelfSection, string>> = { incidents: "incident", akten: "akte" };
 
 const NAV_KEY = "folio.navCollapsed";
+const FAV_KEY = "folio.favOpen";
+/** Title of the introduction book (made by `create_guide_book`). */
+const GUIDE_TITLE = "Willkommen bei Folio";
 
 /** How many tasks "Meine Aufgaben" has, and how many are due today or late. */
 /** Mentions are looked for this often too: a colleague's comment changes no page. */
 const MENTIONS_EVERY_MS = 60_000;
 
 function useTaskCount(shelfPath: string | null, user: string | undefined, openPage: string | null) {
-  const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[] });
+  const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[], open: [] as MyMention[] });
   const last = useRef<{ tasks: number; urgent: number; mentions: MyMention[] }>({ tasks: 0, urgent: 0, mentions: [] });
   const openRef = useRef(openPage);
   openRef.current = openPage;
   /** The badge from what was read last ("Gesehen" needs no new look through all books). */
   const recount = useCallback((fresh: MyMention[] = []) => {
-    const open = unseen(last.current.mentions).length;
-    setCount((old) => ({ total: last.current.tasks + open, urgent: last.current.urgent, mentions: open, fresh: fresh.length ? fresh : old.fresh }));
+    const open = unseen(last.current.mentions);
+    setCount((old) => ({
+      total: last.current.tasks + open.length,
+      urgent: last.current.urgent,
+      mentions: open.length,
+      fresh: fresh.length ? fresh : old.fresh,
+      open,
+    }));
   }, []);
   const load = useCallback(() => {
     try {
@@ -122,16 +140,33 @@ function useTaskCount(shelfPath: string | null, user: string | undefined, openPa
 
 /** Number of books and pages for the footer of the navigation. */
 function useLibraryStats(shelfPath: string | null) {
-  const [stats, setStats] = useState<{ books: number; pages: number } | null>(null);
+  const [stats, setStats] = useState<{ books: number; pages: number; favorites: BookSummary[] } | null>(null);
+  const seq = useRef(0);
   const load = useCallback(() => {
     if (!shelfPath) return;
+    const mine = ++seq.current;
     scanShelf().then(
-      (books) => setStats({ books: books.length, pages: books.reduce((n, b) => n + b.pageCount, 0) }),
-      () => setStats(null),
+      (books) => {
+        // A slower, older scan (e.g. of the area before) must not win.
+        if (mine !== seq.current) return;
+        setStats({
+          books: books.length,
+          pages: books.reduce((n, b) => n + b.pageCount, 0),
+          favorites: books.filter((b) => b.favorite).sort((a, b) => a.title.localeCompare(b.title, "de")),
+        });
+      },
+      () => mine === seq.current && setStats(null),
     );
   }, [shelfPath]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    setStats(null);
+    load();
+  }, [load]);
   useShelfChanged(load);
+  useEffect(() => {
+    window.addEventListener(LIBRARY_CHANGED, load);
+    return () => window.removeEventListener(LIBRARY_CHANGED, load);
+  }, [load]);
   return stats;
 }
 
@@ -201,7 +236,72 @@ export function AppShell({ children }: { children: ReactNode }) {
   // An open book belongs to the shelf.
   const current: ShelfSection = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
 
-  const go = (section: ShelfSection) => requestLeave(() => openShelf(section));
+  // What is shown now: a scan that comes back after the user went elsewhere does nothing.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const stillHere = () => {
+    const at = viewRef.current;
+    return () => viewRef.current === at;
+  };
+  const go = (section: ShelfSection) =>
+    requestLeave(() => {
+      const kind = KIND_OF[section];
+      if (!kind) return openShelf(section);
+      // Incidents, Akten: the only book of that kind opens straight away, else the list of them.
+      const here = stillHere();
+      scanShelf().then(
+        (books) => {
+          if (!here()) return;
+          const ofKind = books.filter((b) => b.kind === kind);
+          if (ofKind.length === 1) openBook(ofKind[0].id);
+          else openShelf(section);
+        },
+        () => here() && openShelf(section),
+      );
+    });
+  /**
+   * Hilfe: the introduction book. In the team area the team's own copy if there is one, else
+   * the one in the own books (nothing is written into the shared folder for it). Made once
+   * if there is none.
+   */
+  const helping = useRef(false);
+  const help = () => {
+    if (helping.current) return;
+    helping.current = true;
+    requestLeave(() => {
+      const isGuide = (b: BookSummary) => b.title === GUIDE_TITLE || b.id.split("/").pop() === GUIDE_TITLE;
+      const here = stillHere();
+      (async () => {
+        let guide = (await scanShelf()).find(isGuide);
+        if (!here()) return;
+        if (!guide && area === "team" && switchArea) {
+          await switchArea("privat");
+          guide = (await scanShelf()).find(isGuide);
+        }
+        if (!guide) {
+          guide = await createGuideBook();
+          libraryChanged();
+        }
+        openBook(guide.id);
+      })()
+        .catch((e) => setNoteError(`Einführungsbuch ließ sich nicht öffnen: ${e instanceof Error ? e.message : String(e)}`))
+        .finally(() => (helping.current = false));
+    });
+    // A guard that keeps the user (unsaved page) never calls back: allow the next click.
+    setTimeout(() => {
+      if (helping.current) helping.current = false;
+    }, 15_000);
+  };
+  const [favOpen, setFavOpen] = useState(() => localStorage.getItem(FAV_KEY) !== "0");
+  const toggleFav = () =>
+    setFavOpen((o) => {
+      try {
+        localStorage.setItem(FAV_KEY, o ? "0" : "1");
+      } catch {
+        // storage unavailable: just not remembered
+      }
+      return !o;
+    });
   const [noteError, setNoteError] = useState<string | null>(null);
   const newNote = useCallback(
     () =>
@@ -250,11 +350,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     >
       <Icon size={18} strokeWidth={1.6} />
       <span>{label}</span>
-      {section === "backups" && backupWarning && (
-        <span className="nav-count warn" title={backupWarning}>
-          !
-        </span>
-      )}
       {section === "tasks" && taskCount.total > 0 && (
         <span className={`nav-count${taskCount.urgent ? " urgent" : ""}`} title={taskCount.urgent ? `${taskCount.urgent} fällig oder überfällig` : undefined}>
           {taskCount.total}
@@ -267,7 +362,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className={`app-shell${collapsed ? " nav-collapsed" : ""}`}>
       <aside className="app-nav" aria-label="Navigation">
         <div className="app-brand" data-tauri-drag-region>
-          <BookOpen size={24} strokeWidth={1.5} />
+          <Leaf size={24} strokeWidth={1.6} className="brand-leaf" />
           <span>Folio</span>
           <button
             type="button"
@@ -306,6 +401,35 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <nav className="nav-group">{NAV.map(item)}</nav>
         <div className="nav-sep" />
+        <div className="nav-favs">
+          <div className="nav-fav-head">
+            {item({ section: "favorites", label: "Favoriten", Icon: Star })}
+            {!collapsed && (stats?.favorites.length ?? 0) > 0 && (
+              <button
+                type="button"
+                className="icon-btn nav-fav-toggle"
+                aria-label={favOpen ? "Favoritenliste einklappen" : "Favoritenliste ausklappen"}
+                aria-expanded={favOpen}
+                onClick={toggleFav}
+              >
+                {favOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+            )}
+          </div>
+          {!collapsed && favOpen && (stats?.favorites.length ?? 0) > 0 && (
+            <ul className="nav-fav-list" aria-label="Favoriten-Bücher">
+              {stats!.favorites.map((b) => (
+                <li key={b.id}>
+                  <button type="button" className="nav-fav" title={b.title} onClick={() => requestLeave(() => openBook(b.id))}>
+                    <span className="nav-fav-swatch" style={{ background: b.color }} aria-hidden="true" />
+                    <span>{b.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="nav-sep" />
         <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
         <div className="nav-footer" title={collapsed && stats ? `${stats.books} Bücher · ${stats.pages} Seiten` : undefined}>
           <Database size={20} strokeWidth={1.4} />
@@ -332,7 +456,28 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="titlebar-actions" data-tauri-drag-region>
             <button type="button" className="titlebar-note" title="Schnellnotiz im Buch „Eingang“ (Strg+Alt+N)" onClick={newNote}>
               <SquarePen size={15} />
-              <span>Notiz</span>
+              <span>Schnellnotiz</span>
+            </button>
+            <Bell
+              mentions={taskCount.open}
+              urgent={taskCount.urgent}
+              backup={backupWarning}
+              onMention={(m) =>
+                requestLeave(() => {
+                  markSeen(m);
+                  if (m.area !== area && switchArea)
+                    switchArea(m.area).then(
+                      () => openBook(m.bookId, m.pageId),
+                      (e) => setNoteError(e instanceof Error ? e.message : String(e)),
+                    );
+                  else openBook(m.bookId, m.pageId);
+                })
+              }
+              onTasks={() => go("tasks")}
+              onBackups={() => go("backups")}
+            />
+            <button type="button" className="icon-btn" aria-label="Hilfe" title="Hilfe: Einführungsbuch öffnen" onClick={help}>
+              <CircleHelp size={18} strokeWidth={1.7} />
             </button>
             <ThemeIconButton className="icon-btn">
               {(t) => (t === "dark" ? <Moon size={17} /> : t === "light" ? <Sun size={17} /> : <Monitor size={17} />)}

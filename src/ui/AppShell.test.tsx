@@ -13,7 +13,7 @@ const app = vi.hoisted(() => ({
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
-vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn(), myMentions: vi.fn(() => Promise.resolve([])) }));
+vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn(), myMentions: vi.fn(() => Promise.resolve([])), createGuideBook: vi.fn() }));
 vi.mock("../state/AppState", () => ({
   useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea }),
   useShelfChanged: () => {},
@@ -109,7 +109,7 @@ describe("AppShell", () => {
     render(<AppShell>x</AppShell>);
     await act(async () => {});
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Schnellnotiz/ }));
     });
     expect(api.quickNote).toHaveBeenCalledWith(expect.stringMatching(/^Notizen \d\d\.\d\d\.\d{4}$/), expect.stringMatching(/^\d\d:\d\d$/));
     expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/02 Notiz.md");
@@ -124,7 +124,7 @@ describe("AppShell", () => {
     api.quickNote.mockRejectedValue(new Error("kein Platz"));
     render(<AppShell>x</AppShell>);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Schnellnotiz/ }));
     });
     expect(screen.getByRole("alert")).toHaveTextContent("kein Platz");
   });
@@ -167,7 +167,7 @@ describe("AppShell", () => {
     api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/01 Notiz.md", area: "privat" });
     render(<AppShell>x</AppShell>);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Schnellnotiz/ }));
     });
     expect(app.switchArea).toHaveBeenCalledWith("privat");
     expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/01 Notiz.md");
@@ -189,5 +189,170 @@ describe("AppShell", () => {
     const badge = screen.getByRole("button", { name: /Meine Aufgaben/ }).querySelector(".nav-count")!;
     expect(badge).toHaveTextContent("3");
     expect(badge).toHaveClass("urgent");
+  });
+
+  const book = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: id, color: "#336699", cover: null, chapterCount: 1, pageCount: 1, regal: null, ...extra });
+  const clickNav = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    await act(async () => {});
+  };
+
+  it("jumps straight into the only incident book", async () => {
+    api.scanShelf.mockResolvedValue([book("Störungen", { kind: "incident" }), book("Handbuch")]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Incidents");
+    expect(app.openBook).toHaveBeenCalledWith("Störungen");
+    expect(app.openShelf).not.toHaveBeenCalled();
+  });
+
+  it("lists several akten books (and none, too)", async () => {
+    api.scanShelf.mockResolvedValue([book("A1", { kind: "akte" }), book("A2", { kind: "akte" })]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Akten");
+    expect(app.openShelf).toHaveBeenCalledWith("akten");
+    api.scanShelf.mockResolvedValue([book("Handbuch")]);
+    await clickNav("Incidents");
+    expect(app.openShelf).toHaveBeenLastCalledWith("incidents");
+    expect(app.openBook).not.toHaveBeenCalled();
+  });
+
+  it("lists favourite books and opens one; folded, only the symbols stay", async () => {
+    api.scanShelf.mockResolvedValue([book("Netz", { favorite: true }), book("Alt")]);
+    render(<AppShell>x</AppShell>);
+    const fav = await screen.findByRole("button", { name: "Netz" });
+    expect(screen.queryByRole("button", { name: "Alt" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(fav);
+    });
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    expect(app.openBook).toHaveBeenCalledWith("Netz");
+    // the list folds away and stays folded
+    fireEvent.click(screen.getByRole("button", { name: "Favoritenliste einklappen" }));
+    expect(screen.queryByRole("button", { name: "Netz" })).toBeNull();
+    expect(localStorage.getItem("folio.favOpen")).toBe("0");
+    fireEvent.click(screen.getByRole("button", { name: "Favoritenliste ausklappen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Navigation einklappen" }));
+    expect(screen.queryByRole("button", { name: "Netz" })).toBeNull();
+    localStorage.clear();
+  });
+
+  it("has no Backups entry any more (the bell and the settings cover it)", async () => {
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Backups" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Vorlagen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Einstellungen" })).toBeInTheDocument();
+  });
+
+  it("opens the guide book from Hilfe, or makes it first", async () => {
+    api.scanShelf.mockResolvedValue([book("Willkommen bei Folio")]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Hilfe");
+    expect(app.openBook).toHaveBeenCalledWith("Willkommen bei Folio");
+    expect(api.createGuideBook).not.toHaveBeenCalled();
+    app.openBook.mockClear();
+    api.scanShelf.mockResolvedValue([book("Handbuch")]);
+    api.createGuideBook.mockResolvedValue(book("Allgemein/Willkommen bei Folio") as never);
+    await clickNav("Hilfe");
+    expect(api.createGuideBook).toHaveBeenCalled();
+    expect(app.openBook).toHaveBeenCalledWith("Allgemein/Willkommen bei Folio");
+  });
+
+  it("has the bell, which opens a mentioned page and marks it seen", async () => {
+    const m = { area: "privat", pageId: "B/01 K/01 Netz.md", bookId: "B", bookTitle: "Handbuch", pageTitle: "Netz", line: 0, text: "@Ich hallo", comment: "c1", by: "Lisa", at: 1 };
+    api.myTasks.mockResolvedValue([]);
+    api.myMentions.mockResolvedValue([m] as never);
+    render(<AppShell>x</AppShell>);
+    const bell = await screen.findByRole("button", { name: "Benachrichtigungen (1 neu)" });
+    fireEvent.click(bell);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Lisa hat dich erwähnt/ }));
+    });
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    expect(app.openBook).toHaveBeenCalledWith("B", "B/01 K/01 Netz.md");
+    expect(await screen.findByRole("button", { name: "Benachrichtigungen" })).toBeInTheDocument();
+    localStorage.clear();
+  });
+
+  it("updates the favourites when the library changes inside Folio", async () => {
+    api.scanShelf.mockResolvedValue([book("Netz", { favorite: true })]);
+    render(<AppShell>x</AppShell>);
+    await screen.findByRole("button", { name: "Netz" });
+    api.scanShelf.mockResolvedValue([book("Netz"), book("Neu", { favorite: true })]);
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent("folio:library-changed"));
+    });
+    expect(await screen.findByRole("button", { name: "Neu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Netz" })).toBeNull();
+  });
+
+  it("goes over to the other area for a mention there, and marks it seen only when it leaves", async () => {
+    const m = { area: "team", pageId: "T/01 K/01 CRL.md", bookId: "T", bookTitle: "PKI", pageTitle: "CRL", line: 0, text: "@Ich", comment: "c9", by: "Lisa", at: 1 };
+    api.myTasks.mockResolvedValue([]);
+    api.myMentions.mockResolvedValue([m] as never);
+    app.switchArea.mockResolvedValue(undefined);
+    render(<AppShell>x</AppShell>);
+    fireEvent.click(await screen.findByRole("button", { name: "Benachrichtigungen (1 neu)" }));
+    fireEvent.click(screen.getByRole("button", { name: /Lisa hat dich erwähnt/ }));
+    // not left yet (the open page could not be saved): still new
+    expect(localStorage.getItem("folio.mentions.seen") ?? "").not.toContain("c9");
+    await act(async () => {
+      app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    });
+    expect(app.switchArea).toHaveBeenCalledWith("team");
+    expect(app.openBook).toHaveBeenCalledWith("T", "T/01 K/01 CRL.md");
+    localStorage.clear();
+  });
+
+  it("makes the guide book once only, and in the team area looks for it in the own books", async () => {
+    let made!: (b: unknown) => void;
+    api.scanShelf.mockResolvedValue([book("Handbuch")]);
+    api.createGuideBook.mockReturnValue(new Promise((r) => (made = r)) as never);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe" }));
+    await act(async () => {
+      for (const c of app.requestLeave.mock.calls) c[0]();
+    });
+    await act(async () => made(book("Willkommen bei Folio")));
+    expect(api.createGuideBook).toHaveBeenCalledTimes(1);
+    expect(app.openBook).toHaveBeenCalledWith("Willkommen bei Folio");
+    cleanup();
+    vi.mocked(api.createGuideBook).mockClear();
+    app.openBook.mockClear();
+    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team" };
+    app.switchArea.mockResolvedValue(undefined);
+    api.scanShelf.mockResolvedValue([book("Team-Handbuch")]);
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe" }));
+    api.scanShelf
+      .mockResolvedValueOnce([book("Team-Handbuch")])
+      .mockResolvedValue([book("Allgemein/Willkommen bei Folio", { title: "Willkommen bei Folio" })]);
+    await act(async () => {
+      app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    });
+    expect(app.switchArea).toHaveBeenCalledWith("privat");
+    expect(api.createGuideBook).not.toHaveBeenCalled();
+    expect(app.openBook).toHaveBeenCalledWith("Allgemein/Willkommen bei Folio");
+  });
+
+  it("does not pull away when the user went elsewhere before the books were read", async () => {
+    let scanned!: (b: unknown) => void;
+    const { rerender } = render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    api.scanShelf.mockReturnValue(new Promise((r) => (scanned = r)) as never);
+    fireEvent.click(screen.getByRole("button", { name: "Akten" }));
+    app.requestLeave.mock.calls[app.requestLeave.mock.calls.length - 1][0]();
+    // meanwhile somewhere else
+    app.view = { kind: "shelf", section: "templates" };
+    rerender(<AppShell>x</AppShell>);
+    await act(async () => scanned([book("A1", { kind: "akte" })]));
+    expect(app.openBook).not.toHaveBeenCalled();
+    expect(app.openShelf).not.toHaveBeenCalled();
   });
 });
