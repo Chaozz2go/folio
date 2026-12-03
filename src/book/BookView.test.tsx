@@ -29,6 +29,7 @@ vi.mock("../api/shelf", () => ({
   akteAdopt: vi.fn(),
   listDocLists: vi.fn(),
   setDocList: vi.fn(),
+  readPage: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -387,3 +388,44 @@ describe("BookView with an old Akten folder", () => {
   });
 });
 
+
+describe("BookView path", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.view = { kind: "book", bookId: "IT/B", pageId: "IT/B/01 K/01 Seite.md" };
+    api.loadBook.mockResolvedValue({
+      ...book,
+      summary: { ...book.summary, id: "IT/B", title: "IT-Handbuch", regal: "IT" },
+      chapters: [
+        { id: "IT/B/00 E", title: "Einleitung", pages: [{ id: "IT/B/00 E/01 Start.md", title: "Start", kind: "markdown" }] },
+        { id: "IT/B/01 K", title: "Active Directory", pages: [{ id: "IT/B/01 K/01 Seite.md", title: "Tiering", kind: "markdown" }] },
+      ],
+    });
+    api.backlinks.mockResolvedValue([]);
+    api.readPage.mockResolvedValue("");
+    mocks.flush.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("shows shelf, Regal, book, chapter and page, and leads back", async () => {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    const path = screen.getByRole("navigation", { name: "Pfad" });
+    expect(Array.from(path.querySelectorAll("button, span.crumb")).map((e) => e.textContent)).toEqual([
+      "Bücherregal",
+      "IT",
+      "IT-Handbuch",
+      "Active Directory",
+      "Tiering",
+    ]);
+    expect(path.querySelector("[aria-current='page']")!.textContent).toBe("Tiering");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Bücherregal" }));
+    });
+    expect(mocks.openShelf).toHaveBeenCalledWith("shelf");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "IT-Handbuch" }));
+    });
+    expect(mocks.openBook).toHaveBeenCalledWith("IT/B", "IT/B/00 E/01 Start.md");
+  });
+});

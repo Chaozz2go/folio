@@ -965,6 +965,23 @@
     color: var(--c-text);
   }
 
+  .crumbs .crumb {
+    overflow: hidden;
+    color: var(--c-text-2);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .crumbs .crumb[aria-current="page"] {
+    color: var(--c-text);
+    font-weight: 600;
+  }
+
+  .crumbs svg {
+    flex: none;
+  }
+
   .book-body {
     flex: 1;
     min-height: 0;
