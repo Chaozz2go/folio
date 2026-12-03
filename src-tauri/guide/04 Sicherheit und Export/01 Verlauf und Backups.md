@@ -24,7 +24,7 @@ Einmal am Tag sichert Folio dein ganzes Bücherregal als ZIP-Datei. Die letzten 
 
 ## Protokoll
 
-Unter **Einstellungen → Protokoll** steht, wer wann was gemacht hat: angelegt, geändert, umbenannt, verschoben, gelöscht, wiederhergestellt, kommentiert, Sicherung eingespielt. Du kannst nach Person, Zeitraum (7 Tage, 30 Tage, 1 Jahr) und Stichworten filtern. Bearbeitungen einer Seite stehen höchstens alle 10 Minuten darin. Im Team-Ordner sieht jeder das Protokoll aller.
+Unter **Einstellungen → Protokoll** steht, wer wann was gemacht hat: angelegt, geändert, umbenannt, verschoben, gelöscht, wiederhergestellt, kommentiert, Sicherung eingespielt. Du kannst nach Person, Zeitraum (24 Stunden, 3 Tage, 7 Tage; weiter zurück lädt Folio nicht) und Stichworten filtern. Bearbeitungen einer Seite stehen höchstens alle 10 Minuten darin. Im Team-Ordner sieht jeder das Protokoll aller.
 
 Ist die letzte Sicherung älter als drei Tage oder der Backup-Ordner nicht erreichbar (USB-Stick nicht eingesteckt?), erscheint unten rechts ein Hinweis und neben **Backups** ein Ausrufezeichen.
 

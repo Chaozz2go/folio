@@ -15,15 +15,16 @@ export function readable(id: string): string {
     .join(" › ");
 }
 
+/** The log looks back a week at most (older entries are not loaded). */
 const RANGES = [
+  { days: 1, label: "24 Stunden" },
+  { days: 3, label: "3 Tage" },
   { days: 7, label: "7 Tage" },
-  { days: 30, label: "30 Tage" },
-  { days: 365, label: "1 Jahr" },
 ];
 
 /** Who did what in the open shelf, newest first; filtered by person, time and words. */
 export function ActivityLog() {
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(7);
   const [entries, setEntries] = useState<ActivityEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [person, setPerson] = useState("");
@@ -82,6 +83,7 @@ export function ActivityLog() {
           Protokoll nicht lesbar: {error}
         </p>
       )}
+      <p className="activity-note">Das Protokoll zeigt höchstens 7 Tage zurück.</p>
       {entries !== null && shown.length === 0 && !error && <p className="lib-empty">Keine Einträge in diesem Zeitraum.</p>}
       {shown.length > 0 && (
         <table className="activity-table" aria-label="Protokoll">

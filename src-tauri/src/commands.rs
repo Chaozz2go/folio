@@ -131,7 +131,8 @@ fn log(state: &AppState, action: &str, target: &str, detail: &str) {
 /// The log of the open shelf: everybody's entries of the last `days` days, newest first.
 #[tauri::command]
 pub async fn activity_log(state: State<'_, AppState>, days: u64) -> Result<Vec<crate::activity::Entry>, String> {
-    let since = locks::now_ms().saturating_sub(days * 24 * 60 * 60 * 1000);
+    // At most a week back: older entries are not loaded (they stay in the files).
+    let since = crate::activity::since_for(days, locks::now_ms());
     Ok(crate::activity::list(&root_of(&state)?, since, 5000))
 }
 
