@@ -6,6 +6,7 @@ import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import * as shelfApi from "../api/shelf";
 import { UnresolvedConflictError } from "./ConflictDialog";
 import { requestJump } from "../search/jump";
+import { requestEditAtEnd } from "./editRequest";
 
 vi.mock("../api/shelf", () => ({
   readPage: vi.fn(),
@@ -715,6 +716,16 @@ describe("PaperEditor", () => {
       expect(pageEl()).toHaveAttribute("contenteditable", "true");
       fireEvent.keyDown(window, { key: "e", ctrlKey: true });
       await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(pageEl()).toHaveAttribute("contenteditable", "false");
+    });
+
+    it("opens a note asked for in edit mode, with the cursor at its end", async () => {
+      requestEditAtEnd(PAGE);
+      await show("## 08:15\n\nDrucker spinnt\n\n## 11:40\n");
+      expect(pageEl()).toHaveAttribute("contenteditable", "true");
+      // only once: opening it again reads
+      cleanup();
+      await show("## 08:15\n");
       expect(pageEl()).toHaveAttribute("contenteditable", "false");
     });
 

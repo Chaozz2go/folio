@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forwardRecent, lastPageKey, noteTitle, recentPages, rememberPage } from "./recent";
+import { forwardRecent, lastPageKey, noteTime, noteTitle, recentPages, rememberPage } from "./recent";
 
 describe("recent pages", () => {
   beforeEach(() => localStorage.clear());
@@ -22,7 +22,9 @@ describe("recent pages", () => {
   });
 
   it("names quick notes after date and time", () => {
-    expect(noteTitle(new Date(2026, 11, 1, 15, 20))).toBe("Notiz 01.12.2026 15.20");
+    // one note page a day; each click adds the time as a heading
+    expect(noteTitle(new Date(2026, 11, 1, 15, 20))).toBe("Notizen 01.12.2026");
+    expect(noteTime(new Date(2026, 11, 1, 9, 5))).toBe("09:05");
   });
 
   describe("Regal folders", () => {

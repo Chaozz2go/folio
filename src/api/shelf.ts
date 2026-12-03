@@ -53,7 +53,8 @@ export const updateBook = (bookId: string, title: string | null, color: string |
   invoke<BookSummary>("update_book", { bookId, title, color });
 /** A new, empty note in the book "Eingang" (created on first use); returns the page id. */
 /** Notes always go to the own books: `area` says where the page is. */
-export const quickNote = (title: string) => invoke<{ pageId: string; area: Area }>("quick_note", { title });
+/** The day's note page (`title`), with a heading for `time` at its end; made if needed. */
+export const quickNote = (title: string, time: string) => invoke<{ pageId: string; area: Area }>("quick_note", { title, time });
 /** Moves a page to the end of a chapter in another book (pictures are copied); returns the new id. */
 export const movePageToBook = (pageId: string, targetChapterId: string) =>
   invoke<string>("move_page_to_book", { pageId, targetChapterId });

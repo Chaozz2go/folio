@@ -96,7 +96,7 @@ describe("AppShell", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Notiz/ }));
     });
-    expect(api.quickNote).toHaveBeenCalledWith(expect.stringMatching(/^Notiz \d\d\.\d\d\.\d{4} \d\d\.\d\d$/));
+    expect(api.quickNote).toHaveBeenCalledWith(expect.stringMatching(/^Notizen \d\d\.\d\d\.\d{4}$/), expect.stringMatching(/^\d\d:\d\d$/));
     expect(app.openBook).toHaveBeenCalledWith("Eingang", "Eingang/01 Notizen/02 Notiz.md");
     await act(async () => {
       fireEvent.keyDown(window, { key: "n", ctrlKey: true, altKey: true });

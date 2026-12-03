@@ -788,7 +788,7 @@ pub const INBOX: &str = "Eingang";
 
 /// A new, empty note page in the book "Eingang" (created on first use, with a
 /// chapter "Notizen"). Returns the page id.
-pub fn quick_note(root: &Path, title: &str) -> Result<String> {
+pub fn quick_note(root: &Path, title: &str, time: &str) -> Result<String> {
     let inbox = scan_shelf(root)?.into_iter().find(|b| b.title == INBOX);
     let book_id = match inbox {
         Some(b) => b.id,
@@ -800,19 +800,41 @@ pub fn quick_note(root: &Path, title: &str) -> Result<String> {
             if let Some(chapter) = fresh.chapters.first() {
                 let chapter_id = rename_entry(root, &chapter.id, "Notizen")?;
                 if let Some(page) = load_book(root, &book.id)?.chapters[0].pages.first() {
-                    return rename_entry(root, &page.id, title);
+                    let id = rename_entry(root, &page.id, title)?;
+                    note_time(root, &id, time)?;
+                    return Ok(id);
                 }
-                return Ok(create_page(root, &chapter_id, title, None, "")?.id);
+                return Ok(create_page(root, &chapter_id, title, None, &format!("## {time}\n\n"))?.id);
             }
             book.id
         }
     };
     let book = load_book(root, &book_id)?;
-    let chapter_id = match book.chapters.first() {
-        Some(c) => c.id.clone(),
-        None => create_chapter(root, &book_id, "Notizen")?.id,
+    let chapter = match book.chapters.first() {
+        Some(c) => c.clone(),
+        None => {
+            let id = create_chapter(root, &book_id, "Notizen")?.id;
+            load_book(root, &book_id)?.chapters.into_iter().find(|c| c.id == id).ok_or_else(|| ShelfError::NotFound(id))?
+        }
     };
-    Ok(create_page(root, &chapter_id, title, None, "")?.id)
+    // One page a day: the day's page again, with a heading for this time.
+    if let Some(page) = chapter.pages.iter().find(|p| p.title == title && p.id.ends_with(".md")) {
+        note_time(root, &page.id, time)?;
+        return Ok(page.id.clone());
+    }
+    Ok(create_page(root, &chapter.id, title, None, &format!("## {time}\n\n"))?.id)
+}
+
+/// Adds a heading `## time` at the end of a note page (not twice for the same minute).
+fn note_time(root: &Path, page_id: &str, time: &str) -> Result<()> {
+    let old = read_page(root, page_id)?;
+    let heading = format!("## {time}");
+    if old.trim_end().ends_with(&heading) {
+        return Ok(());
+    }
+    let body = old.trim_end();
+    let new = if body.is_empty() { format!("{heading}\n\n") } else { format!("{body}\n\n{heading}\n\n") };
+    write_page(root, page_id, &new)
 }
 
 /// Moves a page into a chapter of another book (at its end). Pictures and files it
@@ -1472,7 +1494,7 @@ mod tests {
         create_book(tmp.path(), "Allgemein").unwrap();
         create_book(other.path(), "Allgemein").unwrap();
         assert!(!standard_regal_usable(tmp.path()));
-        assert_eq!(quick_note(tmp.path(), "Notiz").unwrap(), "Eingang/01 Notizen/01 Notiz.md");
+        assert_eq!(quick_note(tmp.path(), "Notiz", "08:00").unwrap(), "Eingang/01 Notizen/01 Notiz.md");
         create_book(tmp.path(), "Rust").unwrap();
         assert_eq!(move_book_to_shelf(tmp.path(), "Rust", other.path()).unwrap(), "Rust");
         let fresh = TempDir::new().unwrap();
@@ -1519,15 +1541,32 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let root = tmp.path();
         create_book(root, "Rust").unwrap();
-        let first = quick_note(root, "Notiz 1").unwrap();
+        let first = quick_note(root, "Notiz 1", "08:00").unwrap();
         // Every book stands in a Regal: the inbox in the standard one.
         assert_eq!(first, "Allgemein/Eingang/01 Notizen/01 Notiz 1.md");
         let inbox = load_book(root, "Allgemein/Eingang").unwrap();
         assert_eq!(inbox.summary.icon.as_deref(), Some("inbox"));
         assert_eq!(inbox.chapters[0].pages.len(), 1);
-        let second = quick_note(root, "Notiz 2").unwrap();
+        let second = quick_note(root, "Notiz 2", "09:30").unwrap();
         assert_eq!(second, "Allgemein/Eingang/01 Notizen/02 Notiz 2.md");
-        assert_eq!(fs::read_to_string(root.join(&second)).unwrap(), "");
+        assert_eq!(fs::read_to_string(root.join(&second)).unwrap(), "## 09:30\n\n");
+    }
+
+    #[test]
+    fn one_note_page_a_day_gets_a_heading_per_click() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let first = quick_note(root, "Notizen 03.12.2026", "08:15").unwrap();
+        write_page(root, &first, "## 08:15\n\nDrucker spinnt").unwrap();
+        let again = quick_note(root, "Notizen 03.12.2026", "11:40").unwrap();
+        assert_eq!(again, first);
+        assert_eq!(fs::read_to_string(root.join(&first)).unwrap(), "## 08:15\n\nDrucker spinnt\n\n## 11:40\n\n");
+        // the next day: a new page
+        let next = quick_note(root, "Notizen 04.12.2026", "07:50").unwrap();
+        assert_ne!(next, first);
+        // a page already ending in the heading of this minute gets no second one
+        assert_eq!(quick_note(root, "Notizen 04.12.2026", "07:50").unwrap(), next);
+        assert_eq!(fs::read_to_string(root.join(&next)).unwrap(), "## 07:50\n\n");
     }
 
     #[test]

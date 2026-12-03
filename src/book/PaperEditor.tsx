@@ -24,6 +24,7 @@ import {
 } from "../editor/markdown";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { takeText } from "./pageCache";
+import { takeEditAtEnd } from "./editRequest";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
 import { ConflictDialog, UnresolvedConflictError } from "./ConflictDialog";
@@ -199,6 +200,8 @@ export function PaperEditor({
   const inFlight = useRef<string | null>(null);
   // true until the page content is in the editor: nothing may be saved before.
   const loading = useRef(true);
+  /** Put the cursor at the end once editing starts (the day's note). */
+  const focusEnd = useRef(false);
   const editorRef = useRef<Editor | null>(null);
 
   const save = useCallback(
@@ -386,6 +389,8 @@ export function PaperEditor({
     if (!editor) return;
     let cancelled = false;
     loading.current = true;
+    // The day's note: open ready to type, at its end.
+    const typeAtEnd = takeEditAtEnd(pageId);
     // Read ahead while the page before was shown, if it was.
     takeText(pageId)
       .then((raw) => {
@@ -393,10 +398,12 @@ export function PaperEditor({
         applyContent(raw);
         // An empty page (e.g. the first page of a new book): ready to type right away.
         const ed = editorRef.current;
-        if (ed && !ed.isDestroyed && ed.isEmpty && !editingRef.current) {
+        if (typeAtEnd) focusEnd.current = true;
+        if (ed && !ed.isDestroyed && (ed.isEmpty || typeAtEnd) && !editingRef.current) {
           callbacks.current.onEditingChange?.(true);
-        } else if (ed && !ed.isDestroyed && ed.isEditable && ed.isEmpty) {
+        } else if (ed && !ed.isDestroyed && ed.isEditable && (ed.isEmpty || typeAtEnd)) {
           ed.commands.focus("end");
+          focusEnd.current = false;
         }
         jumpToMatch();
       })
@@ -420,7 +427,8 @@ export function PaperEditor({
     const started = editing && !wasEditing.current;
     wasEditing.current = editing;
     if (started && editor && !editor.isDestroyed && editor.isEditable && !loading.current) {
-      editor.commands.focus(editor.isEmpty ? "end" : null);
+      editor.commands.focus(editor.isEmpty || focusEnd.current ? "end" : null);
+      focusEnd.current = false;
     }
   }, [editor, editing, effectiveReadOnly]);
 

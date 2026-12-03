@@ -27,9 +27,10 @@ import {
 } from "lucide-react";
 import { myTasks, quickNote, scanShelf } from "../api/shelf";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
-import { noteTitle } from "./recent";
+import { noteTime, noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
+import { requestEditAtEnd } from "../book/editRequest";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
@@ -173,10 +174,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const newNote = useCallback(
     () =>
       requestLeave(() => {
-        quickNote(noteTitle())
+        const now = new Date();
+        quickNote(noteTitle(now), noteTime(now))
           .then(async ({ pageId, area: where }) => {
             // Notes are private: from the team area, Folio changes over to them.
             if (team && where !== team.area && switchArea) await switchArea(where);
+            // Ready to type under the new time heading.
+            requestEditAtEnd(pageId);
             openBook(bookOfPage(pageId), pageId);
           })
           .catch((e) => setNoteError(`Notiz konnte nicht angelegt werden: ${e instanceof Error ? e.message : String(e)}`));

@@ -59,6 +59,10 @@ export function forwardRecent(shelf: string | null, oldBookId: string, newBookId
 /** "Notiz 01.12.2026 15.20" – the title of a quick note. */
 export function noteTitle(now = new Date()): string {
   const d = now.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
-  const t = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }).replace(":", ".");
-  return `Notiz ${d} ${t}`;
+  return `Notizen ${d}`;
+}
+
+/** The time a click on "Notiz" adds to the day's note as a heading ("09:05"). */
+export function noteTime(now = new Date()): string {
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }

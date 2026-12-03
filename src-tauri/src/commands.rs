@@ -1067,10 +1067,10 @@ pub struct QuickNote {
 /// A new note in the book "Eingang" of the own books (also from the team area:
 /// notes are private); returns the page and its area.
 #[tauri::command]
-pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: String) -> Result<QuickNote, String> {
+pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: String, time: String) -> Result<QuickNote, String> {
     if area_of(&state) == Area::Team {
         let root = area_path(&app, Area::Privat)?;
-        let (result, log) = shelf::fsutil::track_renames(|| shelf::ops::quick_note(&root, &title));
+        let (result, log) = shelf::fsutil::track_renames(|| shelf::ops::quick_note(&root, &title, &time));
         crate::history::after_renames(&root, &log);
         shelf::ops::bookmarks_after_renames(&root, &log);
         shelf::links::after_renames(&root, &log);
@@ -1079,7 +1079,7 @@ pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: Strin
     mark_own(&state, shelf::ops::INBOX);
     mark_own(&state, &format!("{}/{}", shelf::ops::DEFAULT_REGAL, shelf::ops::INBOX));
     mark_own(&state, shelf::ops::DEFAULT_REGAL);
-    let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title))?;
+    let id = with_links(&app, &state, |root| shelf::ops::quick_note(root, &title, &time))?;
     let book = book_of(&state, &id).to_string();
     mark_own(&state, &book);
     indexed(&state, &[&book], Ok(QuickNote { page_id: id, area: Area::Privat }))
