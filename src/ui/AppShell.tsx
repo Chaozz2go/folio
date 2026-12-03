@@ -49,7 +49,7 @@ import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
-import { readFlag, writeFlag } from "./prefs";
+import { onUpdateCheckChange, readFlag, updateCheckOn, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
 import { Reminders } from "./Reminders";
 import { backupProblem, useBackupInfo } from "./backupWatch";
@@ -234,7 +234,14 @@ const UPDATE_EVERY_MS = 24 * 60 * 60 * 1000;
 /** A newer Folio on GitHub (looked for at the start and once a day; quiet when offline). */
 function useUpdate(): Update | null {
   const [update, setUpdate] = useState<Update | null>(null);
+  // Off unless switched on under Einstellungen → Allgemein.
+  const [on, setOn] = useState(updateCheckOn);
+  useEffect(() => onUpdateCheckChange(() => setOn(updateCheckOn())), []);
   useEffect(() => {
+    if (!on) {
+      setUpdate(null);
+      return;
+    }
     let cancelled = false;
     const look = () =>
       void Promise.resolve()
@@ -248,7 +255,7 @@ function useUpdate(): Update | null {
       cancelled = true;
       clearInterval(every);
     };
-  }, []);
+  }, [on]);
   return update;
 }
 

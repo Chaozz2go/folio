@@ -29,7 +29,7 @@ Folio läuft auf Wunsch komplett aus einem Ordner, zum Beispiel von einem USB-St
 
 ## Neue Versionen
 
-Gibt es eine neuere Folio-Version, meldet das die **Glocke** oben rechts. Ein Klick öffnet die Download-Seite. Deine Bücher und Einstellungen bleiben beim Aktualisieren, wo sie sind. Folio schaut dafür beim Start und einmal am Tag bei GitHub nach; ohne Internet bleibt es einfach still.
+Unter **Einstellungen → Allgemein → Neue Versionen** kannst du einschalten, dass Folio nach neueren Versionen sucht (von Haus aus ist das aus). Gibt es dann eine neuere Folio-Version, meldet das die **Glocke** oben rechts. Ein Klick öffnet die Download-Seite. Deine Bücher und Einstellungen bleiben beim Aktualisieren, wo sie sind. Folio schaut dafür beim Start und einmal am Tag bei GitHub nach; ohne Internet bleibt es einfach still.
 
 ## Bücherregal-Ordner ändern
 

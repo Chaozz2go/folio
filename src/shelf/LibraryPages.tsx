@@ -26,7 +26,7 @@ import { TemplateEditor } from "./TemplateEditor";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ProgramFolderNote } from "../setup/ProgramFolderNote";
 import { useTheme, type Theme } from "../ui/theme";
-import { setSpellcheck, spellcheckOn } from "../ui/prefs";
+import { setSpellcheck, setUpdateCheck, spellcheckOn, updateCheckOn } from "../ui/prefs";
 import { TeamSettings } from "./TeamSettings";
 import { useApp } from "../state/AppState";
 
@@ -470,6 +470,7 @@ export function SettingsPage({
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [theme, setTheme] = useTheme();
   const [spell, setSpell] = useState(spellcheckOn);
+  const [updates, setUpdates] = useState(updateCheckOn);
   const { team } = useApp();
   const inTeam = team?.area === "team";
   const [setup, setSetup] = useState(false);
@@ -533,6 +534,24 @@ export function SettingsPage({
                     }}
                   />
                   <span>Rechtschreibung prüfen</span>
+                </label>
+              </section>
+              <section className="lib-card">
+                <h2>Neue Versionen</h2>
+                <p>
+                  Fragt beim Start und einmal am Tag bei GitHub nach, ob es eine neuere Folio-Version gibt, und meldet sie in der
+                  Glocke. Dabei wird nur die Versionsnummer abgefragt, nichts aus deinen Büchern verschickt.
+                </p>
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    checked={updates}
+                    onChange={(e) => {
+                      setUpdateCheck(e.target.checked);
+                      setUpdates(e.target.checked);
+                    }}
+                  />
+                  <span>Nach neuen Versionen suchen</span>
                 </label>
               </section>
               <section className="lib-card">

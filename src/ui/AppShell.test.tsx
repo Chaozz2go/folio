@@ -56,6 +56,7 @@ const api = vi.mocked(shelfApi);
 describe("AppShell", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
     app.view = { kind: "shelf" };
     app.team = null;
     api.myTasks.mockResolvedValue([]);
@@ -505,7 +506,14 @@ describe("AppShell", () => {
     });
   });
 
+  it("does not ask GitHub unless switched on", async () => {
+    render(<AppShell>x</AppShell>);
+    await act(async () => {});
+    expect(upd.newer).not.toHaveBeenCalled();
+  });
+
   it("looks for a newer Folio once and offers it in the bell", async () => {
+    localStorage.setItem("folio.updateCheck", "1");
     upd.newer.mockResolvedValueOnce({ version: "0.21.0", url: "https://github.com/Chaozz2go/folio/releases/tag/v0.21.0" });
     render(<AppShell>x</AppShell>);
     await act(async () => {});

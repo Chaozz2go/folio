@@ -37,3 +37,22 @@ export function onSpellcheckChange(fn: () => void): () => void {
   window.addEventListener(SPELL_EVENT, fn);
   return () => window.removeEventListener(SPELL_EVENT, fn);
 }
+
+const UPDATE_KEY = "folio.updateCheck";
+const UPDATE_EVENT = "folio:updatecheck";
+
+/** Whether Folio asks GitHub for newer versions (off unless switched on). */
+export function updateCheckOn(): boolean {
+  return readFlag(UPDATE_KEY);
+}
+
+export function setUpdateCheck(on: boolean) {
+  writeFlag(UPDATE_KEY, on);
+  window.dispatchEvent(new CustomEvent(UPDATE_EVENT));
+}
+
+/** Calls `fn` whenever the update check is switched; returns the unsubscribe. */
+export function onUpdateCheckChange(fn: () => void): () => void {
+  window.addEventListener(UPDATE_EVENT, fn);
+  return () => window.removeEventListener(UPDATE_EVENT, fn);
+}

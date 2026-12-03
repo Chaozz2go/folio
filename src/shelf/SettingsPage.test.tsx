@@ -67,6 +67,15 @@ describe("Einstellungen", () => {
     expect(screen.queryByRole("heading", { name: "Darstellung" })).toBeNull();
   });
 
+  it("switches the update check on (off unless chosen)", () => {
+    localStorage.removeItem("folio.updateCheck");
+    show();
+    const box = screen.getByRole("checkbox", { name: "Nach neuen Versionen suchen" });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    expect(localStorage.getItem("folio.updateCheck")).toBe("1");
+  });
+
   it("opens on the area asked for", () => {
     show({ initialTab: "sicherungen" });
     expect(screen.getByRole("button", { name: /Jetzt sichern/ })).toBeInTheDocument();
