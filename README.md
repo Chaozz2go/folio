@@ -100,7 +100,9 @@ Folio läuft unter **Windows** und **Linux**.
 
 - **Export:** ein Buch, Kapitel oder eine Seite als **PDF** oder **Word (.docx)**.
 - **Einrichtungsassistent** beim ersten Start: Name, Bücherregal, Backup-Ordner und optional der Team-Ordner. Unter Einstellungen jederzeit wieder aufrufbar.
-- **Tägliche Sicherung** als ZIP in einen Ordner deiner Wahl (z. B. USB-Stick oder OneDrive), die letzten 14 bleiben (im Team macht sie nur ein Rechner pro Tag). Ein Hinweis meldet sich, wenn die letzte Sicherung zu alt oder der Ordner nicht erreichbar ist.
+- **Tägliche Sicherung** als ZIP in einen Ordner deiner Wahl (z. B. USB-Stick oder OneDrive), die letzten 14 bleiben (im Team macht sie nur ein Rechner pro Tag). Ein Hinweis meldet sich, wenn die letzte Sicherung zu alt oder der Ordner nicht erreichbar ist. **Sicherung einspielen** holt das ganze Regal zurück; der Stand davor wird vorher selbst gesichert.
+- **Protokoll** unter Einstellungen: wer wann was gemacht hat (angelegt, geändert, verschoben, gelöscht …), filterbar nach Person, Zeitraum und Stichwort.
+- **Einstellungen** gegliedert in Allgemein, Bücherregale, Sicherungen, Protokoll und Tastenkürzel.
 - **Verlauf** pro Seite: wer zuletzt geändert hat (auch in privaten Büchern), frühere Fassungen mit Autor ansehen, mit der jetzigen vergleichen und wiederherstellen.
 - **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick.
 
@@ -206,7 +208,7 @@ Eine Mac-Version gibt es derzeit nicht.
 - **Suche:** `Strg + K` oder oben auf „In allen Büchern suchen …“ klicken; `Strg + F` sucht nur in der offenen Seite.
 - **Verweis einfügen:** In einer Seite `[[` tippen. Ein Verweis öffnet sich beim Lesen mit einem Klick, beim Bearbeiten mit `Strg + Klick`.
 - **Sicherungen** liegen im Ordner `<Regalname> Sicherungen` neben deinem Bücherregal, oder in dem Ordner, den du unter „Backups“ gewählt hast.
-  Dort findest du auch „Jetzt sichern“ und „Sicherungen öffnen“.
+  Dort findest du auch „Jetzt sichern“, „Sicherungen öffnen“ und „Sicherung einspielen…“.
 - **Frühere Fassungen** einer Seite: Knopf „🕘 Verlauf“ in der Werkzeugleiste.
 - **Team einrichten:** Alle tragen unter **Einstellungen** denselben Team-Ordner ein (z. B. `\\server\freigabe\Folio`) und ihren Namen. Teilt nicht euren eigenen Regal-Ordner, sonst fehlen die Sperren.
 - **Aufgaben verteilen:** `- [ ] Router tauschen — Anna bis 15.12.2026` erscheint bei Anna unter „Meine Aufgaben“.

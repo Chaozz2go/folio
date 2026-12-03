@@ -159,6 +159,13 @@ describe("ShelfView", () => {
     expect(mockCloseBookTabs).toHaveBeenCalledWith("Rust");
   });
 
+  it("says after starting again that a backup was put back", async () => {
+    sessionStorage.setItem("folio.restored", "1");
+    render(<ShelfView />);
+    expect(await screen.findByText(/Sicherung eingespielt/)).toBeInTheDocument();
+    expect(sessionStorage.getItem("folio.restored")).toBeNull();
+  });
+
   it("opens a book in a new tab from its menu", async () => {
     render(<ShelfView />);
     fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));

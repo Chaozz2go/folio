@@ -5,6 +5,7 @@ import type {
   LockInfo,
   MyTask,
   MyMention,
+  ActivityEntry,
   Comment,
   TeamChange,
   TeamInfo,
@@ -33,6 +34,10 @@ export const backupInfo = () => invoke<BackupInfo>("backup_info");
 export const setBackupPath = (path: string | null) => invoke<void>("set_backup_path", { path });
 /** Opens the backup folder in the file manager. */
 export const openBackups = () => invoke<void>("open_backups");
+/** Puts a backup (zip) back into the open shelf; returns the backup made of the state before. */
+export const restoreBackup = (path: string) => invoke<string>("restore_backup", { path });
+/** Everybody's log entries of the last `days` days, newest first. */
+export const activityLog = (days: number) => invoke<ActivityEntry[]>("activity_log", { days });
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
 
 export const createBook = (title: string, regal: string | null = null) =>

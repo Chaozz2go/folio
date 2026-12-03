@@ -20,7 +20,11 @@ Einmal am Tag sichert Folio dein ganzes Bücherregal als ZIP-Datei. Die letzten 
 - Unter **Backups** in der Navigation siehst du, wann die letzte Sicherung war. **Jetzt sichern** legt sofort eine an.
 - **Ordner ändern…** legt fest, wohin die Sicherungen gehen, zum Beispiel auf einen USB-Stick, eine externe Festplatte oder in OneDrive. **Wieder neben das Regal** stellt den Standard wieder her.
 - **Sicherungen öffnen** zeigt den Ordner mit allen ZIP-Dateien.
-- Zum Wiederherstellen eine ZIP-Datei einfach entpacken.
+- **Sicherung einspielen…** (unter **Backups** oder **Einstellungen → Sicherungen**) holt das ganze Regal auf den Stand einer ZIP-Datei zurück. Folio fragt vorher nach und legt den jetzigen Stand als eigene Sicherung „… vor Wiederherstellung“ ab; damit lässt sich das Einspielen wieder rückgängig machen. Bearbeitet gerade jemand im Regal eine Seite, wartet Folio, bis sie frei ist.
+
+## Protokoll
+
+Unter **Einstellungen → Protokoll** steht, wer wann was gemacht hat: angelegt, geändert, umbenannt, verschoben, gelöscht, wiederhergestellt, kommentiert, Sicherung eingespielt. Du kannst nach Person, Zeitraum (7 Tage, 30 Tage, 1 Jahr) und Stichworten filtern. Bearbeitungen einer Seite stehen höchstens alle 10 Minuten darin. Im Team-Ordner sieht jeder das Protokoll aller.
 
 Ist die letzte Sicherung älter als drei Tage oder der Backup-Ordner nicht erreichbar (USB-Stick nicht eingesteckt?), erscheint unten rechts ein Hinweis und neben **Backups** ein Ausrufezeichen.
 

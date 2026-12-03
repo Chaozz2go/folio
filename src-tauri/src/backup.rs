@@ -50,6 +50,93 @@ pub fn create_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
     Ok(target)
 }
 
+/// Puts a backup back: the shelf becomes what the zip holds. First the shelf as it is now is
+/// backed up (`Sicherung <stamp> vor Wiederherstellung.zip` in `dir`). The zip is unpacked next
+/// to the shelf and only then swapped in, so a failure leaves the shelf as it was.
+/// Returns the backup of before.
+pub fn restore(root: &Path, zip_path: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
+    let refuse = |why: &str| io::Error::other(why.to_string());
+    let mut archive = zip::ZipArchive::new(fs::File::open(zip_path)?)
+        .map_err(|_| refuse("Die Datei ist kein ZIP-Archiv."))?;
+    // Only a Folio backup, and nothing that would land outside the shelf.
+    let mut folio = false;
+    for i in 0..archive.len() {
+        let entry = archive.by_index(i).map_err(io::Error::other)?;
+        let Some(path) = entry.enclosed_name() else {
+            return Err(refuse("Die Sicherung enthält Pfade außerhalb des Regals und wird nicht eingespielt."));
+        };
+        let name = path.to_string_lossy().to_lowercase();
+        folio |= name.ends_with("buch.json") || name.ends_with(".md");
+    }
+    if !folio {
+        return Err(refuse("Das ist keine Folio-Sicherung (keine Bücher darin)."));
+    }
+    let parent = root.parent().ok_or_else(|| refuse("Das Regal hat keinen übergeordneten Ordner."))?;
+    let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let before = create_in(root, dir, &format!("{stamp} vor Wiederherstellung"))?;
+
+    // Unpack next to the shelf (same drive: moving in is a rename).
+    let staged = parent.join(format!(".{name}.wiederherstellung-{stamp}"));
+    let mut unpack = || -> io::Result<()> {
+        fs::create_dir_all(&staged)?;
+        for i in 0..archive.len() {
+            let mut entry = archive.by_index(i).map_err(io::Error::other)?;
+            let Some(rel) = entry.enclosed_name() else { continue };
+            let target = staged.join(rel);
+            if entry.is_dir() {
+                fs::create_dir_all(&target)?;
+                continue;
+            }
+            if let Some(dir) = target.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            io::copy(&mut entry, &mut fs::File::create(&target)?)?;
+        }
+        Ok(())
+    };
+    if let Err(e) = unpack() {
+        let _ = fs::remove_dir_all(&staged);
+        return Err(e);
+    }
+
+    // Swap: what is there goes aside, the backup comes in; on a failure all goes back.
+    let aside = parent.join(format!(".{name}.alt-{stamp}"));
+    let entries = |d: &Path| -> io::Result<Vec<std::ffi::OsString>> {
+        fs::read_dir(d)?.map(|e| e.map(|e| e.file_name())).collect()
+    };
+    let move_all = |from: &Path, to: &Path, moved: &mut Vec<std::ffi::OsString>| -> io::Result<()> {
+        for n in entries(from)? {
+            fs::rename(from.join(&n), to.join(&n))?;
+            moved.push(n);
+        }
+        Ok(())
+    };
+    let back = |from: &Path, to: &Path, moved: &[std::ffi::OsString]| {
+        for n in moved {
+            let _ = fs::rename(from.join(n), to.join(n));
+        }
+    };
+    fs::create_dir_all(&aside)?;
+    let mut set_aside = Vec::new();
+    if let Err(e) = move_all(root, &aside, &mut set_aside) {
+        back(&aside, root, &set_aside);
+        let _ = fs::remove_dir_all(&staged);
+        let _ = fs::remove_dir(&aside);
+        return Err(e);
+    }
+    let mut brought = Vec::new();
+    if let Err(e) = move_all(&staged, root, &mut brought) {
+        back(root, &staged, &brought);
+        back(&aside, root, &set_aside);
+        let _ = fs::remove_dir_all(&staged);
+        let _ = fs::remove_dir(&aside);
+        return Err(e);
+    }
+    let _ = fs::remove_dir_all(&staged);
+    let _ = fs::remove_dir_all(&aside);
+    Ok(before)
+}
+
 /// Makes today's backup unless one exists already. `stamp` as in [`create`].
 pub fn daily(root: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
     daily_in(root, &backup_dir(root)?, stamp)
@@ -198,6 +285,65 @@ mod tests {
             .collect();
         n.sort();
         n
+    }
+
+    fn read(root: &Path, rel: &str) -> Option<String> {
+        fs::read_to_string(root.join(rel)).ok()
+    }
+
+    fn zip_of(path: &Path, files: &[(&str, &str)]) {
+        let mut w = zip::ZipWriter::new(fs::File::create(path).unwrap());
+        for (name, text) in files {
+            w.start_file(*name, SimpleFileOptions::default()).unwrap();
+            w.write_all(text.as_bytes()).unwrap();
+        }
+        w.finish().unwrap();
+    }
+
+    #[test]
+    fn restores_the_shelf_and_keeps_what_was_there_before() {
+        let (tmp, root) = shelf();
+        let zip = create(&root, "2026-11-30 21-44-05").unwrap();
+        fs::write(root.join("B/01 K/01 Seite.md"), "geändert").unwrap();
+        fs::remove_file(root.join("B/bilder/a.png")).unwrap();
+        fs::create_dir_all(root.join("C")).unwrap();
+        fs::write(root.join("C/buch.json"), "{}").unwrap();
+        let dir = tmp.path().join("Bücherregal Sicherungen");
+        let before = restore(&root, &zip, &dir, "2026-12-03 09-00-00").unwrap();
+        assert_eq!(read(&root, "B/01 K/01 Seite.md").as_deref(), Some("Hallo"));
+        assert_eq!(read(&root, "B/bilder/a.png").as_deref(), Some("png"));
+        assert!(!root.join("C").exists());
+        // what was there before is a backup of its own
+        assert!(names_in(&before).contains(&"C/buch.json".to_string()));
+        assert!(before.file_name().unwrap().to_string_lossy().contains("vor Wiederherstellung"));
+        // nothing left over next to the shelf
+        let around: Vec<String> = fs::read_dir(tmp.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(around.len(), 2, "{around:?}");
+    }
+
+    #[test]
+    fn refuses_a_zip_that_is_no_folio_backup_and_changes_nothing() {
+        let (tmp, root) = shelf();
+        let other = tmp.path().join("fremd.zip");
+        zip_of(&other, &[("readme.txt", "hallo")]);
+        let dir = tmp.path().join("Bücherregal Sicherungen");
+        assert!(restore(&root, &other, &dir, "2026-12-03 09-00-00").is_err());
+        assert_eq!(read(&root, "B/01 K/01 Seite.md").as_deref(), Some("Hallo"));
+        let garbage = tmp.path().join("kaputt.zip");
+        fs::write(&garbage, "kein zip").unwrap();
+        assert!(restore(&root, &garbage, &dir, "2026-12-03 09-00-00").is_err());
+        assert!(!dir.exists(), "no backup made for a refused zip");
+    }
+
+    #[test]
+    fn refuses_paths_outside_the_shelf() {
+        let (tmp, root) = shelf();
+        let evil = tmp.path().join("evil.zip");
+        zip_of(&evil, &[("B/buch.json", "{}"), ("../draußen.md", "x")]);
+        let dir = tmp.path().join("Bücherregal Sicherungen");
+        assert!(restore(&root, &evil, &dir, "2026-12-03 09-00-00").is_err());
+        assert!(!tmp.path().join("draußen.md").exists());
+        assert_eq!(read(&root, "B/01 K/01 Seite.md").as_deref(), Some("Hallo"));
     }
 
     #[test]

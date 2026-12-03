@@ -22,6 +22,8 @@ pub struct AppState {
     pub me: Mutex<Me>,
     /// When this program last noted a change per page ("Was ist neu?").
     pub noted: Mutex<std::collections::HashMap<String, u64>>,
+    /// When this program last logged an edit per page (Protokoll).
+    pub logged: Mutex<std::collections::HashMap<String, u64>>,
 }
 
 impl Default for AppState {
@@ -32,6 +34,7 @@ impl Default for AppState {
             index: Mutex::default(),
             area: Mutex::new(Area::Privat),
             noted: Mutex::default(),
+            logged: Mutex::default(),
             me: Mutex::new(Me {
                 session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
                 user: settings::login_name(),
@@ -101,7 +104,35 @@ fn guard_after(state: &AppState, page_id: &str) -> Result<(), String> {
 }
 
 /// Notes for "Was ist neu?" that this user changed a page of the team's shelf.
+/// Notes in the log (Einstellungen → Protokoll) what the user did; edits once in a while.
+fn log(state: &AppState, action: &str, target: &str, detail: &str) {
+    let Ok(root) = root_of(state) else { return };
+    let entry = crate::activity::Entry {
+        at: locks::now_ms(),
+        user: me_of(state).user,
+        action: action.into(),
+        target: target.into(),
+        detail: detail.into(),
+    };
+    let computer = crate::changes::computer_name();
+    if action == "geändert" {
+        if let Ok(mut recent) = state.logged.lock() {
+            let _ = crate::activity::record(&root, &computer, &entry, Some(&mut recent));
+        }
+    } else {
+        let _ = crate::activity::record(&root, &computer, &entry, None);
+    }
+}
+
+/// The log of the open shelf: everybody's entries of the last `days` days, newest first.
+#[tauri::command]
+pub async fn activity_log(state: State<'_, AppState>, days: u64) -> Result<Vec<crate::activity::Entry>, String> {
+    let since = locks::now_ms().saturating_sub(days * 24 * 60 * 60 * 1000);
+    Ok(crate::activity::list(&root_of(&state)?, since, 5000))
+}
+
 fn note_change(state: &AppState, page_id: &str, kind: &str) {
+    log(state, if kind == "neu" { "angelegt" } else { kind }, page_id, "");
     if area_of(state) != Area::Team {
         return;
     }
@@ -161,6 +192,7 @@ pub async fn resolve_comment(
 
 #[tauri::command]
 pub async fn delete_comment(state: State<'_, AppState>, page_id: String, id: String) -> Result<(), String> {
+    log(&state, "Kommentar gelöscht", &page_id, "");
     s(crate::comments::delete(&root_of(&state)?, &page_id, &id, &me_of(&state).user))
 }
 
@@ -546,6 +578,7 @@ pub async fn move_book_to_area(
     let root = root_of(&state)?;
     let result = s(shelf::ops::move_book_to_shelf(&root, &book_id, &other));
     if let Ok(new_id) = &result {
+        log(&state, "in den anderen Bereich verschoben", &book_id, &format!("→ {} ({})", new_id, if area == Area::Team { "Team" } else { "Privat" }));
         crate::history::copy_to(&root, &book_id, &other, new_id);
     }
     indexed(&state, &[&book_id], marked(&state, &book_id, result))
@@ -573,6 +606,7 @@ pub async fn move_page_to_area(
     let root = root_of(&state)?;
     let result = s(shelf::ops::move_page_to_shelf(&root, &page_id, &other, &target_chapter_id));
     if let Ok(new_id) = &result {
+        log(&state, "in den anderen Bereich verschoben", &page_id, &format!("→ {} ({})", new_id, if area == Area::Team { "Team" } else { "Privat" }));
         crate::history::copy_to(&root, &page_id, &other, new_id);
     }
     indexed(&state, &[&book], marked(&state, &book, result))
@@ -629,6 +663,7 @@ pub async fn create_incident_book(
     mark_own(&state, &book.id);
     let book = into_regal(&state, &root, book, regal.as_deref())?;
     let id = book.id.clone();
+    log(&state, "angelegt", &id, "");
     indexed(&state, &[&id], Ok(book))
 }
 
@@ -826,6 +861,31 @@ pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<St
     Ok(zip.to_string_lossy().into_owned())
 }
 
+/// Puts a backup (a zip) back into the open shelf. What is there now is backed up first
+/// ("… vor Wiederherstellung"); refused while someone else is editing in this shelf.
+#[tauri::command]
+pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<String, String> {
+    let root = root_of(&state)?;
+    if let Some(l) = locks::others(&root, &me_of(&state), locks::now_ms()).into_iter().next() {
+        return Err(format!(
+            "{} bearbeitet gerade „{}“. Eine Sicherung lässt sich erst einspielen, wenn niemand im Regal schreibt.",
+            l.user,
+            title_of(&l.page_id)
+        ));
+    }
+    let dir = reachable_backup_dir(&app, &state)?;
+    // Our own writes: the watcher stays quiet until the index is rebuilt below.
+    for b in shelf::scan::scan_shelf(&root).unwrap_or_default() {
+        mark_own(&state, &b.id);
+    }
+    let before = crate::backup::restore(&root, Path::new(&path), &dir, &now_stamp()).map_err(|e| e.to_string())?;
+    // The shelf is another now: index, watcher and the program's view start afresh.
+    open_shelf(&app, &state, root);
+    let name = Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(path.clone());
+    log(&state, "Sicherung eingespielt", &name, &format!("vorher gesichert: {}", before.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+    Ok(before.to_string_lossy().into_owned())
+}
+
 /// The backup folder and how its backups look.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -900,6 +960,7 @@ pub async fn create_book(
     mark_own(&state, &book.id);
     let book = into_regal(&state, &root, book, regal.as_deref())?;
     let id = book.id.clone();
+    log(&state, "angelegt", &id, "");
     indexed(&state, &[&id], Ok(book))
 }
 
@@ -924,6 +985,9 @@ pub async fn update_book(
     mark_own(&state, &book_id);
     match result {
         Ok(book) => {
+            if book.id != book_id {
+                log(&state, "umbenannt", &book_id, &format!("→ {}", book.id));
+            }
             mark_own(&state, &book.id);
             let id = book.id.clone();
             indexed(&state, &[&book_id, &id], Ok(book))
@@ -980,6 +1044,9 @@ pub async fn create_chapter(
             &title,
         )),
     );
+    if let Ok(c) = &result {
+        log(&state, "angelegt", &c.id, "");
+    }
     indexed(&state, &[&book_id], result)
 }
 
@@ -1031,6 +1098,9 @@ pub async fn rename_entry(
         with_links(&app, &state, |root| shelf::ops::rename_entry(root, &id, &title)),
     );
     let new_id = result.as_deref().unwrap_or(&id).to_string();
+    if result.is_ok() && new_id != id {
+        log(&state, "umbenannt", &id, &format!("→ {new_id}"));
+    }
     indexed(&state, &[&id, &new_id], result)
 }
 
@@ -1127,6 +1197,9 @@ pub async fn move_page_to_book(
     });
     mark_own(&state, &from);
     mark_own(&state, &to);
+    if let Ok(new_id) = &result {
+        log(&state, "verschoben", &page_id, &format!("→ {new_id}"));
+    }
     indexed(&state, &[&from, &to], result)
 }
 
@@ -1149,6 +1222,9 @@ pub async fn delete_entry(app: AppHandle, state: State<'_, AppState>, id: String
         &book_of(&state, &id),
         with_links(&app, &state, |root| shelf::ops::delete_entry_undoable(root, &id)),
     );
+    if result.is_ok() {
+        log(&state, "gelöscht", &id, "in den Papierkorb");
+    }
     indexed(&state, &[&id], result)
 }
 
@@ -1158,6 +1234,7 @@ pub async fn restore_deleted(app: AppHandle, state: State<'_, AppState>, token: 
     let result = with_links(&app, &state, |root| shelf::ops::restore_deleted(root, &token))?;
     let book = book_of(&state, &result).to_string();
     mark_own(&state, &book);
+    log(&state, "wiederhergestellt", &result, "aus dem Papierkorb");
     indexed(&state, &[&book], Ok(result))
 }
 
@@ -1219,6 +1296,7 @@ pub async fn create_akte(
     mark_own(&state, &book.id);
     let book = into_regal(&state, &root, book, regal.as_deref())?;
     let id = book.id.clone();
+    log(&state, "angelegt", &id, "");
     indexed(&state, &[&id], Ok(book))
 }
 
@@ -1422,6 +1500,9 @@ pub async fn restore_version(
 ) -> Result<String, String> {
     let root = root_of(&state)?;
     let result = s(crate::history::restore(&root, &page_id, &version_id, crate::history::now_ms(), &me_of(&state).user));
+    if result.is_ok() {
+        log(&state, "ältere Version zurückgeholt", &page_id, "");
+    }
     indexed(&state, &[&page_id], result)
 }
 
@@ -1784,6 +1865,9 @@ pub async fn set_regal(
     if !new_id.is_empty() {
         mark_own(&state, &new_id);
     }
+    if !new_id.is_empty() && new_id != book_id {
+        log(&state, "in Regal gestellt", &book_id, &format!("→ {new_id}"));
+    }
     indexed(&state, &[&book_id, &new_id], result)
 }
 
@@ -1811,6 +1895,7 @@ pub async fn rename_regal(
     }
     let result = with_links(&app, &state, |root| shelf::ops::rename_regal(root, &old, &new));
     if result.is_ok() {
+        log(&state, "Regal umbenannt", old.trim(), &format!("→ {}", new.trim()));
         rebuild_index(&state, &root);
     }
     result
@@ -1825,6 +1910,7 @@ pub async fn list_regale(state: State<'_, AppState>) -> Result<Vec<String>, Stri
 /// Removes an empty Regal.
 #[tauri::command]
 pub async fn remove_regal(state: State<'_, AppState>, name: String) -> Result<(), String> {
+    log(&state, "Regal entfernt", &name, "");
     mark_own(&state, &name);
     s(shelf::ops::remove_regal(&root_of(&state)?, &name))
 }
@@ -1854,8 +1940,9 @@ pub async fn shelve_loose(app: AppHandle, state: State<'_, AppState>) -> Result<
     }
     let result = with_links(&app, &state, shelf::ops::shelve_loose);
     if let Ok(r) = &result {
-        for (_, id) in &r.moved {
+        for (from, id) in &r.moved {
             mark_own(&state, id);
+            log(&state, "in Regal gestellt", from, &format!("→ {id}"));
         }
         rebuild_index(&state, &root);
     }

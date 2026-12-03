@@ -3,6 +3,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
   Archive,
+  ArchiveRestore,
   FileText,
   FolderInput,
   FolderOpen,
@@ -15,7 +16,8 @@ import {
   Sun,
   WandSparkles,
 } from "lucide-react";
-import { deleteTemplate, listTemplates, readTemplate, renameTemplate, saveTemplate, setBackupPath } from "../api/shelf";
+import { deleteTemplate, listTemplates, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath } from "../api/shelf";
+import { ActivityLog } from "./ActivityLog";
 import { SetupWizard } from "../setup/SetupWizard";
 import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
 import { dayAndTime } from "../ui/time";
@@ -210,18 +212,34 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
   );
 }
 
-export function BackupsPage({
-  backingUp,
-  onBackup,
-  onOpenBackups,
-}: {
+interface BackupProps {
   backingUp: boolean;
   onBackup(): void;
   onOpenBackups(): void;
-}) {
-  const { shelfPath } = useApp();
+  /** After a backup was put back: Folio starts afresh on the restored shelf. */
+  onRestored(): void;
+}
+
+export function BackupsPage(p: BackupProps) {
+  return (
+    <div className="lib-page">
+      <LibraryHeader
+        icon={<Archive size={30} strokeWidth={1.4} />}
+        title="Backups"
+        subtitle="Folio sichert dein Bücherregal einmal täglich als ZIP. Die letzten 14 Sicherungen bleiben erhalten."
+      />
+      <BackupsPanel {...p} />
+    </div>
+  );
+}
+
+/** Last backup, backup folder, and putting a backup back. */
+function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: BackupProps) {
+  const { shelfPath, team, requestLeave } = useApp();
   const { info, reload } = useBackupInfo(shelfPath, 0);
   const [error, setError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const problem = backupProblem(info);
 
   const changeFolder = async (path: string | null) => {
@@ -242,14 +260,35 @@ export function BackupsPage({
       setError(errText(e));
     }
   };
+  const pickBackup = async () => {
+    setError(null);
+    try {
+      const chosen = await openDialog({
+        title: "Sicherung einspielen",
+        defaultPath: info?.dir,
+        filters: [{ name: "Folio-Sicherung", extensions: ["zip"] }],
+      });
+      if (typeof chosen === "string") setRestoring(chosen);
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+  const restore = (path: string) =>
+    // The open pages are saved first: the restore replaces everything under them.
+    requestLeave(() => {
+      setBusy(true);
+      restoreBackup(path).then(
+        () => onRestored(),
+        (e) => {
+          setBusy(false);
+          setError(`Sicherung nicht eingespielt: ${errText(e)}`);
+        },
+      );
+    });
+  const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
   return (
-    <div className="lib-page">
-      <LibraryHeader
-        icon={<Archive size={30} strokeWidth={1.4} />}
-        title="Backups"
-        subtitle="Folio sichert dein Bücherregal einmal täglich als ZIP. Die letzten 14 Sicherungen bleiben erhalten."
-      />
+    <>
       {(problem || error) && (
         <div className="backup-problem" role="alert">
           <AlertTriangle size={17} />
@@ -293,10 +332,38 @@ export function BackupsPage({
               </button>
             )}
           </div>
-          <p className="lib-note">Zum Wiederherstellen eine ZIP-Datei entpacken. Ältere Sicherungen bleiben im bisherigen Ordner liegen.</p>
+        </section>
+        <section className="lib-card">
+          <h2>Sicherung einspielen</h2>
+          <p>
+            Holt das ganze {team?.area === "team" ? "Team-Regal" : "Bücherregal"} auf den Stand einer Sicherung zurück. Der jetzige Stand wird
+            vorher selbst als Sicherung abgelegt, so lässt sich das Einspielen rückgängig machen.
+          </p>
+          <button type="button" disabled={busy} onClick={() => void pickBackup()}>
+            <ArchiveRestore size={16} />
+            {busy ? "Spiele ein…" : "Sicherung einspielen…"}
+          </button>
         </section>
       </div>
-    </div>
+      {restoring && (
+        <ConfirmDialog
+          label="Sicherung einspielen"
+          message={`Das ${team?.area === "team" ? "Team-Regal" : "Bücherregal"} durch „${fileName(restoring)}“ ersetzen?`}
+          detail={
+            (team?.area === "team" ? "Das gilt für das ganze Team; bitte vorher Bescheid geben. " : "") +
+            "Alles, was seit dieser Sicherung geändert wurde, ist danach weg. Folio legt den jetzigen Stand vorher als eigene Sicherung („… vor Wiederherstellung“) in den Backup-Ordner."
+          }
+          confirmLabel="Einspielen"
+          danger
+          onCancel={() => setRestoring(null)}
+          onConfirm={() => {
+            const path = restoring;
+            setRestoring(null);
+            restore(path);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -306,16 +373,30 @@ const THEMES: { id: Theme; label: string; Icon: typeof Sun }[] = [
   { id: "dark", label: "Dunkel", Icon: Moon },
 ];
 
+/** The areas of the settings, in the order of their navigation. */
+export type SettingsTab = "allgemein" | "regale" | "sicherungen" | "protokoll" | "tasten";
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: "allgemein", label: "Allgemein" },
+  { id: "regale", label: "Bücherregale" },
+  { id: "sicherungen", label: "Sicherungen" },
+  { id: "protokoll", label: "Protokoll" },
+  { id: "tasten", label: "Tastenkürzel" },
+];
+
 export function SettingsPage({
   shelfPath,
   onChangeFolder,
   onCreateGuide,
+  initialTab = "allgemein",
+  ...backups
 }: {
   shelfPath: string | null;
   onChangeFolder(): void;
   /** Puts the introduction book on the shelf and opens it. */
   onCreateGuide(): void;
-}) {
+  initialTab?: SettingsTab;
+} & BackupProps) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [theme, setTheme] = useTheme();
   const [spell, setSpell] = useState(spellcheckOn);
   const { team } = useApp();
@@ -343,76 +424,112 @@ export function SettingsPage({
       <LibraryHeader
         icon={<Settings size={30} strokeWidth={1.4} />}
         title="Einstellungen"
-        subtitle="Wo dein Bücherregal liegt und wie Folio aussieht."
+        subtitle="Wie Folio aussieht, wo deine Bücher liegen, Sicherungen und wer was gemacht hat."
       />
-      <div className="lib-cards">
-        <section className="lib-card">
-          <h2>{inTeam ? "Geöffneter Ordner (Team)" : "Bücherregal-Ordner"}</h2>
-          <p className="lib-path">{shelfPath}</p>
-          {inTeam && <p>Ein anderer eigener Ordner bringt dich zurück zu „Privat“.</p>}
-          <button type="button" onClick={onChangeFolder}>
-            <FolderOpen size={16} />
-            Regal-Ordner ändern…
-          </button>
-        </section>
-        <TeamSettings />
-        <section className="lib-card">
-          <h2>Einrichtung</h2>
-          <p>Name, Bücherregal, Backup-Ordner und Team-Ordner noch einmal Schritt für Schritt durchgehen.</p>
-          <button type="button" onClick={() => setSetup(true)}>
-            <WandSparkles size={16} />
-            Einrichtungsassistent starten
-          </button>
-        </section>
-        <section className="lib-card">
-          <h2>Darstellung</h2>
-          <p>„Automatisch“ folgt der Einstellung des Betriebssystems.</p>
-          <div className="segmented" role="radiogroup" aria-label="Darstellung">
-            {THEMES.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={theme === id}
-                onClick={() => setTheme(id)}
-              >
-                <Icon size={15} />
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section className="lib-card">
-          <h2>Rechtschreibprüfung</h2>
-          <p>Unterstreicht Tippfehler beim Bearbeiten rot; ein Rechtsklick zeigt Vorschläge. In Codeblöcken ist sie immer aus.</p>
-          <label className="switch-row">
-            <input type="checkbox" checked={spell} onChange={(e) => { setSpellcheck(e.target.checked); setSpell(e.target.checked); }} />
-            <span>Rechtschreibung prüfen</span>
-          </label>
-        </section>
-        <section className="lib-card">
-          <h2>Einführung</h2>
-          <p>Das Buch „Willkommen bei Folio“ zeigt alles, was Folio kann, zum Ausprobieren. Es wird als neues Buch angelegt.</p>
-          <button type="button" onClick={onCreateGuide}>
-            <Lightbulb size={16} />
-            Einführungsbuch anlegen
-          </button>
-        </section>
-        <section className="lib-card">
-          <h2>Tastenkürzel</h2>
-          <dl className="shortcuts">
-            <dt>Strg + K</dt>
-            <dd>In allen Büchern suchen</dd>
-            <dt>Strg + E</dt>
-            <dd>Seite bearbeiten / fertig</dd>
-            <dt>Strg + Mausrad</dt>
-            <dd>Schrift größer oder kleiner</dd>
-            <dt>Strg + / −, Strg + 0</dt>
-            <dd>Schriftgröße ändern, zurücksetzen</dd>
-            <dt>[[</dt>
-            <dd>Verweis auf eine andere Seite einfügen</dd>
-          </dl>
-        </section>
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Bereiche der Einstellungen">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <div className="settings-content">
+          {tab === "allgemein" && (
+            <div className="lib-cards">
+              <section className="lib-card">
+                <h2>Darstellung</h2>
+                <p>„Automatisch“ folgt der Einstellung des Betriebssystems.</p>
+                <div className="segmented" role="radiogroup" aria-label="Darstellung">
+                  {THEMES.map(({ id, label, Icon }) => (
+                    <button key={id} type="button" role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}>
+                      <Icon size={15} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section className="lib-card">
+                <h2>Rechtschreibprüfung</h2>
+                <p>Unterstreicht Tippfehler beim Bearbeiten rot; ein Rechtsklick zeigt Vorschläge. In Codeblöcken ist sie immer aus.</p>
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    checked={spell}
+                    onChange={(e) => {
+                      setSpellcheck(e.target.checked);
+                      setSpell(e.target.checked);
+                    }}
+                  />
+                  <span>Rechtschreibung prüfen</span>
+                </label>
+              </section>
+              <section className="lib-card">
+                <h2>Einrichtung</h2>
+                <p>Name, Bücherregal, Backup-Ordner und Team-Ordner noch einmal Schritt für Schritt durchgehen.</p>
+                <button type="button" onClick={() => setSetup(true)}>
+                  <WandSparkles size={16} />
+                  Einrichtungsassistent starten
+                </button>
+              </section>
+              <section className="lib-card">
+                <h2>Einführung</h2>
+                <p>Das Buch „Willkommen bei Folio“ zeigt alles, was Folio kann, zum Ausprobieren. Es wird als neues Buch angelegt.</p>
+                <button type="button" onClick={onCreateGuide}>
+                  <Lightbulb size={16} />
+                  Einführungsbuch anlegen
+                </button>
+              </section>
+            </div>
+          )}
+          {tab === "regale" && (
+            <div className="lib-cards">
+              <section className="lib-card">
+                <h2>{inTeam ? "Geöffneter Ordner (Team)" : "Bücherregal-Ordner"}</h2>
+                <p className="lib-path">{shelfPath}</p>
+                {inTeam && <p>Ein anderer eigener Ordner bringt dich zurück zu „Privat“.</p>}
+                <button type="button" onClick={onChangeFolder}>
+                  <FolderOpen size={16} />
+                  Regal-Ordner ändern…
+                </button>
+              </section>
+              <TeamSettings />
+            </div>
+          )}
+          {tab === "sicherungen" && <BackupsPanel {...backups} />}
+          {tab === "protokoll" && <ActivityLog />}
+          {tab === "tasten" && (
+            <div className="lib-cards">
+              <section className="lib-card">
+                <h2>Tastenkürzel</h2>
+                <dl className="shortcuts">
+                  <dt>Strg + K</dt>
+                  <dd>In allen Büchern suchen</dd>
+                  <dt>Strg + Alt + N</dt>
+                  <dd>Notiz des Tages</dd>
+                  <dt>Strg + E</dt>
+                  <dd>Seite bearbeiten / fertig</dd>
+                  <dt>Strg + F, Strg + H</dt>
+                  <dd>In der Seite suchen, ersetzen</dd>
+                  <dt>Umschalt + Enter</dt>
+                  <dd>Neue Zeile im selben Absatz</dd>
+                  <dt>Bild ↓ / Bild ↑</dt>
+                  <dd>Am Seitenende / -anfang weiterblättern</dd>
+                  <dt>Strg + Klick, Mausrad-Klick</dt>
+                  <dd>Seite in neuem Tab öffnen</dd>
+                  <dt>Strg + Mausrad</dt>
+                  <dd>Schrift größer oder kleiner</dd>
+                  <dt>Strg + / −, Strg + 0</dt>
+                  <dd>Schriftgröße ändern, zurücksetzen</dd>
+                  <dt>[[</dt>
+                  <dd>Verweis auf eine andere Seite einfügen</dd>
+                  <dt>@</dt>
+                  <dd>Jemanden erwähnen</dd>
+                </dl>
+              </section>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

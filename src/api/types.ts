@@ -302,3 +302,14 @@ export interface Edit {
   /** Unix time in milliseconds. */
   time: number;
 }
+
+/** An entry of the log (Einstellungen → Protokoll): who did what, and when. */
+export interface ActivityEntry {
+  at: number;
+  user: string;
+  /** "angelegt", "geändert", "gelöscht", "verschoben" … */
+  action: string;
+  /** The page, chapter or book (its id at that time). */
+  target: string;
+  detail?: string;
+}
