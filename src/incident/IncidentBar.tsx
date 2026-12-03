@@ -7,6 +7,7 @@ import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
 import { runbooksChanged } from "../runbook/useRunbooks";
 import "../runbook/runbook.css";
 import type { PageHeaderContext } from "../book/PaperEditor";
+import { markdownDestination } from "../editor/BookImage";
 import { serializeEditor } from "../editor/markdown";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import {
@@ -254,7 +255,7 @@ export function IncidentBar({
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     // The text, then each screenshot on a line of its own (inside the same entry).
-    const text = [entry.trim(), ...shots.map((s) => `![Screenshot ${time}](${s.href})`)].filter(Boolean).join("\n");
+    const text = [entry.trim(), ...shots.map((s) => `![Screenshot ${time}](${markdownDestination(s.href)})`)].filter(Boolean).join("\n");
     // A picture still being stored would land in the next entry.
     if (!text || sending || storing > 0) return;
     const done = () => {
@@ -264,8 +265,14 @@ export function IncidentBar({
       setShots([]);
     };
     if (ctx.editable) {
-      insertTimelineEntries(ctx.editor, [timelineLine(userName, text, now, kind, important)]);
-      done();
+      try {
+        if (!insertTimelineEntries(ctx.editor, [timelineLine(userName, text, now, kind, important)])) {
+          throw new Error("Der Editor konnte den Eintrag nicht übernehmen.");
+        }
+        done();
+      } catch (e) {
+        onError(`Eintrag nicht gespeichert: ${errText(e)}`);
+      }
       return;
     }
     // Reading (or someone else edits): straight into the file; an open editor elsewhere takes it over.
