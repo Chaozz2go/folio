@@ -15,6 +15,7 @@ vi.mock("../api/shelf", () => ({
   backupInfo: vi.fn(),
   restoreBackup: vi.fn(),
   activityLog: vi.fn(),
+  setBackupSchedule: vi.fn(),
   setTeamPath: vi.fn(),
   setUserName: vi.fn(),
   deleteTemplate: vi.fn(),
@@ -153,5 +154,33 @@ describe("Einstellungen", () => {
     fireEvent.click(within(range).getByRole("radio", { name: "3 Tage" }));
     await waitFor(() => expect(api.activityLog).toHaveBeenLastCalledWith(3));
     expect(screen.getByText(/höchstens 7 Tage/)).toBeInTheDocument();
+  });
+
+  it("sets how often to back up and how many to keep", async () => {
+    api.backupInfo.mockResolvedValue({ dir: "C:/Regal Sicherungen", custom: false, reachable: true, last: Date.now(), count: 3, team: false, everyHours: 24, keep: 14 });
+    api.setBackupSchedule.mockResolvedValue(undefined);
+    show({ initialTab: "sicherungen" });
+    const often = await screen.findByRole("combobox", { name: "Automatisch sichern" });
+    await waitFor(() => expect(often).toHaveValue("24"));
+    expect(within(often).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Aus",
+      "Stündlich",
+      "Alle 4 Stunden",
+      "Alle 12 Stunden",
+      "Täglich",
+      "Wöchentlich",
+    ]);
+    await act(async () => {
+      fireEvent.change(often, { target: { value: "4" } });
+    });
+    expect(api.setBackupSchedule).toHaveBeenLastCalledWith(4, 14);
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Aufbewahren" }), { target: { value: "30" } });
+    });
+    expect(api.setBackupSchedule).toHaveBeenLastCalledWith(4, 30);
+    await act(async () => {
+      fireEvent.change(often, { target: { value: "0" } });
+    });
+    expect(screen.getByText(/nur noch, wenn du auf „Jetzt sichern“ klickst/)).toBeInTheDocument();
   });
 });

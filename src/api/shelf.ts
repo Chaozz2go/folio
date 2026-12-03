@@ -34,6 +34,7 @@ export const backupInfo = () => invoke<BackupInfo>("backup_info");
 export const setBackupPath = (path: string | null) => invoke<void>("set_backup_path", { path });
 /** Opens the backup folder in the file manager. */
 export const openBackups = () => invoke<void>("open_backups");
+export const setBackupSchedule = (everyHours: number, keep: number) => invoke<void>("set_backup_schedule", { everyHours, keep });
 /** Puts a backup (zip) back into the open shelf; returns the backup made of the state before. */
 export const restoreBackup = (path: string) => invoke<string>("restore_backup", { path });
 /** Everybody's log entries of the last `days` days, newest first. */

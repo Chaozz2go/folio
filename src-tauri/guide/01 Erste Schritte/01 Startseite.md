@@ -31,7 +31,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 
 ## Sicherheit und Export
 
-- [Verlauf und Backups](../04%20Sicherheit%20und%20Export/01%20Verlauf%20und%20Backups.md): Wer was geändert hat, frühere Fassungen vergleichen, tägliche Sicherungen in einen Ordner deiner Wahl
+- [Verlauf und Backups](../04%20Sicherheit%20und%20Export/01%20Verlauf%20und%20Backups.md): Wer was geändert hat, frühere Fassungen vergleichen, automatische Sicherungen in einen Ordner deiner Wahl
 - [Export als PDF und Word](../04%20Sicherheit%20und%20Export/02%20Export%20als%20PDF%20und%20Word.md): Bücher, Kapitel oder Seiten weitergeben
 - [Deine Daten](../04%20Sicherheit%20und%20Export/03%20Deine%20Daten.md): Alles bleibt als normale Dateien auf deinem Rechner
 

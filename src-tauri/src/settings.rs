@@ -24,6 +24,12 @@ pub struct Settings {
     /// Where the own shelf's backups go (default: next to the shelf).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backup_path: Option<PathBuf>,
+    /// Hours between automatic backups (0 = none; default 24 = once a day).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup_every_hours: Option<u32>,
+    /// How many backups are kept (default 14).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup_keep: Option<usize>,
 }
 
 /// The private shelf or the shared one of the team.
@@ -153,6 +159,27 @@ pub fn save_backup(loc: &Location, dir: Option<&Path>) -> io::Result<()> {
     update(&loc.dir, |s| s.backup_path = stored)
 }
 
+/// How often to back up and how many to keep; unknown values fall back to the default.
+pub fn load_schedule(loc: &Location) -> crate::backup::Schedule {
+    let s = load(&loc.dir);
+    let d = crate::backup::Schedule::default();
+    crate::backup::Schedule {
+        every_hours: s.backup_every_hours.filter(|h| crate::backup::EVERY_HOURS.contains(h)).unwrap_or(d.every_hours),
+        keep: s.backup_keep.filter(|k| crate::backup::KEEP_CHOICES.contains(k)).unwrap_or(d.keep),
+    }
+}
+
+/// Saves the schedule (only the offered values).
+pub fn save_schedule(loc: &Location, schedule: crate::backup::Schedule) -> io::Result<()> {
+    if !crate::backup::EVERY_HOURS.contains(&schedule.every_hours) || !crate::backup::KEEP_CHOICES.contains(&schedule.keep) {
+        return Err(io::Error::other("Diese Einstellung für Sicherungen gibt es nicht."));
+    }
+    update(&loc.dir, |s| {
+        s.backup_every_hours = Some(schedule.every_hours);
+        s.backup_keep = Some(schedule.keep);
+    })
+}
+
 /// The team shelf from the settings (stored as given; network paths are absolute).
 pub fn load_team(loc: &Location) -> Option<PathBuf> {
     load(&loc.dir).team_path
@@ -274,5 +301,19 @@ mod tests {
         assert_eq!(load_backup(&loc), Some(inside));
         save_backup(&loc, None).unwrap();
         assert_eq!(load_backup(&loc), None);
+    }
+
+    #[test]
+    fn keeps_the_backup_schedule_and_refuses_other_values() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loc = Location { dir: tmp.path().to_path_buf(), portable: false };
+        assert_eq!(load_schedule(&loc), crate::backup::Schedule::default());
+        save_schedule(&loc, crate::backup::Schedule { every_hours: 4, keep: 30 }).unwrap();
+        assert_eq!(load_schedule(&loc), crate::backup::Schedule { every_hours: 4, keep: 30 });
+        assert!(save_schedule(&loc, crate::backup::Schedule { every_hours: 5, keep: 30 }).is_err());
+        assert!(save_schedule(&loc, crate::backup::Schedule { every_hours: 4, keep: 0 }).is_err());
+        // the other settings stay
+        save_backup(&loc, Some(&tmp.path().join("B"))).unwrap();
+        assert_eq!(load_schedule(&loc).keep, 30);
     }
 }

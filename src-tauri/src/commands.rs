@@ -26,6 +26,8 @@ pub struct AppState {
     pub logged: Mutex<std::collections::HashMap<String, u64>>,
     /// A backup is being put back: nothing else reads or writes the shelf meanwhile.
     pub restoring: std::sync::atomic::AtomicBool,
+    /// An automatic backup is being made (the next check waits for it).
+    pub backing_up: std::sync::atomic::AtomicBool,
 }
 
 impl Default for AppState {
@@ -38,6 +40,7 @@ impl Default for AppState {
             noted: Mutex::default(),
             logged: Mutex::default(),
             restoring: Default::default(),
+            backing_up: Default::default(),
             me: Mutex::new(Me {
                 session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
                 user: settings::login_name(),
@@ -819,21 +822,34 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
     rebuild_index(state, &path);
     // Deleted entries left from last time (the app closed during "Rückgängig").
     shelf::ops::finish_all_deleted(&path);
-    // Today's backup, in the background so the app opens right away.
-    let shelf = path.clone();
-    let target = backup_target(app, state, &path);
+    // A backup if one is due, in the background so the app opens right away.
+    backup_if_due(app);
+    restart_watcher(app, path);
+}
+
+/// Makes a backup of the open shelf in the background when the schedule says one is due
+/// (on opening a shelf and every few minutes while Folio runs).
+pub fn backup_if_due(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Ok(shelf) = root_of(&state) else { return };
+    if state.backing_up.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let schedule = settings_location(app).map(|loc| settings::load_schedule(&loc)).unwrap_or_default();
+    let target = backup_target(app, &state, &shelf);
+    let app = app.clone();
     std::thread::spawn(move || {
         let result = target.and_then(|(dir, custom)| {
             if custom && !dir.is_dir() {
                 return Err(format!("Der Backup-Ordner {} ist nicht erreichbar.", dir.display()));
             }
-            crate::backup::daily_in(&shelf, &dir, &now_stamp()).map_err(|e| e.to_string())
+            crate::backup::due_in(&shelf, &dir, &now_stamp(), schedule).map_err(|e| e.to_string())
         });
         if let Err(e) = result {
             eprintln!("Sicherung von {} fehlgeschlagen: {e}", shelf.display());
         }
+        app.state::<AppState>().backing_up.store(false, std::sync::atomic::Ordering::SeqCst);
     });
-    restart_watcher(app, path);
 }
 
 /// Local time as `YYYY-MM-DD HH-MM-SS` (for backup names).
@@ -867,7 +883,8 @@ fn reachable_backup_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, St
 #[tauri::command]
 pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let dir = reachable_backup_dir(&app, &state)?;
-    let zip = crate::backup::create_in(&root_of(&state)?, &dir, &now_stamp()).map_err(|e| e.to_string())?;
+    let keep = settings_location(&app).map(|loc| settings::load_schedule(&loc).keep).unwrap_or(crate::backup::KEEP);
+    let zip = crate::backup::create_kept(&root_of(&state)?, &dir, &now_stamp(), keep).map_err(|e| e.to_string())?;
     Ok(zip.to_string_lossy().into_owned())
 }
 
@@ -931,6 +948,10 @@ pub struct BackupInfo {
     count: usize,
     /// Backups of the team shelf always go next to it.
     team: bool,
+    /// Hours between automatic backups (0 = none, 24 = daily).
+    every_hours: u32,
+    /// How many backups are kept.
+    keep: usize,
 }
 
 #[tauri::command]
@@ -938,6 +959,7 @@ pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<B
     let (dir, custom) = backup_target(&app, &state, &root_of(&state)?)?;
     let reachable = !custom || dir.is_dir();
     let (last, count) = if reachable { crate::backup::status(&dir) } else { (None, 0) };
+    let schedule = settings_location(&app).map(|loc| settings::load_schedule(&loc)).unwrap_or_default();
     Ok(BackupInfo {
         dir: dir.to_string_lossy().into_owned(),
         custom,
@@ -945,7 +967,19 @@ pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<B
         last,
         count,
         team: area_of(&state) == Area::Team,
+        every_hours: schedule.every_hours,
+        keep: schedule.keep,
     })
+}
+
+/// Sets how often backups are made on their own and how many are kept.
+#[tauri::command]
+pub async fn set_backup_schedule(app: AppHandle, every_hours: u32, keep: usize) -> Result<(), String> {
+    let loc = settings_location(&app)?;
+    settings::save_schedule(&loc, crate::backup::Schedule { every_hours, keep }).map_err(|e| e.to_string())?;
+    // A shorter interval may make one due right away.
+    backup_if_due(&app);
+    Ok(())
 }
 
 /// Sets (or with `None` resets to "next to the shelf") the own backup folder.

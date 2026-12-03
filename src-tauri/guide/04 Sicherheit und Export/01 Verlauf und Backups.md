@@ -13,14 +13,14 @@ Folio hebt beim Speichern frühere Fassungen jeder Seite auf, höchstens alle 10
 - **Was sich seitdem geändert hat** zeigt den Unterschied zur jetzigen Seite: Rot stand in der Fassung und ist heute weg, Grün ist seitdem dazugekommen.
 - **Wiederherstellen** holt sie zurück. Die jetzige Fassung wird vorher selbst gesichert, es geht also nichts verloren.
 
-## Tägliche Backups
+## Automatische Backups
 
-Einmal am Tag sichert Folio dein ganzes Bücherregal als ZIP-Datei. Die letzten 14 Sicherungen bleiben erhalten.
+Folio sichert dein ganzes Bücherregal als ZIP-Datei, von Haus aus einmal am Tag, und behält die letzten 14 Sicherungen. Unter **Einstellungen → Sicherungen → Automatisch sichern** stellst du ein, wie oft (stündlich, alle 4 oder 12 Stunden, täglich, wöchentlich oder aus) und wie viele Sicherungen bleiben (7, 14, 30 oder 60). Folio prüft im Hintergrund, solange es läuft, ob eine Sicherung fällig ist.
 
 - Unter **Einstellungen → Sicherungen** siehst du, wann die letzte Sicherung war. **Jetzt sichern** legt sofort eine an. Stimmt etwas nicht, zeigt es die Glocke oben rechts.
 - **Ordner ändern…** legt fest, wohin die Sicherungen gehen, zum Beispiel auf einen USB-Stick, eine externe Festplatte oder in OneDrive. **Wieder neben das Regal** stellt den Standard wieder her.
 - **Sicherungen öffnen** zeigt den Ordner mit allen ZIP-Dateien.
-- **Sicherung einspielen…** (unter **Backups** oder **Einstellungen → Sicherungen**) holt das ganze Regal auf den Stand einer ZIP-Datei zurück. Folio fragt vorher nach und legt den jetzigen Stand als eigene Sicherung „… vor Wiederherstellung“ ab; damit lässt sich das Einspielen wieder rückgängig machen. Bearbeitet gerade jemand im Regal eine Seite, wartet Folio, bis sie frei ist; während des Einspielens kann niemand im Regal etwas öffnen oder bearbeiten. Diese Sicherungen „… vor Wiederherstellung“ zählen nicht zu den 14 täglichen, von ihnen bleiben die letzten 5. Das Protokoll bleibt beim Einspielen erhalten. Der Backup-Ordner muss außerhalb des Regals liegen.
+- **Sicherung einspielen…** (unter **Einstellungen → Sicherungen**) holt das ganze Regal auf den Stand einer ZIP-Datei zurück. Folio fragt vorher nach und legt den jetzigen Stand als eigene Sicherung „… vor Wiederherstellung“ ab; damit lässt sich das Einspielen wieder rückgängig machen. Bearbeitet gerade jemand im Regal eine Seite, wartet Folio, bis sie frei ist; während des Einspielens kann niemand im Regal etwas öffnen oder bearbeiten. Diese Sicherungen „… vor Wiederherstellung“ zählen nicht zu den aufbewahrten, von ihnen bleiben die letzten 5. Das Protokoll bleibt beim Einspielen erhalten. Der Backup-Ordner muss außerhalb des Regals liegen.
 
 ## Protokoll
 

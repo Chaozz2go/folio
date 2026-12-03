@@ -17,7 +17,7 @@ import {
   Sun,
   WandSparkles,
 } from "lucide-react";
-import { deleteTemplate, listTemplates, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath } from "../api/shelf";
+import { deleteTemplate, listTemplates, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath, setBackupSchedule } from "../api/shelf";
 import { ActivityLog } from "./ActivityLog";
 import { SetupWizard } from "../setup/SetupWizard";
 import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
@@ -235,6 +235,17 @@ export function BackupsPage(p: BackupProps) {
 }
 
 /** Last backup, backup folder, and putting a backup back. */
+/** How often Folio backs up on its own (hours; 0 = only by hand) and how many it keeps. */
+const EVERY: [number, string][] = [
+  [0, "Aus"],
+  [1, "Stündlich"],
+  [4, "Alle 4 Stunden"],
+  [12, "Alle 12 Stunden"],
+  [24, "Täglich"],
+  [168, "Wöchentlich"],
+];
+const KEEP = [7, 14, 30, 60];
+
 function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: BackupProps) {
   const { shelfPath, team, requestLeave } = useApp();
   const { info, reload } = useBackupInfo(shelfPath, 0);
@@ -287,6 +298,21 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
       );
     });
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  // What was chosen here wins over the (slower) answer of the backend.
+  const [chosen, setChosen] = useState<{ every: number; keep: number } | null>(null);
+  const every = chosen?.every ?? info?.everyHours ?? 24;
+  const keep = chosen?.keep ?? info?.keep ?? 14;
+  const schedule = async (everyHours: number, keep: number) => {
+    setError(null);
+    setChosen({ every: everyHours, keep });
+    try {
+      await setBackupSchedule(everyHours, keep);
+      reload();
+      backupChanged();
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
 
   return (
     <>
@@ -307,6 +333,36 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
             <Archive size={16} />
             {backingUp ? "Sichere…" : "Jetzt sichern"}
           </button>
+        </section>
+        <section className="lib-card">
+          <h2>Automatisch sichern</h2>
+          <div className="backup-schedule">
+            <label>
+              <span>Wie oft</span>
+              <select aria-label="Automatisch sichern" value={String(every)} disabled={!info} onChange={(e) => void schedule(Number(e.target.value), keep)}>
+                {EVERY.map(([h, label]) => (
+                  <option key={h} value={h}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Aufbewahren</span>
+              <select aria-label="Aufbewahren" value={String(keep)} disabled={!info} onChange={(e) => void schedule(every, Number(e.target.value))}>
+                {KEEP.map((k) => (
+                  <option key={k} value={k}>
+                    {k} Sicherungen
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p>
+            {every === 0
+              ? "Folio sichert nur noch, wenn du auf „Jetzt sichern“ klickst."
+              : `Folio sichert im Hintergrund, solange es läuft, und behält die neuesten ${keep}. Ältere werden gelöscht.`}
+          </p>
         </section>
         <section className="lib-card">
           <h2>Backup-Ordner</h2>

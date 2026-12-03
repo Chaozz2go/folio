@@ -50,6 +50,12 @@ pub fn run() {
                 window = window.data_directory(loc.dir.join(".buchapp-webview"));
             }
             window.build()?;
+            // Backups on schedule while Folio runs (not only when it starts).
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(10 * 60));
+                commands::backup_if_due(&handle);
+            });
             let shelf = if start_team { team } else { shelf };
             if let Some(path) = shelf {
                 commands::open_shelf(app.handle(), &app.state::<AppState>(), path);
@@ -139,6 +145,7 @@ pub fn run() {
             commands::restore_backup,
             commands::activity_log,
             commands::backup_info,
+            commands::set_backup_schedule,
             commands::set_backup_path,
             commands::open_backups,
             commands::list_doc_lists,

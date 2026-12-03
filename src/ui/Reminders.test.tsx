@@ -17,6 +17,14 @@ describe("backupProblem", () => {
     expect(backupProblem(info({ last: Date.now() - 5 * DAY }))).toBe("Die letzte Sicherung ist 5 Tage alt.");
     expect(backupProblem(info({ last: Date.now() - 2 * DAY }))).toBeNull();
   });
+  it("judges the age by the chosen interval", () => {
+    expect(backupProblem(info({ everyHours: 168, last: Date.now() - 8 * DAY }))).toBeNull();
+    expect(backupProblem(info({ everyHours: 168, last: Date.now() - 11 * DAY }))).toBe("Die letzte Sicherung ist 11 Tage alt.");
+    expect(backupProblem(info({ everyHours: 0, last: Date.now() - 5 * DAY }))).toBeNull();
+    expect(backupProblem(info({ everyHours: 0, last: Date.now() - 8 * DAY }))).toBe(
+      "Die letzte Sicherung ist 8 Tage alt. Automatische Sicherungen sind ausgeschaltet.",
+    );
+  });
 });
 
 describe("Reminders", () => {

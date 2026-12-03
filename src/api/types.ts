@@ -187,6 +187,10 @@ export interface BackupInfo {
   count: number;
   /** The team shelf is open: its backups always go next to it. */
   team: boolean;
+  /** Hours between automatic backups (0 = none, 24 = daily, 168 = weekly). */
+  everyHours?: number;
+  /** How many backups are kept. */
+  keep?: number;
 }
 
 /** Someone edits a page. */

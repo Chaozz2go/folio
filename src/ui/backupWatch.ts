@@ -20,7 +20,10 @@ export function backupProblem(info: BackupInfo | null, now = Date.now()): string
   if (!info.reachable) return `Der Backup-Ordner ${info.dir} ist nicht erreichbar. Ist das Laufwerk oder der USB-Stick angeschlossen?`;
   if (info.last === null) return "Es gibt noch keine Sicherung deines Bücherregals.";
   const days = Math.floor((now - info.last) / 86_400_000);
-  if (now - info.last > STALE_MS) return `Die letzte Sicherung ist ${days} Tage alt.`;
+  // Weekly backups are fine for a week and a bit; without automatic ones, a week is the limit.
+  const every = info.everyHours ?? 24;
+  const stale = every === 168 ? 10 * 86_400_000 : every === 0 ? 7 * 86_400_000 : STALE_MS;
+  if (now - info.last > stale) return `Die letzte Sicherung ist ${days} Tage alt.${every === 0 ? " Automatische Sicherungen sind ausgeschaltet." : ""}`;
   return null;
 }
 

@@ -57,9 +57,37 @@ pub fn create(root: &Path, stamp: &str) -> io::Result<PathBuf> {
 
 /// Like [`create`], into the folder `dir`.
 pub fn create_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
+    create_kept(root, dir, stamp, KEEP)
+}
+
+/// Like [`create_in`], keeping the newest `keep` backups.
+pub fn create_kept(root: &Path, dir: &Path, stamp: &str, keep: usize) -> io::Result<PathBuf> {
     let target = create_in_unpruned(root, dir, stamp)?;
-    prune(dir, KEEP);
+    prune(dir, keep.max(1));
     Ok(target)
+}
+
+/// How often backups are made on their own, and how many are kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Schedule {
+    /// Hours between backups; 0 = none on their own, 24 = once a calendar day.
+    pub every_hours: u32,
+    pub keep: usize,
+}
+
+impl Default for Schedule {
+    fn default() -> Self {
+        Schedule { every_hours: 24, keep: KEEP }
+    }
+}
+
+/// The choices offered (hours between backups, backups kept).
+pub const EVERY_HOURS: &[u32] = &[0, 1, 4, 12, 24, 168];
+pub const KEEP_CHOICES: &[usize] = &[7, 14, 30, 60];
+
+/// `Sicherung 2026-12-03 08-00-00.zip` / a stamp → that time.
+fn time_of(stamp: &str) -> Option<chrono::NaiveDateTime> {
+    chrono::NaiveDateTime::parse_from_str(stamp.get(..19)?, "%Y-%m-%d %H-%M-%S").ok()
 }
 
 fn create_in_unpruned(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBuf> {
@@ -253,18 +281,34 @@ pub fn daily(root: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
 
 /// Like [`daily`], into the folder `dir`.
 pub fn daily_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
-    let day = stamp.get(..10).unwrap_or(stamp);
-    let dir = dir.to_path_buf();
-    let done_today = backups(&dir)
-        .iter()
-        .any(|name| name.starts_with(&format!("{PREFIX}{day}")));
-    if done_today {
+    due_in(root, dir, stamp, Schedule::default())
+}
+
+/// Makes a backup when the schedule says one is due: for 24 hours once a calendar day, else
+/// when the newest is at least `every_hours` old (0: never on its own).
+pub fn due_in(root: &Path, dir: &Path, stamp: &str, schedule: Schedule) -> io::Result<Option<PathBuf>> {
+    if schedule.every_hours == 0 {
         return Ok(None);
     }
-    // On a shared shelf several people start Folio in the morning: whoever creates
-    // the day's marker first makes the backup, the others skip it.
+    let dir = dir.to_path_buf();
+    let newest = backups(&dir).last().and_then(|n| n.strip_prefix(PREFIX).and_then(time_of));
+    let slot = if schedule.every_hours == 24 {
+        let day = stamp.get(..10).unwrap_or(stamp);
+        if backups(&dir).iter().any(|name| name.starts_with(&format!("{PREFIX}{day}"))) {
+            return Ok(None);
+        }
+        day.to_string()
+    } else {
+        let (Some(now), newest) = (time_of(stamp), newest) else { return Ok(None) };
+        if newest.is_some_and(|t| now.signed_duration_since(t) < chrono::Duration::hours(schedule.every_hours as i64)) {
+            return Ok(None);
+        }
+        stamp.get(..13).unwrap_or(stamp).to_string()
+    };
+    // On a shared shelf several people run Folio: whoever creates the slot's marker first
+    // makes the backup, the others skip it.
     fs::create_dir_all(&dir)?;
-    let claim = dir.join(format!(".{day}.claim"));
+    let claim = dir.join(format!(".{slot}.claim"));
     match fs::OpenOptions::new().write(true).create_new(true).open(&claim) {
         Ok(_) => {}
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
@@ -279,23 +323,23 @@ pub fn daily_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<Option<PathB
             // The other program gave up (closed mid-backup): try again.
             let _ = fs::remove_file(&claim);
             match fs::OpenOptions::new().write(true).create_new(true).open(&claim) {
-                Ok(_) => {},
+                Ok(_) => {}
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
                 Err(e) => return Err(e),
             }
         }
         Err(e) => return Err(e),
     }
-    // Old markers of earlier days go.
+    // Old markers of earlier slots go.
     if let Ok(entries) = fs::read_dir(&dir) {
         for e in entries.filter_map(|e| e.ok()) {
             let n = e.file_name().to_string_lossy().into_owned();
-            if n.ends_with(".claim") && n != format!(".{day}.claim") {
+            if n.ends_with(".claim") && n != format!(".{slot}.claim") {
                 let _ = fs::remove_file(e.path());
             }
         }
     }
-    let result = create_in(root, &dir, stamp).map(Some);
+    let result = create_kept(root, &dir, stamp, schedule.keep).map(Some);
     let _ = fs::remove_file(&claim);
     result
 }
@@ -646,6 +690,40 @@ mod tests {
         io::Read::read_to_string(&mut a.by_name("B/01 K/01 Seite.md").unwrap(), &mut text).unwrap();
         assert_eq!(text, "Hallo");
         assert!(!zip.with_extension("zip.part").exists());
+    }
+
+    #[test]
+    fn backs_up_as_often_as_set_and_keeps_as_many() {
+        let (_tmp, root) = shelf();
+        let dir = backup_dir(&root).unwrap();
+        let hourly = Schedule { every_hours: 1, keep: 3 };
+        assert!(due_in(&root, &dir, "2026-12-03 08-00-00", hourly).unwrap().is_some());
+        assert!(due_in(&root, &dir, "2026-12-03 08-59-00", hourly).unwrap().is_none(), "not yet an hour");
+        assert!(due_in(&root, &dir, "2026-12-03 09-00-00", hourly).unwrap().is_some());
+        for h in 10..=14 {
+            assert!(due_in(&root, &dir, &format!("2026-12-03 {h}-00-00"), hourly).unwrap().is_some());
+        }
+        let left = backups(&dir);
+        assert_eq!(left.len(), 3, "keeps 3");
+        assert_eq!(left[2], "Sicherung 2026-12-03 14-00-00.zip");
+        // across midnight: elapsed time counts, not the date
+        let four = Schedule { every_hours: 4, keep: 14 };
+        assert!(due_in(&root, &dir, "2026-12-03 17-59-00", four).unwrap().is_none());
+        assert!(due_in(&root, &dir, "2026-12-03 18-00-00", four).unwrap().is_some());
+        let weekly = Schedule { every_hours: 168, keep: 14 };
+        assert!(due_in(&root, &dir, "2026-12-09 18-00-00", weekly).unwrap().is_none());
+        assert!(due_in(&root, &dir, "2026-12-10 18-00-00", weekly).unwrap().is_some());
+        // off: never on its own
+        let off = Schedule { every_hours: 0, keep: 14 };
+        assert!(due_in(&root, &dir, "2027-01-01 08-00-00", off).unwrap().is_none());
+        // daily stays "once a calendar day"
+        let daily = Schedule::default();
+        assert_eq!(daily, Schedule { every_hours: 24, keep: KEEP });
+        assert!(due_in(&root, &dir, "2026-12-11 07-00-00", daily).unwrap().is_some());
+        assert!(due_in(&root, &dir, "2026-12-11 23-00-00", daily).unwrap().is_none());
+        // a backup made by hand keeps the chosen number, too
+        create_kept(&root, &dir, "2026-12-11 23-30-00", 2).unwrap();
+        assert_eq!(backups(&dir).len(), 2);
     }
 
     #[test]
