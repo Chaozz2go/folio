@@ -560,6 +560,8 @@ export function BookView() {
     ) : null;
 
 
+  const chapterOfPage = page ? book?.chapters.find((c) => c.pages.some((p) => p.id === page.id)) : undefined;
+
   return (
     <div className={`book-view${focusMode ? " folio-focus" : ""}${reading ? " reading" : ""}`}>
       <nav className="crumbs" aria-label="Pfad">
@@ -575,7 +577,17 @@ export function BookView() {
           </button>
         )}
         <BookOpen size={16} strokeWidth={1.6} />
-        <button type="button" onClick={() => void leave(() => openShelf())} title="Zum Bücherregal">
+        <button type="button" onClick={() => void leave(() => openShelf("shelf"))} title="Zum Bücherregal">
+          Bücherregal
+        </button>
+        {book?.summary.regal && (
+          <>
+            <ChevronRight size={15} strokeWidth={1.6} />
+            <span className="crumb">{book.summary.regal}</span>
+          </>
+        )}
+        <ChevronRight size={15} strokeWidth={1.6} />
+        <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title="Zum Anfang des Buchs">
           {book?.summary.title ?? ""}
         </button>
         {(incidentBook || akteBook) && (
@@ -586,14 +598,24 @@ export function BookView() {
                 Übersicht
               </button>
             ) : (
-              <span>Übersicht</span>
+              <span className="crumb" aria-current="page">
+                Übersicht
+              </span>
             )}
+          </>
+        )}
+        {page && chapterOfPage && !incidentBook && !akteBook && (
+          <>
+            <ChevronRight size={15} strokeWidth={1.6} />
+            <span className="crumb">{chapterOfPage.title}</span>
           </>
         )}
         {page && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
-            <span>{page.title}</span>
+            <span className="crumb" aria-current="page">
+              {page.title}
+            </span>
           </>
         )}
       </nav>

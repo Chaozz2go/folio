@@ -387,3 +387,40 @@ describe("BookView with an old Akten folder", () => {
   });
 });
 
+
+describe("BookView path", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.view = { kind: "book", bookId: "IT/B", pageId: "IT/B/01 K/01 Seite.md" };
+    api.loadBook.mockResolvedValue({
+      ...book,
+      summary: { ...book.summary, id: "IT/B", title: "IT-Handbuch", regal: "IT" },
+      chapters: [{ id: "IT/B/01 K", title: "Active Directory", pages: [{ id: "IT/B/01 K/01 Seite.md", title: "Tiering", kind: "markdown" }] }],
+    });
+    api.backlinks.mockResolvedValue([]);
+    mocks.flush.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("shows shelf, Regal, book, chapter and page, and leads back", async () => {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    const path = screen.getByRole("navigation", { name: "Pfad" });
+    expect(Array.from(path.querySelectorAll("button, span.crumb")).map((e) => e.textContent)).toEqual([
+      "Bücherregal",
+      "IT",
+      "IT-Handbuch",
+      "Active Directory",
+      "Tiering",
+    ]);
+    expect(path.querySelector("[aria-current='page']")!.textContent).toBe("Tiering");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Bücherregal" }));
+    });
+    expect(mocks.openShelf).toHaveBeenCalledWith("shelf");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "IT-Handbuch" }));
+    });
+    expect(mocks.openBook).toHaveBeenCalledWith("IT/B", null);
+  });
+});
