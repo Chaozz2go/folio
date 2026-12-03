@@ -57,7 +57,19 @@ fn create_in_unpruned(root: &Path, dir: &Path, stamp: &str) -> io::Result<PathBu
     fs::create_dir_all(&dir)?;
     let target = dir.join(format!("{PREFIX}{stamp}.zip"));
     let part = dir.join(format!("{PREFIX}{stamp}.zip.part"));
-    let result = write_zip(root, &part).and_then(|()| fs::rename(&part, &target));
+    // Serialize manual, automatic and pre-restore backups in this process.
+    static BACKUP_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = BACKUP_MUTEX.lock().map_err(|e| io::Error::other(e.to_string()))?;
+    if target.exists() {
+        return Err(io::Error::other("Eine Sicherung mit diesem Zeitstempel existiert bereits."));
+    }
+    let mut result = write_zip(root, &part);
+    for _ in 0..2 {
+        if result.is_ok() { break; }
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        result = write_zip(root, &part);
+    }
+    let result = result.and_then(|()| fs::rename(&part, &target));
     if result.is_err() {
         let _ = fs::remove_file(&part);
     }
