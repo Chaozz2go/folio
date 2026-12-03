@@ -19,6 +19,19 @@ pub const WORK: &str = ".folio-wiederherstellung";
 
 /// Not worth backing up: a cache that is rebuilt from the PDFs.
 const SKIP: &[&str] = &[".buchapp/pdftext", crate::locks::LOCK_DIR];
+
+/// The program's own files when the shelf is the portable app's folder itself: the webview's
+/// data (held open while Folio runs), the exe, its settings and marker. Neither backed up nor
+/// put back; only at the top of the shelf (a chapter may hold an .exe as an attachment).
+pub fn app_owned(top_level_name: &str) -> bool {
+    let lower = top_level_name.to_ascii_lowercase();
+    lower == ".buchapp-webview"
+        || lower == crate::settings::PORTABLE_MARKER
+        || lower == "settings.json"
+        || lower == "build-commit.txt"
+        || lower.ends_with(".exe")
+        || lower.ends_with(".dll")
+}
 /// Already compressed: storing them as they are is much faster.
 const STORED: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "pdf", "mp3", "m4a", "aac", "ogg", "oga", "opus",
@@ -123,7 +136,8 @@ pub fn restore(
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i).map_err(io::Error::other)?;
             let Some(rel) = entry.enclosed_name() else { continue };
-            if rel.starts_with(WORK) {
+            let top = rel.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+            if rel.starts_with(WORK) || app_owned(&top) {
                 continue;
             }
             let target = staged.join(rel);
@@ -146,7 +160,12 @@ pub fn restore(
     // Swap: what is there goes aside, the backup comes in; on a failure all goes back.
     let entries = |d: &Path| -> io::Result<Vec<std::ffi::OsString>> {
         fs::read_dir(d)?
-            .filter(|e| e.as_ref().map_or(true, |e| e.file_name() != WORK))
+            .filter(|e| {
+                e.as_ref().map_or(true, |e| {
+                    let n = e.file_name();
+                    n != WORK && !app_owned(&n.to_string_lossy())
+                })
+            })
             .map(|e| e.map(|e| e.file_name()))
             .collect()
     };
@@ -359,6 +378,7 @@ fn write_zip(root: &Path, out: &Path) -> io::Result<()> {
             let name = entry.file_name().to_string_lossy().into_owned();
             if SKIP.contains(&rel.as_str())
                 || rel == WORK
+                || (!rel.contains('/') && app_owned(&name))
                 || name.ends_with(".buchapp-tmp")
                 || name.starts_with("__buchapp_tmp_")
             {
@@ -459,6 +479,40 @@ mod tests {
 
     fn ok() -> io::Result<()> {
         Ok(())
+    }
+
+    #[test]
+    fn leaves_the_program_out_when_the_shelf_is_the_portable_folder() {
+        let (tmp, root) = shelf();
+        for (rel, text) in [
+            (".buchapp-webview/EBWebView/Default/shared_proto_db/LOCK", "gesperrt"),
+            ("Folio.exe", "programm"),
+            ("portable.txt", ""),
+            ("settings.json", "{}"),
+            ("build-commit.txt", "abc"),
+        ] {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, text).unwrap();
+        }
+        let zip = create(&root, "2026-12-03 15-30-00").unwrap();
+        let names = names_in(&zip);
+        assert!(names.iter().all(|n| !n.starts_with(".buchapp-webview") && n != "Folio.exe" && n != "portable.txt" && n != "settings.json" && n != "build-commit.txt"), "{names:?}");
+        assert!(names.contains(&"B/01 K/01 Seite.md".to_string()));
+        // a chapter may still hold an .exe as an attachment
+        fs::write(root.join("B/01 K/setup.exe"), "anhang").unwrap();
+        let zip = create(&root, "2026-12-03 15-31-00").unwrap();
+        assert!(names_in(&zip).contains(&"B/01 K/setup.exe".to_string()));
+        // putting it back neither moves nor replaces the program's files
+        let odd = tmp.path().join("alt.zip");
+        zip_of(&odd, &[("B/buch.json", "{}"), ("Folio.exe", "alte exe"), ("settings.json", "{\"alt\":1}")]);
+        let dir = backup_dir(&root).unwrap();
+        restore(&root, &odd, &dir, "2026-12-03 15-32-00", &ok).unwrap();
+        assert_eq!(fs::read_to_string(root.join("Folio.exe")).unwrap(), "programm");
+        assert_eq!(fs::read_to_string(root.join("settings.json")).unwrap(), "{}");
+        assert!(root.join(".buchapp-webview/EBWebView/Default/shared_proto_db/LOCK").exists());
+        assert!(root.join("portable.txt").exists());
+        assert!(root.join("B/buch.json").exists());
     }
 
     #[test]
