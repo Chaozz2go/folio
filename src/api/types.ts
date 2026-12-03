@@ -103,6 +103,8 @@ export interface TeamInfo {
   newerVersion?: string | null;
   /** The own shelf (also while the team area is open). */
   ownShelf?: string | null;
+  /** The setup assistant opens at the start (new installation, not yet gone through). */
+  showSetup?: boolean;
   /** The own backup folder, when the user chose one. */
   backupPath?: string | null;
 }

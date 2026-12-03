@@ -31,7 +31,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { createGuideBook, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
+import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
 import type { BookSummary, MyMention } from "../api/types";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
@@ -40,6 +40,7 @@ import { AppTabs } from "./AppTabs";
 import { MENTIONS_SEEN, markSeen, takeNew, unseen } from "./mentions";
 import { Bell } from "./Bell";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { SetupWizard } from "../setup/SetupWizard";
 import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
@@ -223,7 +224,10 @@ export function WindowButtons() {
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { view, shelfPath, openShelf, openBook, requestLeave, team, switchArea } = useApp();
+  const { view, shelfPath, openShelf, openBook, requestLeave, team, switchArea, refreshTeam } = useApp();
+  // A new installation: the assistant opens by itself (until gone through or turned off).
+  const [setupLater, setSetupLater] = useState(false);
+  const showSetup = !!team?.showSetup && !setupLater;
   const area = team?.area ?? "privat";
   const toArea = (a: "privat" | "team") => {
     if (a === area || !switchArea) return;
@@ -514,6 +518,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <AppTabs />
+        {showSetup && team && (
+          <div className="dialog-overlay">
+            <SetupWizard
+              firstRun
+              initial={{ name: team.userName, shelf: team.ownShelf ?? shelfPath, backup: team.backupPath ?? null, team: team.teamPath ?? null }}
+              onCancel={(off) => {
+                setSetupLater(true);
+                if (off) void Promise.resolve().then(() => finishSetup(true)).catch(() => {});
+              }}
+              onDone={() => {
+                setSetupLater(true);
+                void Promise.resolve()
+                  .then(() => finishSetup(false))
+                  .catch(() => {})
+                  .then(() => refreshTeam?.());
+              }}
+            />
+          </div>
+        )}
         <div className="app-content">
           <ErrorBoundary resetKey={viewKey} onHome={() => go("home")}>
             <UndoProvider>{children}</UndoProvider>

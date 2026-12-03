@@ -49,6 +49,20 @@ describe("SetupWizard run again", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("at the first start, can wait for later or be turned off", () => {
+    const onCancel = vi.fn();
+    render(<SetupWizard initial={initial} firstRun onDone={vi.fn()} onCancel={onCancel} />);
+    expect(screen.getByRole("heading", { name: "Willkommen bei Folio" })).toBeInTheDocument();
+    const off = screen.getByRole("checkbox", { name: "Beim Start nicht mehr anzeigen" });
+    expect(off).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Später" }));
+    expect(onCancel).toHaveBeenLastCalledWith(false);
+    fireEvent.click(off);
+    fireEvent.click(screen.getByRole("button", { name: "Später" }));
+    expect(onCancel).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("button", { name: "Abbrechen" })).toBeNull();
+  });
+
   it("can be cancelled", () => {
     const onCancel = vi.fn();
     render(<SetupWizard initial={initial} onCancel={onCancel} />);

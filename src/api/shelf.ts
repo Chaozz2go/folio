@@ -36,6 +36,8 @@ export const setBackupPath = (path: string | null) => invoke<void>("set_backup_p
 export const openBackups = () => invoke<void>("open_backups");
 /** If the folder (or the open shelf) is Folio's program folder: the subfolder to take instead. */
 export const shelfFolderSuggestion = (path: string | null) => invoke<string | null>("shelf_folder_suggestion", { path });
+/** The setup assistant was gone through, or (`off`) is not wanted at the start any more. */
+export const finishSetup = (off: boolean) => invoke<void>("finish_setup", { off });
 export const setBackupSchedule = (everyHours: number, keep: number) => invoke<void>("set_backup_schedule", { everyHours, keep });
 /** Puts a backup (zip) back into the open shelf; returns the backup made of the state before. */
 export const restoreBackup = (path: string) => invoke<string>("restore_backup", { path });

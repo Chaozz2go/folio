@@ -30,6 +30,9 @@ pub struct Settings {
     /// How many backups are kept (default 14).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backup_keep: Option<usize>,
+    /// The setup assistant: "fertig" (gone through) or "aus" (not wanted at the start).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<String>,
 }
 
 /// The private shelf or the shared one of the team.
@@ -157,6 +160,26 @@ pub fn save_backup(loc: &Location, dir: Option<&Path>) -> io::Result<()> {
         _ => d.to_path_buf(),
     });
     update(&loc.dir, |s| s.backup_path = stored)
+}
+
+/// Whether the setup assistant opens at the start: until it was gone through or turned off.
+/// `had_shelf`: a shelf was chosen before (an installation from before the assistant opened
+/// by itself) – then it counts as set up.
+pub fn setup_wanted(dir: &Path, had_shelf: bool) -> bool {
+    let s = load(dir);
+    if s.setup.is_some() {
+        return false;
+    }
+    if had_shelf {
+        let _ = update(dir, |s| s.setup = Some("fertig".into()));
+        return false;
+    }
+    true
+}
+
+/// The assistant was gone through (or, with `off`, is not wanted at the start any more).
+pub fn finish_setup(dir: &Path, off: bool) -> io::Result<()> {
+    update(dir, |s| s.setup = Some(if off { "aus" } else { "fertig" }.into()))
 }
 
 /// The folder is Folio's own program folder (the running exe's, or a portable one by its
@@ -356,5 +379,23 @@ mod tests {
         // the shelf folder next to it is fine, and so is any other
         assert!(!is_program_folder(&app.join(PORTABLE_SHELF), Some(&app)));
         assert!(!is_program_folder(&tmp.path().join("Bücher"), Some(&app)));
+    }
+
+    #[test]
+    fn shows_the_assistant_at_the_start_until_done_or_turned_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        // a new installation
+        assert!(setup_wanted(dir, false));
+        finish_setup(dir, false).unwrap();
+        assert!(!setup_wanted(dir, false), "gone through");
+        let other = tempfile::tempdir().unwrap();
+        finish_setup(other.path(), true).unwrap();
+        assert!(!setup_wanted(other.path(), false), "turned off");
+        assert_eq!(load(other.path()).setup.as_deref(), Some("aus"));
+        // set up before this version (a shelf already chosen): not again
+        let old = tempfile::tempdir().unwrap();
+        assert!(!setup_wanted(old.path(), true));
+        assert_eq!(load(old.path()).setup.as_deref(), Some("fertig"));
     }
 }

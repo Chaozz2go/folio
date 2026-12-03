@@ -28,6 +28,8 @@ pub struct AppState {
     pub restoring: std::sync::atomic::AtomicBool,
     /// An automatic backup is being made (the next check waits for it).
     pub backing_up: std::sync::atomic::AtomicBool,
+    /// The setup assistant opens at the start (see [`settings::setup_wanted`]).
+    pub show_setup: std::sync::atomic::AtomicBool,
 }
 
 impl Default for AppState {
@@ -41,6 +43,7 @@ impl Default for AppState {
             logged: Mutex::default(),
             restoring: Default::default(),
             backing_up: Default::default(),
+            show_setup: Default::default(),
             me: Mutex::new(Me {
                 session: format!("{}{}", shelf::fsutil::temp_token(), shelf::fsutil::temp_token()),
                 user: settings::login_name(),
@@ -440,6 +443,8 @@ pub struct TeamInfo {
     own_shelf: Option<String>,
     /// The own backup folder, when the user chose one.
     backup_path: Option<String>,
+    /// The setup assistant opens at the start (new installation, not yet gone through).
+    show_setup: bool,
 }
 
 #[tauri::command]
@@ -469,7 +474,17 @@ pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<Tea
         area,
         own_shelf: settings::load_shelf(&loc).map(|p| p.to_string_lossy().into_owned()),
         backup_path: settings::load_backup(&loc).map(|p| p.to_string_lossy().into_owned()),
+        show_setup: state.show_setup.load(std::sync::atomic::Ordering::SeqCst),
     })
+}
+
+/// The setup assistant was gone through, or (`off`) is not wanted at the start any more.
+#[tauri::command]
+pub async fn finish_setup(app: AppHandle, state: State<'_, AppState>, off: bool) -> Result<(), String> {
+    let loc = settings_location(&app)?;
+    settings::finish_setup(&loc.dir, off).map_err(|e| e.to_string())?;
+    state.show_setup.store(false, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
 }
 
 #[tauri::command]

@@ -29,6 +29,10 @@ pub fn run() {
                 me.user = settings::user_name(&loc.dir);
             }
             let mut shelf = settings::load_shelf(&loc);
+            // The assistant opens at the start of a new installation (until gone through or turned off).
+            state
+                .show_setup
+                .store(settings::setup_wanted(&loc.dir, shelf.is_some()), std::sync::atomic::Ordering::SeqCst);
             // Back in the team area when it was open last and the network drive is there.
             let stored = settings::load(&loc.dir);
             let team = settings::load_team(&loc).filter(|p| p.is_dir());
@@ -161,6 +165,7 @@ pub fn run() {
             commands::backup_info,
             commands::set_backup_schedule,
             commands::shelf_folder_suggestion,
+            commands::finish_setup,
             commands::set_backup_path,
             commands::open_backups,
             commands::list_doc_lists,

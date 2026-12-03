@@ -218,3 +218,16 @@
 .setup-foot .setup-next:disabled {
   opacity: 0.5;
 }
+
+.setup-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.setup-off input {
+  accent-color: var(--accent);
+}

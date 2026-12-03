@@ -18,8 +18,10 @@ export interface SetupValues {
 interface Props {
   /** Prefilled values (running again from the settings). */
   initial?: SetupValues;
-  /** Offers "Abbrechen" (running again); the first start has no way around it. */
-  onCancel?(): void;
+  /** Offers "Abbrechen" (running again); with `firstRun` "Später" (`off`: not at the start any more). */
+  onCancel?(off?: boolean): void;
+  /** Opened by itself at the start of a new installation: "Später" and "nicht mehr anzeigen". */
+  firstRun?: boolean;
   onDone?(): void;
 }
 
@@ -34,7 +36,8 @@ async function pickFolder(title: string): Promise<string | null> {
 }
 
 /** Name, shelf folder, backup folder and (optionally) the team folder, one step at a time. */
-export function SetupWizard({ initial, onCancel, onDone }: Props) {
+export function SetupWizard({ initial, onCancel, onDone, firstRun }: Props) {
+  const [off, setOff] = useState(false);
   const { setShelfPath, refreshTeam } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState(initial?.name ?? "");
@@ -106,8 +109,14 @@ export function SetupWizard({ initial, onCancel, onDone }: Props) {
     <div className="setup" role="dialog" aria-label="Einrichtung">
       <div className="setup-card">
         <header className="setup-head">
-          <h1>{initial ? "Einrichtung" : "Willkommen bei Folio"}</h1>
-          <p>{initial ? "Ändere, was du möchtest; der Rest bleibt, wie er ist." : "Vier kurze Fragen, dann kann es losgehen."}</p>
+          <h1>{initial && !firstRun ? "Einrichtung" : "Willkommen bei Folio"}</h1>
+          <p>
+            {firstRun
+              ? "Vier kurze Fragen, dann ist alles eingerichtet. Dein Bücherregal steht schon bereit, mit einem Buch, das Folio erklärt."
+              : initial
+                ? "Ändere, was du möchtest; der Rest bleibt, wie er ist."
+                : "Vier kurze Fragen, dann kann es losgehen."}
+          </p>
           <ol className="setup-steps" aria-label="Schritte">
             {STEPS.map((label, i) => (
               <li key={label} className={i === step ? "on" : i < step ? "done" : undefined} aria-current={i === step ? "step" : undefined}>
@@ -246,8 +255,19 @@ export function SetupWizard({ initial, onCancel, onDone }: Props) {
         </section>
 
         <footer className="setup-foot">
-          {onCancel && (
-            <button type="button" className="setup-cancel" onClick={onCancel}>
+          {onCancel && firstRun && (
+            <>
+              <button type="button" className="setup-cancel" onClick={() => onCancel(off)}>
+                Später
+              </button>
+              <label className="setup-off">
+                <input type="checkbox" checked={off} onChange={(e) => setOff(e.target.checked)} />
+                Beim Start nicht mehr anzeigen
+              </label>
+            </>
+          )}
+          {onCancel && !firstRun && (
+            <button type="button" className="setup-cancel" onClick={() => onCancel()}>
               Abbrechen
             </button>
           )}

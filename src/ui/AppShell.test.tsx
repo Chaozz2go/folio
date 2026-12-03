@@ -9,13 +9,31 @@ const app = vi.hoisted(() => ({
   openBook: vi.fn(),
   requestLeave: vi.fn(),
   switchArea: vi.fn(),
-  team: null as null | { userName: string; loginName: string; teamPath: string | null; teamReachable: boolean; area: string },
+  refreshTeam: vi.fn(),
+  team: null as null | { userName: string; loginName: string; teamPath: string | null; teamReachable: boolean; area: string; showSetup?: boolean },
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
-vi.mock("../api/shelf", () => ({ scanShelf: vi.fn(), quickNote: vi.fn(), myTasks: vi.fn(), myMentions: vi.fn(() => Promise.resolve([])), createGuideBook: vi.fn() }));
+vi.mock("../api/shelf", () => ({
+  scanShelf: vi.fn(),
+  quickNote: vi.fn(),
+  myTasks: vi.fn(),
+  myMentions: vi.fn(() => Promise.resolve([])),
+  createGuideBook: vi.fn(),
+  finishSetup: vi.fn(),
+}));
+vi.mock("../setup/SetupWizard", () => ({
+  SetupWizard: (p: { firstRun?: boolean; onCancel(off?: boolean): void; onDone(): void }) => (
+    <div role="dialog" aria-label="Einrichtung">
+      {p.firstRun && "Erster Start"}
+      <button onClick={() => p.onCancel(false)}>Später</button>
+      <button onClick={() => p.onCancel(true)}>Aus</button>
+      <button onClick={() => p.onDone()}>Fertig</button>
+    </div>
+  ),
+}));
 vi.mock("../state/AppState", () => ({
-  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea }),
+  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea, refreshTeam: app.refreshTeam }),
   useShelfChanged: () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
@@ -402,5 +420,27 @@ describe("AppShell", () => {
     );
     expect(screen.getByText("Wieder da")).toBeInTheDocument();
     quiet.mockRestore();
+  });
+
+  it("opens the setup assistant at the start of a new installation", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: null, teamReachable: false, area: "privat", showSetup: true };
+    render(<AppShell>x</AppShell>);
+    expect(screen.getByRole("dialog", { name: "Einrichtung" }).textContent).toContain("Erster Start");
+    fireEvent.click(screen.getByRole("button", { name: "Später" }));
+    expect(screen.queryByRole("dialog", { name: "Einrichtung" })).toBeNull();
+    expect(api.finishSetup).not.toHaveBeenCalled();
+    cleanup();
+    render(<AppShell>x</AppShell>);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Aus" }));
+    });
+    expect(api.finishSetup).toHaveBeenCalledWith(true);
+    cleanup();
+    render(<AppShell>x</AppShell>);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Fertig" }));
+    });
+    expect(api.finishSetup).toHaveBeenLastCalledWith(false);
+    expect(app.refreshTeam).toHaveBeenCalled();
   });
 });
