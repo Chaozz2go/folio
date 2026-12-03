@@ -785,7 +785,7 @@ export function BookView() {
             />
           )}
           {akteBook && !page && book && (
-            <AkteView bookId={bookId} title={book.summary.title} onOpenPage={(id) => openBook(bookId, id)} onError={setError} />
+            <AkteView key={bookId} bookId={bookId} title={book.summary.title} onOpenPage={(id) => openBook(bookId, id)} onError={setError} />
           )}
           {(adoptable ?? 0) > 0 && !page && (
             <div className="book-placeholder book-adopt">
