@@ -31,6 +31,7 @@ import {
 import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
 import { libraryChanged } from "../ui/libraryChanged";
+import { HomePage } from "./HomePage";
 import { BookCover } from "./BookCover";
 import { BookMenu } from "./BookMenu";
 import { NewBookDialog } from "./NewBookDialog";
@@ -702,6 +703,8 @@ export function ShelfView() {
               })
             }
           />
+        ) : section === "home" ? (
+          <HomePage books={books} shelfPath={shelfPath} onNewBook={() => setDialog({ kind: "new", regal: null })} />
         ) : (
           library(section)
         )}

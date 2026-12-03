@@ -1,0 +1,326 @@
+/* Text colours that keep their contrast in both themes. */
+:root {
+  --home-danger: #a8322a;
+  --home-warn: #8a5508;
+}
+
+:root[data-theme="dark"] {
+  --home-danger: #ff9b8f;
+  --home-warn: #f4c06a;
+}
+
+/* The start page. */
+.home {
+  max-width: 1240px;
+  padding: 8px 0 40px;
+}
+
+.home-hello {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 24px 0 22px;
+}
+
+.home-hello h1 {
+  margin: 0;
+  font-family: var(--page-font);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.home-hello p {
+  margin: 4px 0 0;
+  color: var(--c-text-3);
+  font-size: 15px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.home-card {
+  min-width: 0;
+  padding: 16px 18px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-surface);
+}
+
+.home-card.wide {
+  grid-column: 1 / -1;
+}
+
+.home-card > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--c-text-2);
+}
+
+.home-card h2 {
+  margin: 0;
+  color: var(--c-text);
+  font-family: var(--page-font);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.home-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.home-more:hover {
+  text-decoration: underline;
+}
+
+.home-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-list li + li {
+  border-top: 1px solid var(--c-border);
+}
+
+.home-row,
+.home-inc,
+.home-task button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+}
+
+.home-row:hover strong,
+.home-inc:hover strong,
+.home-task button:hover strong,
+.home-read:hover strong {
+  color: var(--accent);
+}
+
+.home-row > svg {
+  flex: none;
+  color: var(--c-text-3);
+}
+
+.home-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-list strong,
+.home-read strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-list small,
+.home-read small {
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-row time {
+  flex: none;
+  color: var(--c-muted);
+  font-size: 12.5px;
+}
+
+.home-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-task button {
+  flex: 1;
+}
+
+.home-task input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.home-due {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+
+.home-due.late,
+.home-due.today {
+  background: color-mix(in srgb, #c0392b 12%, transparent);
+  color: var(--home-danger);
+}
+
+.home-inc {
+  border-left: 3px solid var(--c-border);
+  padding-left: 12px;
+}
+
+.home-inc.prio-p1 {
+  border-left-color: #c0392b;
+}
+
+.home-inc.prio-p2 {
+  border-left-color: #d68910;
+}
+
+.home-inc.prio-p3 {
+  border-left-color: #d4ac0d;
+}
+
+.home-inc-no {
+  flex: none;
+  white-space: nowrap;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-prio {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--c-hover);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.prio-p1 .home-prio {
+  background: color-mix(in srgb, #c0392b 14%, transparent);
+  color: var(--home-danger);
+}
+
+.prio-p2 .home-prio {
+  background: color-mix(in srgb, #d68910 16%, transparent);
+  color: var(--home-warn);
+}
+
+.home-initials {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--c-active);
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.home-reading {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.home-read {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+}
+
+/* The shelf's covers, smaller (zoom keeps their inner proportions). */
+.home-cover {
+  display: block;
+  flex: none;
+  zoom: 0.5;
+}
+
+.home-cover.small {
+  zoom: 0.3;
+}
+
+/* Every cover as wide as on the shelf (else its width follows the title). */
+.home-cover .book-cover-large {
+  width: 220px;
+}
+
+.home-none {
+  margin: 4px 4px 10px;
+  color: var(--c-muted);
+  font-size: 13px;
+}
+
+.home-books {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 4px 0 6px;
+}
+
+.home-book {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 112px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+}
+
+.home-book > span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-book:hover > span {
+  color: var(--accent);
+}
+
+.home-book-new {
+  justify-content: center;
+  height: 150px;
+  border: 1.5px dashed var(--c-border);
+  border-radius: 8px;
+  color: var(--accent);
+}

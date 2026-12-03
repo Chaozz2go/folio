@@ -7,7 +7,7 @@ import type { Area, TeamInfo } from "../api/types";
 import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
-export type ShelfSection = "shelf" | "tasks" | "incidents" | "akten" | "recent" | "favorites" | "templates" | "backups" | "settings";
+export type ShelfSection = "home" | "shelf" | "tasks" | "incidents" | "akten" | "recent" | "favorites" | "templates" | "backups" | "settings";
 
 export type View =
   | { kind: "shelf"; section?: ShelfSection }
@@ -71,7 +71,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [shelfPath, setShelfPathState] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [onShelf, setOnShelf] = useState<{ section?: ShelfSection } | null>({});
+  // Folio starts on the start page.
+  const [onShelf, setOnShelf] = useState<{ section?: ShelfSection } | null>({ section: "home" });
   const [tabs, setTabs] = useState<Tabs>(NO_TABS);
   const front = tabs.tabs.find((t) => t.key === tabs.active) ?? null;
   const view: View = useMemo(
@@ -96,9 +97,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (area: Area) => {
       const path = await openArea(area);
       setShelfPathState(path);
-      // The tabs belong to the other area's shelf.
+      // The tabs belong to the other area's shelf; its start page comes first.
       setTabs(NO_TABS);
-      setOnShelf({});
+      setOnShelf({ section: "home" });
       await refreshTeam();
     },
     [refreshTeam],
