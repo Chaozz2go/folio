@@ -137,7 +137,8 @@ pub fn find(root: &Path, user: &str, dated: bool, this_year: i32) -> Result<Vec<
             if !page.id.to_lowercase().ends_with(".md") {
                 continue;
             }
-            let Ok(md) = fs::read_to_string(root.join(&page.id)) else { continue };
+            // Unchanged pages come from the cache (no reading on a network drive).
+            let Some(md) = crate::textcache::read(&root.join(&page.id)) else { continue };
             for (line, text) in open_tasks(&md.replace("\r\n", "\n")) {
                 let mine = names(&text, user);
                 let due = due_date(&text, this_year);
@@ -238,7 +239,7 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
                 by,
                 at,
             };
-            if let Ok(md) = fs::read_to_string(root.join(&page.id)) {
+            if let Some(md) = crate::textcache::read(&root.join(&page.id)) {
                 let mut code = false;
                 for (n, line) in md.replace("\r\n", "\n").lines().enumerate() {
                     let t = line.trim_start();
@@ -370,5 +371,21 @@ mod tests {
         assert!(complete(&moved, 2, &mine[0].text).unwrap().contains("- [x] Router tauschen"));
         assert!(complete(md, 2, "gibt es nicht").is_err());
         let _ = page;
+    }
+
+    #[test]
+    fn reads_unchanged_pages_only_once_for_tasks_and_mentions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir_all(root.join("B/01 K")).unwrap();
+        fs::write(root.join("B/buch.json"), "{}").unwrap();
+        let page = root.join("B/01 K/01 Seite.md");
+        fs::write(&page, "- [ ] @Anna Server prüfen\nHallo @Anna\n").unwrap();
+        assert_eq!(find(root, "Anna", false, 2026).unwrap().len(), 1);
+        assert_eq!(mentions(root, "Anna").unwrap().len(), 1);
+        assert_eq!(find(root, "Anna", false, 2026).unwrap().len(), 1);
+        assert_eq!(crate::textcache::reads_of(&page), 1, "read once for all three");
+        fs::write(&page, "- [ ] @Anna Server prüfen\n- [ ] @Anna Backup testen\n").unwrap();
+        assert_eq!(find(root, "Anna", false, 2026).unwrap().len(), 2, "a change is seen");
     }
 }

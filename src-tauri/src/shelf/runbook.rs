@@ -2,7 +2,6 @@
 //! Its systems (`systeme: Shibboleth, LDAP`) connect it to the incidents of these
 //! systems; `geprueft` / `geprueft_bei` note when it last worked in an incident.
 
-use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
@@ -44,7 +43,7 @@ pub fn list(root: &Path) -> Vec<Runbook> {
     let mut runbooks = Vec::new();
     let mut incident_systems: Vec<Vec<String>> = Vec::new();
     for (id, path) in markdown_pages(root) {
-        let Ok(md) = fs::read_to_string(&path) else { continue };
+        let Some(md) = crate::textcache::read(&path) else { continue };
         if !md.trim_start_matches('\u{feff}').starts_with("---") {
             continue;
         }
@@ -116,6 +115,7 @@ pub fn remove_fields(md: &str, keys: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn write(root: &Path, id: &str, text: &str) {
         let p = root.join(id);

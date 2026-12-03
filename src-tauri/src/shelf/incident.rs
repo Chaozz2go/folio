@@ -132,7 +132,8 @@ pub fn count_open(dir: &Path, book_id: &str, chapters: &[Chapter]) -> usize {
         .flat_map(|c| &c.pages)
         .filter(|p| p.id.ends_with(".md"))
         .filter_map(|p| p.id.strip_prefix(book_id).map(|rest| dir.join(rest.trim_start_matches('/'))))
-        .filter_map(|path| fs::read_to_string(path).ok())
+        // From the cache while unchanged: this runs on every scan of the shelf.
+        .filter_map(|path| crate::textcache::read(&path))
         .filter(|md| {
             let fm = front_matter(md);
             !field(&fm, "nummer").is_empty() && is_open(field(&fm, "status"))
@@ -149,7 +150,7 @@ pub fn list(root: &Path, book_id: &str) -> Result<Vec<Incident>> {
         .flat_map(|c| &c.pages)
         .filter(|p| p.id.ends_with(".md"))
         .filter_map(|p| {
-            let md = fs::read_to_string(root.join(&p.id)).ok()?.replace("\r\n", "\n");
+            let md = crate::textcache::read(&root.join(&p.id))?.replace("\r\n", "\n");
             let fm = front_matter(&md);
             let number = field(&fm, "nummer").to_string();
             if number.is_empty() {

@@ -8,6 +8,7 @@ pub mod locks;
 pub mod search;
 pub mod settings;
 pub mod tasks;
+pub mod textcache;
 pub mod shelf;
 pub mod templates;
 pub mod watcher;
