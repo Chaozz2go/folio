@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(list_of(r, &akte.id).unwrap().page_id, "Vorgaben/01 K/01 Liste.md");
         write(r, "Vorgaben/01 K/02 Andere.md", "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 1 | X |\n");
         assert_eq!(lists(r).len(), 2);
-        assert!(list_of(r, &akte.id).is_none(), "two lists, none chosen");
+        assert_eq!(list_of(r, &akte.id).unwrap().page_id, "Vorgaben/01 K/01 Liste.md", "the original list stays assigned");
         let chosen = create(r, "Anna", Some("Vorgaben/01 K/02 Andere.md")).unwrap();
         assert_eq!(list_of(r, &chosen.id).unwrap().types[0].name, "X");
     }
