@@ -733,7 +733,8 @@ pub async fn my_mentions(app: AppHandle, state: State<'_, AppState>) -> Result<V
     let mut out = Vec::new();
     for area in [Area::Privat, Area::Team] {
         let Ok(root) = area_path(&app, area) else { continue };
-        let found = s(crate::tasks::mentions(&root, &user))?;
+        // An area that cannot be read (team folder unreachable) does not hide the other.
+        let Ok(found) = crate::tasks::mentions(&root, &user) else { continue };
         out.extend(found.into_iter().map(|mention| AreaMention { area, mention }));
     }
     Ok(out)

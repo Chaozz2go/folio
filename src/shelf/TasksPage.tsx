@@ -50,10 +50,10 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       .then(myMentions)
       .then((list) => setMentions(unseen(list ?? [])), () => setMentions([]));
   }, [onError]);
-  const seen = (m: MyMention) => {
-    markSeen(m);
-    setMentions((old) => old.filter((x) => mentionKey(x) !== mentionKey(m)));
-    window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
+  const seen = (...list: MyMention[]) => {
+    markSeen(...list);
+    const gone = new Set(list.map(mentionKey));
+    setMentions((old) => old.filter((x) => !gone.has(mentionKey(x))));
   };
   useEffect(load, [load]);
   useShelfChanged(() => load());
@@ -106,10 +106,15 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
         <section className="task-group task-mentions" aria-label="Erwähnungen">
           <h2>
             Erwähnungen <small>{mentions.length}</small>
+            {mentions.length > 1 && (
+              <button type="button" className="task-seen task-seen-all" onClick={() => seen(...mentions)}>
+                Alle gesehen
+              </button>
+            )}
           </h2>
           <ul>
             {mentions.map((m) => (
-              <li key={mentionKey(m)}>
+              <li key={`${mentionKey(m)}|${m.line}`}>
                 <AtSign size={15} className="task-mention-icon" aria-hidden="true" />
                 <button type="button" className="task-text" onClick={() => open(m)} title="Seite öffnen">
                   <span>{m.text}</span>

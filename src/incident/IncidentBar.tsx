@@ -432,7 +432,7 @@ export function IncidentBar({
           <span key={`gone-${t}`} className="incident-runbook-missing">
             Runbook „{t}“ gibt es nicht mehr
             {canChange && (
-              <button type="button" aria-label={`Runbook „${t}“ entfernen`} onClick={() => setPicked(picked.filter((x) => !same(x, t)))}>
+              <button type="button" aria-label={`Runbook „${t}“ entfernen`} onClick={() => setAskRemove(t)}>
                 <X size={13} />
               </button>
             )}

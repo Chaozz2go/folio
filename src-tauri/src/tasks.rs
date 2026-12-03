@@ -50,7 +50,13 @@ fn names_with(line: &str, user: &str, markers: &[&str]) -> bool {
             let needle = format!("{marker}{name}");
             let mut from = 0;
             while let Some(i) = line[from..].find(&needle) {
-                let end = from + i + needle.len();
+                let start = from + i;
+                let end = start + needle.len();
+                // "admin@chris…" is a mail address, not a mention
+                if *marker == "@" && line[..start].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '.') {
+                    from = end;
+                    continue;
+                }
                 // the name must end there ("@Chris" is not "@Christine")
                 if !line[end..].chars().next().is_some_and(char::is_alphanumeric) {
                     return true;
@@ -188,9 +194,33 @@ fn plain_line(line: &str) -> String {
     t.chars().take(200).collect()
 }
 
+/// The ids of the pages that have a comment folder.
+fn commented_pages(root: &Path) -> std::collections::HashSet<String> {
+    fn walk(dir: &Path, rel: &str, out: &mut std::collections::HashSet<String>) {
+        let Ok(entries) = fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            if !e.path().is_dir() {
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().into_owned();
+            let id = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+            if id.to_lowercase().ends_with(".md") {
+                out.insert(id);
+            } else {
+                walk(&e.path(), &id, out);
+            }
+        }
+    }
+    let mut out = std::collections::HashSet::new();
+    walk(&root.join(crate::comments::DIR), "", &mut out);
+    out
+}
+
 /// Every mention of `user` in the shelf's pages (not in tasks or code) and open comments.
 pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
     let mut out = Vec::new();
+    // The pages that have comments at all: one walk instead of a look per page (network drives).
+    let commented = commented_pages(root);
     for summary in scan_shelf(root)? {
         let Ok(book) = load_book(root, &summary.id) else { continue };
         for page in book.chapters.iter().flat_map(|c| &c.pages) {
@@ -216,12 +246,15 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
                         code = !code;
                         continue;
                     }
-                    let task = ["- [ ] ", "* [ ] ", "- [x] ", "* [x] ", "- [X] "].iter().any(|p| t.starts_with(p));
+                    let task = ["- [ ] ", "* [ ] ", "- [x] ", "* [x] ", "- [X] ", "* [X] "].iter().any(|p| t.starts_with(p));
                     if code || task || !mentioned(line, user) {
                         continue;
                     }
                     out.push(mention(n, plain_line(line), None, String::new(), 0));
                 }
+            }
+            if !commented.contains(&page.id) {
+                continue;
             }
             for c in crate::comments::list(root, &page.id).unwrap_or_default() {
                 if !c.resolved && mentioned(&c.text, user) {
@@ -289,6 +322,18 @@ mod tests {
         assert!(found[..2].iter().all(|m| m.comment.is_none()));
         // a plain "Chris" or "— Chris" (an assignment of a task) is no mention
         assert!(mentions(root, "Max").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_mail_address_or_a_done_task_is_no_mention() {
+        assert!(!mentioned("Mail an admin@chris-server.de", "Chris"));
+        assert!(mentioned("(@Chris) bitte", "Chris"));
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let book = create_book(root, "B").unwrap();
+        let ch = create_chapter(root, &book.id, "K").unwrap();
+        create_page(root, &ch.id, "S", None, "* [X] erledigt @Chris\n").unwrap();
+        assert!(mentions(root, "Chris").unwrap().is_empty());
     }
 
     #[test]

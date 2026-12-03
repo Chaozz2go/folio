@@ -90,6 +90,8 @@ describe("IncidentBar with runbooks", () => {
     expect(onOpenPage).toHaveBeenCalledWith(MAIL.pageId);
     expect(screen.getByText("Runbook „Alt“ gibt es nicht mehr")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Runbook „Alt“ entfernen" }));
+    expect(ctx.setFrontMatter).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook entfernen" })).getByRole("button", { name: "Entfernen" }));
     expect(ctx.setFrontMatter).toHaveBeenLastCalledWith(expect.stringContaining("runbooks: Mailserver\n"));
     // taking a runbook off the incident asks first
     fireEvent.click(screen.getByRole("button", { name: "Runbook „Mailserver“ entfernen" }));

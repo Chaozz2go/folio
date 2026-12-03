@@ -5,8 +5,10 @@ import type { MyMention } from "../api/types";
  * known by its place and words (area, page, comment or text), not its line: lines move.
  */
 const SEEN = "folio.mentions.seen";
+/** Fired on the window when mentions were marked as seen (the badge counts again). */
+export const MENTIONS_SEEN = "folio:mentions-seen";
 const ANNOUNCED = "folio.mentions.announced";
-const KEEP = 500;
+const KEEP = 5000;
 
 export const mentionKey = (m: MyMention) => `${m.area}|${m.pageId}|${m.comment ?? m.text}`;
 
@@ -34,14 +36,35 @@ export function unseen(list: MyMention[]): MyMention[] {
   return list.filter((m) => !seen.has(mentionKey(m)));
 }
 
-export function markSeen(m: MyMention) {
-  add(SEEN, [mentionKey(m)]);
+export function markSeen(...list: MyMention[]) {
+  add(SEEN, list.map(mentionKey));
+  window.dispatchEvent(new CustomEvent(MENTIONS_SEEN));
 }
 
-/** The unseen mentions not announced yet; from now on they count as announced. */
-export function takeNew(list: MyMention[]): MyMention[] {
+/**
+ * The unseen mentions not announced yet; from now on they count as announced. The very first
+ * time (nothing announced on this computer yet) all count as known: old mentions are no news.
+ * What `me` wrote in a comment is not announced to `me`.
+ */
+export function takeNew(list: MyMention[], me = ""): MyMention[] {
+  let first = false;
+  try {
+    first = localStorage.getItem(ANNOUNCED) === null;
+  } catch {
+    // no storage: announce as usual
+  }
   const told = new Set(read(ANNOUNCED));
+  const mine = (m: MyMention) => !!m.comment && !!me && m.by.toLowerCase() === me.toLowerCase();
   const fresh = unseen(list).filter((m) => !told.has(mentionKey(m)));
+  if (first) {
+    add(ANNOUNCED, fresh.map(mentionKey));
+    try {
+      if (fresh.length === 0) localStorage.setItem(ANNOUNCED, "[]");
+    } catch {
+      // only a convenience
+    }
+    return [];
+  }
   if (fresh.length) add(ANNOUNCED, fresh.map(mentionKey));
-  return fresh;
+  return fresh.filter((m) => !mine(m));
 }

@@ -404,6 +404,11 @@ describe("Sidebar", () => {
     api.listTemplates.mockResolvedValue([]);
     fireEvent.click(within(dialog).getByText("Vorlage löschen"));
     expect(api.deleteTemplate).not.toHaveBeenCalled();
+    // cancelling by clicking beside the question keeps the picker open
+    fireEvent.click(document.querySelectorAll(".dialog-overlay")[1]);
+    expect(screen.queryByRole("dialog", { name: "Vorlage löschen" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Neue Seite aus Vorlage" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByText("Vorlage löschen"));
     await act(async () => {
       fireEvent.click(within(screen.getByRole("dialog", { name: "Vorlage löschen" })).getByRole("button", { name: "Löschen" }));
     });

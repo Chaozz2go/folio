@@ -729,6 +729,18 @@ describe("PaperEditor", () => {
       expect(pageEl()).toHaveAttribute("contenteditable", "false");
     });
 
+    it("takes the request when the note is open already: reads it again and starts typing at its end", async () => {
+      await show("## 08:15\n\nDrucker\n");
+      expect(pageEl()).toHaveAttribute("contenteditable", "false");
+      api.readPage.mockResolvedValue("## 08:15\n\nDrucker\n\n## 11:40\n");
+      await act(async () => {
+        requestEditAtEnd(PAGE);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(pageEl().textContent).toContain("11:40");
+      expect(pageEl()).toHaveAttribute("contenteditable", "true");
+    });
+
     it("opens an empty page straight in edit mode", async () => {
       await show("");
       expect(pageEl()).toHaveAttribute("contenteditable", "true");

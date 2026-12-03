@@ -31,8 +31,9 @@ import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
 import { AppTabs } from "./AppTabs";
-import { takeNew, unseen } from "./mentions";
+import { MENTIONS_SEEN, takeNew, unseen } from "./mentions";
 import { requestEditAtEnd } from "../book/editRequest";
+import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
 import { readFlag, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
@@ -58,8 +59,19 @@ const NAV_ADMIN: typeof NAV = [
 const NAV_KEY = "folio.navCollapsed";
 
 /** How many tasks "Meine Aufgaben" has, and how many are due today or late. */
-function useTaskCount(shelfPath: string | null, user: string | undefined) {
+/** Mentions are looked for this often too: a colleague's comment changes no page. */
+const MENTIONS_EVERY_MS = 60_000;
+
+function useTaskCount(shelfPath: string | null, user: string | undefined, openPage: string | null) {
   const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[] });
+  const last = useRef<{ tasks: number; urgent: number; mentions: MyMention[] }>({ tasks: 0, urgent: 0, mentions: [] });
+  const openRef = useRef(openPage);
+  openRef.current = openPage;
+  /** The badge from what was read last ("Gesehen" needs no new look through all books). */
+  const recount = useCallback((fresh: MyMention[] = []) => {
+    const open = unseen(last.current.mentions).length;
+    setCount((old) => ({ total: last.current.tasks + open, urgent: last.current.urgent, mentions: open, fresh: fresh.length ? fresh : old.fresh }));
+  }, []);
   const load = useCallback(() => {
     try {
       Promise.all([
@@ -69,18 +81,26 @@ function useTaskCount(shelfPath: string | null, user: string | undefined) {
           .catch(() => [] as MyMention[]),
       ]).then(
         ([tasks, mentions]) => {
-          const urgent = tasks.filter((t) => ["late", "today"].includes(groupOf(t))).length;
-          const open = unseen(mentions ?? []);
-          const fresh = takeNew(mentions ?? []);
-          setCount((old) => ({ total: tasks.length + open.length, urgent, mentions: open.length, fresh: fresh.length ? fresh : old.fresh }));
+          last.current = {
+            tasks: tasks.length,
+            urgent: tasks.filter((t) => ["late", "today"].includes(groupOf(t))).length,
+            mentions: mentions ?? [],
+          };
+          // Not on the page being written right now (typing "@Chris …" there is no news).
+          const fresh = takeNew(mentions ?? [], user ?? "").filter((m) => m.comment || m.pageId !== openRef.current);
+          recount(fresh);
         },
         () => {},
       );
     } catch {
       // no backend (tests, preview)
     }
-  }, []);
+  }, [recount, user]);
   useEffect(load, [load, shelfPath, user]);
+  useEffect(() => {
+    const every = setInterval(load, MENTIONS_EVERY_MS);
+    return () => clearInterval(every);
+  }, [load]);
   // Pages change all the time while typing: count again a moment after the last change.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useShelfChanged(() => {
@@ -88,12 +108,15 @@ function useTaskCount(shelfPath: string | null, user: string | undefined) {
     timer.current = setTimeout(load, 2000);
   });
   useEffect(() => {
+    const seen = () => recount();
     window.addEventListener(TASKS_CHANGED, load);
+    window.addEventListener(MENTIONS_SEEN, seen);
     return () => {
       window.removeEventListener(TASKS_CHANGED, load);
+      window.removeEventListener(MENTIONS_SEEN, seen);
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [load]);
+  }, [load, recount]);
   return count;
 }
 
@@ -172,7 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
   const stats = useLibraryStats(shelfPath);
-  const taskCount = useTaskCount(shelfPath, team?.userName);
+  const taskCount = useTaskCount(shelfPath, team?.userName, view.kind === "book" ? view.pageId : null);
   const backup = useBackupInfo(shelfPath);
   const backupWarning = backupProblem(backup.info);
   // An open book belongs to the shelf.
@@ -188,7 +211,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           .then(async ({ pageId, area: where }) => {
             // Notes are private: from the team area, Folio changes over to them.
             if (team && where !== team.area && switchArea) await switchArea(where);
-            // Ready to type under the new time heading.
+            // A copy read ahead would lack the new time heading.
+            forget([pageId]);
+            // Ready to type under the new time heading (an editor showing it already reloads).
             requestEditAtEnd(pageId);
             openBook(bookOfPage(pageId), pageId);
           })

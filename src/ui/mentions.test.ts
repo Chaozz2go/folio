@@ -19,7 +19,18 @@ const m = (text: string, extra: Partial<MyMention> = {}): MyMention => ({
 describe("mentions on this computer", () => {
   beforeEach(() => localStorage.clear());
 
+  it("announces nothing the very first time: what was there before is no news", () => {
+    expect(takeNew([m("@Chris alt"), m("@Chris auch alt")], "Chris")).toEqual([]);
+    expect(takeNew([m("@Chris alt"), m("@Chris neu")], "Chris").map((x) => x.text)).toEqual(["@Chris neu"]);
+  });
+
+  it("does not announce what I wrote myself in a comment", () => {
+    takeNew([], "Chris");
+    expect(takeNew([m("@Chris selbst", { comment: "c9", by: "Chris" })], "Chris")).toEqual([]);
+  });
+
   it("announces a new mention once", () => {
+    takeNew([], "Chris");
     const list = [m("@Chris schau"), m("@Chris Kommentar", { comment: "c1", by: "Anna" })];
     expect(takeNew(list)).toHaveLength(2);
     expect(takeNew(list)).toHaveLength(0);

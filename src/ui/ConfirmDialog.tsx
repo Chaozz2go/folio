@@ -29,7 +29,14 @@ export function ConfirmDialog({
   onAlternative,
 }: Props) {
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    // A question inside another dialog: a click beside it answers only the question.
+    <div
+      className="dialog-overlay"
+      onClick={(e) => {
+        e.stopPropagation();
+        onCancel();
+      }}
+    >
       <div
         className="dialog"
         role="dialog"

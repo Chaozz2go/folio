@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
-import { MessageSquarePlus } from "lucide-react";
+import { Copy, MessageSquarePlus } from "lucide-react";
 import { addComment } from "../api/shelf";
 import "./comments.css";
 
@@ -31,6 +31,12 @@ export function QuickComment({ editor, pageId, onError }: { editor: Editor | nul
     if (!editor || editor.isDestroyed) return;
     const dom = editor.view.dom;
     const onContext = (e: MouseEvent) => {
+      // Only on text that is marked right now, and only when the click is on it: otherwise
+      // (a link, a picture, a misspelled word) the usual menu with its own entries stays.
+      const sel = window.getSelection();
+      const target = e.target instanceof Node ? e.target : null;
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !dom.contains(sel.anchorNode)) return;
+      if (target && !sel.getRangeAt(0).intersectsNode(target)) return;
       const quote = marked(editor);
       if (!quote) return;
       e.preventDefault();
@@ -85,7 +91,7 @@ export function QuickComment({ editor, pageId, onError }: { editor: Editor | nul
   return (
     <>
       {menu && (
-        <div ref={menuRef} className="quick-comment-menu" role="menu" style={place(menu, 190, 44)}>
+        <div ref={menuRef} className="quick-comment-menu" role="menu" style={place(menu, 190, 84)}>
           <button
             type="button"
             role="menuitem"
@@ -96,6 +102,17 @@ export function QuickComment({ editor, pageId, onError }: { editor: Editor | nul
           >
             <MessageSquarePlus size={14} />
             Kommentieren
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              document.execCommand("copy");
+              setMenu(null);
+            }}
+          >
+            <Copy size={14} />
+            Kopieren
           </button>
         </div>
       )}

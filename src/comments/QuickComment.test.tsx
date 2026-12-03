@@ -15,8 +15,16 @@ function setup(select: boolean) {
   editor = new Editor({ extensions: createExtensions({ resolveImage: (s) => s }), content: parseMarkdown("Der Drucker im 2. OG spinnt.\n") });
   document.body.appendChild(editor.view.dom);
   if (select) {
-    // "Drucker"
+    // "Drucker", in the editor and as the window's selection (what the user sees marked)
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 5, 12)));
+    const text = editor.view.dom.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 4);
+    range.setEnd(text, 11);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+  } else {
+    window.getSelection()?.removeAllRanges();
   }
   const onError = vi.fn();
   render(<QuickComment editor={editor} pageId="B/01 K/01 S.md" onError={onError} />);
@@ -36,7 +44,7 @@ describe("commenting with the right mouse button", () => {
     setup(true);
     const changed = vi.fn();
     window.addEventListener(COMMENTS_CHANGED, changed);
-    const opened = fireEvent.contextMenu(editor.view.dom, { clientX: 100, clientY: 80 });
+    const opened = fireEvent.contextMenu(editor.view.dom.querySelector("p")!, { clientX: 100, clientY: 80 });
     expect(opened).toBe(false); // our menu instead of the browser's
     fireEvent.click(screen.getByRole("menuitem", { name: "Kommentieren" }));
     const box = screen.getByRole("dialog", { name: "Kommentar zur Stelle" });
@@ -57,10 +65,28 @@ describe("commenting with the right mouse button", () => {
     expect(screen.queryByRole("menuitem", { name: "Kommentieren" })).toBeNull();
   });
 
+  it("leaves the usual menu alone when the editor only remembers an old selection", () => {
+    setup(false);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 5, 12)));
+    window.getSelection()?.removeAllRanges();
+    expect(fireEvent.contextMenu(editor.view.dom.querySelector("p")!)).toBe(true);
+    expect(screen.queryByRole("menuitem", { name: "Kommentieren" })).toBeNull();
+  });
+
+  it("offers copying the marked text too", () => {
+    const exec = vi.fn(() => true);
+    Object.defineProperty(document, "execCommand", { value: exec, configurable: true });
+    setup(true);
+    fireEvent.contextMenu(editor.view.dom.querySelector("p")!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kopieren" }));
+    expect(exec).toHaveBeenCalledWith("copy");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("says when the comment could not be saved, and keeps the text", async () => {
     api.addComment.mockRejectedValue(new Error("keine Schreibrechte"));
     const { onError } = setup(true);
-    fireEvent.contextMenu(editor.view.dom);
+    fireEvent.contextMenu(editor.view.dom.querySelector("p")!);
     fireEvent.click(screen.getByRole("menuitem", { name: "Kommentieren" }));
     const box = screen.getByRole("dialog", { name: "Kommentar zur Stelle" });
     fireEvent.change(within(box).getByRole("textbox"), { target: { value: "x" } });
@@ -73,7 +99,7 @@ describe("commenting with the right mouse button", () => {
 
   it("Escape closes the box", () => {
     setup(true);
-    fireEvent.contextMenu(editor.view.dom);
+    fireEvent.contextMenu(editor.view.dom.querySelector("p")!);
     fireEvent.click(screen.getByRole("menuitem", { name: "Kommentieren" }));
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Kommentar" }), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Kommentar zur Stelle" })).toBeNull();

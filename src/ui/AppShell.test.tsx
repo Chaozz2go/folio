@@ -88,6 +88,21 @@ describe("AppShell", () => {
     localStorage.clear();
   });
 
+  it("looks for new mentions every minute (a colleague's comment changes no page)", async () => {
+    vi.useFakeTimers();
+    try {
+      api.myTasks.mockResolvedValue([]);
+      const calls = () => vi.mocked(api.myMentions).mock.calls.length;
+      render(<AppShell>x</AppShell>);
+      await act(async () => {});
+      const before = calls();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+      expect(calls()).toBeGreaterThan(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("writes a quick note into the inbox book, by button or Ctrl+Alt+N", async () => {
     app.requestLeave.mockImplementation((go: () => void) => go());
     api.quickNote.mockResolvedValue({ pageId: "Eingang/01 Notizen/02 Notiz.md", area: "privat" });

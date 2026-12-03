@@ -105,4 +105,16 @@ describe("mentions in Meine Aufgaben", () => {
     expect(within(list).queryByText("@Chris schau dir den Router an")).toBeNull();
     expect(within(list).getByText("@Chris passt das?")).toBeInTheDocument();
   });
+
+  it("marks them all as seen at once", async () => {
+    api.myMentions.mockResolvedValue([
+      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 2, text: "@Chris eins", comment: null, by: "", at: 0 },
+      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 5, text: "@Chris eins", comment: null, by: "", at: 0 },
+      { area: "team", pageId: "T/01 K/01 X.md", bookId: "T", bookTitle: "T", pageTitle: "X", line: 1, text: "@Chris zwei", comment: null, by: "", at: 0 },
+    ]);
+    render(<TasksPage onError={vi.fn()} />);
+    const list = await screen.findByRole("region", { name: "Erwähnungen" });
+    fireEvent.click(within(list).getByRole("button", { name: "Alle gesehen" }));
+    expect(screen.queryByRole("region", { name: "Erwähnungen" })).toBeNull();
+  });
 });

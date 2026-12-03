@@ -24,7 +24,7 @@ import {
 } from "../editor/markdown";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { takeText } from "./pageCache";
-import { takeEditAtEnd } from "./editRequest";
+import { EDIT_AT_END, takeEditAtEnd } from "./editRequest";
 import { QuickComment } from "../comments/QuickComment";
 import { useAutosave } from "./useAutosave";
 import { Toolbar } from "./Toolbar";
@@ -390,12 +390,12 @@ export function PaperEditor({
     if (!editor) return;
     let cancelled = false;
     loading.current = true;
-    // The day's note: open ready to type, at its end.
-    const typeAtEnd = takeEditAtEnd(pageId);
     // Read ahead while the page before was shown, if it was.
     takeText(pageId)
       .then((raw) => {
         if (cancelled) return;
+        // The day's note: open ready to type, at its end.
+        const typeAtEnd = takeEditAtEnd(pageId);
         applyContent(raw);
         // An empty page (e.g. the first page of a new book): ready to type right away.
         const ed = editorRef.current;
@@ -481,6 +481,30 @@ export function PaperEditor({
   }
 
   // The file may change outside the app (Notepad, sync, ...).
+  // "Notiz" while the day's note is open here already: read it again (the new heading) and type at its end.
+  useEffect(() => {
+    const onRequest = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== pageId || loading.current || conflictRef.current) return;
+      if (!takeEditAtEnd(pageId)) return;
+      readPage(pageId).then(
+        (raw) => {
+          const ed = editorRef.current;
+          if (!ed || ed.isDestroyed) return;
+          applyContent(raw);
+          focusEnd.current = true;
+          if (!editingRef.current) callbacks.current.onEditingChange?.(true);
+          else {
+            ed.commands.focus("end");
+            focusEnd.current = false;
+          }
+        },
+        (err) => callbacks.current.onError(`Seite konnte nicht geladen werden: ${errText(err)}`),
+      );
+    };
+    window.addEventListener(EDIT_AT_END, onRequest);
+    return () => window.removeEventListener(EDIT_AT_END, onRequest);
+  }, [pageId, applyContent]);
+
   useShelfChanged((ids) => {
     if (!ids.some((id) => id === pageId || pageId.startsWith(`${id}/`))) return;
     void (async () => {
