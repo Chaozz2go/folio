@@ -99,6 +99,7 @@ describe("IncidentsOverview", () => {
     const card = await screen.findByRole("region", { name: "Timeline INC-2" });
     expect(await within(card).findByText("Erste Analyse")).toBeInTheDocument();
     expect(within(card).getByText("Incident erstellt")).toBeInTheDocument();
+    expect(card.textContent).toContain("Tom · Maßnahme");
     expect(within(card).queryByText("intern")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: /Zum Incident/ }));
     expect(app.openBook).toHaveBeenCalledWith("Störungen", "Störungen/02 2026/INC-2.md");

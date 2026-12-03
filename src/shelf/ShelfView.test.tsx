@@ -29,6 +29,11 @@ vi.mock("../api/shelf", () => ({
   openBackups: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
   bookAbsPath: (r: string, id: string) => `${r}/${id}`,
+  // the incidents overview
+  listIncidents: vi.fn(),
+  listRunbooks: vi.fn(),
+  readPage: vi.fn(),
+  createIncident: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("../pdf/backgroundExtract", () => ({ runBackgroundExtraction: vi.fn() }));
@@ -124,21 +129,29 @@ describe("ShelfView", () => {
     expect(await screen.findByText("alles gelöst")).toBeInTheDocument();
   });
 
-  it("shows only the books of a kind under Incidents and Akten, and says when there is none", async () => {
-    api.scanShelf.mockResolvedValue([mk("Rust"), mk("Störungen", { kind: "incident" }), mk("Netz-Störungen", { kind: "incident" }), mk("Personal", { kind: "akte" })]);
+  it("shows the incidents overview, and only the books of the kind under Akten (or says there is none)", async () => {
+    api.scanShelf.mockResolvedValue([mk("Rust"), mk("Störungen", { kind: "incident" }), mk("Personal", { kind: "akte" }), mk("Personal 2", { kind: "akte" })]);
+    api.listIncidents.mockResolvedValue([]);
+    api.listRunbooks.mockResolvedValue([]);
     mockView = { kind: "shelf", section: "incidents" };
     render(<ShelfView />);
-    expect(await screen.findByRole("heading", { name: "Incidents" })).toBeInTheDocument();
-    expect(await screen.findByText("Störungen", CAPTION)).toBeInTheDocument();
-    expect(screen.getByText("Netz-Störungen", CAPTION)).toBeInTheDocument();
-    expect(screen.queryByText("Rust", CAPTION)).toBeNull();
-    expect(screen.queryByText("Personal", CAPTION)).toBeNull();
+    expect(await screen.findByRole("group", { name: "Aktiv" })).toBeInTheDocument();
+    expect(api.listIncidents).toHaveBeenCalledWith("Störungen");
     cleanup();
-    api.scanShelf.mockResolvedValue([mk("Rust")]);
     mockView = { kind: "shelf", section: "akten" };
     render(<ShelfView />);
     expect(await screen.findByRole("heading", { name: "Akten" })).toBeInTheDocument();
+    expect(await screen.findByText("Personal", CAPTION)).toBeInTheDocument();
+    expect(screen.getByText("Personal 2", CAPTION)).toBeInTheDocument();
+    expect(screen.queryByText("Rust", CAPTION)).toBeNull();
+    cleanup();
+    api.scanShelf.mockResolvedValue([mk("Rust")]);
+    render(<ShelfView />);
     expect(await screen.findByText(/Noch kein Akten-Buch/)).toBeInTheDocument();
+    cleanup();
+    mockView = { kind: "shelf", section: "incidents" };
+    render(<ShelfView />);
+    expect(await screen.findByText(/Noch kein Incident-Buch/)).toBeInTheDocument();
   });
 
   it("disables submit for blank titles", async () => {

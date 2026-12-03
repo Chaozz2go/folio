@@ -200,12 +200,14 @@ describe("AppShell", () => {
     await act(async () => {});
   };
 
-  it("jumps straight into the only incident book", async () => {
-    api.scanShelf.mockResolvedValue([book("Störungen", { kind: "incident" }), book("Handbuch")]);
+  it("jumps straight into the only akte book, but always shows the incidents overview", async () => {
+    api.scanShelf.mockResolvedValue([book("Personal", { kind: "akte" }), book("Störungen", { kind: "incident" })]);
     render(<AppShell>x</AppShell>);
+    await clickNav("Akten");
+    expect(app.openBook).toHaveBeenCalledWith("Personal");
     await clickNav("Incidents");
-    expect(app.openBook).toHaveBeenCalledWith("Störungen");
-    expect(app.openShelf).not.toHaveBeenCalled();
+    expect(app.openShelf).toHaveBeenCalledWith("incidents");
+    expect(app.openBook).toHaveBeenCalledTimes(1);
   });
 
   it("lists several akten books (and none, too)", async () => {
@@ -214,8 +216,8 @@ describe("AppShell", () => {
     await clickNav("Akten");
     expect(app.openShelf).toHaveBeenCalledWith("akten");
     api.scanShelf.mockResolvedValue([book("Handbuch")]);
-    await clickNav("Incidents");
-    expect(app.openShelf).toHaveBeenLastCalledWith("incidents");
+    await clickNav("Akten");
+    expect(app.openShelf).toHaveBeenLastCalledWith("akten");
     expect(app.openBook).not.toHaveBeenCalled();
   });
 

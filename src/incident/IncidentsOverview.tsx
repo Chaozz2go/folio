@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, CircleAlert, CircleCheck, Clock, Eye, Plus, Searc
 import { createIncident, listIncidents, listRunbooks, readPage } from "../api/shelf";
 import type { BookSummary, Incident, Runbook } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { duration, parseEntry, parseStamp, phaseLabel, phaseOf, PHASES, PRIORITIES, sectionText, showStamp, TIMELINE, type Entry } from "./incident";
+import { duration, KINDS, parseEntry, parseStamp, phaseLabel, phaseOf, PHASES, PRIORITIES, sectionText, showStamp, TIMELINE, type Entry } from "./incident";
 import { NewIncidentDialog } from "./IncidentBoard";
 import "./overview.css";
 
@@ -347,7 +347,7 @@ export function IncidentsOverview({ books }: { books: BookSummary[] }) {
                       <strong>{e.text}</strong>
                       <small>
                         {e.user}
-                        {e.kind ? ` · ${e.kind}` : ""}
+                        {e.kind ? ` · ${KINDS.find((k) => k.id === e.kind)?.label ?? e.kind}` : ""}
                       </small>
                     </div>
                   </li>
