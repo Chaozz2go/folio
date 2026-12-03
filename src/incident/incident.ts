@@ -298,7 +298,7 @@ export function sectionText(md: string, title: string): string {
 }
 
 /** Markdown without emphasis markers and link targets, for plain text. */
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "(Bild)")
     .replace(/\*\*|__|`/g, "")

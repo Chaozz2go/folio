@@ -761,7 +761,7 @@ export function ShelfView() {
             }
           />
         ) : section === "incidents" && books.some((b) => b.kind === "incident") ? (
-          <IncidentsOverview books={books.filter((b) => b.kind === "incident")} />
+          <IncidentsOverview books={books.filter((b) => b.kind === "incident")} onNewBook={() => setDialog({ kind: "new", regal: null })} />
         ) : section === "home" ? (
           <HomePage books={books} shelfPath={shelfPath} onNewBook={() => setDialog({ kind: "new", regal: null })} />
         ) : (
