@@ -1,8 +1,6 @@
 name: Windows Portable Preview
 
 on:
-  push:
-    branches: [fix/backup-explorer-stability]
   workflow_dispatch:
     inputs:
       ref:
@@ -10,6 +8,10 @@ on:
         required: true
         default: "main"
         type: string
+
+concurrency:
+  group: folio-portable-preview-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
