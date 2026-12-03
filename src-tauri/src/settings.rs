@@ -107,6 +107,18 @@ pub const PORTABLE_MARKER: &str = "portable.txt";
 
 /// Name of the shelf folder a portable app creates next to itself.
 pub const PORTABLE_SHELF: &str = "Bücherregal";
+/// A file next to the program naming the team folder (first line that is no `#` comment):
+/// whoever hands Folio on puts it there, and the setup assistant takes the folder over.
+pub const TEAM_PRESET: &str = "team.txt";
+
+/// The team folder named in [`TEAM_PRESET`] in `program_dir`.
+pub fn preset_team(program_dir: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(program_dir.join(TEAM_PRESET)).ok()?;
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(PathBuf::from)
+}
 
 /// Where settings live, and whether paths inside are stored relative to it.
 #[derive(Debug, Clone, PartialEq)]
@@ -397,5 +409,15 @@ mod tests {
         let old = tempfile::tempdir().unwrap();
         assert!(!setup_wanted(old.path(), true));
         assert_eq!(load(old.path()).setup.as_deref(), Some("fertig"));
+    }
+
+    #[test]
+    fn reads_the_team_folder_given_next_to_the_program() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(preset_team(tmp.path()), None);
+        fs::write(tmp.path().join(TEAM_PRESET), "# Team-Ordner für Folio\n\n  \\\\server\\it\\Folio-Team  \n").unwrap();
+        assert_eq!(preset_team(tmp.path()), Some(PathBuf::from("\\\\server\\it\\Folio-Team")));
+        fs::write(tmp.path().join(TEAM_PRESET), "# nur ein Kommentar\n").unwrap();
+        assert_eq!(preset_team(tmp.path()), None);
     }
 }

@@ -29,6 +29,7 @@ pub fn app_owned(top_level_name: &str) -> bool {
         || lower == crate::settings::PORTABLE_MARKER
         || lower == "settings.json"
         || lower == "build-commit.txt"
+        || lower == crate::settings::TEAM_PRESET
         || lower.ends_with(".exe")
         || lower.ends_with(".dll")
 }

@@ -522,7 +522,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="dialog-overlay">
             <SetupWizard
               firstRun
-              initial={{ name: team.userName, shelf: team.ownShelf ?? shelfPath, backup: team.backupPath ?? null, team: team.teamPath ?? null }}
+              // A team folder named in team.txt next to Folio is taken over.
+              initial={{ name: team.userName, shelf: team.ownShelf ?? shelfPath, backup: team.backupPath ?? null, team: team.teamPath ?? team.presetTeam ?? null }}
               onCancel={(off) => {
                 setSetupLater(true);
                 if (off) void Promise.resolve().then(() => finishSetup(true)).catch(() => {});

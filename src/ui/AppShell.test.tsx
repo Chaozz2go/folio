@@ -10,7 +10,15 @@ const app = vi.hoisted(() => ({
   requestLeave: vi.fn(),
   switchArea: vi.fn(),
   refreshTeam: vi.fn(),
-  team: null as null | { userName: string; loginName: string; teamPath: string | null; teamReachable: boolean; area: string; showSetup?: boolean },
+  team: null as null | {
+    userName: string;
+    loginName: string;
+    teamPath: string | null;
+    teamReachable: boolean;
+    area: string;
+    showSetup?: boolean;
+    presetTeam?: string | null;
+  },
   win: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(), isMaximized: vi.fn(), onResized: vi.fn() },
 }));
 
@@ -23,9 +31,10 @@ vi.mock("../api/shelf", () => ({
   finishSetup: vi.fn(),
 }));
 vi.mock("../setup/SetupWizard", () => ({
-  SetupWizard: (p: { firstRun?: boolean; onCancel(off?: boolean): void; onDone(): void }) => (
+  SetupWizard: (p: { firstRun?: boolean; initial?: { team: string | null }; onCancel(off?: boolean): void; onDone(): void }) => (
     <div role="dialog" aria-label="Einrichtung">
       {p.firstRun && "Erster Start"}
+      {p.initial?.team && ` Team: ${p.initial.team}`}
       <button onClick={() => p.onCancel(false)}>Später</button>
       <button onClick={() => p.onCancel(true)}>Aus</button>
       <button onClick={() => p.onDone()}>Fertig</button>
@@ -442,5 +451,11 @@ describe("AppShell", () => {
     });
     expect(api.finishSetup).toHaveBeenLastCalledWith(false);
     expect(app.refreshTeam).toHaveBeenCalled();
+  });
+
+  it("takes the team folder from team.txt into the first setup", async () => {
+    app.team = { userName: "Chris", loginName: "chris", teamPath: null, teamReachable: false, area: "privat", showSetup: true, presetTeam: "//server/it/Folio-Team" };
+    render(<AppShell>x</AppShell>);
+    expect(screen.getByRole("dialog", { name: "Einrichtung" }).textContent).toContain("Team: //server/it/Folio-Team");
   });
 });

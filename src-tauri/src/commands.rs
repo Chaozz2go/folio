@@ -445,6 +445,8 @@ pub struct TeamInfo {
     backup_path: Option<String>,
     /// The setup assistant opens at the start (new installation, not yet gone through).
     show_setup: bool,
+    /// The team folder named in `team.txt` next to the program (for the setup assistant).
+    preset_team: Option<String>,
 }
 
 #[tauri::command]
@@ -475,6 +477,10 @@ pub async fn team_info(app: AppHandle, state: State<'_, AppState>) -> Result<Tea
         own_shelf: settings::load_shelf(&loc).map(|p| p.to_string_lossy().into_owned()),
         backup_path: settings::load_backup(&loc).map(|p| p.to_string_lossy().into_owned()),
         show_setup: state.show_setup.load(std::sync::atomic::Ordering::SeqCst),
+        preset_team: std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().and_then(settings::preset_team))
+            .map(|p| p.to_string_lossy().into_owned()),
     })
 }
 

@@ -105,6 +105,8 @@ export interface TeamInfo {
   ownShelf?: string | null;
   /** The setup assistant opens at the start (new installation, not yet gone through). */
   showSetup?: boolean;
+  /** The team folder named in team.txt next to the program. */
+  presetTeam?: string | null;
   /** The own backup folder, when the user chose one. */
   backupPath?: string | null;
 }
