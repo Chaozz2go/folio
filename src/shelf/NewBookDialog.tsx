@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Layers } from "lucide-react";
 import type { DocList } from "../api/types";
 
 export type NewBookKind = "book" | "incident" | "akte";
@@ -25,7 +26,7 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
   const selectedList = list || (docLists.length === 1 ? docLists[0].pageId : "");
   const trimmed = title.trim();
   const submit = () => {
-    if (trimmed && !(kind === "akte" && docLists.length > 1 && !selectedList)) onSubmit(trimmed, kind, kind === "akte" ? selectedList || null : null, regal || null);
+    if (trimmed && !(kind === "akte" && docLists.length > 1 && !selectedList)) onSubmit(trimmed, kind, kind === "akte" ? selectedList || null : null, regal && regal !== "Allgemein" ? regal : null);
   };
   return (
     <div className="shelf-overlay" onClick={onCancel}>
@@ -47,7 +48,26 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
           }}
         />
         {offerKinds && (
-          <label className="book-kind-list"><span>Zielregal</span><select aria-label="Zielregal" value={regal} onChange={(e) => setRegal(e.target.value)}><option value="">Allgemein (Standard)</option>{regale.filter(r => r !== "Allgemein").map(r => <option key={r} value={r}>{r}</option>)}</select></label>
+          <div className="book-regal">
+            <span className="book-regal-label">Regal</span>
+            <div className="book-regal-chips" role="radiogroup" aria-label="Regal">
+              {/* "" is the standard Regal "Allgemein". */}
+              {["", ...regale.filter((r) => r !== "Allgemein")].map((r) => (
+                <button
+                  key={r || "__standard"}
+                  type="button"
+                  role="radio"
+                  aria-checked={regal === r || (r === "" && regal === "Allgemein")}
+                  className={`book-regal-chip${regal === r || (r === "" && regal === "Allgemein") ? " active" : ""}`}
+                  title={r ? undefined : "Das Standard-Regal"}
+                  onClick={() => setRegal(r)}
+                >
+                  <Layers size={14} strokeWidth={1.7} aria-hidden="true" />
+                  {r || "Allgemein"}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {offerKinds && (
           <div className="book-kinds" role="radiogroup" aria-label="Art des Buchs">

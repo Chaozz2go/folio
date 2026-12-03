@@ -1658,3 +1658,53 @@
   color: var(--c-muted);
   font-size: 12.5px;
 }
+
+/* "Neues Buch": the Regal as chips (the standard one, Allgemein, first). */
+.book-regal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+
+.book-regal-label {
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.book-regal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.book-regal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.book-regal-chip:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.book-regal-chip.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.book-regal-chip.active svg {
+  color: var(--accent);
+}

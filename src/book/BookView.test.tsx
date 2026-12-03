@@ -30,6 +30,10 @@ vi.mock("../api/shelf", () => ({
   listDocLists: vi.fn(),
   setDocList: vi.fn(),
   readPage: vi.fn(),
+  akteImport: vi.fn(),
+}));
+vi.mock("../akte/AkteView", () => ({
+  AkteView: (p: { selectFirst?: string | null }) => <div>Akte-Übersicht {p.selectFirst ?? ""}</div>,
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
 vi.mock("@tauri-apps/api/window", () => ({
@@ -427,5 +431,57 @@ describe("BookView path", () => {
       fireEvent.click(screen.getByRole("button", { name: "IT-Handbuch" }));
     });
     expect(mocks.openBook).toHaveBeenCalledWith("IT/B", "IT/B/00 E/01 Start.md");
+  });
+});
+
+describe("BookView Akte drop", () => {
+  const akte: Book = {
+    summary: { id: "2025/Max", title: "Max", color: "#7a5c3e", cover: null, chapterCount: 1, pageCount: 1, regal: "2025", kind: "akte" },
+    chapters: [{ id: "2025/Max/01 Akte", title: "Akte", pages: [{ id: "2025/Max/01 Akte/01 Notiz.md", title: "Notiz", kind: "markdown" }] }],
+  };
+  const pdf = (name: string) => {
+    const f = new File(["%PDF-1.4"], name, { type: "application/pdf" });
+    Object.defineProperty(f, "arrayBuffer", { value: async () => new TextEncoder().encode("%PDF-1.4").buffer });
+    return f;
+  };
+  const drag = (el: Element, type: "dragOver" | "drop", files: File[]) =>
+    fireEvent[type](el, { dataTransfer: { types: ["Files"], files } });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.loadBook.mockResolvedValue(akte);
+    api.backlinks.mockResolvedValue([]);
+    api.readPage.mockResolvedValue("");
+    mocks.flush.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("takes PDFs dropped anywhere on an open document into the Akte, and shows them to file", async () => {
+    mocks.view = { kind: "book", bookId: "2025/Max", pageId: "2025/Max/01 Akte/01 Notiz.md" };
+    api.akteImport.mockResolvedValueOnce("scan.pdf").mockResolvedValueOnce("gehalt.pdf");
+    const { container } = render(<BookView />);
+    await screen.findByText("Kapitelleiste");
+    const body = container.querySelector(".book-body")!;
+    drag(body, "dragOver", [pdf("scan.pdf")]);
+    expect(screen.getByText(/hier ablegen/)).toBeInTheDocument();
+    await act(async () => {
+      drag(body, "drop", [pdf("scan.pdf"), pdf("gehalt.pdf")]);
+    });
+    expect(api.akteImport).toHaveBeenCalledTimes(2);
+    expect(api.akteImport.mock.calls[0][0]).toBe("2025/Max");
+    expect(api.akteImport.mock.calls[0][1]).toBe("scan.pdf");
+    expect(mocks.openBook).toHaveBeenCalledWith("2025/Max", null);
+    expect(screen.queryByText(/hier ablegen/)).toBeNull();
+  });
+
+  it("does the same on the overview, and says what failed", async () => {
+    mocks.view = { kind: "book", bookId: "2025/Max", pageId: null };
+    api.akteImport.mockRejectedValueOnce(new Error("Datei gesperrt"));
+    const { container } = render(<BookView />);
+    await screen.findByText(/Akte-Übersicht/);
+    await act(async () => {
+      drag(container.querySelector(".book-body")!, "drop", [pdf("kaputt.pdf")]);
+    });
+    expect(screen.getByText(/„kaputt.pdf“ nicht übernommen: Datei gesperrt/)).toBeInTheDocument();
   });
 });

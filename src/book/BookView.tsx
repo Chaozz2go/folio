@@ -22,7 +22,7 @@ import { FileView } from "../files/FileView";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { AkteView } from "../akte/AkteView";
-import { akteAdopt, akteAdoptable, listDocLists, setDocList } from "../api/shelf";
+import { akteAdopt, akteAdoptable, akteImport, listDocLists, setDocList } from "../api/shelf";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
@@ -560,6 +560,28 @@ export function BookView() {
     ) : null;
 
 
+  const [akteDropping, setAkteDropping] = useState(false);
+  const [akteRev, setAkteRev] = useState(0);
+  const [akteNew, setAkteNew] = useState<string | null>(null);
+  /** Files dropped onto an Akte: in, then its overview shows them to be filed. */
+  const dropIntoAkte = async (files: File[]) => {
+    setAkteDropping(false);
+    let last: string | null = null;
+    const failed: string[] = [];
+    for (const f of files) {
+      try {
+        last = await akteImport(bookId, f.name, new Uint8Array(await f.arrayBuffer()));
+      } catch (err) {
+        failed.push(`„${f.name}“ nicht übernommen: ${errText(err)}`);
+      }
+    }
+    if (failed.length) setError(failed.join(" · "));
+    if (last) {
+      setAkteNew(last);
+      setAkteRev((n) => n + 1);
+      if (page) void leave(() => openBook(bookId, null));
+    }
+  };
   const chapterOfPage = page ? book?.chapters.find((c) => c.pages.some((p) => p.id === page.id)) : undefined;
 
   return (
@@ -624,7 +646,31 @@ export function BookView() {
           </>
         )}
       </nav>
-      <div className="book-body">
+      <div
+        className={`book-body${akteDropping ? " akte-dropping" : ""}`}
+        // An Akte takes files dropped anywhere on it (also on an open document or the chapter
+        // list): they wait under "Noch zuzuordnen". Caught first, so nothing else imports them.
+        onDragOverCapture={(e) => {
+          if (!akteBook || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (!akteDropping) setAkteDropping(true);
+        }}
+        onDragLeave={(e) => {
+          if (akteBook && !e.currentTarget.contains(e.relatedTarget as Node | null)) setAkteDropping(false);
+        }}
+        onDropCapture={(e) => {
+          if (!akteBook || !e.dataTransfer.files?.length) return;
+          e.preventDefault();
+          e.stopPropagation();
+          void dropIntoAkte(Array.from(e.dataTransfer.files));
+        }}
+      >
+        {akteDropping && (
+          <div className="akte-drop-hint" aria-live="polite">
+            Dateien hier ablegen – sie kommen in die Akte unter „Noch zuzuordnen“.
+          </div>
+        )}
         {book && !focusMode && !treeHidden && (
           <CommentCountsContext.Provider value={commentCounts}>
           <OtherLocksContext.Provider value={otherLocks}>
@@ -812,7 +858,14 @@ export function BookView() {
             />
           )}
           {akteBook && !page && book && (
-            <AkteView key={bookId} bookId={bookId} title={book.summary.title} onOpenPage={(id) => openBook(bookId, id)} onError={setError} />
+            <AkteView
+              key={`${bookId}|${akteRev}`}
+              bookId={bookId}
+              title={book.summary.title}
+              selectFirst={akteNew}
+              onOpenPage={(id) => openBook(bookId, id)}
+              onError={setError}
+            />
           )}
           {(adoptable ?? 0) > 0 && !page && (
             <div className="book-placeholder book-adopt">

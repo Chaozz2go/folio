@@ -8,6 +8,8 @@ import { PrintDialog } from "./PrintDialog";
 import "./akte.css";
 
 interface Props {
+  /** A file just dropped in: shown first (to be filed). */
+  selectFirst?: string | null;
   bookId: string;
   title: string;
   onOpenPage(pageId: string): void;
@@ -18,9 +20,9 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const withoutExt = (name: string) => name.replace(/\.[^.]+$/, "");
 
 /** An Akte: files still to file (preview, kind, "Zuordnen"), the sorted documents and "Akte drucken". */
-export function AkteView({ bookId, title, onOpenPage, onError }: Props) {
+export function AkteView({ bookId, title, selectFirst = null, onOpenPage, onError }: Props) {
   const [view, setView] = useState<View | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(selectFirst);
   const [kind, setKind] = useState("");
   const [busy, setBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
