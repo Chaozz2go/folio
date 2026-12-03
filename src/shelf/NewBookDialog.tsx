@@ -9,19 +9,23 @@ interface Props {
   submitLabel: string;
   /** Offers a choice between a normal book and an incident book. */
   offerKinds?: boolean;
-  onSubmit(title: string, kind: NewBookKind, list: string | null): void;
+  onSubmit(title: string, kind: NewBookKind, list: string | null, regal: string | null): void;
+  regale?: string[];
+  initialRegal?: string | null;
   onCancel(): void;
   /** The document lists to choose from for a new Akte. */
   docLists?: DocList[];
 }
 
-export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel, docLists = [] }: Props) {
+export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel, docLists = [], regale = [], initialRegal = null }: Props) {
   const [title, setTitle] = useState(initialValue);
   const [kind, setKind] = useState<NewBookKind>("book");
   const [list, setList] = useState<string>("");
+  const [regal, setRegal] = useState(initialRegal ?? "");
+  const selectedList = list || (docLists.length === 1 ? docLists[0].pageId : "");
   const trimmed = title.trim();
   const submit = () => {
-    if (trimmed) onSubmit(trimmed, kind, kind === "akte" && list ? list : null);
+    if (trimmed && !(kind === "akte" && docLists.length > 1 && !selectedList)) onSubmit(trimmed, kind, kind === "akte" ? selectedList || null : null, regal || null);
   };
   return (
     <div className="shelf-overlay" onClick={onCancel}>
@@ -42,6 +46,9 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
             else if (e.key === "Escape") onCancel();
           }}
         />
+        {offerKinds && (
+          <label className="book-kind-list"><span>Zielregal</span><select aria-label="Zielregal" value={regal} onChange={(e) => setRegal(e.target.value)}><option value="">Allgemein (Standard)</option>{regale.filter(r => r !== "Allgemein").map(r => <option key={r} value={r}>{r}</option>)}</select></label>
+        )}
         {offerKinds && (
           <div className="book-kinds" role="radiogroup" aria-label="Art des Buchs">
             {(
@@ -68,10 +75,10 @@ export function NewBookDialog({ heading, initialValue = "", submitLabel, offerKi
             ))}
           </div>
         )}
-        {offerKinds && kind === "akte" && docLists.length > 1 && (
+        {offerKinds && kind === "akte" && docLists.length > 0 && (
           <label className="book-kind-list">
             <span>Dokumentliste</span>
-            <select aria-label="Dokumentliste" value={list} onChange={(e) => setList(e.target.value)}>
+            <select aria-label="Dokumentliste" value={selectedList} onChange={(e) => setList(e.target.value)}>
               <option value="">– bitte wählen –</option>
               {docLists.map((l) => (
                 <option key={l.pageId} value={l.pageId}>
