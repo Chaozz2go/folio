@@ -223,12 +223,31 @@ export function WindowButtons() {
  * The frame around everything: the library navigation on the left, the title bar
  * (search, look, window buttons) on top, the shelf or the open book below it.
  */
+/** How often an unreachable team folder is checked again. */
+const TEAM_RETRY_MS = 15_000;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { view, shelfPath, openShelf, openBook, requestLeave, team, switchArea, refreshTeam } = useApp();
   // A new installation: the assistant opens by itself (until gone through or turned off).
   const [setupLater, setSetupLater] = useState(false);
   const showSetup = !!team?.showSetup && !setupLater;
   const area = team?.area ?? "privat";
+  // The team folder is out of reach (network, VPN): say so, keep checking, and open
+  // the team books again on their own once it is back.
+  const teamAway = area === "team" && !!team && !!team.teamPath && !team.teamReachable;
+  const wasAway = useRef(false);
+  useEffect(() => {
+    if (!teamAway) return;
+    const every = setInterval(() => void refreshTeam?.(), TEAM_RETRY_MS);
+    return () => clearInterval(every);
+  }, [teamAway, refreshTeam]);
+  useEffect(() => {
+    if (teamAway) wasAway.current = true;
+    else if (wasAway.current) {
+      wasAway.current = false;
+      if (area === "team") void switchArea?.("team")?.catch(() => {});
+    }
+  }, [teamAway, area, switchArea]);
   const toArea = (a: "privat" | "team") => {
     if (a === area || !switchArea) return;
     requestLeave(() => {
@@ -539,9 +558,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-content">
-          <ErrorBoundary resetKey={viewKey} onHome={() => go("home")}>
-            <UndoProvider>{children}</UndoProvider>
-          </ErrorBoundary>
+          {teamAway ? (
+            <div className="team-away" role="alert" aria-label="Team-Ordner nicht erreichbar">
+              <WifiOff size={36} strokeWidth={1.5} aria-hidden />
+              <h2>Team-Ordner nicht erreichbar</h2>
+              <p>
+                Folio kommt gerade nicht an <code>{team.teamPath}</code>. Ist das Netzwerk oder das VPN verbunden?
+                <br />
+                Folio prüft es weiter und öffnet die Team-Bücher von selbst, sobald der Ordner wieder da ist.
+              </p>
+              <div className="team-away-actions">
+                <button type="button" className="btn-secondary" onClick={() => void refreshTeam?.()}>
+                  Jetzt prüfen
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => requestLeave(() => void switchArea?.("privat")?.catch(() => {}))}
+                >
+                  Zu meinen Büchern
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ErrorBoundary resetKey={viewKey} onHome={() => go("home")}>
+              <UndoProvider>{children}</UndoProvider>
+            </ErrorBoundary>
+          )}
         </div>
         <Reminders
           urgentTasks={taskCount.urgent}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { AppShell } from "./AppShell";
 import * as shelfApi from "../api/shelf";
 
@@ -457,5 +457,40 @@ describe("AppShell", () => {
     app.team = { userName: "Chris", loginName: "chris", teamPath: null, teamReachable: false, area: "privat", showSetup: true, presetTeam: "//server/it/Folio-Team" };
     render(<AppShell>x</AppShell>);
     expect(screen.getByRole("dialog", { name: "Einrichtung" }).textContent).toContain("Team: //server/it/Folio-Team");
+  });
+
+  describe("team folder out of reach", () => {
+    const away = { userName: "Chris", loginName: "chris", teamPath: "//server/team", teamReachable: false, area: "team" };
+
+    it("says so instead of showing empty lists, and leads back to the own books", async () => {
+      app.team = away;
+      render(<AppShell>x</AppShell>);
+      const banner = screen.getByRole("alert", { name: "Team-Ordner nicht erreichbar" });
+      expect(banner.textContent).toContain("//server/team");
+      expect(screen.queryByText("x")).toBeNull();
+      fireEvent.click(within(banner).getByRole("button", { name: "Zu meinen Büchern" }));
+      app.requestLeave.mock.calls[0][0]();
+      expect(app.switchArea).toHaveBeenCalledWith("privat");
+    });
+
+    it("keeps checking and opens the team books again once the folder is back", async () => {
+      vi.useFakeTimers();
+      try {
+        app.team = away;
+        const { rerender } = render(<AppShell>x</AppShell>);
+        app.refreshTeam.mockClear();
+        await act(async () => {
+          vi.advanceTimersByTime(15_000);
+        });
+        expect(app.refreshTeam).toHaveBeenCalled();
+        expect(app.switchArea).not.toHaveBeenCalled();
+        app.team = { ...away, teamReachable: true };
+        rerender(<AppShell>x</AppShell>);
+        expect(app.switchArea).toHaveBeenCalledWith("team");
+        expect(screen.queryByRole("alert", { name: "Team-Ordner nicht erreichbar" })).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

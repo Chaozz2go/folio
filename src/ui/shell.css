@@ -596,7 +596,8 @@
 }
 
 /* A view that broke while drawing: a note instead of a white window. */
-.view-broken {
+.view-broken,
+.team-away {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -615,19 +616,22 @@
   color: #c0392b;
 }
 
-.view-broken h2 {
+.view-broken h2,
+.team-away h2 {
   margin: 0;
   font-family: var(--page-font);
   font-size: 20px;
 }
 
-.view-broken p {
+.view-broken p,
+.team-away p {
   margin: 0;
   color: var(--c-text-2);
   font-size: 14px;
 }
 
-.view-broken code {
+.view-broken code,
+.team-away code {
   max-width: 100%;
   overflow: hidden;
   padding: 4px 8px;
@@ -641,5 +645,20 @@
 .view-broken-actions {
   display: flex;
   gap: 10px;
+  margin-top: 6px;
+}
+
+.team-away > svg {
+  color: var(--c-text-2);
+}
+
+.team-away p code {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.team-away-actions {
+  display: flex;
+  gap: 8px;
   margin-top: 6px;
 }
