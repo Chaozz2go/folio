@@ -24,6 +24,9 @@ interface Props {
   /** The book is a favorite: the entry removes it, else adds it. */
   favorite?: boolean;
   onToggleFavorite?(): void;
+  /** The book is part of the backups: the entry takes it out, else puts it back. */
+  backup?: boolean;
+  onToggleBackup?(): void;
   onRename(): void;
   onRegal(): void;
   /** Moves the book to the other area; its label says where. */
@@ -95,6 +98,19 @@ export function BookMenu(p: Props) {
         {p.hasCover && (
           <button type="button" role="menuitem" onClick={act(p.onRemoveCover)}>
             Cover entfernen
+          </button>
+        )}
+        {p.onToggleBackup && (
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={p.backup !== false}
+            className="book-menu-check"
+            title="Große Bücher (z. B. Hefte) lassen sich aus den Sicherungen nehmen."
+            onClick={act(p.onToggleBackup)}
+          >
+            <span className="book-menu-checkmark" aria-hidden="true">{p.backup !== false ? "✓" : ""}</span>
+            In Sicherungen aufnehmen
           </button>
         )}
         <div className="book-menu-label">Farbe</div>

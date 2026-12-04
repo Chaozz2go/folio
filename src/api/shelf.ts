@@ -75,6 +75,8 @@ export const movePageToBook = (pageId: string, targetChapterId: string) =>
   invoke<string>("move_page_to_book", { pageId, targetChapterId });
 /** Puts the introduction book "Willkommen bei Folio" on the shelf (a new copy each time). */
 export const createGuideBook = () => invoke<BookSummary>("create_guide_book");
+/** Takes a book out of the backups (false) or puts it back in. */
+export const setBookBackup = (bookId: string, on: boolean) => invoke<BookSummary>("set_book_backup", { bookId, on });
 export const setFavorite = (bookId: string, on: boolean) =>
   invoke<BookSummary>("set_favorite", { bookId, on });
 /** Returns the bookmarks of the page's book afterwards. */

@@ -8,6 +8,7 @@ import {
   createBook,
   createIncidentBook,
   createLogbook,
+  setBookBackup,
   createAkte,
   listDocLists,
   teamChanges,
@@ -819,6 +820,10 @@ export function ShelfView() {
           hasCover={!!menuBook.cover}
           favorite={favorites.includes(menuBook.id)}
           onToggleFavorite={() => toggleFavorite(menuBook.id)}
+          backup={menuBook.backup !== false}
+          onToggleBackup={() =>
+            void run(async () => replaceBook(menuBook.id, await setBookBackup(menuBook.id, menuBook.backup === false)))
+          }
           onStyle={() => setDialog({ kind: "style", book: menuBook })}
           onOpenInNewTab={() => openBook(menuBook.id, null, { newTab: true })}
           onClose={() => setMenu(null)}

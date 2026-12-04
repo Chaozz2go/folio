@@ -22,6 +22,7 @@ vi.mock("../api/shelf", () => ({
   setCover: vi.fn(),
   setBookStyle: vi.fn(),
   setFavorite: vi.fn(),
+  setBookBackup: vi.fn(),
   createGuideBook: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
@@ -246,6 +247,21 @@ describe("ShelfView", () => {
     fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
     fireEvent.click(screen.getByRole("menuitem", { name: "In neuem Tab öffnen" }));
     expect(mockOpenBook).toHaveBeenCalledWith("Rust", null, { newTab: true });
+  });
+
+  it("takes a book out of the backups from its menu and puts it back", async () => {
+    api.scanShelf.mockResolvedValue([mk("Rust")]);
+    api.setBookBackup.mockImplementation(async (id: string, on: boolean) => mk(id, { backup: on }));
+    render(<ShelfView />);
+    fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
+    const item = screen.getByRole("menuitemcheckbox", { name: "In Sicherungen aufnehmen" });
+    expect(item).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(item);
+    await waitFor(() => expect(api.setBookBackup).toHaveBeenCalledWith("Rust", false));
+    fireEvent.contextMenu(await screen.findByText("Rust", CAPTION));
+    await waitFor(() =>
+      expect(screen.getByRole("menuitemcheckbox", { name: "In Sicherungen aufnehmen" })).toHaveAttribute("aria-checked", "false"),
+    );
   });
 
   it("asks before taking the cover off", async () => {

@@ -222,6 +222,23 @@ describe("Einstellungen", () => {
     expect(screen.getByText(/höchstens 7 Tage/)).toBeInTheDocument();
   });
 
+  it("names the books kept out of the backups, with their size", async () => {
+    api.backupInfo.mockResolvedValue({
+      dir: "C:/Sicherungen",
+      custom: false,
+      reachable: true,
+      last: null,
+      count: 0,
+      team: false,
+      notBackedUp: [
+        { title: "Hefte", bytes: 3.4 * 1024 ** 3 },
+        { title: "Archiv", bytes: 12 * 1024 ** 2 },
+      ],
+    });
+    show({ initialTab: "sicherungen" });
+    expect(await screen.findByText(/Nicht gesichert: Hefte \(3,4 GB\), Archiv \(12 MB\)/)).toBeInTheDocument();
+  });
+
   it("sets the team's backups for everybody: folder, schedule, and who backed up last", async () => {
     api.backupInfo.mockResolvedValue({
       dir: "//server/Folio Sicherungen",

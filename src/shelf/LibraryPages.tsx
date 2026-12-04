@@ -333,6 +333,11 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
             {info?.last && info.lastBy && <> von {info.lastBy}</>}
             {info && info.count > 0 && <small> · {info.count === 1 ? "1 Sicherung" : `${info.count} Sicherungen`} vorhanden</small>}
           </p>
+          {!!info?.notBackedUp?.length && (
+            <p className="backup-kept-out">
+              Nicht gesichert: {info.notBackedUp.map((b) => `${b.title} (${sizeText(b.bytes)})`).join(", ")}
+            </p>
+          )}
           <button type="button" className="btn-primary" disabled={backingUp} onClick={onBackup}>
             <Archive size={16} />
             {backingUp ? "Sichere…" : "Jetzt sichern"}
@@ -630,4 +635,17 @@ export function SettingsPage({
       </div>
     </div>
   );
+}
+
+/** "3,4 GB", "12 MB", "800 KB". */
+export function sizeText(bytes: number): string {
+  const units = ["Bytes", "KB", "MB", "GB", "TB"];
+  let n = bytes;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  const shown = i === 0 || n >= 10 ? Math.round(n).toString() : n.toFixed(1).replace(".", ",");
+  return `${shown} ${units[i]}`;
 }

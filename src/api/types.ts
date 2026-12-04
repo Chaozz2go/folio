@@ -21,6 +21,8 @@ export interface BookSummary {
   modified?: number | null;
   /** Marked as a favorite (stored in buch.json). */
   favorite?: boolean;
+  /** Part of the backups (false: `"sicherung": false` in buch.json). Missing counts as true. */
+  backup?: boolean;
   /** A special kind of book, e.g. "incident". */
   kind?: string | null;
   /** Incident books: how many incidents are not solved yet. */
@@ -199,6 +201,8 @@ export interface BackupInfo {
   lastBy?: string | null;
   /** How many backups are kept. */
   keep?: number;
+  /** Books kept out of the backups, with their size. */
+  notBackedUp?: { title: string; bytes: number }[];
 }
 
 /** Someone edits a page. */
