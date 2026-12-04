@@ -64,6 +64,7 @@ import {
   ArrowUpDown,
   Search,
   FolderOpen,
+  Newspaper,
   TriangleAlert,
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
@@ -356,8 +357,8 @@ export function ShelfView() {
       ? books.filter((b) => favorites.includes(b.id))
       : section === "recent"
         ? books.filter((b) => b.modified).sort((x, y) => (y.modified ?? 0) - (x.modified ?? 0))
-        : section === "incidents" || section === "akten"
-          ? books.filter((b) => b.kind === (section === "incidents" ? "incident" : "akte"))
+        : section === "incidents" || section === "akten" || section === "hefte"
+          ? books.filter((b) => b.kind === (section === "incidents" ? "incident" : section === "akten" ? "akte" : "hefte"))
           : books;
   const needle = query.trim().toLowerCase();
   const found = needle
@@ -482,9 +483,10 @@ export function ShelfView() {
     favorites: ["Favoriten", "Deine markierten Bücher. Markieren: Lesezeichen oben rechts auf dem Einband."],
     incidents: ["Incidents", "Deine Incident-Bücher: Störungen erfassen, verfolgen und nachbereiten."],
     akten: ["Akten", "Deine Akten-Bücher: Unterlagen geordnet nach Dokumentliste."],
+    hefte: ["Hefte", "Zeitschriften und E-Books, nach Jahr mit Titelbildern."],
   };
 
-  const library = (sec: "shelf" | "recent" | "favorites" | "incidents" | "akten") => (
+  const library = (sec: "shelf" | "recent" | "favorites" | "incidents" | "akten" | "hefte") => (
     <>
       <LibraryHeader
         icon={
@@ -496,6 +498,8 @@ export function ShelfView() {
             <TriangleAlert size={30} strokeWidth={1.4} />
           ) : sec === "akten" ? (
             <FolderOpen size={30} strokeWidth={1.4} />
+          ) : sec === "hefte" ? (
+            <Newspaper size={30} strokeWidth={1.4} />
           ) : (
             <BookOpen size={32} strokeWidth={1.4} />
           )
@@ -578,7 +582,7 @@ export function ShelfView() {
                 kind: "new",
                 regal: regalFilter && regalFilter !== "__loose" ? regalFilter : null,
                 // Made from the Incidents or Akten page: that kind of book.
-                bookKind: section === "incidents" ? "incident" : section === "akten" ? "akte" : undefined,
+                bookKind: section === "incidents" ? "incident" : section === "akten" ? "akte" : section === "hefte" ? "hefte" : undefined,
               })
             }
           >
@@ -639,6 +643,8 @@ export function ShelfView() {
                   ? "Noch kein Incident-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Incident-Buch“."
                   : sec === "akten"
                     ? "Noch kein Akten-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Akte“."
+                    : sec === "hefte"
+                      ? "Noch kein Hefte-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Hefte“."
                     : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
           </p>
         </div>

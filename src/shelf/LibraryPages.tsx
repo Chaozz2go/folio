@@ -26,7 +26,7 @@ import { TemplateEditor } from "./TemplateEditor";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ProgramFolderNote } from "../setup/ProgramFolderNote";
 import { useTheme, type Theme } from "../ui/theme";
-import { setSpellcheck, setUpdateCheck, spellcheckOn, updateCheckOn } from "../ui/prefs";
+import { NAV_CHOICES, navHidden, setNavShown, setSpellcheck, setUpdateCheck, spellcheckOn, updateCheckOn } from "../ui/prefs";
 import { TeamSettings } from "./TeamSettings";
 import { BackgroundSettings } from "./BackgroundSettings";
 import { useApp } from "../state/AppState";
@@ -545,6 +545,7 @@ export function SettingsPage({
                   <span>Rechtschreibung prüfen</span>
                 </label>
               </section>
+              <NavSettings />
               <BackgroundSettings />
               <section className="lib-card">
                 <h2>Neue Versionen</h2>
@@ -648,4 +649,30 @@ export function sizeText(bytes: number): string {
   }
   const shown = i === 0 || n >= 10 ? Math.round(n).toString() : n.toFixed(1).replace(".", ",");
   return `${shown} ${units[i]}`;
+}
+
+/** Which entries the navigation on the left shows (for whoever only needs some of them). */
+function NavSettings() {
+  const [hidden, setHidden] = useState(navHidden);
+  return (
+    <section className="lib-card">
+      <h2>Navigation</h2>
+      <p>Welche Einträge links zu sehen sind. Bücherregal und Einstellungen bleiben immer; ohne Startseite startet Folio im Bücherregal.</p>
+      <div className="nav-choices" role="group" aria-label="Navigation">
+        {NAV_CHOICES.map(({ id, label }) => (
+          <label key={id} className="switch-row">
+            <input
+              type="checkbox"
+              checked={!hidden.has(id)}
+              onChange={(e) => {
+                setNavShown(id, e.target.checked);
+                setHidden(navHidden());
+              }}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </section>
+  );
 }

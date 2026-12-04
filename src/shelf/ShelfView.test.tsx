@@ -171,6 +171,21 @@ describe("ShelfView", () => {
     expect(await screen.findByText(/Noch kein Incident-Buch/)).toBeInTheDocument();
   });
 
+  it("lists the Hefte books under Hefte, and makes one from there", async () => {
+    api.scanShelf.mockResolvedValue([mk("Rust"), mk("c't", { kind: "hefte" }), mk("iX", { kind: "hefte" })]);
+    mockView = { kind: "shelf", section: "hefte" };
+    render(<ShelfView />);
+    expect(await screen.findByRole("heading", { name: "Hefte" })).toBeInTheDocument();
+    expect(await screen.findByText("iX", CAPTION)).toBeInTheDocument();
+    expect(screen.queryByText("Rust", CAPTION)).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /Neues Buch/ })[0]);
+    expect(within(screen.getByRole("dialog")).getByRole("radio", { name: /Hefte/ })).toHaveAttribute("aria-checked", "true");
+    cleanup();
+    api.scanShelf.mockResolvedValue([mk("Rust")]);
+    render(<ShelfView />);
+    expect(await screen.findByText(/Noch kein Hefte-Buch/)).toBeInTheDocument();
+  });
+
   it("chooses the kind of book from where it is made", async () => {
     api.scanShelf.mockResolvedValue([mk("Personal", { kind: "akte" }), mk("Personal 2", { kind: "akte" })]);
     mockView = { kind: "shelf", section: "akten" };

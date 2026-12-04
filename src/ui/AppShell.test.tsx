@@ -1,5 +1,6 @@
+import { setNavShown } from "./prefs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppShell } from "./AppShell";
 import * as shelfApi from "../api/shelf";
 
@@ -258,6 +259,32 @@ describe("AppShell", () => {
     await clickNav("Incidents");
     expect(app.openShelf).toHaveBeenCalledWith("incidents");
     expect(app.openBook).toHaveBeenCalledTimes(1);
+  });
+
+  it("has Hefte, which opens the only Hefte book straight away", async () => {
+    api.scanShelf.mockResolvedValue([book("Zeitschriften", { kind: "hefte" }), book("Handbuch")]);
+    render(<AppShell>x</AppShell>);
+    await clickNav("Hefte");
+    expect(app.openBook).toHaveBeenCalledWith("Zeitschriften");
+    api.scanShelf.mockResolvedValue([book("H1", { kind: "hefte" }), book("H2", { kind: "hefte" })]);
+    await clickNav("Hefte");
+    expect(app.openShelf).toHaveBeenLastCalledWith("hefte");
+  });
+
+  it("shows only the entries chosen in the settings; Bücherregal and Einstellungen always", async () => {
+    localStorage.setItem("folio.navHidden", JSON.stringify(["incidents", "akten", "logbuch", "favorites", "papierkorb"]));
+    api.scanShelf.mockResolvedValue([book("Netz", { favorite: true })]);
+    render(<AppShell>x</AppShell>);
+    const nav = screen.getByRole("complementary", { name: "Navigation" });
+    await waitFor(() => expect(within(nav).getByRole("button", { name: /Hefte/ })).toBeInTheDocument());
+    for (const gone of ["Incidents", "Akten", "Logbuch", "Papierkorb"]) expect(within(nav).queryByRole("button", { name: new RegExp(gone) })).toBeNull();
+    expect(within(nav).queryByText("Favoriten")).toBeNull();
+    expect(within(nav).getByRole("button", { name: /Bücherregal/ })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: /Einstellungen/ })).toBeInTheDocument();
+    // Switched on again in the settings: it comes back at once.
+    act(() => setNavShown("incidents", true));
+    expect(within(nav).getByRole("button", { name: /Incidents/ })).toBeInTheDocument();
+    localStorage.removeItem("folio.navHidden");
   });
 
   it("lists several akten books (and none, too)", async () => {

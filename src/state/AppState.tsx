@@ -1,3 +1,4 @@
+import { startSection } from "../ui/prefs";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -7,7 +8,7 @@ import type { Area, TeamInfo } from "../api/types";
 import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
-export type ShelfSection = "home" | "team" | "shelf" | "tasks" | "incidents" | "akten" | "logbuch" | "recent" | "favorites" | "templates" | "papierkorb" | "backups" | "settings";
+export type ShelfSection = "home" | "team" | "shelf" | "tasks" | "incidents" | "akten" | "logbuch" | "hefte" | "recent" | "favorites" | "templates" | "papierkorb" | "backups" | "settings";
 
 export type View =
   | { kind: "shelf"; section?: ShelfSection }
@@ -72,7 +73,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [shelfPath, setShelfPathState] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   // Folio starts on the start page.
-  const [onShelf, setOnShelf] = useState<{ section?: ShelfSection } | null>({ section: "home" });
+  const [onShelf, setOnShelf] = useState<{ section?: ShelfSection } | null>({ section: startSection() });
   const [tabs, setTabs] = useState<Tabs>(NO_TABS);
   const front = tabs.tabs.find((t) => t.key === tabs.active) ?? null;
   const view: View = useMemo(
@@ -99,7 +100,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setShelfPathState(path);
       // The tabs belong to the other area's shelf; its start page comes first.
       setTabs(NO_TABS);
-      setOnShelf({ section: "home" });
+      setOnShelf({ section: startSection() });
       await refreshTeam();
     },
     [refreshTeam],

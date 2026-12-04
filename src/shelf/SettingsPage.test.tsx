@@ -123,6 +123,19 @@ describe("Einstellungen", () => {
     expect(screen.getByText(/Zugriff verweigert/)).toBeInTheDocument();
   });
 
+  it("chooses which entries the navigation shows", () => {
+    localStorage.removeItem("folio.navHidden");
+    show();
+    const card = screen.getByRole("group", { name: "Navigation" });
+    const box = within(card).getByRole("checkbox", { name: "Akten" });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    expect(JSON.parse(localStorage.getItem("folio.navHidden")!)).toEqual(["akten"]);
+    expect(within(card).queryByRole("checkbox", { name: "Bücherregal" })).toBeNull();
+    expect(within(card).getByRole("checkbox", { name: "Hefte" })).toBeChecked();
+    localStorage.removeItem("folio.navHidden");
+  });
+
   it("switches the update check on (off unless chosen)", () => {
     localStorage.removeItem("folio.updateCheck");
     show();

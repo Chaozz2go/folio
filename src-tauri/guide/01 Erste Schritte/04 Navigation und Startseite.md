@@ -11,10 +11,14 @@ Links steht die **Navigation**, oben die **Kopfzeile**. Von hier aus erreichst d
 | **Meine Aufgaben** | Alle Aufgaben und Erwähnungen für dich, aus allen Büchern                                |
 | **Incidents**      | Die Übersicht über alle Incident-Bücher                                                  |
 | **Akten**          | Deine Akten (gibt es nur eine, öffnet sie sich direkt)                                   |
+| **Logbuch**        | Die Server-Logbücher mit Schnelleintrag                                                  |
+| **Hefte**          | Zeitschriften und E-Books (gibt es nur ein Hefte-Buch, öffnet es sich direkt)            |
 | **Team-Übersicht** | Nur im Team-Bereich: wer dabei ist, was sich getan hat, was offen ist                    |
 | **Favoriten**      | Deine markierten Bücher; der Pfeil klappt die Liste auf und zu                           |
 
 Ganz oben wechselst du zwischen **Privat** und **Team**. Der Doppelpfeil klappt die Navigation schmal, dann bleiben nur die Symbole.
+
+Brauchst du nicht alles, blendest du Einträge unter **Einstellungen → Allgemein → Navigation** aus. **Bücherregal** und **Einstellungen** bleiben immer; ist die **Startseite** aus, startet Folio im Bücherregal. Die Auswahl gilt nur für dich auf diesem Rechner.
 
 ## Die Startseite
 

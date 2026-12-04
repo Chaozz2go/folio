@@ -87,3 +87,54 @@ export function globalNoteOn(): boolean {
 export function setGlobalNote(on: boolean) {
   writeFlag(GLOBAL_NOTE_KEY, on);
 }
+
+const NAV_HIDDEN_KEY = "folio.navHidden";
+const NAV_EVENT = "folio:nav";
+
+/** The entries of the navigation one can switch off (Bücherregal and Einstellungen always stay). */
+export const NAV_CHOICES = [
+  { id: "home", label: "Startseite" },
+  { id: "tasks", label: "Meine Aufgaben" },
+  { id: "incidents", label: "Incidents" },
+  { id: "akten", label: "Akten" },
+  { id: "logbuch", label: "Logbuch" },
+  { id: "hefte", label: "Hefte" },
+  { id: "team", label: "Team-Übersicht" },
+  { id: "favorites", label: "Favoriten" },
+  { id: "templates", label: "Vorlagen" },
+  { id: "papierkorb", label: "Papierkorb" },
+] as const;
+export type NavChoice = (typeof NAV_CHOICES)[number]["id"];
+
+/** The navigation entries switched off (per person and computer). */
+export function navHidden(): Set<string> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(NAV_HIDDEN_KEY) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function setNavShown(id: NavChoice, on: boolean) {
+  const hidden = navHidden();
+  if (on) hidden.delete(id);
+  else hidden.add(id);
+  try {
+    localStorage.setItem(NAV_HIDDEN_KEY, JSON.stringify(NAV_CHOICES.map((c) => c.id).filter((c) => hidden.has(c))));
+  } catch {
+    // only a convenience
+  }
+  window.dispatchEvent(new CustomEvent(NAV_EVENT));
+}
+
+/** Calls `fn` whenever the navigation entries are switched; returns the unsubscribe. */
+export function onNavChange(fn: () => void): () => void {
+  window.addEventListener(NAV_EVENT, fn);
+  return () => window.removeEventListener(NAV_EVENT, fn);
+}
+
+/** Where Folio starts: the Startseite, unless it is switched off. */
+export function startSection(): "home" | "shelf" {
+  return navHidden().has("home") ? "shelf" : "home";
+}

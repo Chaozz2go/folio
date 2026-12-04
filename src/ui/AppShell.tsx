@@ -32,6 +32,7 @@ import {
   X,
   Trash2,
   NotebookPen,
+  Newspaper,
 } from "lucide-react";
 import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
 import type { BookSummary, MyMention } from "../api/types";
@@ -52,7 +53,7 @@ import { LIBRARY_CHANGED, libraryChanged } from "./libraryChanged";
 import { requestEditAtEnd } from "../book/editRequest";
 import { forget } from "../book/pageCache";
 import { ThemeIconButton } from "./theme";
-import { globalNoteOn, onUpdateCheckChange, readFlag, updateCheckOn, writeFlag } from "./prefs";
+import { globalNoteOn, navHidden, onNavChange, onUpdateCheckChange, readFlag, updateCheckOn, writeFlag } from "./prefs";
 import { UndoProvider } from "./Undo";
 import { Reminders } from "./Reminders";
 import { backupProblem, useBackupInfo } from "./backupWatch";
@@ -68,6 +69,7 @@ const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "incidents", label: "Incidents", Icon: TriangleAlert },
   { section: "akten", label: "Akten", Icon: FolderOpen },
   { section: "logbuch", label: "Logbuch", Icon: NotebookPen },
+  { section: "hefte", label: "Hefte", Icon: Newspaper },
 ];
 const NAV_ADMIN: typeof NAV = [
   { section: "templates", label: "Vorlagen", Icon: Layers },
@@ -75,7 +77,7 @@ const NAV_ADMIN: typeof NAV = [
   { section: "settings", label: "Einstellungen", Icon: Settings },
 ];
 /** The sections that stand for one kind of book: one such book opens straight away. */
-const KIND_OF: Partial<Record<ShelfSection, string>> = { akten: "akte" };
+const KIND_OF: Partial<Record<ShelfSection, string>> = { akten: "akte", hefte: "hefte" };
 
 const NAV_KEY = "folio.navCollapsed";
 const FAV_KEY = "folio.favOpen";
@@ -460,6 +462,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
+  // The entries switched off in the settings (Bücherregal and Einstellungen always stay).
+  const [hidden, setHidden] = useState(navHidden);
+  useEffect(() => onNavChange(() => setHidden(navHidden())), []);
   const toggleNav = () =>
     setCollapsed((c) => {
       writeFlag(NAV_KEY, !c);
@@ -527,9 +532,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <nav className="nav-group">
-          {NAV.map(item)}
-          {area === "team" && item({ section: "team", label: "Team-Übersicht", Icon: UsersRound })}
+          {NAV.filter((n) => !hidden.has(n.section)).map(item)}
+          {area === "team" && !hidden.has("team") && item({ section: "team", label: "Team-Übersicht", Icon: UsersRound })}
         </nav>
+        {!hidden.has("favorites") && (
+          <>
         <div className="nav-sep" />
         <div className="nav-favs">
           <div className="nav-fav-head">
@@ -559,8 +566,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </ul>
           )}
         </div>
+          </>
+        )}
         <div className="nav-sep" />
-        <nav className="nav-group">{NAV_ADMIN.map(item)}</nav>
+        <nav className="nav-group">{NAV_ADMIN.filter((n) => !hidden.has(n.section)).map(item)}</nav>
         <div className="nav-footer" title={collapsed && stats ? `${stats.books} Bücher · ${stats.pages} Seiten` : undefined}>
           <Database size={20} strokeWidth={1.4} />
           <div>
