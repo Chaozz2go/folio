@@ -448,6 +448,27 @@ describe("BookView path", () => {
   });
   afterEach(cleanup);
 
+  it("leaves out what says nothing: the standard Regal and a chapter named like its page", async () => {
+    api.loadBook.mockResolvedValue({
+      ...book,
+      summary: { ...book.summary, id: "Allgemein/Eingang", title: "Eingang", regal: "Allgemein" },
+      chapters: [{ id: "Allgemein/Eingang/01 Aufgaben", title: "Aufgaben", pages: [{ id: "Allgemein/Eingang/01 Aufgaben/01 Aufgaben.md", title: "Aufgaben", kind: "markdown" }] }],
+    });
+    mocks.view = { kind: "book", bookId: "Allgemein/Eingang", pageId: "Allgemein/Eingang/01 Aufgaben/01 Aufgaben.md" };
+    render(<BookView />);
+    await screen.findByText("Editor");
+    const path = screen.getByRole("navigation", { name: "Pfad" });
+    expect(Array.from(path.querySelectorAll("button, span.crumb")).map((e) => e.textContent)).toEqual(["Bücherregal", "Eingang", "Aufgaben"]);
+  });
+
+  it("says what each step of the path is", async () => {
+    render(<BookView />);
+    await screen.findByText("Editor");
+    expect(screen.getByText("IT", { selector: ".crumb" })).toHaveAttribute("title", "Regal „IT“");
+    expect(screen.getByRole("button", { name: "IT-Handbuch" })).toHaveAttribute("title", "Buch „IT-Handbuch“: zum Anfang");
+    expect(screen.getByText("Active Directory", { selector: ".crumb" })).toHaveAttribute("title", "Kapitel „Active Directory“");
+  });
+
   it("shows shelf, Regal, book, chapter and page, and leads back", async () => {
     render(<BookView />);
     await screen.findByText("Editor");

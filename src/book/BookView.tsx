@@ -660,10 +660,13 @@ export function BookView() {
         <button type="button" onClick={() => void leave(() => openShelf("shelf"))} title="Zum Bücherregal">
           Bücherregal
         </button>
-        {book?.summary.regal && (
+        {/* The standard Regal says nothing: every book without its own Regal stands there. */}
+        {book?.summary.regal && book.summary.regal !== "Allgemein" && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
-            <span className="crumb">{book.summary.regal}</span>
+            <span className="crumb" title={`Regal „${book.summary.regal}“`}>
+              {book.summary.regal}
+            </span>
           </>
         )}
         <ChevronRight size={15} strokeWidth={1.6} />
@@ -671,7 +674,7 @@ export function BookView() {
           type="button"
           // Incident book and Akte start with their overview, any other book with its first page.
           onClick={() => void leave(() => openBook(bookId, incidentBook || akteBook || hefteBook || !book ? null : (allPages(book)[0]?.id ?? null)))}
-          title="Zum Anfang des Buchs"
+          title={`Buch „${book?.summary.title ?? ""}“: zum Anfang`}
         >
           {book?.summary.title ?? ""}
         </button>
@@ -689,10 +692,13 @@ export function BookView() {
             )}
           </>
         )}
-        {page && chapterOfPage && !incidentBook && !akteBook && !hefteBook && (
+        {/* A chapter named like its page ("Aufgaben" › "Aufgaben") would only say it twice. */}
+        {page && chapterOfPage && !incidentBook && !akteBook && !hefteBook && chapterOfPage.title.toLowerCase() !== page.title.toLowerCase() && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
-            <span className="crumb">{chapterOfPage.title}</span>
+            <span className="crumb" title={`Kapitel „${chapterOfPage.title}“`}>
+              {chapterOfPage.title}
+            </span>
           </>
         )}
         {page && (
