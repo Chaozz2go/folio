@@ -128,6 +128,34 @@ describe("recurring tasks", () => {
     }
   });
 
+  it("keeps ticked tasks with @ in an incident's record, and @ in code names nobody", () => {
+    const make = (keepTicked: boolean) =>
+      new Editor({
+        extensions: createExtensions({ resolveImage: (s) => s, keepTicked: () => keepTicked }),
+        content: "- [ ] Doku — @Max\n- [ ] CSS `@media` anpassen\n",
+        contentType: "markdown",
+      });
+    const tickAll = (e: Editor) => {
+      const at: number[] = [];
+      e.state.doc.descendants((n, p) => {
+        if (n.type.name === "taskItem") at.push(p);
+      });
+      for (const p of at.reverse()) e.view.dispatch(e.state.tr.setNodeMarkup(p, undefined, { checked: true }));
+    };
+    const incident = make(true);
+    const page = make(false);
+    try {
+      tickAll(incident);
+      expect(serializeEditor(incident)).toContain("- [x] Doku — @Max");
+      tickAll(page);
+      expect(serializeEditor(page)).not.toContain("Doku");
+      expect(serializeEditor(page)).toContain("- [x] CSS `@media` anpassen");
+    } finally {
+      incident.destroy();
+      page.destroy();
+    }
+  });
+
   it("takes out the only task of a list too", () => {
     const editor = new Editor({
       extensions: createExtensions({ resolveImage: (s) => s }),

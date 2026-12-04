@@ -103,6 +103,8 @@ interface Props {
   onEditingChange?(editing: boolean): void;
   /** Names offered after "@" (the people of the team). */
   people?: string[];
+  /** Ticked-off tasks stay even when they name someone (an incident book's record). */
+  keepTicked?: boolean;
   /** Warns when the text looks like it holds a password or key (shared shelf). */
   warnSecrets?: boolean;
   /** Drawn on the paper above the text (e.g. the fields of an incident). */
@@ -159,6 +161,7 @@ export function PaperEditor({
   header,
   warnSecrets = false,
   people = [],
+  keepTicked = false,
   ref,
 }: Props) {
   const { shelfPath, paneActive = true, team } = useApp();
@@ -262,6 +265,8 @@ export function PaperEditor({
   // "/" menu: its state lives here, the editor hands it the keys while it is open.
   const [slash, setSlash] = useState<SlashMenuState | null>(null);
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  const keepTickedRef = useRef(keepTicked);
+  keepTickedRef.current = keepTicked;
   const peopleRef = useRef(people);
   peopleRef.current = people;
   const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {}, insertTask: () => {} });
@@ -270,7 +275,7 @@ export function PaperEditor({
 
   const extensions = useMemo(
     () => [
-      ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src) }),
+      ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src), keepTicked: () => keepTickedRef.current }),
       FindReplace,
       TimelineView,
       CommentMarks,
@@ -658,20 +663,33 @@ export function PaperEditor({
     },
   };
 
-  /** The task from the form, as an open checkbox where the "/" was. */
+  /** The task from the form, as an open checkbox where the "/" was (after the block it was in). */
   function insertTask(line: string) {
     const at = taskAt;
     setTaskAt(null);
     const ed = editorRef.current;
     if (at === null || !ed || ed.isDestroyed || readOnlyRef.current) return;
-    ed.chain()
-      .focus()
-      .insertContentAt(at, {
-        type: "taskList",
-        content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] }],
-      })
-      .run();
+    const task = {
+      type: "taskList",
+      content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] }],
+    };
+    try {
+      // The page may have changed meanwhile (reloaded): stay inside it.
+      const $at = ed.state.doc.resolve(Math.min(at, ed.state.doc.content.size));
+      if ($at.depth === 0) {
+        ed.chain().focus().insertContentAt($at.pos, task).run();
+        return;
+      }
+      // Not inside a list, table or heading: next to the top-level block. The empty
+      // paragraph the "/" left is replaced.
+      const block = $at.node(1);
+      const range = block.type.name === "paragraph" && block.content.size === 0 ? { from: $at.before(1), to: $at.after(1) } : $at.after(1);
+      ed.chain().focus().insertContentAt(range, task).run();
+    } catch (e) {
+      callbacks.current.onError(`Aufgabe konnte nicht eingefügt werden: ${errText(e)} – „${line}“`);
+    }
   }
+
 
   // The spellcheck setting changed: redraw the page attributes.
   useEffect(

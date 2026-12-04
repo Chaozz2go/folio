@@ -822,6 +822,7 @@ export function BookView() {
               readOnly={busy}
               editing={canEdit}
               warnSecrets={shared}
+              keepTicked={!!incidentBook}
               people={people}
               onEditingChange={setEditing}
               onFollowLink={(href) => void followLink(href)}

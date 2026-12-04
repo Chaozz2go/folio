@@ -54,13 +54,16 @@ pub fn tell_once(app: &AppHandle) {
     if crate::settings::load(&loc.dir).tray_told == Some(true) {
         return;
     }
-    let _ = crate::settings::update(&loc.dir, |s| s.tray_told = Some(true));
-    let _ = app
+    let shown = app
         .notification()
         .builder()
         .title("Folio läuft im Hintergrund weiter")
         .body("Das Symbol unten rechts neben der Uhr öffnet Folio wieder (eventuell hinter dem Pfeil ^). Beenden über sein Menü; abschaltbar unter Einstellungen → Allgemein.")
         .show();
+    // Only once it was shown (otherwise next time again).
+    if shown.is_ok() {
+        let _ = crate::settings::update(&loc.dir, |s| s.tray_told = Some(true));
+    }
 }
 
 /// Shows or removes the icon in the notification area.

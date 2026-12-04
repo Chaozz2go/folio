@@ -86,6 +86,10 @@ pub fn run() {
                 window = window.visible(false);
             }
             window.build()?;
+            // Started hidden at login: say once where Folio is.
+            if background::starts_hidden(&args, tray) {
+                background::tell_once(app.handle());
+            }
             // Backups on schedule while Folio runs (not only when it starts).
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {

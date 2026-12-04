@@ -20,8 +20,23 @@ const items = (doc: PmNode): Item[] => {
 /** The task's own line (its first paragraph, without nested items). */
 const lineOf = (item: PmNode) => item.firstChild?.textContent.trim() ?? "";
 
-/** Names someone with @ (not a mail address like admin@firma.de). */
-export const hasMention = (text: string) => /(^|[^\p{L}\p{N}._-])@\p{L}/u.test(text);
+/** Names someone with @ (not a mail address like admin@firma.de, not in a link). */
+export const hasMention = (text: string) =>
+  /(^|[^\p{L}\p{N}._\-/])@\p{L}/u.test(
+    text
+      .split(/\s+/)
+      .filter((w) => !w.includes("://") && !w.startsWith("www."))
+      .join(" "),
+  );
+
+/** The task's own line without code (an @ in `@media` names nobody). */
+const textOutsideCode = (item: PmNode) => {
+  let out = "";
+  item.firstChild?.descendants((n) => {
+    if (n.isText && !n.marks.some((m) => m.type.name === "code")) out += n.text;
+  });
+  return out;
+};
 
 /** A small "🔁 jeden Montag" after each recurring task, so one sees it is understood. */
 function badges(doc: PmNode): DecorationSet {
@@ -53,10 +68,14 @@ function badges(doc: PmNode): DecorationSet {
  * the next date, and a task for someone ("@Patrick …") leaves the page. (Ticked off in "Meine
  * Aufgaben", the backend does the same.)
  */
-export const RecurringTasks = Extension.create({
+export const RecurringTasks = Extension.create<{ keepTicked: () => boolean }>({
   name: "recurringTasks",
+  addOptions() {
+    return { keepTicked: () => false };
+  },
   addProseMirrorPlugins() {
     const editor = this.editor;
+    const keepTicked = this.options.keepTicked;
     return [
       new Plugin({
         key: new PluginKey("recurringTasks"),
@@ -93,7 +112,7 @@ export const RecurringTasks = Extension.create({
               ? schema.nodes.taskItem.create({ checked: false }, schema.nodes.paragraph.create(null, schema.text(next)))
               : null;
             // A task for someone goes, unless it has subtasks of its own.
-            if (hasMention(line) && node.childCount === 1) {
+            if (!keepTicked() && hasMention(textOutsideCode(node)) && node.childCount === 1) {
               if (nextItem) tr.replaceWith(pos, end, nextItem);
               else tr.delete(pos, end);
             } else if (nextItem) tr.insert(end, nextItem);

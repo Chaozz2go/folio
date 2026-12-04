@@ -33,7 +33,8 @@ export const REPEATS: { value: string; label: string }[] = [
  */
 export function taskLine({ text, who, due, repeat }: TaskFields): string {
   const parts = [text.trim().replace(/\s+/g, " ")];
-  if (who.trim()) parts.push(`@${who.trim().replace(/\s+/g, " ")}`);
+  const person = who.trim().replace(/^@+/, "").replace(/\s+/g, " ");
+  if (person) parts.push(`@${person}`);
   if (repeat) parts.push(repeat);
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(due);
   if (m) parts.push(`bis ${m[3]}.${m[2]}.${m[1]}`);
