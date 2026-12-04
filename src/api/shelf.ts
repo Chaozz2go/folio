@@ -143,6 +143,9 @@ export const saveExport = (path: string, bytes: Uint8Array) =>
 export const importFile = (bookId: string, srcPath: string) =>
   invoke<string>("import_file", { bookId, srcPath });
 /** Opens `../dateien/x` or `../bilder/x` of the book with the default program. */
+/** Where a book's attachment lies and how big it is (for its preview). */
+export const attachmentInfo = (bookId: string, dest: string) =>
+  invoke<{ path: string; size: number }>("attachment_info", { bookId, dest });
 export const openAttachment = (bookId: string, dest: string) =>
   invoke<void>("open_attachment", { bookId, dest });
 export const importPdf = (chapterId: string, src: string) =>

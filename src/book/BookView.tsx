@@ -19,6 +19,8 @@ import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
+import { AttachmentPreview } from "../files/AttachmentPreview";
+import { extOf, groupOf } from "../files/fileKinds";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { AkteView } from "../akte/AkteView";
@@ -79,6 +81,8 @@ export function BookView() {
   /** Set when saving failed while the window was closing. */
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
+  /** A book's attachment (📎) shown in its preview. */
+  const [preview, setPreview] = useState<string | null>(null);
   const [showExport, setShowExport] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
@@ -307,6 +311,11 @@ export function BookView() {
   async function followLink(href: string, from: string | null = page?.id ?? null, newTab = false) {
     if (/^(https?|mailto):/i.test(href)) {
       openUrl(href).catch((e) => setError(`Link konnte nicht geöffnet werden: ${errText(e)}`));
+      return;
+    }
+    if (/^<?\.\.\/dateien\//.test(href) && ["text", "other"].includes(groupOf(extOf(href.replace(/>$/, ""))))) {
+      // A log, a config, a capture …: a look in the preview first (no program needed).
+      setPreview(href);
       return;
     }
     if (/^<?\.\.\/(bilder|dateien)\//.test(href)) {
@@ -974,6 +983,7 @@ export function BookView() {
           }}
         />
       )}
+      {preview && <AttachmentPreview bookId={bookId} href={preview} onClose={() => setPreview(null)} onError={setError} />}
     </div>
   );
 }

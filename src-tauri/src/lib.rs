@@ -185,6 +185,7 @@ pub fn run() {
             commands::save_file,
             commands::import_file,
             commands::open_attachment,
+            commands::attachment_info,
             commands::import_pdf,
             commands::import_pdf_bytes,
             commands::search,

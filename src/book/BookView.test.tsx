@@ -23,6 +23,7 @@ vi.mock("../api/shelf", () => ({
   resolveLink: vi.fn(),
   backlinks: vi.fn(),
   openAttachment: vi.fn(),
+  attachmentInfo: vi.fn(),
   listVersions: vi.fn(),
   setBookmark: vi.fn(),
   akteAdoptable: vi.fn(),
@@ -248,6 +249,13 @@ describe("BookView references", () => {
     await follow("../dateien/handbuch.zip");
     expect(api.openAttachment).toHaveBeenCalledWith("B", "../dateien/handbuch.zip");
     expect(api.resolveLink).not.toHaveBeenCalled();
+  });
+
+  it("shows a log or a capture in its preview first (no program needed for a look)", async () => {
+    api.attachmentInfo.mockResolvedValue({ path: "C:/R/B/dateien/postfix.log", size: 10 });
+    await follow("../dateien/postfix.log");
+    expect(await screen.findByRole("dialog", { name: "postfix.log" })).toBeInTheDocument();
+    expect(api.openAttachment).not.toHaveBeenCalled();
   });
 
   it("opens web links in the browser", async () => {

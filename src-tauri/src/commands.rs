@@ -2014,6 +2014,15 @@ pub async fn page_file_info(state: State<'_, AppState>, page_id: String) -> Resu
     Ok(FileInfo { path: path.to_string_lossy().into_owned(), size: meta.len() })
 }
 
+/// Where a book's attachment (`../dateien/x.log`, `../bilder/y.png`) lies and how big it is,
+/// for its preview.
+#[tauri::command]
+pub async fn attachment_info(state: State<'_, AppState>, book_id: String, dest: String) -> Result<FileInfo, String> {
+    let path = s(shelf::ops::attachment_path(&root_of(&state)?, &book_id, &dest))?;
+    let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    Ok(FileInfo { path: path.to_string_lossy().into_owned(), size: meta.len() })
+}
+
 /// Puts the introduction book "Willkommen bei Folio" on the shelf.
 #[tauri::command]
 pub async fn create_guide_book(state: State<'_, AppState>) -> Result<BookSummary, String> {
