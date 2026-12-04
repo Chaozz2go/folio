@@ -1543,9 +1543,27 @@ fn append_entry(
     kind: PageKind,
     write: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<Page> {
+    insert_entry(root, chapter_id, stem, ext, kind, usize::MAX, write)
+}
+
+/// The title a file gets as a page: without an order number ("03 Angebot" → "Angebot").
+pub fn entry_title(stem: &str) -> String {
+    sanitize_name(split_prefix(stem).1)
+}
+
+/// Writes a new entry (via `write`) at position `index` of the chapter and renumbers.
+pub(crate) fn insert_entry(
+    root: &Path,
+    chapter_id: &str,
+    stem: &str,
+    ext: &str,
+    kind: PageKind,
+    index: usize,
+    write: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<Page> {
     let dir = existing_dir(root, chapter_id, 2)?;
     // An existing order number of the file ("03 Angebot.xlsx") is not part of its title.
-    let title = sanitize_name(split_prefix(stem).1);
+    let title = entry_title(stem);
     let names = page_names(&dir)?;
     let ext = if ext.trim().is_empty() { String::new() } else { sanitize_name(ext).replace(' ', "") };
     let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);
@@ -1554,7 +1572,7 @@ fn append_entry(
         let _ = fs::remove_file(&path);
         return Err(e.into());
     }
-    match insert_and_renumber(&dir, names, usize::MAX, &placeholder) {
+    match insert_and_renumber(&dir, names, index, &placeholder) {
         Ok(name) => Ok(Page {
             id: format!("{chapter_id}/{name}"),
             title,

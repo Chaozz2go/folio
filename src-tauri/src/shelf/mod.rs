@@ -3,6 +3,7 @@
 pub mod akte;
 pub mod fsutil;
 pub mod guide;
+pub mod hefte;
 pub mod incident;
 pub mod logbook;
 pub mod links;

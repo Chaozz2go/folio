@@ -736,6 +736,53 @@ pub async fn create_logbook(state: State<'_, AppState>, title: String, regal: Op
     indexed(&state, &[&id], Ok(book))
 }
 
+#[tauri::command]
+pub async fn create_hefte(state: State<'_, AppState>, title: String, regal: Option<String>) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let book = s(shelf::hefte::create_hefte(&root, &title))?;
+    mark_own(&state, &book.id);
+    let book = into_regal(&state, &root, book, regal.as_deref())?;
+    let id = book.id.clone();
+    log(&state, "angelegt", &id, "");
+    indexed(&state, &[&id], Ok(book))
+}
+
+/// Puts an issue (a file the user picked) into a Hefte book, in its year.
+#[tauri::command]
+pub async fn import_heft(state: State<'_, AppState>, book_id: String, path: String) -> Result<Page, String> {
+    let root = root_of(&state)?;
+    mark_own(&state, &book_id);
+    let src = Path::new(&path);
+    let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let result = marked(&state, &book_id, s(shelf::hefte::add_heft(&root, &book_id, &name, |p| std::fs::copy(src, p).map(|_| ()))));
+    indexed(&state, &[&book_id], result)
+}
+
+/// Like `import_heft`, for a dropped file: raw bytes, `x-book-id` / `x-file-name` headers.
+#[tauri::command]
+pub async fn import_heft_bytes(state: State<'_, AppState>, request: Request<'_>) -> Result<Page, String> {
+    let (bytes, [book_id, file_name]) = raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
+    let root = root_of(&state)?;
+    mark_own(&state, &book_id);
+    let result = marked(&state, &book_id, s(shelf::hefte::add_heft(&root, &book_id, &file_name, |p| std::fs::write(p, bytes))));
+    indexed(&state, &[&book_id], result)
+}
+
+#[tauri::command]
+pub async fn heft_covers(state: State<'_, AppState>, book_id: String) -> Result<Vec<shelf::hefte::HeftCover>, String> {
+    s(shelf::hefte::covers(&root_of(&state)?, &book_id))
+}
+
+/// Stores an issue's cover picture: raw JPEG bytes, `x-page-id` header; returns its path.
+#[tauri::command]
+pub async fn save_heft_cover(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
+    let (bytes, [page_id]) = raw_upload(request.body(), request.headers(), ["x-page-id"])?;
+    let root = root_of(&state)?;
+    // Not a change of the book anybody needs to hear about.
+    mark_own(&state, shelf::regal::book_of_page(&page_id));
+    s(shelf::hefte::save_cover(&root, &page_id, bytes))
+}
+
 /// A page for a server in a logbook; returns its id.
 #[tauri::command]
 pub async fn add_server(state: State<'_, AppState>, book_id: String, name: String) -> Result<String, String> {
