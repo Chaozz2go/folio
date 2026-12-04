@@ -2,6 +2,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { renewed } from "../tasks/recur";
 import type {
   DeletedEntry,
+  LogbookOverview,
   Area,
   Incident,
   LockInfo,
@@ -303,3 +304,12 @@ export const closeToTray = () => invoke<boolean>("close_to_tray");
 export const cancelQuit = () => invoke<void>("cancel_quit");
 /** Whether Folio runs as the portable version (next to its exe). */
 export const isPortable = () => invoke<boolean>("is_portable");
+
+/** A new server logbook (a chapter "Server", a page per server). */
+export const createLogbook = (title: string, regal: string | null = null) => invoke<BookSummary>("create_logbook", { title, regal });
+/** A page for a server in a logbook; returns its id. */
+export const addServer = (bookId: string, name: string) => invoke<string>("add_server", { bookId, name });
+/** Puts an entry at the top of a server's logbook (straight into the file). `kind` is the label. */
+export const appendLog = (pageId: string, text: string, kind: string | null) => invoke<void>("append_log", { pageId, text, kind });
+/** All server logbooks of the open shelf: each server with its last entry, and the newest entries. */
+export const logbookOverview = () => invoke<LogbookOverview>("logbook_overview");

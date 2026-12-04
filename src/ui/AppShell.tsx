@@ -31,6 +31,7 @@ import {
   Sun,
   X,
   Trash2,
+  NotebookPen,
 } from "lucide-react";
 import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
 import type { BookSummary, MyMention } from "../api/types";
@@ -66,6 +67,7 @@ const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "tasks", label: "Meine Aufgaben", Icon: ListChecks },
   { section: "incidents", label: "Incidents", Icon: TriangleAlert },
   { section: "akten", label: "Akten", Icon: FolderOpen },
+  { section: "logbuch", label: "Logbuch", Icon: NotebookPen },
 ];
 const NAV_ADMIN: typeof NAV = [
   { section: "templates", label: "Vorlagen", Icon: Layers },

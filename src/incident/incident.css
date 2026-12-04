@@ -932,3 +932,15 @@
 .paper-content ul.incident-timeline > li > p + p {
   margin-top: 2px;
 }
+
+/* Server logbook kinds */
+.kind-wartung,
+.tl-wartung { --kind: #3f9d58; }
+.kind-aenderung,
+.tl-aenderung { --kind: #4a86c5; }
+.kind-stoerung,
+.tl-stoerung { --kind: #c8513f; }
+.kind-notiz,
+.tl-notiz { --kind: #8a867f; }
+.tl-note .kind-dot,
+.kind-dot.tl-note { --kind: #8a867f; }

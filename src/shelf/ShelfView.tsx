@@ -7,6 +7,7 @@ import {
   bookAbsPath,
   createBook,
   createIncidentBook,
+  createLogbook,
   createAkte,
   listDocLists,
   teamChanges,
@@ -33,6 +34,7 @@ import type { Book, BookSummary, DocList } from "../api/types";
 import { ExportDialog } from "../export/ExportDialog";
 import { libraryChanged } from "../ui/libraryChanged";
 import { BinPage } from "./BinPage";
+import { LogbookOverview } from "../logbook/LogbookOverview";
 import { HomePage } from "./HomePage";
 import { TeamPage } from "./TeamPage";
 import { IncidentsOverview } from "../incident/IncidentsOverview";
@@ -768,6 +770,8 @@ export function ShelfView() {
           <TasksPage onError={setError} />
         ) : section === "templates" ? (
           <TemplatesPage onError={setError} />
+        ) : section === "logbuch" ? (
+          <LogbookOverview onError={setError} />
         ) : section === "papierkorb" ? (
           <BinPage onError={setError} />
         ) : section === "backups" ? (
@@ -860,7 +864,9 @@ export function ShelfView() {
                   ? await createIncidentBook(title, targetRegal)
                   : kind === "akte"
                     ? await createAkte(title, targetRegal, list)
-                    : await createBook(title, targetRegal);
+                    : kind === "logbuch"
+                      ? await createLogbook(title, targetRegal)
+                      : await createBook(title, targetRegal);
               setBooks((bs) => [...bs, created]);
               // A new book comes with an empty first page: start writing right away.
               openBook(created.id);

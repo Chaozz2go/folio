@@ -102,13 +102,13 @@ describe("IncidentBar", () => {
     expect(screen.queryByRole("button", { name: /Runbook VPN/ })).toBeNull();
   });
 
-  it("writes entries with kind and mark into the editor while editing", () => {
+  it("writes entries with kind and mark into the editor while editing", async () => {
     setup();
     fireEvent.click(screen.getByRole("radio", { name: /Maßnahme/ }));
     fireEvent.click(screen.getByRole("button", { name: "Als wichtig markieren" }));
     const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
     fireEvent.change(input, { target: { value: "Firewall geprüft" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect(serializeEditor(editor)).toMatch(/Chris · Maßnahme · wichtig: Firewall geprüft\n/);
     expect(api.appendTimeline).not.toHaveBeenCalled();
     expect(input).toHaveValue("");

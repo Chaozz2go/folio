@@ -18,6 +18,7 @@ Folio läuft unter **Windows** und **Linux**.
 - ✅ **Meine Aufgaben:** Was dich nennt (`@Chris`, `— Chris bis 15.12.`), aus allen Büchern, nach Fälligkeit sortiert. Auch wiederkehrend.
 - 👥 **Im Team:** ein gemeinsamer Ordner auf dem Netzlaufwerk, Sperren beim Bearbeiten, Kommentare und eine Team-Übersicht.
 - 🚨 **Incidents:** Störungen mit Phasen, Rollen, Zeitlinie, Runbooks und Bericht, dazu eine Übersicht über alle.
+- 🖥️ **Server-Logbuch:** pro Server festhalten, was wann gemacht wurde, mit Screenshots und Dateien, dazu eine Übersicht über alle Server.
 - 🗂️ **Akten:** Scans hineinziehen, zuordnen, automatisch benennen und als eine PDF drucken.
 - 🛟 **Sicher:** tägliche Sicherungen, Verlauf jeder Seite und ein Papierkorb, der Gelöschtes 30 Tage aufhebt.
 
@@ -99,6 +100,12 @@ Folio läuft unter **Windows** und **Linux**.
 - **Runbooks:** Jede Seite lässt sich als Runbook für bestimmte Systeme markieren und erscheint dann im passenden Incident; **Checkliste übernehmen** trägt die Prüfschritte ein. In der Nachbereitung fragt Folio, ob das Runbook funktioniert hat.
 - **Zeitlinie** mit farbigen Arten (Beobachtung, Maßnahme, Entscheidung, Kommunikation) und Screenshots – auch während jemand anderes den Incident bearbeitet.
 - **Statusmeldung** zum Kopieren, **Folgeaufgaben** mit Person und Datum, **Bericht** als PDF oder Word.
+
+### Server-Logbuch
+
+- Buchart **Server-Logbuch** mit eigenem Menüpunkt **Logbuch**: jeder Server hat eine Seite, der neueste Eintrag steht oben.
+- Einträge mit Datum, Uhrzeit, Name und Art (**Wartung**, **Änderung**, **Störung**, **Notiz**), dazu Screenshots, Dateien und Aufzählungen wie bei Incidents.
+- **Übersicht:** Server wählen und sofort eintragen, Karten mit dem letzten Eintrag je Server, die neuesten Einträge aller Server, filterbar nach Art.
 
 ### Akten
 

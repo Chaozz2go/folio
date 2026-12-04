@@ -1,0 +1,355 @@
+//! The server logbook: a book with one page per server; each page has a "Logbuch" list,
+//! newest entry first: "- **04.12.2026 13:10** Chris · Wartung: Updates eingespielt".
+
+use std::fs;
+use std::path::Path;
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::incident::entry_text;
+use super::ops::{create_book, create_chapter, create_page, read_page, rename_entry, set_book_style, set_meta_key};
+use super::scan::{load_book, scan_shelf};
+use super::{BookSummary, Result, ShelfError};
+
+/// `"art"` in a server logbook's buch.json.
+pub const KIND: &str = "logbuch";
+/// The chapter with a page per server.
+pub const SERVERS: &str = "Server";
+/// The section of a server page with its entries.
+pub const SECTION: &str = "Logbuch";
+
+/// A new server logbook: a chapter "Server", no pages yet.
+pub fn create_logbook(root: &Path, title: &str) -> Result<BookSummary> {
+    let book = create_book(root, title)?;
+    set_meta_key(root, &book.id, "art", Value::String(KIND.into()))?;
+    set_meta_key(root, &book.id, "farbe", Value::String("#2f5f7a".into()))?;
+    let _ = set_book_style(root, &book.id, Some("Was an welchem Server wann gemacht wurde"), Some("server"));
+    // The empty "Kapitel 1 / Seite 1" of a new book becomes "Server".
+    match load_book(root, &book.id)?.chapters.first() {
+        Some(chapter) => {
+            for page in &chapter.pages {
+                let _ = fs::remove_file(root.join(&page.id));
+            }
+            rename_entry(root, &chapter.id, SERVERS)?;
+        }
+        None => {
+            create_chapter(root, &book.id, SERVERS)?;
+        }
+    }
+    super::ops::summary(root, &book.id)
+}
+
+/// A page for the server `name` (in the chapter "Server"); returns its id.
+pub fn add_server(root: &Path, book_id: &str, name: &str) -> Result<String> {
+    // The name as it can stand in a folder (no / \\ : …, no trailing dot): checked and written so.
+    if name.trim().is_empty() {
+        return Err(ShelfError::Invalid("Bitte einen Namen für den Server angeben.".into()));
+    }
+    let clean = super::names::sanitize_name(name.trim());
+    let name = clean.trim();
+    if name.trim_matches(['-', '_', '.']).is_empty() {
+        return Err(ShelfError::Invalid("Bitte einen Namen für den Server angeben.".into()));
+    }
+    let book = load_book(root, book_id)?;
+    if book.chapters.iter().flat_map(|c| &c.pages).any(|p| p.title.eq_ignore_ascii_case(name)) {
+        return Err(ShelfError::Invalid(format!("„{name}“ steht schon im Logbuch.")));
+    }
+    let chapter = match book.chapters.iter().find(|c| c.title == SERVERS) {
+        Some(c) => c.id.clone(),
+        None => create_chapter(root, book_id, SERVERS)?.id,
+    };
+    Ok(create_page(root, &chapter, name, None, &format!("# {name}\n\n## {SECTION}\n\n"))?.id)
+}
+
+/// "**04.12.2026 13:10** Chris · Wartung: text" (the kind's label, `now` as dd.mm.yyyy HH:MM).
+pub fn log_line(user: &str, text: &str, kind: Option<&str>, now: &str) -> String {
+    let who = match kind.map(str::trim).filter(|k| !k.is_empty()) {
+        Some(k) => format!("{user} · {k}"),
+        None => user.to_string(),
+    };
+    format!("**{now}** {who}: {text}")
+}
+
+fn is_heading(line: &str) -> bool {
+    let hashes = line.chars().take_while(|&c| c == '#').count();
+    (1..=6).contains(&hashes) && line[hashes..].chars().next().is_none_or(char::is_whitespace)
+}
+
+fn is_section(line: &str) -> bool {
+    line.starts_with("##") && line.trim_start_matches('#').trim().eq_ignore_ascii_case(SECTION)
+}
+
+/// Puts `line` as the first entry of the page's "Logbuch" (creating the section at the end).
+pub fn add_log_line(md: &str, line: &str) -> String {
+    let entry = format!("- {}", entry_text(line));
+    let lines: Vec<&str> = md.split('\n').collect();
+    let Some(head) = lines.iter().position(|l| is_section(l)) else {
+        let mut out = md.trim_end_matches('\n').to_string();
+        out.push_str(&format!("\n\n## {SECTION}\n\n{entry}\n"));
+        return out;
+    };
+    let end = lines[head + 1..].iter().position(|l| is_heading(l)).map_or(lines.len(), |i| head + 1 + i);
+    let first = (head + 1..end).find(|&i| lines[i].starts_with("- "));
+    let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
+    match first {
+        Some(i) => out.insert(i, entry),
+        None => {
+            // An empty section: the list goes right below the heading.
+            let at = head + 1;
+            let mut add = vec![String::new(), entry];
+            if out.get(at).is_some_and(|l| !l.trim().is_empty()) {
+                add.push(String::new());
+            }
+            // The blank lines already there after the heading stay below.
+            while out.get(at).is_some_and(|l| l.trim().is_empty()) && out.len() > at + 1 && out[at + 1].trim().is_empty() {
+                out.remove(at);
+            }
+            if out.get(at).is_some_and(|l| l.trim().is_empty()) {
+                out.remove(at);
+            }
+            for (k, l) in add.into_iter().enumerate() {
+                out.insert(at + k, l);
+            }
+            if out.len() == at + 2 || out.get(at + 2).is_some_and(|l| !l.trim().is_empty()) {
+                out.insert(at + 2, String::new());
+            }
+        }
+    }
+    out.join("\n")
+}
+
+/// An entry of a server's logbook.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogEntry {
+    pub book_id: String,
+    pub page_id: String,
+    pub server: String,
+    /// As written: dd.mm.yyyy HH:MM
+    pub time: String,
+    /// yyyy-mm-dd HH:MM, for sorting.
+    pub at: String,
+    pub user: String,
+    /// The kind's label (Wartung, Änderung, Störung, Notiz) or none.
+    pub kind: Option<String>,
+    /// The entry's first line, without pictures and links.
+    pub text: String,
+    /// Pictures or files come with it.
+    pub attachments: bool,
+}
+
+/// A server page with its entries.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerLog {
+    pub book_id: String,
+    pub page_id: String,
+    pub title: String,
+    pub count: usize,
+    pub last: Option<LogEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogbookRef {
+    pub id: String,
+    pub title: String,
+}
+
+/// Everything for the overview of all server logbooks of a shelf.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    pub books: Vec<LogbookRef>,
+    /// By name.
+    pub servers: Vec<ServerLog>,
+    /// The newest entries of all servers, newest first.
+    pub recent: Vec<LogEntry>,
+}
+
+/// How many entries the overview lists.
+const RECENT: usize = 100;
+
+fn sortable(time: &str) -> String {
+    // dd.mm.yyyy HH:MM -> yyyy-mm-dd HH:MM; anything else sorts last.
+    let (date, clock) = time.split_once(' ').unwrap_or((time, ""));
+    let digits = |s: &str, n: std::ops::RangeInclusive<usize>| n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+    let parts: Vec<&str> = date.split('.').collect();
+    match parts.as_slice() {
+        [d, m, y] if digits(d, 1..=2) && digits(m, 1..=2) && digits(y, 4..=4) => {
+            let clock = if clock.len() <= 5 && clock.bytes().all(|b| b.is_ascii_digit() || b == b':') { clock } else { "" };
+            format!("{y}-{m:0>2}-{d:0>2} {clock:0>5}")
+        }
+        _ => "0000-00-00 00:00".to_string(),
+    }
+}
+
+/// The first line of an entry's text, without pictures and file links.
+fn plain_first(text: &str) -> (String, bool) {
+    let line = text.lines().next().unwrap_or("").trim_end_matches(['\\', ' ']);
+    let mut out = String::new();
+    let mut attachments = text.contains("](");
+    let mut rest = line;
+    while let Some(i) = rest.find("![").or_else(|| rest.find("[📎")) {
+        out.push_str(&rest[..i]);
+        attachments = true;
+        match rest[i..].find(')') {
+            Some(j) => rest = &rest[i + j + 1..],
+            None => {
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    (out.split_whitespace().collect::<Vec<_>>().join(" "), attachments)
+}
+
+/// The entries of a server page, as written (newest first).
+fn entries_of(md: &str, book_id: &str, page_id: &str, server: &str) -> Vec<LogEntry> {
+    let lines: Vec<&str> = md.split('\n').collect();
+    let Some(head) = lines.iter().position(|l| is_section(l.trim_end_matches('\r'))) else { return Vec::new() };
+    let mut out = Vec::new();
+    for (i, raw) in lines.iter().enumerate().skip(head + 1) {
+        let l = raw.trim_end_matches('\r');
+        if is_heading(l) {
+            break;
+        }
+        let Some(rest) = l.strip_prefix("- **") else { continue };
+        let Some((time, after)) = rest.split_once("** ") else { continue };
+        let Some((who, text)) = after.split_once(": ") else { continue };
+        let mut parts = who.split(" · ");
+        let user = parts.next().unwrap_or("").trim().to_string();
+        let kind = parts.next().map(|k| k.trim().to_string());
+        // The text goes on in the next lines up to the next entry.
+        let mut full = text.to_string();
+        for more in lines[i + 1..].iter().map(|m| m.trim_end_matches('\r')) {
+            if more.starts_with("- **") || is_heading(more) {
+                break;
+            }
+            full.push('\n');
+            full.push_str(more.trim());
+        }
+        let (text, attachments) = plain_first(&full);
+        out.push(LogEntry {
+            book_id: book_id.to_string(),
+            page_id: page_id.to_string(),
+            server: server.to_string(),
+            time: time.to_string(),
+            at: sortable(time),
+            user,
+            kind,
+            text,
+            attachments,
+        });
+    }
+    out
+}
+
+/// All server logbooks of the shelf: each server with its last entry, and the newest entries.
+pub fn overview(root: &Path) -> Overview {
+    let mut books = Vec::new();
+    let mut servers = Vec::new();
+    let mut recent = Vec::new();
+    for summary in scan_shelf(root).unwrap_or_default().into_iter().filter(|b| b.kind.as_deref() == Some(KIND)) {
+        let Ok(book) = load_book(root, &summary.id) else { continue };
+        books.push(LogbookRef { id: summary.id.clone(), title: summary.title.clone() });
+        for page in book.chapters.iter().flat_map(|c| &c.pages).filter(|p| p.id.ends_with(".md")) {
+            let md = read_page(root, &page.id).unwrap_or_default();
+            let mut entries = entries_of(&md, &summary.id, &page.id, &page.title);
+            entries.sort_by(|a, b| b.at.cmp(&a.at));
+            servers.push(ServerLog {
+                book_id: summary.id.clone(),
+                page_id: page.id.clone(),
+                title: page.title.clone(),
+                count: entries.len(),
+                last: entries.first().cloned(),
+            });
+            recent.extend(entries);
+        }
+    }
+    servers.sort_by_key(|s| s.title.to_lowercase());
+    recent.sort_by(|a, b| b.at.cmp(&a.at));
+    recent.truncate(RECENT);
+    Overview { books, servers, recent }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    #[test]
+    fn a_new_logbook_has_a_chapter_for_its_servers() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let book = create_logbook(root, "Server-Logbuch").unwrap();
+        assert_eq!(book.kind.as_deref(), Some(KIND));
+        assert_eq!(book.icon.as_deref(), Some("server"));
+        let chapters = load_book(root, &book.id).unwrap().chapters;
+        assert_eq!(chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), [SERVERS]);
+        assert!(chapters[0].pages.is_empty());
+        let dc = add_server(root, &book.id, "DC01").unwrap();
+        assert_eq!(read_page(root, &dc).unwrap(), "# DC01\n\n## Logbuch\n\n");
+        assert!(add_server(root, &book.id, "DC01").is_err(), "one page per server");
+        assert!(add_server(root, &book.id, "  ").is_err());
+        // The name as it can stand in a folder, also for the check and the heading.
+        assert!(add_server(root, &book.id, "DC01.").is_err(), "the same as DC01");
+        let odd = add_server(root, &book.id, "a/b").unwrap();
+        assert!(read_page(root, &odd).unwrap().starts_with("# a-b\n"), "{}", read_page(root, &odd).unwrap());
+    }
+
+    #[test]
+    fn a_date_that_is_none_sorts_last() {
+        assert_eq!(sortable("04.12.2026 13:10"), "2026-12-04 13:10");
+        assert!(sortable("x.y.z 1") < sortable("01.01.2000 00:00"));
+        assert!(sortable("04.12.26 13:10") < sortable("01.01.2000 00:00"), "no year of four digits");
+    }
+
+    #[test]
+    fn the_newest_entry_comes_first() {
+        let md = "# DC01\n\nWindows Server 2022\n\n## Logbuch\n\n";
+        let one = add_log_line(md, &log_line("Chris", "Updates eingespielt", Some("Wartung"), "01.12.2026 09:00"));
+        assert_eq!(one, "# DC01\n\nWindows Server 2022\n\n## Logbuch\n\n- **01.12.2026 09:00** Chris · Wartung: Updates eingespielt\n");
+        let two = add_log_line(&one, &log_line("Anna", "Neustart\n- Dienst A\n- Dienst B", None, "02.12.2026 10:15"));
+        assert_eq!(
+            two,
+            "# DC01\n\nWindows Server 2022\n\n## Logbuch\n\n- **02.12.2026 10:15** Anna: Neustart\n\n  - Dienst A\n  - Dienst B\n- **01.12.2026 09:00** Chris · Wartung: Updates eingespielt\n"
+        );
+        // No section yet (a page written by hand): it comes at the end.
+        assert_eq!(add_log_line("# FS01\n\nNotiz", "**x** y: z"), "# FS01\n\nNotiz\n\n## Logbuch\n\n- **x** y: z\n");
+        // A following section stays after the list.
+        assert_eq!(
+            add_log_line("# A\n\n## Logbuch\n\n- **1** a\n\n## Zugang\n\nRDP\n", "**2** b"),
+            "# A\n\n## Logbuch\n\n- **2** b\n- **1** a\n\n## Zugang\n\nRDP\n"
+        );
+    }
+
+    #[test]
+    fn the_overview_shows_each_server_with_its_last_entry_and_the_newest_of_all() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let book = create_logbook(root, "Server-Logbuch").unwrap();
+        let dc = add_server(root, &book.id, "DC01").unwrap();
+        let fs1 = add_server(root, &book.id, "FS01").unwrap();
+        add_server(root, &book.id, "Leer").unwrap();
+        let write = |page: &str, line: String| {
+            let md = read_page(root, page).unwrap();
+            crate::shelf::ops::write_page(root, page, &add_log_line(&md, &line)).unwrap();
+        };
+        write(&dc, log_line("Chris", "Updates", Some("Wartung"), "01.12.2026 09:00"));
+        write(&fs1, log_line("Anna", "Platte voll ![x](../bilder/x.png)", Some("Störung"), "03.12.2026 08:30"));
+        write(&dc, log_line("Anna", "Neustart\nweiter", None, "02.12.2026 10:15"));
+        let o = overview(root);
+        assert_eq!(o.books.len(), 1);
+        let names: Vec<_> = o.servers.iter().map(|s| (s.title.as_str(), s.count)).collect();
+        assert_eq!(names, [("DC01", 2), ("FS01", 1), ("Leer", 0)]);
+        let last = o.servers[0].last.as_ref().unwrap();
+        assert_eq!((last.time.as_str(), last.user.as_str(), last.kind.as_deref(), last.text.as_str()), ("02.12.2026 10:15", "Anna", None, "Neustart"));
+        let recent: Vec<_> = o.recent.iter().map(|e| (e.server.as_str(), e.time.as_str())).collect();
+        assert_eq!(recent, [("FS01", "03.12.2026 08:30"), ("DC01", "02.12.2026 10:15"), ("DC01", "01.12.2026 09:00")]);
+        assert_eq!(o.recent[0].kind.as_deref(), Some("Störung"));
+        assert_eq!(o.recent[0].text, "Platte voll");
+        assert!(o.recent[0].attachments);
+    }
+}

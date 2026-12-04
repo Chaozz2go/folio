@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Layers } from "lucide-react";
 import type { DocList } from "../api/types";
 
-export type NewBookKind = "book" | "incident" | "akte";
+export type NewBookKind = "book" | "incident" | "akte" | "logbuch";
 
 interface Props {
   /** The kind chosen at first (from where the dialog was opened). */
@@ -79,6 +79,7 @@ export function NewBookDialog({
                 ["book", "Buch", "Kapitel und Seiten, frei gestaltet"],
                 ["incident", "Incident-Buch", "Störungen mit Nummer, Status, Priorität und Zeitlinie"],
                 ["akte", "Akte", "Dokumente nach einer Liste zuordnen, sortieren und drucken"],
+                ["logbuch", "Server-Logbuch", "Eine Seite pro Server, Einträge mit Zeit, Art, Screenshots und Dateien"],
               ] as const
             ).map(([id, label, hint]) => (
               <button
@@ -90,6 +91,7 @@ export function NewBookDialog({
                 onClick={() => {
                   setKind(id);
                   if (id === "incident" && !title.trim()) setTitle("Incidents");
+                  if (id === "logbuch" && !title.trim()) setTitle("Server-Logbuch");
                 }}
               >
                 <b>{label}</b>

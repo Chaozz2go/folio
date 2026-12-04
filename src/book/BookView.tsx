@@ -20,6 +20,7 @@ import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
+import { LogbookBar } from "../logbook/LogbookBar";
 import { extOf, groupOf } from "../files/fileKinds";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
@@ -483,6 +484,7 @@ export function BookView() {
   });
   const editedByOther = page ? (lock.kind === "taken" ? lock.by : otherLocks.get(page.id)) : undefined;
   const incidentBook = book?.summary.kind === "incident";
+  const logbookBook = book?.summary.kind === "logbuch";
   const akteBook = book?.summary.kind === "akte";
   /** Pages marked as document list (for the page menu). */
   const [docListIds, setDocListIds] = useState<Set<string>>(new Set());
@@ -856,7 +858,18 @@ export function BookView() {
                         onError={setError}
                       />
                     )
-                  : (ctx) => (
+                  : logbookBook
+                    ? (ctx) => (
+                        <LogbookBar
+                          ctx={ctx}
+                          pageId={page.id}
+                          bookId={bookId}
+                          server={page.title}
+                          userName={team?.userName ?? ""}
+                          onError={setError}
+                        />
+                      )
+                    : (ctx) => (
                       <RunbookBar
                         ctx={ctx}
                         info={runbooks.find((r) => r.pageId === page.id)}

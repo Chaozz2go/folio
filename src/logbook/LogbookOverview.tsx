@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { NotebookPen, Paperclip, Plus } from "lucide-react";
+import { addServer, appendLog, createLogbook, logbookOverview } from "../api/shelf";
+import type { LogEntry, LogbookOverview as Data } from "../api/types";
+import { EntryComposer } from "../incident/EntryComposer";
+import { useApp, useShelfChanged } from "../state/AppState";
+import { PromptDialog } from "../ui/PromptDialog";
+import { LibraryHeader } from "../shelf/LibraryPages";
+import { LOG_KINDS } from "./logbook";
+import "../incident/incident.css";
+import "./logbook.css";
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** The kind's id from its label (for the coloured dot). */
+const kindId = (label: string | null) => LOG_KINDS.find((k) => k.label === label)?.id ?? "note";
+
+/**
+ * Logbuch: enter something for a server right away, see every server with its last entry,
+ * and the newest entries of all servers.
+ */
+export function LogbookOverview({ onError }: { onError(message: string): void }) {
+  const { openBook, requestLeave } = useApp();
+  const [data, setData] = useState<Data | null>(null);
+  const [server, setServer] = useState<string>("");
+  const [filter, setFilter] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  // Only the newest answer counts (on a team folder an older one may come back later).
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const n = ++asked.current;
+    logbookOverview().then(
+      (d) => n === asked.current && setData(d),
+      (e) => n === asked.current && onError(errText(e)),
+    );
+  }, [onError]);
+  useEffect(load, [load]);
+  // Changes elsewhere on the shelf leave the logbooks alone; a burst of changes reads once.
+  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(later.current), []);
+  const bookIds = useRef<string[]>([]);
+  bookIds.current = data?.books.map((b) => b.id) ?? [];
+  useShelfChanged((ids) => {
+    const known = bookIds.current;
+    if (known.length > 0 && ids.length > 0 && !ids.some((id) => known.some((b) => id === b || id.startsWith(`${b}/`)))) return;
+    clearTimeout(later.current);
+    later.current = setTimeout(load, 400);
+  });
+
+  const servers = data?.servers ?? [];
+  const chosen = servers.find((s) => s.pageId === server) ?? servers[0];
+  // The server chosen stays chosen, whatever comes before it in the list later.
+  useEffect(() => {
+    if (!server && servers[0]) setServer(servers[0].pageId);
+  }, [server, servers]);
+  const open = (bookId: string, pageId: string) => requestLeave(() => openBook(bookId, pageId));
+
+  if (data && data.books.length === 0) {
+    return (
+      <div className="lib-page logbook-page">
+        <LibraryHeader icon={<NotebookPen size={30} strokeWidth={1.4} />} title="Server-Logbuch" subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien." />
+        <section className="lib-card">
+          <p>Noch kein Server-Logbuch. Es bekommt für jeden Server eine Seite; Einträge stehen dort mit Datum, Uhrzeit und Namen, der neueste oben.</p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => void createLogbook("Server-Logbuch").then(load, (e) => onError(`Nicht angelegt: ${errText(e)}`))}
+          >
+            Server-Logbuch anlegen
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  const shown = (data?.recent ?? []).filter((e) => !filter || e.kind === filter);
+
+  return (
+    <div className="lib-page logbook-page">
+      <LibraryHeader icon={<NotebookPen size={30} strokeWidth={1.4} />} title="Server-Logbuch" subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien." />
+
+      <section className="lib-card logbook-quick">
+        <div className="logbook-quick-head">
+          <label>
+            <span>Server</span>
+            <select aria-label="Server" value={chosen?.pageId ?? ""} onChange={(e) => setServer(e.target.value)} disabled={servers.length === 0}>
+              {servers.map((s) => (
+                <option key={s.pageId} value={s.pageId}>
+                  {s.title}
+                  {data && data.books.length > 1 ? ` (${data.books.find((b) => b.id === s.bookId)?.title ?? ""})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={() => setAdding(true)}>
+            <Plus size={15} /> Server hinzufügen
+          </button>
+        </div>
+        {chosen ? (
+          <EntryComposer
+            // (A draft stays when another server is chosen in the same logbook.)
+            key={chosen.bookId}
+            bookId={chosen.bookId}
+            kinds={LOG_KINDS}
+            label={`Neuer Eintrag im Logbuch von ${chosen.title}`}
+            placeholder={`Was wurde an ${chosen.title} gemacht? Enter trägt es mit Datum, Uhrzeit und Namen ein. Strg+V fügt einen Screenshot an, Dateien per Büroklammer oder hineinziehen.`}
+            submit={async (text, kind) => {
+              await appendLog(chosen.pageId, text, LOG_KINDS.find((k) => k.id === kind)?.label ?? null);
+              load();
+            }}
+            onError={onError}
+          />
+        ) : (
+          <p className="logbook-empty">Noch keine Server. „Server hinzufügen“ legt für jeden eine Seite an.</p>
+        )}
+      </section>
+
+      {servers.length > 0 && (
+        <section className="logbook-servers" aria-label="Alle Server">
+          {servers.map((s) => (
+            <button key={s.pageId} type="button" className="logbook-server" onClick={() => open(s.bookId, s.pageId)}>
+              <strong>{s.title}</strong>
+              {s.last ? (
+                <>
+                  <span className="logbook-server-last">
+                    <span className={`kind-dot tl-${kindId(s.last.kind)}`} aria-hidden />
+                    <span>{s.last.time}</span>
+                    {s.last.kind && <span>· {s.last.kind}</span>}
+                  </span>
+                  <span className="logbook-server-text">{s.last.text || (s.last.attachments ? "Anhang" : "")}</span>
+                </>
+              ) : (
+                <span className="logbook-server-last">noch kein Eintrag</span>
+              )}
+              <small>{s.count === 1 ? "1 Eintrag" : `${s.count} Einträge`}</small>
+            </button>
+          ))}
+        </section>
+      )}
+
+      {(data?.recent.length ?? 0) > 0 && (
+        <section className="lib-card logbook-recent">
+          <div className="logbook-recent-head">
+            <h2>Neueste Einträge</h2>
+            <div className="logbook-filter">
+              <button type="button" className={!filter ? "on" : ""} aria-pressed={!filter} onClick={() => setFilter(null)}>
+                Alle
+              </button>
+              {LOG_KINDS.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  className={`kind-${k.id}${filter === k.label ? " on" : ""}`}
+                  aria-pressed={filter === k.label}
+                  onClick={() => setFilter(filter === k.label ? null : k.label)}
+                >
+                  <span className="kind-dot" aria-hidden />
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ul aria-label="Neueste Einträge">
+            {shown.map((e: LogEntry, i) => (
+              <li key={`${e.pageId}|${e.at}|${i}`}>
+                <button type="button" onClick={() => open(e.bookId, e.pageId)}>
+                  <span className={`kind-dot tl-${kindId(e.kind)}`} aria-hidden />
+                  <span className="logbook-time">{e.time}</span>
+                  <strong>{e.server}</strong>
+                  <span className="logbook-text">
+                    {e.kind && <em>{e.kind} · </em>}
+                    {e.text}
+                  </span>
+                  {e.attachments && <Paperclip size={13} aria-label="mit Anhang" />}
+                  <span className="logbook-user">{e.user}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {adding && (
+        <PromptDialog
+          heading="Server hinzufügen"
+          detail={data && data.books.length > 1 ? `In „${data.books.find((b) => b.id === (chosen?.bookId ?? data.books[0].id))?.title}“ (das Logbuch des gewählten Servers)` : undefined}
+          placeholder="Name des Servers, z. B. DC01"
+          submitLabel="Hinzufügen"
+          onCancel={() => setAdding(false)}
+          onSubmit={(name) => {
+            setAdding(false);
+            const book = chosen?.bookId ?? data?.books[0]?.id;
+            if (!book) return;
+            void addServer(book, name).then(
+              (id) => {
+                setServer(id);
+                load();
+              },
+              (e) => onError(`Server nicht hinzugefügt: ${errText(e)}`),
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}

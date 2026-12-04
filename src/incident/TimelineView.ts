@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { HIDDEN, IMPORTANT, TIMELINE, entryHead, parseEntry, type Entry } from "./incident";
+import { HIDDEN, IMPORTANT, LOGBOOK, TIMELINE, entryHead, parseEntry, type Entry } from "./incident";
 
 /**
  * Draws the list below a "Zeitlinie" heading as a timeline: a line with a coloured
@@ -23,13 +23,17 @@ interface Found {
 }
 
 /** The timeline list (if any) and its parsed entries. */
-export function findTimeline(doc: PMNode): { listPos: number; list: PMNode; entries: Found[] } | null {
+export function findTimeline(doc: PMNode): { listPos: number; list: PMNode; entries: Found[]; logbook: boolean } | null {
   let afterHeading = false;
-  let result: { listPos: number; list: PMNode; entries: Found[] } | null = null;
+  let logbook = false;
+  let result: { listPos: number; list: PMNode; entries: Found[]; logbook: boolean } | null = null;
   doc.forEach((node, offset) => {
     if (result) return;
     if (node.type.name === "heading") {
-      afterHeading = node.textContent.trim().toLowerCase() === TIMELINE.toLowerCase();
+      // An incident's "Zeitlinie", or a server's "Logbuch" (a "## …"; the page's title may read the same).
+      const title = (node.attrs.level ?? 2) >= 2 ? node.textContent.trim().toLowerCase() : "";
+      afterHeading = title === TIMELINE.toLowerCase() || title === LOGBOOK.toLowerCase();
+      logbook = title === LOGBOOK.toLowerCase();
       return;
     }
     if (!afterHeading || node.type.name !== "bulletList") return;
@@ -49,7 +53,7 @@ export function findTimeline(doc: PMNode): { listPos: number; list: PMNode; entr
       const entry = parseEntry(text);
       if (entry) entries.push({ itemPos, textStart, at, entry });
     });
-    result = { listPos: offset, list: node, entries };
+    result = { listPos: offset, list: node, entries, logbook };
   });
   return result;
 }
@@ -107,6 +111,8 @@ function decorations(state: EditorState): DecorationSet {
       decos.push(Decoration.inline(f.at[tagsFrom], f.at[e.headTo - 1] + 1, { class: "tl-tags" }));
     }
     const itemPos = f.itemPos;
+    // A logbook has no report: nothing to mark or hide.
+    if (tl.logbook) continue;
     decos.push(
       Decoration.widget(
         f.textStart + (item.firstChild?.content.size ?? 0),

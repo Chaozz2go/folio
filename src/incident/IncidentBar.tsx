@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Paperclip, Plus, Search, Star, UserCheck, X } from "lucide-react";
-import { appendTimeline, incidentChecklist, markRunbookChecked, readPage, saveFile, saveImage } from "../api/shelf";
-import { listsFromHtml } from "./pasteList";
+import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Plus, Search, UserCheck, X } from "lucide-react";
+import { appendTimeline, incidentChecklist, markRunbookChecked, readPage } from "../api/shelf";
+import { EntryComposer } from "./EntryComposer";
 import type { Runbook } from "../api/types";
 import { hrefFor, runbookTasks, runbooksFor } from "../runbook/runbook";
 import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
 import { runbooksChanged } from "../runbook/useRunbooks";
 import "../runbook/runbook.css";
 import type { PageHeaderContext } from "../book/PaperEditor";
-import { markdownDestination } from "../editor/BookImage";
 import { serializeEditor } from "../editor/markdown";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import {
@@ -64,7 +63,6 @@ interface Props {
 }
 
 /** Pictures a timeline entry takes, and their file extension. */
-const IMAGE_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -102,27 +100,10 @@ export function IncidentBar({
   const f = readFields(ctx.frontMatter);
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [systemsText, setSystemsText] = useState(f.systeme ?? "");
-  const [entry, setEntry] = useState("");
-  const [kind, setKind] = useState<Kind | null>(null);
-  const [important, setImportant] = useState(false);
-  const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [review, setReview] = useState<Runbook[] | null>(null);
   const [picking, setPicking] = useState(false);
   const [askRemove, setAskRemove] = useState<string | null>(null);
-  const [storing, setStoring] = useState(0);
-  const [shots, setShots] = useState<{ href: string; preview: string }[]>([]);
-  /** Other files (a log, a pcap …): stored in the book's files, linked from the entry. */
-  const [attached, setAttached] = useState<{ href: string; name: string }[]>([]);
-  // Previews are freed when the incident closes.
-  const shotsRef = useRef(shots);
-  shotsRef.current = shots;
-  useEffect(
-    () => () => {
-      for (const s of shotsRef.current) if (s.preview) URL.revokeObjectURL(s.preview);
-    },
-    [],
-  );
   const [taken, setTaken] = useState<string | null>(null);
   const [, tick] = useState(0);
   useEffect(
@@ -233,80 +214,18 @@ export function IncidentBar({
     change({ systeme: clean });
   };
 
-  /**
-   * Files pasted, dropped or chosen for the entry, stored in the book right away: pictures as
-   * screenshots, anything else (logs, pcaps, ZIPs …) in its files.
-   */
-  const addFiles = async (files: File[]) => {
-    for (const file of files) {
-      setStoring((n) => n + 1);
-      try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const ext = IMAGE_EXT[file.type];
-        if (ext) {
-          const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-          const name = `screenshot-${stamp}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
-          const href = await saveImage(bookId, name, bytes);
-          const preview = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : "";
-          setShots((old) => [...old, { href, preview }]);
-        } else {
-          const name = file.name || "Datei";
-          const href = await saveFile(bookId, name, bytes);
-          setAttached((old) => [...old, { href, name: href.split("/").pop() || name }]);
-        }
-      } catch (e) {
-        onError(`„${file.name || "Datei"}“ nicht gespeichert: ${errText(e)}`);
-      } finally {
-        setStoring((n) => n - 1);
-      }
-    }
-    return files.length > 0;
-  };
-
-  const addEntry = async () => {
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    // The text, then each screenshot on a line of its own (inside the same entry).
-    const text = [
-      entry.trim(),
-      ...shots.map((s) => `![Screenshot ${time}](${markdownDestination(s.href)})`),
-      ...attached.map((f) => `[📎 ${f.name.replace(/([[\]\\])/g, "\\$1")}](${markdownDestination(f.href)})`),
-    ]
-      .filter(Boolean)
-      .join("\n");
-    // A picture still being stored would land in the next entry.
-    if (!text || sending || storing > 0) return;
-    const done = () => {
-      setEntry("");
-      setImportant(false);
-      for (const s of shots) if (s.preview) URL.revokeObjectURL(s.preview);
-      setShots([]);
-      setAttached([]);
-    };
+  /** An entry from the composer: into the open editor, or straight into the file. */
+  const submitEntry = async (text: string, kind: string | null, important: boolean, now: Date) => {
     if (ctx.editable) {
-      try {
-        if (!insertTimelineEntries(ctx.editor, [timelineLine(userName, text, now, kind, important)])) {
-          throw new Error("Der Editor konnte den Eintrag nicht übernehmen.");
-        }
-        done();
-      } catch (e) {
-        onError(`Eintrag nicht gespeichert: ${errText(e)}`);
+      if (!insertTimelineEntries(ctx.editor, [timelineLine(userName, text, now, kind as Kind | null, important)])) {
+        throw new Error("Der Editor konnte den Eintrag nicht übernehmen.");
       }
       return;
     }
     // Reading (or someone else edits): straight into the file; an open editor elsewhere takes it over.
-    setSending(true);
-    try {
-      await appendTimeline(pageId, text, kind, important);
-      done();
-      await ctx.reload();
-    } catch (e) {
-      onError(`Eintrag nicht gespeichert: ${errText(e)}`);
-    } finally {
-      setSending(false);
-    }
+    await appendTimeline(pageId, text, kind as Kind | null, important);
+    await ctx.reload();
   };
-
   const fix = timeToFix(f);
   const chosen = (f.systeme ?? "")
     .split(",")
@@ -531,128 +450,7 @@ export function IncidentBar({
       )}
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
       {!readOnly && (
-        <div className="incident-entry">
-          <div className="incident-kinds" role="radiogroup" aria-label="Art des Eintrags">
-            {KINDS.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                role="radio"
-                aria-checked={kind === k.id}
-                className={`kind-${k.id}${kind === k.id ? " chosen" : ""}`}
-                onClick={() => setKind(kind === k.id ? null : k.id)}
-              >
-                <span className="kind-dot" />
-                {k.label}
-              </button>
-            ))}
-          </div>
-          <div className="incident-entry-row">
-            <button
-              type="button"
-              className={`incident-star${important ? " on" : ""}`}
-              aria-pressed={important}
-              aria-label="Als wichtig markieren"
-              title="Als wichtig markieren"
-              onClick={() => setImportant((v) => !v)}
-            >
-              <Star size={15} />
-            </button>
-            <textarea
-              aria-label="Neuer Eintrag in der Zeitlinie"
-              placeholder="Was ist passiert, was wurde getan? Enter trägt es mit Uhrzeit und Namen ein, Umschalt+Enter macht eine neue Zeile, Strg+V fügt einen Screenshot an, Dateien (Logs, pcap …) per Büroklammer oder hineinziehen."
-              rows={Math.min(10, Math.max(2, entry.split("\n").length))}
-              value={entry}
-              onChange={(e) => setEntry(e.target.value)}
-              onPaste={(e) => {
-                // A list from a web page, Teams or a mail: its points come along.
-                const list = listsFromHtml(e.clipboardData?.getData("text/html") ?? "");
-                if (list) {
-                  e.preventDefault();
-                  const box = e.currentTarget;
-                  const from = box.selectionStart ?? entry.length;
-                  const to = box.selectionEnd ?? from;
-                  const before = entry.slice(0, from);
-                  setEntry(`${before}${before && !before.endsWith("\n") ? "\n" : ""}${list}${entry.slice(to)}`);
-                  return;
-                }
-                // Excel and Word put text and a picture of it on the clipboard: the text wins.
-                if (e.clipboardData?.getData("text/plain")) return;
-                const files = Array.from(e.clipboardData?.files ?? []);
-                if (files.length > 0) {
-                  e.preventDefault();
-                  void addFiles(files);
-                }
-              }}
-              onDragOver={(e) => {
-                if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) e.preventDefault();
-              }}
-              onDrop={(e) => {
-                const files = Array.from(e.dataTransfer?.files ?? []);
-                if (files.length > 0) {
-                  e.preventDefault();
-                  void addFiles(files);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void addEntry();
-                }
-              }}
-            />
-            <label className="incident-btn incident-attach" title="Datei oder Screenshot anhängen (Log, pcap, Bild …)">
-              <Paperclip size={15} />
-              <span className="sr-only">Datei oder Screenshot anhängen</span>
-              <input
-                type="file"
-                multiple
-                hidden
-                onChange={(e) => {
-                  const files = Array.from(e.target.files ?? []);
-                  e.target.value = "";
-                  void addFiles(files);
-                }}
-              />
-            </label>
-            <button type="button" className="incident-btn" disabled={(!entry.trim() && shots.length === 0 && attached.length === 0) || sending || storing > 0} onClick={() => void addEntry()}>
-              <Plus size={15} />
-              Eintragen
-            </button>
-          </div>
-          {attached.length > 0 && (
-            <div className="incident-files">
-              {attached.map((f) => (
-                <span key={f.href} className="incident-file">
-                  <Paperclip size={12} aria-hidden />
-                  <span>{f.name}</span>
-                  <button type="button" aria-label={`${f.name} entfernen`} onClick={() => setAttached((old) => old.filter((x) => x !== f))}>
-                    <X size={12} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          {shots.length > 0 && (
-            <div className="incident-shots">
-              {shots.map((shot, i) => (
-                <span key={shot.href} className="incident-shot">
-                  <img src={shot.preview || undefined} alt={`Screenshot ${i + 1}`} />
-                  <button
-                    type="button"
-                    aria-label="Screenshot entfernen"
-                    onClick={() => {
-                      if (shot.preview) URL.revokeObjectURL(shot.preview);
-                      setShots((old) => old.filter((x) => x !== shot));
-                    }}
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <EntryComposer bookId={bookId} kinds={KINDS} withImportant submit={submitEntry} onError={onError} />
       )}
 
       {review && <RunbookReview runbooks={review} onSkip={() => setReview(null)} onDone={(v) => void applyReview(v)} />}

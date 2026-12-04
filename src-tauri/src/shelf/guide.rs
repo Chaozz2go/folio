@@ -40,6 +40,7 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("05 Zusammenarbeit", "04 Akten.md", include_str!("../../guide/05 Zusammenarbeit/04 Akten.md")),
     ("05 Zusammenarbeit", "05 Incidents-Übersicht.md", include_str!("../../guide/05 Zusammenarbeit/05 Incidents-Übersicht.md")),
     ("05 Zusammenarbeit", "06 Team-Übersicht.md", include_str!("../../guide/05 Zusammenarbeit/06 Team-Übersicht.md")),
+    ("05 Zusammenarbeit", "07 Server-Logbuch.md", include_str!("../../guide/05 Zusammenarbeit/07 Server-Logbuch.md")),
 ];
 
 /// Marks a shelf that Folio has set up (so a deleted guide does not come back).

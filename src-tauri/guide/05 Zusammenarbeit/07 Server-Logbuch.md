@@ -1,0 +1,30 @@
+# Server-Logbuch
+
+Im **Server-Logbuch** hältst du fest, was an welchem Server wann gemacht wurde: Updates, Änderungen, Störungen, kurze Notizen. Jeder Server hat eine eigene Seite, der neueste Eintrag steht oben.
+
+## Anlegen
+
+**Logbuch** in der Navigation öffnet die Übersicht. Gibt es noch keins, legt **Server-Logbuch anlegen** es an. Alternativ wählst du beim **Neuen Buch** die Art **Server-Logbuch**. Im Team-Bereich teilen sich alle dasselbe Logbuch.
+
+**Server hinzufügen** legt für einen Server eine Seite an, zum Beispiel `DC01` oder `EX01`. Unter der Überschrift der Seite kannst du festhalten, was den Server ausmacht (Rolle, Standort, Wartungsfenster); die Einträge stehen darunter im Abschnitt **Logbuch**.
+
+## Eintragen
+
+Oben in der Übersicht wählst du den **Server**, die **Art** und schreibst los:
+
+| Art          | Wofür                                     |
+| ------------ | ----------------------------------------- |
+| **Wartung**  | Updates, Neustarts, geplante Arbeiten     |
+| **Änderung** | Konfiguration, neue Freigaben, Regeln     |
+| **Störung**  | Ausfälle, Fehler, was dagegen getan wurde |
+| **Notiz**    | Alles, was man sich merken sollte         |
+
+**Enter** trägt den Eintrag mit Datum, Uhrzeit und deinem Namen ein. Wie bei Incidents gehen **Screenshots** mit **Strg + V**, **Dateien** (Logs, Exporte …) über die **Büroklammer** oder durch Hineinziehen, und **Aufzählungen** bleiben Aufzählungen. Dasselbe Eingabefeld steht auch oben auf jeder Server-Seite.
+
+## Überblick
+
+- Die **Server-Karten** zeigen jeden Server mit seinem letzten Eintrag und der Zahl der Einträge; ein Klick öffnet seine Seite.
+- **Neueste Einträge** listet die letzten Einträge aller Server, filterbar nach Art.
+
+> [!TIP]
+> Ein Klick auf einen angehängten Log öffnet die Vorschau mit Suche, ohne dass ein Programm starten muss.
