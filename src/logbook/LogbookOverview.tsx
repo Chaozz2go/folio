@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NotebookPen, Paperclip, Plus } from "lucide-react";
 import { addServer, appendLog, createLogbook, logbookOverview } from "../api/shelf";
 import type { LogEntry, LogbookOverview as Data } from "../api/types";
@@ -25,14 +25,34 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
   const [filter, setFilter] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
+  // Only the newest answer counts (on a team folder an older one may come back later).
+  const asked = useRef(0);
   const load = useCallback(() => {
-    logbookOverview().then(setData, (e) => onError(errText(e)));
+    const n = ++asked.current;
+    logbookOverview().then(
+      (d) => n === asked.current && setData(d),
+      (e) => n === asked.current && onError(errText(e)),
+    );
   }, [onError]);
   useEffect(load, [load]);
-  useShelfChanged(load);
+  // Changes elsewhere on the shelf leave the logbooks alone; a burst of changes reads once.
+  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(later.current), []);
+  const bookIds = useRef<string[]>([]);
+  bookIds.current = data?.books.map((b) => b.id) ?? [];
+  useShelfChanged((ids) => {
+    const known = bookIds.current;
+    if (known.length > 0 && ids.length > 0 && !ids.some((id) => known.some((b) => id === b || id.startsWith(`${b}/`)))) return;
+    clearTimeout(later.current);
+    later.current = setTimeout(load, 400);
+  });
 
   const servers = data?.servers ?? [];
   const chosen = servers.find((s) => s.pageId === server) ?? servers[0];
+  // The server chosen stays chosen, whatever comes before it in the list later.
+  useEffect(() => {
+    if (!server && servers[0]) setServer(servers[0].pageId);
+  }, [server, servers]);
   const open = (bookId: string, pageId: string) => requestLeave(() => openBook(bookId, pageId));
 
   if (data && data.books.length === 0) {
@@ -78,7 +98,8 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
         </div>
         {chosen ? (
           <EntryComposer
-            key={chosen.pageId}
+            // (A draft stays when another server is chosen in the same logbook.)
+            key={chosen.bookId}
             bookId={chosen.bookId}
             kinds={LOG_KINDS}
             label={`Neuer Eintrag im Logbuch von ${chosen.title}`}
@@ -162,6 +183,7 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
       {adding && (
         <PromptDialog
           heading="Server hinzufügen"
+          detail={data && data.books.length > 1 ? `In „${data.books.find((b) => b.id === (chosen?.bookId ?? data.books[0].id))?.title}“ (das Logbuch des gewählten Servers)` : undefined}
           placeholder="Name des Servers, z. B. DC01"
           submitLabel="Hinzufügen"
           onCancel={() => setAdding(false)}

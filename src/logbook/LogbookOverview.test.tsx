@@ -4,8 +4,18 @@ import * as shelfApi from "../api/shelf";
 import type { LogbookOverview as Data, LogEntry } from "../api/types";
 import { LogbookOverview } from "./LogbookOverview";
 
-const app = vi.hoisted(() => ({ openBook: vi.fn(), requestLeave: vi.fn((go: () => void) => go()), team: { userName: "Chris" } }));
-vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
+const app = vi.hoisted(() => ({
+  openBook: vi.fn(),
+  requestLeave: vi.fn((go: () => void) => go()),
+  team: { userName: "Chris" },
+  changed: null as null | ((ids: string[]) => void),
+}));
+vi.mock("../state/AppState", () => ({
+  useApp: () => app,
+  useShelfChanged: (cb: (ids: string[]) => void) => {
+    app.changed = cb;
+  },
+}));
 vi.mock("../api/shelf", () => ({
   logbookOverview: vi.fn(),
   createLogbook: vi.fn(),
@@ -96,5 +106,50 @@ describe("LogbookOverview", () => {
     const create = await screen.findByRole("button", { name: "Server-Logbuch anlegen" });
     await act(async () => fireEvent.click(create));
     expect(api.createLogbook).toHaveBeenCalledWith("Server-Logbuch");
+  });
+
+  it("keeps what is being written when someone else adds a server meanwhile", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<LogbookOverview onError={vi.fn()} />);
+      await act(async () => {});
+      const input = screen.getByLabelText("Neuer Eintrag im Logbuch von DC01");
+      fireEvent.change(input, { target: { value: "halb geschrieben" } });
+      api.logbookOverview.mockResolvedValue({
+        ...DATA,
+        servers: [{ bookId: "L", pageId: "L/01 Server/APP01.md", title: "APP01", count: 0, last: null }, ...DATA.servers],
+      });
+      await act(async () => {
+        app.changed?.(["L/01 Server/APP01.md"]);
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(api.logbookOverview).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText("Neuer Eintrag im Logbuch von DC01")).toHaveValue("halb geschrieben");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads again only for changes in a logbook, and only once for a burst", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<LogbookOverview onError={vi.fn()} />);
+      await act(async () => {});
+      api.logbookOverview.mockClear();
+      await act(async () => {
+        app.changed?.(["IT-Handbuch/01 Netz/01 VLAN.md"]);
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(api.logbookOverview).not.toHaveBeenCalled();
+      await act(async () => {
+        app.changed?.(["L/01 Server/DC01.md"]);
+        app.changed?.(["L/01 Server/FS01.md"]);
+        app.changed?.(["L"]);
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(api.logbookOverview).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

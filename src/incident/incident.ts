@@ -288,7 +288,8 @@ function sectionTarget(editor: Editor, title: string, listType: string): { listS
         done = true;
         return;
       }
-      if (node.textContent.trim().toLowerCase() === title.toLowerCase()) headingEnd = offset + node.nodeSize;
+      // A section is a "## …" (the page's "# title" may read the same, e.g. a server "Logbuch").
+      if ((node.attrs.level ?? 2) >= 2 && node.textContent.trim().toLowerCase() === title.toLowerCase()) headingEnd = offset + node.nodeSize;
       return;
     }
     if (headingEnd >= 0 && node.type.name === listType) {

@@ -36,6 +36,20 @@ describe("server logbook", () => {
     }
   });
 
+  it("a server called Logbuch keeps its title: the entries go under its section", () => {
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (s) => s }),
+      content: "# Logbuch\n\nDer Server heißt so.\n\n## Logbuch\n\n- **1** a\n",
+      contentType: "markdown",
+    });
+    try {
+      insertLogEntries(editor, [logLine("Chris", "neu", d, null)]);
+      expect(serializeEditor(editor)).toContain("# Logbuch\n\nDer Server heißt so.\n\n## Logbuch\n\n- **04.12.2026 13:10** Chris: neu\n- **1** a");
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it("an empty page gets its logbook", () => {
     const editor = new Editor({ extensions: createExtensions({ resolveImage: (s) => s }), content: "# FS01\n", contentType: "markdown" });
     try {

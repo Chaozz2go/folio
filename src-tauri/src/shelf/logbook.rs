@@ -42,8 +42,13 @@ pub fn create_logbook(root: &Path, title: &str) -> Result<BookSummary> {
 
 /// A page for the server `name` (in the chapter "Server"); returns its id.
 pub fn add_server(root: &Path, book_id: &str, name: &str) -> Result<String> {
-    let name = name.trim();
-    if name.is_empty() {
+    // The name as it can stand in a folder (no / \\ : …, no trailing dot): checked and written so.
+    if name.trim().is_empty() {
+        return Err(ShelfError::Invalid("Bitte einen Namen für den Server angeben.".into()));
+    }
+    let clean = super::names::sanitize_name(name.trim());
+    let name = clean.trim();
+    if name.trim_matches(['-', '_', '.']).is_empty() {
         return Err(ShelfError::Invalid("Bitte einen Namen für den Server angeben.".into()));
     }
     let book = load_book(root, book_id)?;
@@ -167,12 +172,16 @@ pub struct Overview {
 const RECENT: usize = 100;
 
 fn sortable(time: &str) -> String {
-    // dd.mm.yyyy HH:MM -> yyyy-mm-dd HH:MM
+    // dd.mm.yyyy HH:MM -> yyyy-mm-dd HH:MM; anything else sorts last.
     let (date, clock) = time.split_once(' ').unwrap_or((time, ""));
+    let digits = |s: &str, n: std::ops::RangeInclusive<usize>| n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
     let parts: Vec<&str> = date.split('.').collect();
     match parts.as_slice() {
-        [d, m, y] if !y.is_empty() => format!("{y:0>4}-{m:0>2}-{d:0>2} {clock:0>5}"),
-        _ => format!("0000-00-00 {clock}"),
+        [d, m, y] if digits(d, 1..=2) && digits(m, 1..=2) && digits(y, 4..=4) => {
+            let clock = if clock.len() <= 5 && clock.bytes().all(|b| b.is_ascii_digit() || b == b':') { clock } else { "" };
+            format!("{y}-{m:0>2}-{d:0>2} {clock:0>5}")
+        }
+        _ => "0000-00-00 00:00".to_string(),
     }
 }
 
@@ -284,6 +293,17 @@ mod tests {
         assert_eq!(read_page(root, &dc).unwrap(), "# DC01\n\n## Logbuch\n\n");
         assert!(add_server(root, &book.id, "DC01").is_err(), "one page per server");
         assert!(add_server(root, &book.id, "  ").is_err());
+        // The name as it can stand in a folder, also for the check and the heading.
+        assert!(add_server(root, &book.id, "DC01.").is_err(), "the same as DC01");
+        let odd = add_server(root, &book.id, "a/b").unwrap();
+        assert!(read_page(root, &odd).unwrap().starts_with("# a-b\n"), "{}", read_page(root, &odd).unwrap());
+    }
+
+    #[test]
+    fn a_date_that_is_none_sorts_last() {
+        assert_eq!(sortable("04.12.2026 13:10"), "2026-12-04 13:10");
+        assert!(sortable("x.y.z 1") < sortable("01.01.2000 00:00"));
+        assert!(sortable("04.12.26 13:10") < sortable("01.01.2000 00:00"), "no year of four digits");
     }
 
     #[test]

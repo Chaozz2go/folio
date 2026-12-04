@@ -6,6 +6,8 @@ interface Props {
   initialValue?: string;
   placeholder?: string;
   submitLabel: string;
+  /** A line below the heading (what the value is for). */
+  detail?: string;
   /** Allows submitting an empty value (e.g. to remove something). */
   allowEmpty?: boolean;
   onSubmit(value: string): void;
@@ -18,6 +20,7 @@ export function PromptDialog({
   initialValue = "",
   placeholder,
   submitLabel,
+  detail,
   allowEmpty,
   onSubmit,
   onCancel,
@@ -37,6 +40,7 @@ export function PromptDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <h2>{heading}</h2>
+        {detail && <p className="dialog-detail">{detail}</p>}
         <input
           autoFocus
           placeholder={placeholder}

@@ -30,8 +30,8 @@ export function findTimeline(doc: PMNode): { listPos: number; list: PMNode; entr
   doc.forEach((node, offset) => {
     if (result) return;
     if (node.type.name === "heading") {
-      // An incident's "Zeitlinie", or a server's "Logbuch".
-      const title = node.textContent.trim().toLowerCase();
+      // An incident's "Zeitlinie", or a server's "Logbuch" (a "## …"; the page's title may read the same).
+      const title = (node.attrs.level ?? 2) >= 2 ? node.textContent.trim().toLowerCase() : "";
       afterHeading = title === TIMELINE.toLowerCase() || title === LOGBOOK.toLowerCase();
       logbook = title === LOGBOOK.toLowerCase();
       return;
