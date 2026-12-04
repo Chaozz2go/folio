@@ -31,6 +31,8 @@ const GfmTable = Table.extend({
 export interface ExtensionOptions {
   /** Maps a relative image src (`../bilder/x.png`) to a loadable URL for rendering. */
   resolveImage: (relSrc: string) => string;
+  /** Ticked-off tasks stay even when they name someone (an incident book's record). */
+  keepTicked?: () => boolean;
 }
 
 /** The single extension set used by the editor UI and by Markdown parse/serialize. */
@@ -51,7 +53,7 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
     QuoteOrCallout,
     TaskList,
     TaskItem.configure({ nested: true }),
-    RecurringTasks,
+    RecurringTasks.configure({ keepTicked: opts.keepTicked ?? (() => false) }),
     GfmTable.configure({ resizable: false }),
     TableRow,
     TableHeader,

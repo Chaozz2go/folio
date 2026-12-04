@@ -10,7 +10,14 @@ const app = vi.hoisted(() => ({
   requestLeave: vi.fn(),
   team: { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "privat" },
 }));
-vi.mock("../api/shelf", () => ({ myTasks: vi.fn(), completeTask: vi.fn(), myMentions: vi.fn() }));
+vi.mock("../api/shelf", () => ({
+  myTasks: vi.fn(),
+  completeTask: vi.fn(),
+  myMentions: vi.fn(),
+  addTask: vi.fn(),
+  finishMention: vi.fn(),
+  teamMembers: vi.fn(),
+}));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
 
@@ -116,5 +123,42 @@ describe("mentions in Meine Aufgaben", () => {
     const list = await screen.findByRole("region", { name: "Erwähnungen" });
     fireEvent.click(within(list).getByRole("button", { name: "Alle gesehen" }));
     expect(screen.queryByRole("region", { name: "Erwähnungen" })).toBeNull();
+  });
+
+  it("makes a task right here, without picking a book", async () => {
+    api.addTask.mockResolvedValue("Eingang/01 Aufgaben/01 Aufgaben.md");
+    api.teamMembers.mockResolvedValue(["Anna Müller"]);
+    render(<TasksPage onError={vi.fn()} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /Neue Aufgabe/ }));
+    const dialog = screen.getByRole("dialog", { name: "Neue Aufgabe" });
+    fireEvent.change(within(dialog).getByLabelText("Aufgabe"), { target: { value: "Toner bestellen" } });
+    fireEvent.change(within(dialog).getByLabelText("Wiederholen"), { target: { value: "monatlich" } });
+    api.myTasks.mockClear();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Aufgabe anlegen" })));
+    expect(api.addTask).toHaveBeenCalledWith("privat", "Toner bestellen @Chris monatlich");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.myTasks).toHaveBeenCalled();
+  });
+
+  it("shows which tasks come back", async () => {
+    api.myTasks.mockResolvedValue([task("Band wechseln @Chris jeden Montag bis 07.12.2099", "07.12.2099")]);
+    render(<TasksPage onError={vi.fn()} />);
+    await screen.findAllByText(/Band wechseln/);
+    expect(screen.getByTitle("Kommt nach dem Abhaken wieder: jeden Montag")).toBeInTheDocument();
+  });
+
+  it("lets a line that mentions me go once it is done", async () => {
+    const m = { area: "privat" as const, pageId: "B/01 K/01 S.md", bookId: "B", bookTitle: "Notizen", pageTitle: "S", line: 4, text: "@Chris mach das bitte", comment: null, by: "", at: 0, removable: true };
+    api.myMentions.mockResolvedValue([m, { ...m, line: 0, text: "Kommentar @Chris", comment: "c1", by: "Anna", removable: false }]);
+    api.finishMention.mockResolvedValue(undefined);
+    render(<TasksPage onError={vi.fn()} />);
+    const row = (await screen.findByText("@Chris mach das bitte")).closest("li")!;
+    await act(async () => fireEvent.click(within(row).getByRole("checkbox", { name: "„@Chris mach das bitte“ erledigt" })));
+    expect(api.finishMention).toHaveBeenCalledWith(m);
+    expect(screen.queryByText("@Chris mach das bitte")).toBeNull();
+    // A comment is only seen, not taken out.
+    const comment = screen.getByText("Kommentar @Chris").closest("li")!;
+    expect(within(comment).queryByRole("checkbox")).toBeNull();
   });
 });

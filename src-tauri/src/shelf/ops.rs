@@ -785,6 +785,75 @@ pub fn move_page(
 
 /// Title of the book quick notes go into.
 pub const INBOX: &str = "Eingang";
+/// The team's book for tasks that belong in no other book.
+pub const TEAM_TASKS: &str = "Aufgaben";
+const TASKS: &str = "Aufgaben";
+
+/// A task that belongs in no particular book ("Neue Aufgabe" under Meine Aufgaben): it goes
+/// at the end of the page "Aufgaben" in the book `book_title` (all made on first use).
+/// Returns the page id.
+pub fn add_task(root: &Path, book_title: &str, line: &str) -> Result<String> {
+    check_task_line(line)?;
+    let page_id = task_page(root, book_title)?;
+    append_task(root, &page_id, line)?;
+    Ok(page_id)
+}
+
+fn check_task_line(line: &str) -> Result<()> {
+    let line = line.trim();
+    if line.is_empty() || line.contains(['\n', '\r']) {
+        return Err(ShelfError::Invalid("Eine Aufgabe ist eine Zeile Text.".into()));
+    }
+    Ok(())
+}
+
+/// The page "Aufgaben" in the book `book_title` (made on first use, see [`add_task`]).
+pub fn task_page(root: &Path, book_title: &str) -> Result<String> {
+    let book_id = match scan_shelf(root)?.into_iter().find(|b| b.title == book_title) {
+        Some(b) => b.id,
+        None => {
+            let book = create_book_standard(root, book_title)?;
+            let _ = set_book_style(root, &book.id, Some("Aufgaben, die in kein anderes Buch gehören"), Some("list-checks"));
+            // Its "Kapitel 1" with "Seite 1" become "Aufgaben".
+            if let Some(chapter) = load_book(root, &book.id)?.chapters.first() {
+                rename_entry(root, &chapter.id, TASKS)?;
+            }
+            if let Some(page) = load_book(root, &book.id)?.chapters.first().and_then(|c| c.pages.first()) {
+                let id = rename_entry(root, &page.id, TASKS)?;
+                write_page(root, &id, &format!("# {TASKS}\n\n"))?;
+            }
+            book.id
+        }
+    };
+    let book = load_book(root, &book_id)?;
+    let chapter_id = match book.chapters.iter().find(|c| c.title == TASKS) {
+        Some(c) => c.id.clone(),
+        None => create_chapter(root, &book_id, TASKS)?.id,
+    };
+    let chapter = load_book(root, &book_id)?.chapters.into_iter().find(|c| c.id == chapter_id).ok_or(ShelfError::NotFound(chapter_id.clone()))?;
+    let page_id = match chapter.pages.iter().find(|p| p.title == TASKS && p.id.ends_with(".md")) {
+        Some(p) => p.id.clone(),
+        None => create_page(root, &chapter_id, TASKS, None, &format!("# {TASKS}\n\n"))?.id,
+    };
+    Ok(page_id)
+}
+
+/// The page `md` with `- [ ] line` added at its end.
+pub fn with_task(md: &str, line: &str) -> Result<String> {
+    check_task_line(line)?;
+    let mut md = md.to_string();
+    if !md.is_empty() && !md.ends_with('\n') {
+        md.push('\n');
+    }
+    md.push_str(&format!("- [ ] {}\n", line.trim()));
+    Ok(md)
+}
+
+/// Adds `- [ ] line` at the end of the page.
+pub fn append_task(root: &Path, page_id: &str, line: &str) -> Result<()> {
+    let md = with_task(&read_page(root, page_id)?, line)?;
+    write_page(root, page_id, &md)
+}
 
 /// A new, empty note page in the book "Eingang" (created on first use, with a
 /// chapter "Notizen"). Returns the page id.
@@ -810,7 +879,8 @@ pub fn quick_note(root: &Path, title: &str, time: &str) -> Result<String> {
         }
     };
     let book = load_book(root, &book_id)?;
-    let chapter = match book.chapters.first() {
+    // Not into the tasks' chapter (see `add_task`).
+    let chapter = match book.chapters.iter().find(|c| c.title != TASKS) {
         Some(c) => c.clone(),
         None => {
             let id = create_chapter(root, &book_id, "Notizen")?.id;
@@ -1878,6 +1948,28 @@ mod tests {
         let bin = list_deleted(root);
         assert_eq!(bin.len(), 1);
         assert!(bin[0].deleted_ms > 0);
+    }
+
+    #[test]
+    fn a_task_without_a_book_goes_to_its_own_page() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let first = add_task(root, INBOX, "Backup-Band wechseln @Chris jeden Montag bis 07.12.2026").unwrap();
+        let again = add_task(root, INBOX, "Toner bestellen @Chris").unwrap();
+        assert_eq!(first, again, "one page for all of them");
+        assert!(first.ends_with("Aufgaben/01 Aufgaben.md"), "{first}");
+        assert_eq!(
+            read_page(root, &first).unwrap(),
+            "# Aufgaben\n\n- [ ] Backup-Band wechseln @Chris jeden Montag bis 07.12.2026\n- [ ] Toner bestellen @Chris\n"
+        );
+        // The book "Eingang" with its notes gets a chapter of its own for them.
+        let note = quick_note(root, "Notizen 03.12.2026", "21:00").unwrap();
+        assert!(note.contains(" Notizen/"), "notes keep their own chapter: {note}");
+        let book = scan_shelf(root).unwrap().into_iter().find(|b| b.title == INBOX).unwrap();
+        let chapters: Vec<String> = load_book(root, &book.id).unwrap().chapters.into_iter().map(|c| c.title).collect();
+        assert!(chapters.contains(&"Aufgaben".to_string()), "{chapters:?}");
+        assert!(add_task(root, INBOX, "zwei\n- [ ] Zeilen").is_err());
+        assert!(add_task(root, INBOX, "  ").is_err());
     }
 
     #[test]

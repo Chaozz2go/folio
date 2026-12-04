@@ -15,9 +15,19 @@ Beim Tippen von `@` schlägt Folio die Namen aller vor, die den Team-Ordner benu
 
 Steht ein Datum dabei (`bis 15.12.2026` oder `bis 15.12.`), sortiert Folio danach: **Überfällig**, **Heute**, **Nächste 7 Tage**, **Später** und **Ohne Datum**. In deinen privaten Büchern erscheinen auch Aufgaben mit Datum, die niemanden nennen.
 
+## Neue Aufgabe
+
+Oben rechts unter **Meine Aufgaben** legt **Neue Aufgabe** eine Aufgabe an, ohne dass du ein Buch wählen oder Schreibregeln kennen musst: Aufgabe, **Für** (vorgegeben bist du), **Fällig am** und **Wiederholen**, dazu Privat oder Team. Unten im Formular steht, wie die Zeile im Buch aussehen wird. Sie landet auf der Seite „Aufgaben“, privat im Buch „Eingang“, im Team im Buch „Aufgaben“.
+
+Beim Schreiben einer Seite öffnet `/` → **Aufgabe für jemanden …** dasselbe Formular und fügt die Aufgabe an der Stelle ein.
+
+## Abgehakt verschwindet
+
+Steht in einer Aufgabe jemand mit `@` (`- [ ] @Patrick Drucker tauschen`), verschwindet die Zeile beim Abhaken aus dem Buch, auf der Seite wie unter **Meine Aufgaben**. Aufgaben ohne `@`, etwa Checklisten oder Folgeaufgaben mit „— Name“, bleiben abgehakt stehen. Versehentlich abgehakt? Im Editor `Strg + Z`, sonst über die früheren Fassungen der Seite.
+
 ## Erwähnungen
 
-Erwähnt dich jemand mit `@Name` im Text einer Seite, in der Zeitlinie eines Incidents oder in einem Kommentar, steht das oben unter **Erwähnungen**, auch wenn es keine Aufgabe ist. Ein Klick öffnet die Seite, **Gesehen** nimmt die Erwähnung aus der Liste. Neue Erwähnungen meldet Folio unten rechts mit einem kleinen Hinweis, auch wenn du dich selbst erwähnst.
+Erwähnt dich jemand mit `@Name` im Text einer Seite, in der Zeitlinie eines Incidents oder in einem Kommentar, steht das oben unter **Erwähnungen**, auch wenn es keine Aufgabe ist. Ein Klick öffnet die Seite, **Gesehen** nimmt die Erwähnung aus der Liste. Eine Zeile im Text (etwa „@Chris mach das bitte“) hat vorne ein Kästchen: abgehakt verschwindet sie aus dem Buch. Neue Erwähnungen meldet Folio unten rechts mit einem kleinen Hinweis, auch wenn du dich selbst erwähnst.
 
 ## Erinnerung
 
@@ -37,7 +47,7 @@ Steht am Ende der Aufgabe ein Rhythmus (dahinter darf nur noch das Datum oder di
 - [ ] Zertifikate prüfen alle 3 Monate bis 15.01.2027
 ```
 
-Folio versteht `täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag` (bis `jeden Sonntag`) und `alle 2 Tage`, `alle 2 Wochen`, `alle 3 Monate` oder `alle 2 Jahre`. Der neue Termin liegt nie in der Vergangenheit. Hat die Aufgabe noch kein Datum, bekommt die neue eines.
+Folio versteht `täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag` (bis `jeden Sonntag`) und `alle 2 Tage`, `alle 2 Wochen`, `alle 3 Monate` oder `alle 2 Jahre`. Der neue Termin liegt nie in der Vergangenheit. Hat die Aufgabe noch kein Datum, bekommt die neue eines. Ein kleines 🔁 mit dem Rhythmus hinter der Aufgabe zeigt, dass Folio sie als wiederkehrend verstanden hat.
 
 > [!TIP]
 > Die Folgeaufgaben eines Incidents (`— Anna bis 15.12.2026`) landen so automatisch bei der genannten Person.

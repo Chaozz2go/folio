@@ -25,13 +25,22 @@ const onlyDueAndPerson = (tail: string) =>
   /^[\s.,;!)]*$/.test(
     tail
       .replace(/\bbis\s+\d{1,2}\.\d{1,2}\.(\d{4})?/gi, "")
-      .replace(/@\S+/g, "")
+      // "@Anna" or "@Anna Müller"
+      .replace(/@[\p{L}._-]+(\s+\p{Lu}[\p{L}-]*)?/gu, "")
       .replace(/[—–]\s*[\p{L}' -]+/gu, ""),
   );
 
+const rhythmMatch = (text: string) =>
+  [...text.matchAll(RHYTHM)].find((x) => onlyDueAndPerson(text.slice((x.index ?? 0) + x[0].length)));
+
+/** The task's rhythm as written ("jeden Montag", "alle 2 Wochen"), or null if it does not recur. */
+export function rhythmOf(text: string): string | null {
+  return rhythmMatch(text)?.[1] ?? null;
+}
+
 /** How the task steps on, or null if it has no rhythm (at its end). */
 function stepOf(text: string): Step | null {
-  const m = [...text.matchAll(RHYTHM)].find((x) => onlyDueAndPerson(text.slice((x.index ?? 0) + x[0].length)));
+  const m = rhythmMatch(text);
   if (!m) return null;
   const what = m[1].toLowerCase();
   if (m[2]) {

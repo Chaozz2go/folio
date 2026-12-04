@@ -16,6 +16,7 @@ describe("recurring tasks", () => {
     expect(renewed("Prüfen, warum das Backup täglich fehlschlägt bis 10.12.2026", today)).toBeNull();
     expect(renewed("Bericht für jeden Tag der Woche", today)).toBeNull();
     expect(renewed("Logs prüfen täglich — Anna bis 10.12.2026", today)).toBe("Logs prüfen täglich — Anna bis 11.12.2026");
+    expect(renewed("Logs prüfen jeden Montag @Anna Müller", today)).toBe("Logs prüfen jeden Montag @Anna Müller bis 07.12.2026");
     expect(renewed("Logs prüfen bis 10.12.2026 täglich", today)).toBe("Logs prüfen bis 11.12.2026 täglich");
   });
 
@@ -94,6 +95,100 @@ describe("recurring tasks", () => {
     } finally {
       reloaded.destroy();
       ro.destroy();
+    }
+  });
+
+  it("takes a task for someone out once it is ticked off, its next turn in its place", () => {
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (s) => s }),
+      content: "- [ ] @Patrick Drucker tauschen\n- [ ] Band wechseln @Chris wöchentlich bis 07.12.2099\n- [ ] Ohne Namen\n",
+      contentType: "markdown",
+    });
+    const items = () => {
+      const out: number[] = [];
+      editor.state.doc.descendants((n, p) => {
+        if (n.type.name === "taskItem") out.push(p);
+      });
+      return out;
+    };
+    try {
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(items()[0], undefined, { checked: true }));
+      expect(serializeEditor(editor)).not.toContain("Patrick");
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(items()[0], undefined, { checked: true }));
+      expect(serializeEditor(editor)).toContain("- [ ] Band wechseln @Chris wöchentlich bis 14.12.2099\n- [ ] Ohne Namen");
+      expect(serializeEditor(editor)).not.toContain("07.12.2099");
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(items()[1], undefined, { checked: true }));
+      expect(serializeEditor(editor)).toContain("- [x] Ohne Namen");
+      // Ctrl+Z brings it back.
+      editor.commands.undo();
+      editor.commands.undo();
+      expect(serializeEditor(editor)).toContain("07.12.2099");
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("keeps ticked tasks with @ in an incident's record, and @ in code names nobody", () => {
+    const make = (keepTicked: boolean) =>
+      new Editor({
+        extensions: createExtensions({ resolveImage: (s) => s, keepTicked: () => keepTicked }),
+        content: "- [ ] Doku — @Max\n- [ ] CSS `@media` anpassen\n",
+        contentType: "markdown",
+      });
+    const tickAll = (e: Editor) => {
+      const at: number[] = [];
+      e.state.doc.descendants((n, p) => {
+        if (n.type.name === "taskItem") at.push(p);
+      });
+      for (const p of at.reverse()) e.view.dispatch(e.state.tr.setNodeMarkup(p, undefined, { checked: true }));
+    };
+    const incident = make(true);
+    const page = make(false);
+    try {
+      tickAll(incident);
+      expect(serializeEditor(incident)).toContain("- [x] Doku — @Max");
+      tickAll(page);
+      expect(serializeEditor(page)).not.toContain("Doku");
+      expect(serializeEditor(page)).toContain("- [x] CSS `@media` anpassen");
+    } finally {
+      incident.destroy();
+      page.destroy();
+    }
+  });
+
+  it("takes out the only task of a list too", () => {
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (s) => s }),
+      content: "Vorher\n\n- [ ] @Patrick Drucker tauschen\n\nNachher\n",
+      contentType: "markdown",
+    });
+    try {
+      let pos = -1;
+      editor.state.doc.descendants((n, p) => {
+        if (n.type.name === "taskItem") pos = p;
+      });
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { checked: true }));
+      const md = serializeEditor(editor);
+      expect(md).not.toContain("Patrick");
+      expect(md).toContain("Vorher");
+      expect(md).toContain("Nachher");
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("marks a recurring task in the page", () => {
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (s) => s }),
+      content: "- [ ] Band wechseln jeden Montag bis 07.12.2099\n- [ ] Einmalig\n",
+      contentType: "markdown",
+    });
+    try {
+      const badges = [...editor.view.dom.querySelectorAll(".task-repeat-badge")];
+      expect(badges.map((b) => b.textContent)).toEqual(["jeden Montag"]);
+      expect(badges[0].getAttribute("title")).toBe("Kommt nach dem Abhaken wieder: jeden Montag");
+    } finally {
+      editor.destroy();
     }
   });
 });

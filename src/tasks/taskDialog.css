@@ -1,0 +1,62 @@
+.task-dialog {
+  width: min(680px, 94vw);
+}
+
+.task-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 12px;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.task-field input,
+.task-field select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.task-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.3fr;
+  gap: 10px;
+}
+
+.task-area {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.task-area label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-preview {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-size: 12.5px;
+}
+
+.task-preview code {
+  display: block;
+  margin-top: 4px;
+  color: var(--c-text);
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.task-preview p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 0;
+}

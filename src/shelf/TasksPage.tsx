@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AtSign, ListChecks, Users } from "lucide-react";
-import { completeTask, myMentions, myTasks } from "../api/shelf";
+import { AtSign, ListChecks, Plus, Repeat, Users } from "lucide-react";
+import { addTask, completeTask, finishMention, myMentions, myTasks, teamMembers } from "../api/shelf";
+import { TaskDialog } from "../tasks/TaskDialog";
+import { rhythmOf } from "../tasks/taskLine";
 import type { MyMention, MyTask } from "../api/types";
 import { markSeen, mentionKey, unseen } from "../ui/mentions";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -44,6 +46,15 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
   const [busy, setBusy] = useState<string | null>(null);
 
   const [mentions, setMentions] = useState<MyMention[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [people, setPeople] = useState<string[]>([]);
+  useEffect(() => {
+    if (!creating) return;
+    void Promise.resolve()
+      .then(() => teamMembers())
+      .then((list) => setPeople(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, [creating]);
   const load = useCallback(() => {
     myTasks().then(setTasks, (e) => onError(errText(e)));
     Promise.resolve()
@@ -84,6 +95,28 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
     }
   };
 
+  const create = async (line: string, area: MyTask["area"]) => {
+    setCreating(false);
+    try {
+      await addTask(area, line);
+      load();
+      window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
+    } catch (e) {
+      onError(`Aufgabe nicht angelegt: ${errText(e)}`);
+    }
+  };
+
+  /** A line that mentions the user is done: it leaves the page. */
+  const finish = async (m: MyMention) => {
+    try {
+      await finishMention(m);
+      setMentions((old) => old.filter((x) => !(mentionKey(x) === mentionKey(m) && x.line === m.line)));
+      window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
+    } catch (e) {
+      onError(`Nicht erledigt: ${errText(e)}`);
+    }
+  };
+
   const open = (t: { area: MyTask["area"]; bookId: string; pageId: string }) =>
     requestLeave(() => {
       const here = team?.area ?? "privat";
@@ -102,6 +135,21 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
         title="Meine Aufgaben"
         subtitle="Wo dich jemand mit @Name erwähnt, offene Aufgaben, die dich nennen (@Name oder „— Name“), und Aufgaben mit Datum aus deinen eigenen Büchern."
       />
+      <div className="task-toolbar">
+        <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+          <Plus size={16} /> Neue Aufgabe
+        </button>
+      </div>
+      {creating && (
+        <TaskDialog
+          me={team?.userName ?? ""}
+          people={people}
+          withTeam={!!team?.teamPath && team.teamReachable}
+          area={team?.area === "team" ? "team" : "privat"}
+          onSubmit={(line, area) => void create(line, area)}
+          onCancel={() => setCreating(false)}
+        />
+      )}
       {mentions.length > 0 && (
         <section className="task-group task-mentions" aria-label="Erwähnungen">
           <h2>
@@ -115,7 +163,16 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
           <ul>
             {mentions.map((m) => (
               <li key={`${mentionKey(m)}|${m.line}`}>
-                <AtSign size={15} className="task-mention-icon" aria-hidden="true" />
+                {m.removable ? (
+                  <input
+                    type="checkbox"
+                    aria-label={`„${m.text}“ erledigt`}
+                    title="Erledigt: die Zeile verschwindet aus dem Buch"
+                    onChange={() => void finish(m)}
+                  />
+                ) : (
+                  <AtSign size={15} className="task-mention-icon" aria-hidden="true" />
+                )}
                 <button type="button" className="task-text" onClick={() => open(m)} title="Seite öffnen">
                   <span>{m.text}</span>
                   <small>
@@ -166,6 +223,11 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
                     {t.bookTitle} · {t.pageTitle}
                   </small>
                 </button>
+                {rhythmOf(t.text) && (
+                  <span className="task-repeat" title={`Kommt nach dem Abhaken wieder: ${rhythmOf(t.text)}`}>
+                    <Repeat size={13} aria-hidden /> {rhythmOf(t.text)}
+                  </span>
+                )}
                 {t.due && <span className="task-due">{t.due}</span>}
               </li>
             ))}

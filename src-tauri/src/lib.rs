@@ -76,16 +76,19 @@ pub fn run() {
             if loc.portable {
                 window = window.data_directory(loc.dir.join(".buchapp-webview"));
             }
-            // Folio in the notification area: started at login it waits there.
-            let tray = settings::tray_on(&loc.dir);
+            // Folio in the notification area: started at login it waits there. Only with an
+            // icon there: without one, a hidden Folio could not be opened again.
+            let tray = settings::tray_on(&loc.dir)
+                && background::set_tray_icon(app.handle(), true).inspect_err(|e| eprintln!("Kein Symbol im Infobereich: {e}")).is_ok();
             state.tray.store(tray, std::sync::atomic::Ordering::SeqCst);
             let args: Vec<String> = std::env::args().collect();
             if background::starts_hidden(&args, tray) {
                 window = window.visible(false);
             }
             window.build()?;
-            if tray && let Err(e) = background::set_tray_icon(app.handle(), true) {
-                eprintln!("Kein Symbol im Infobereich: {e}");
+            // Started hidden at login: say once where Folio is.
+            if background::starts_hidden(&args, tray) {
+                background::tell_once(app.handle());
             }
             // Backups on schedule while Folio runs (not only when it starts).
             let handle = app.handle().clone();
@@ -111,6 +114,7 @@ pub fn run() {
                 if background::closes_to_tray(state.tray.load(SeqCst), state.quitting.load(SeqCst)) {
                     api.prevent_close();
                     let _ = window.hide();
+                    background::tell_once(window.app_handle());
                 }
             }
         })
@@ -131,6 +135,8 @@ pub fn run() {
             commands::my_tasks,
             commands::my_mentions,
             commands::complete_task,
+            commands::add_task,
+            commands::finish_mention,
             commands::create_incident_book,
             commands::create_incident,
             commands::list_incidents,

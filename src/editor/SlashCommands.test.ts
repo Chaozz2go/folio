@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { filterSlashItems, slashItems } from "./SlashCommands";
 
-const all = slashItems({ insertImage: vi.fn(), insertFile: vi.fn(), insertReference: vi.fn() });
+const actions = { insertImage: vi.fn(), insertFile: vi.fn(), insertReference: vi.fn(), insertTask: vi.fn() };
+const all = slashItems(actions);
 const labels = (q: string) => filterSlashItems(all, q).map((i) => i.label);
 
 describe("slash menu entries", () => {
@@ -14,7 +15,8 @@ describe("slash menu entries", () => {
   it("finds entries by name and by other words, best matches first", () => {
     expect(labels("über")[0]).toBe("Überschrift 1");
     expect(labels("h2")).toEqual(["Überschrift 2"]);
-    expect(labels("todo")).toEqual(["Aufgabenliste"]);
+    expect(labels("todo")).toEqual(["Aufgabenliste", "Aufgabe für jemanden …"]);
+    expect(labels("wiederkehrend")).toEqual(["Aufgabe für jemanden …"]);
     expect(labels("box")).toEqual(["Hinweis", "Tipp", "Wichtig", "Warnung", "Achtung"]);
     expect(labels("uber")[0]).toBe("Überschrift 1"); // without the umlaut
   });
