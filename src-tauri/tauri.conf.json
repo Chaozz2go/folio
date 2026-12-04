@@ -28,13 +28,13 @@
         "script-src": "'self' 'wasm-unsafe-eval'",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' asset: http://asset.localhost blob: data:",
-        "font-src": "'self' data:",
+        "font-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost https://api.github.com",
         "worker-src": "'self' blob:",
         "object-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'",
-        "frame-src": "'none'",
+        "frame-src": "'self' blob:",
         "media-src": "'self' asset: http://asset.localhost blob:"
       },
       "dangerousDisableAssetCspModification": [

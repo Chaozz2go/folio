@@ -190,6 +190,7 @@ fn list_pages(chapter_dir: &Path) -> Result<Vec<(String, String, PageKind)>> {
         let kind = match ext.to_lowercase().as_str() {
             "md" => PageKind::Markdown,
             "pdf" => PageKind::Pdf,
+            "epub" => PageKind::Epub,
             // Other files only when Folio numbered them (put in through Folio): what
             // someone copied in by hand is never listed, renumbered or renamed.
             _ if split_prefix(stem).0.is_some() => PageKind::File,
@@ -299,6 +300,16 @@ mod tests {
             pages,
             [("x", PageKind::Pdf), ("y", PageKind::Markdown), ("Notizen", PageKind::Markdown)]
         );
+    }
+
+    #[test]
+    fn epubs_are_pages_of_their_own_kind() {
+        let tmp = TempDir::new().unwrap();
+        touch(tmp.path(), "Buch/01 A/01 Roman.epub");
+        touch(tmp.path(), "Buch/01 A/Handbuch.EPUB");
+        let book = load_book(tmp.path(), "Buch").unwrap();
+        let pages: Vec<_> = book.chapters[0].pages.iter().map(|p| (p.title.as_str(), p.kind)).collect();
+        assert_eq!(pages, [("Roman", PageKind::Epub), ("Handbuch", PageKind::Epub)]);
     }
 
     #[test]

@@ -79,7 +79,7 @@ pub fn create_hefte(root: &Path, title: &str) -> Result<BookSummary> {
 /// The file types a Hefte book takes.
 pub fn takes(file_name: &str) -> bool {
     let lower = file_name.to_lowercase();
-    lower.ends_with(".pdf")
+    lower.ends_with(".pdf") || lower.ends_with(".epub")
 }
 
 fn chapter_rank(title: &str) -> (u8, i32) {
@@ -103,10 +103,10 @@ pub fn add_heft(
 ) -> Result<Page> {
     let leaf = file_name.rsplit(['/', '\\']).next().unwrap_or("");
     let Some((stem, ext)) = leaf.rsplit_once('.').filter(|(s, _)| !s.trim().is_empty()) else {
-        return Err(ShelfError::Invalid(format!("„{leaf}“ ist keine PDF-Datei.")));
+        return Err(ShelfError::Invalid(format!("„{leaf}“ ist keine PDF- oder EPUB-Datei.")));
     };
     if !takes(leaf) {
-        return Err(ShelfError::Invalid(format!("„{leaf}“ ist keine PDF-Datei.")));
+        return Err(ShelfError::Invalid(format!("„{leaf}“ ist keine PDF- oder EPUB-Datei.")));
     }
     let title = entry_title(stem.trim());
     let book = load_book(root, book_id)?;
@@ -137,7 +137,7 @@ pub fn add_heft(
         .ok_or_else(|| ShelfError::Invalid(format!("Kapitel „{chapter_title}“ fehlt.")))?;
     let mine = page_rank(&title);
     let index = chapter.pages.iter().position(|p| page_rank(&p.title) > mine).unwrap_or(usize::MAX);
-    let kind = PageKind::Pdf;
+    let kind = super::ops::kind_of(ext);
     insert_entry(root, &chapter.id, stem.trim(), ext, kind, index, write)
 }
 
@@ -260,6 +260,17 @@ mod tests {
         let other = add(root, "Hefte", "notizen.txt").unwrap_err().to_string();
         assert!(other.contains("keine PDF"), "{other}");
         assert_eq!(layout(root, "Hefte").len(), 1);
+    }
+
+    #[test]
+    fn epub_issues_are_taken_too() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_hefte(root, "Hefte").unwrap();
+        let page = add(root, "Hefte", "Make 2025-04.epub").unwrap();
+        assert_eq!(page.kind, PageKind::Epub);
+        assert!(page.id.starts_with("Hefte/01 2025/"), "{}", page.id);
+        assert!(page.id.ends_with(".epub"));
     }
 
     #[test]

@@ -69,6 +69,8 @@ pub struct Chapter {
 pub enum PageKind {
     Markdown,
     Pdf,
+    /// An e-book (EPUB), read in Folio's own reader.
+    Epub,
     /// Any other file kept in the chapter (Excel, ZIP, pictures …), opened with its program.
     File,
 }

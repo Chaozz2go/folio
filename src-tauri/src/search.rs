@@ -414,7 +414,7 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
                     .ok()
                     .and_then(|p| fs::read_to_string(p).ok())
                     .map(|s| strip_markdown(&s)),
-                PageKind::Pdf => read_pdf_text(root, &page.id),
+                PageKind::Pdf | PageKind::Epub => read_pdf_text(root, &page.id),
                 // Files are found by their name (the title, below).
                 PageKind::File => Some(page.id.rsplit('/').next().unwrap_or_default().to_string()),
             }
@@ -560,7 +560,7 @@ pub fn store_pdf_text(root: &Path, page_id: &str, text: &str) -> Result<()> {
     let pdf = resolve(root, page_id)?;
     let is_pdf = pdf
         .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub"));
     if !is_pdf || !pdf.is_file() {
         return Err(ShelfError::NotFound(page_id.to_string()));
     }
@@ -582,7 +582,7 @@ pub fn pdfs_missing_text(root: &Path) -> Vec<String> {
         .filter_map(|b| scan::load_book(root, &b.id).ok())
         .flat_map(|b| b.chapters)
         .flat_map(|c| c.pages)
-        .filter(|p| p.kind == PageKind::Pdf && read_pdf_text(root, &p.id).is_none())
+        .filter(|p| matches!(p.kind, PageKind::Pdf | PageKind::Epub) && read_pdf_text(root, &p.id).is_none())
         .map(|p| p.id)
         .collect()
 }
@@ -788,6 +788,17 @@ mod tests {
         assert_eq!(ids(&hits), [id]);
         assert!(hits[0].snippet.contains("zebra"));
         assert_eq!(index(tmp.path()).query("doc", 50).len(), 1);
+    }
+
+    #[test]
+    fn epub_text_searchable_like_pdf_text() {
+        let tmp = TempDir::new().unwrap();
+        let id = "B/01 K/01 roman.epub";
+        put(tmp.path(), id, "PK");
+        assert_eq!(pdfs_missing_text(tmp.path()), [id]);
+        store_pdf_text(tmp.path(), id, "Ein Zebra im Kapitel eins").unwrap();
+        assert!(pdfs_missing_text(tmp.path()).is_empty());
+        assert_eq!(ids(&index(tmp.path()).query("zebra", 50)), [id]);
     }
 
     #[test]

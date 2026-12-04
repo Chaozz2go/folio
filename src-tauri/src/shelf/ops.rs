@@ -1526,10 +1526,11 @@ fn split_file_name(name: &str) -> (String, String) {
     }
 }
 
-fn kind_of(ext: &str) -> PageKind {
+pub(crate) fn kind_of(ext: &str) -> PageKind {
     match ext.to_lowercase().as_str() {
         "md" => PageKind::Markdown,
         "pdf" => PageKind::Pdf,
+        "epub" => PageKind::Epub,
         _ => PageKind::File,
     }
 }
@@ -2470,6 +2471,17 @@ mod tests {
         }
         delete_entry(tmp.path(), "B/01 K/02 b.md").unwrap();
         assert_eq!(list(tmp.path(), "B/01 K"), ["01 a.md", "02 c.md"]);
+    }
+
+    #[test]
+    fn an_epub_put_into_a_chapter_is_an_epub_page() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let book = create_book(root, "Lesen").unwrap();
+        let chapter = create_chapter(root, &book.id, "Romane").unwrap();
+        let page = import_bytes_into_chapter(root, &chapter.id, "Der Roman.epub", b"PK").unwrap();
+        assert_eq!(page.kind, PageKind::Epub);
+        assert_eq!(page.title, "Der Roman");
     }
 
     #[test]

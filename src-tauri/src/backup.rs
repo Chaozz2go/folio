@@ -41,7 +41,7 @@ pub fn app_owned(top_level_name: &str) -> bool {
 }
 /// Already compressed: storing them as they are is much faster.
 const STORED: &[&str] = &[
-    "png", "jpg", "jpeg", "gif", "webp", "pdf", "mp3", "m4a", "aac", "ogg", "oga", "opus",
+    "png", "jpg", "jpeg", "gif", "webp", "pdf", "epub", "mp3", "m4a", "aac", "ogg", "oga", "opus",
     "flac", "mp4", "webm", "ogv", "mov", "m4v", "zip", "docx", "xlsx", "pptx",
 ];
 
