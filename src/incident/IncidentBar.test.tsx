@@ -7,7 +7,7 @@ import { parseMarkdown, serializeEditor } from "../editor/markdown";
 import { IncidentBar } from "./IncidentBar";
 import type { PageHeaderContext } from "../book/PaperEditor";
 
-vi.mock("../api/shelf", () => ({ appendTimeline: vi.fn(), incidentChecklist: vi.fn(), saveImage: vi.fn() }));
+vi.mock("../api/shelf", () => ({ appendTimeline: vi.fn(), incidentChecklist: vi.fn(), saveImage: vi.fn(), saveFile: vi.fn() }));
 const api = vi.mocked(shelfApi);
 
 const FM =
@@ -124,7 +124,9 @@ describe("IncidentBar", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     const md = serializeEditor(editor);
     expect(md).toContain("Chris: Firewall geprüft");
-    expect(md).toContain("\\- Port 443 offen");
+    // A list stays a list, inside the entry.
+    expect(md).toMatch(/\n {2,}- Port 443 offen/);
+    expect(md).not.toContain("\\- Port");
   });
 
   it("pastes a screenshot into the entry and writes it with the text", async () => {
@@ -149,6 +151,42 @@ describe("IncidentBar", () => {
       false,
     );
     expect(screen.queryByRole("img", { name: /Screenshot/ })).toBeNull();
+  });
+
+  it("takes files of any kind (a log, a pcap) and writes a link to them with the entry", async () => {
+    api.saveFile.mockResolvedValue("../dateien/capture.pcap");
+    api.appendTimeline.mockResolvedValue(undefined);
+    setup({ editable: false });
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
+    const pcap = new File([new Uint8Array([212, 195, 178, 161])], "capture.pcap", { type: "" });
+    await act(async () => {
+      fireEvent.drop(input, { dataTransfer: { files: [pcap], types: ["Files"] } });
+    });
+    expect(api.saveFile).toHaveBeenCalledWith("I", "capture.pcap", expect.any(Uint8Array));
+    expect(api.saveImage).not.toHaveBeenCalled();
+    expect(screen.getByText("capture.pcap")).toBeInTheDocument();
+    // Also by the paper clip, any type.
+    expect(screen.getByLabelText("Datei oder Screenshot anhängen")).not.toHaveAttribute("accept");
+    fireEvent.change(input, { target: { value: "Mitschnitt vom Core-Switch" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
+    });
+    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Mitschnitt vom Core-Switch\n[📎 capture.pcap](../dateien/capture.pcap)", null, false);
+    expect(screen.queryByText("capture.pcap")).toBeNull();
+  });
+
+  it("keeps the points of a list pasted from a web page or a mail", async () => {
+    setup({ editable: false });
+    const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "Geprüft: " } });
+    input.setSelectionRange(9, 9);
+    const html = "<ul><li>Firewall<ul><li>Regel 12</li></ul></li><li>DNS</li></ul>";
+    await act(async () => {
+      fireEvent.paste(input, {
+        clipboardData: { files: [], items: [], types: ["text/html", "text/plain"], getData: (t: string) => (t === "text/html" ? html : "Firewall\nRegel 12\nDNS") },
+      });
+    });
+    expect(input.value).toBe("Geprüft: \n- Firewall\n  - Regel 12\n- DNS");
   });
 
   it("pastes text, not a picture, when the clipboard holds both (Excel, Word)", async () => {

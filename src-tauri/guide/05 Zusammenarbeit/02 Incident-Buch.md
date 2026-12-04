@@ -51,7 +51,7 @@ So zeigt jedes Runbook, wann es zuletzt wirklich geholfen hat, und das ist aussa
 
 ## Die Zeitlinie
 
-Art wählen (**Beobachtung**, **Maßnahme**, **Entscheidung** oder **Kommunikation**), Text eintippen, Enter: Folio trägt den Eintrag mit Uhrzeit und deinem Namen ein. **Umschalt + Enter** beginnt eine neue Zeile, für längere Einträge. Einen **Screenshot** fügst du mit **Strg + V** ein, ziehst ein Bild hinein oder wählst es über das Bild-Symbol; es steht dann im selben Eintrag. Die Zeitlinie zeigt jede Art in ihrer Farbe. Der Stern markiert wichtige Momente.
+Art wählen (**Beobachtung**, **Maßnahme**, **Entscheidung** oder **Kommunikation**), Text eintippen, Enter: Folio trägt den Eintrag mit Uhrzeit und deinem Namen ein. **Umschalt + Enter** beginnt eine neue Zeile, für längere Einträge. Einen **Screenshot** fügst du mit **Strg + V** ein oder ziehst ein Bild hinein; es steht dann im selben Eintrag. **Dateien aller Art** (ein Log, ein Mitschnitt als `.pcap`, ein ZIP …) ziehst du ebenso hinein oder wählst sie über die **Büroklammer**: Folio legt sie bei den Dateien des Buchs ab, der Eintrag verlinkt sie mit 📎. **Aufzählungen** bleiben Aufzählungen, ob getippt (`- Punkt`, `1. Punkt`) oder aus Word, Outlook, Teams oder einer Webseite eingefügt, auch mit Unterpunkten. Die Zeitlinie zeigt jede Art in ihrer Farbe. Der Stern markiert wichtige Momente.
 
 Beim Bearbeiten erscheinen neben jedem Eintrag zwei kleine Knöpfe: ★ markiert ihn als wichtig, ⊘ blendet ihn im Bericht aus. Die Uhrzeit lässt sich einfach im Text korrigieren.
 

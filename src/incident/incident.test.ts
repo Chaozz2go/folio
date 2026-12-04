@@ -52,28 +52,46 @@ describe("incident fields", () => {
 });
 
 describe("timeline entries", () => {
-  it("keep their lines, and lines that look like Markdown stay text", () => {
+  it("keep their lines; lists stay lists, other lines that look like Markdown stay text", () => {
     const d = new Date(2026, 11, 1, 9, 5);
     const line = timelineLine("Anna", "erste\n\n- zweite\n#3\n1. vier\n![Screenshot 09:05](../bilder/s.png)", d);
-    expect(line).toBe("**01.12. 09:05** Anna: erste  \n  \\- zweite  \n  #3  \n  1\\. vier\n\n  ![Screenshot 09:05](../bilder/s.png)");
-    // one entry in the timeline, the lines and the picture inside it
+    expect(line).toBe("**01.12. 09:05** Anna: erste\n\n  - zweite\n\n  #3\n\n  1. vier\n\n  ![Screenshot 09:05](../bilder/s.png)");
+    // one entry in the timeline, the list and the picture inside it
     const doc = parseMarkdown(`## Zeitlinie\n\n- ${line}\n`) as { content: { type: string; content?: unknown[] }[] };
     const list = doc.content.find((n) => n.type === "bulletList")!;
     expect(list.content).toHaveLength(1);
     expect(JSON.stringify(list)).toContain('"type":"image"');
-    expect(JSON.stringify(list)).toContain("- zweite");
+    expect(JSON.stringify(list)).toContain('"type":"orderedList"');
+    expect(JSON.stringify(list)).toContain('"text":"zweite"');
+  });
+
+  it("take over lists from Word, Outlook and the like, with their levels", () => {
+    const d = new Date(2026, 11, 1, 9, 5);
+    const pasted = "Geprüft:\n•\tFirewall\no\tRegel 12\n•\tDNS\n  - Forwarder\nDanach neu gestartet\n1) eins\n2) zwei";
+    expect(timelineLine("Anna", pasted, d)).toBe(
+      "**01.12. 09:05** Anna: Geprüft:\n\n  - Firewall\n    - Regel 12\n  - DNS\n    - Forwarder\n\n  Danach neu gestartet\n\n  1. eins\n  2. zwei",
+    );
+    // A list right at the start: the entry's own line stays free.
+    expect(timelineLine("Anna", "- a\n- b", d)).toBe("**01.12. 09:05** Anna:\n\n  - a\n  - b");
+    // Not a list: "o weiter", "-> x", "+1"
+    expect(timelineLine("Anna", "a\no weiter\n-> x\n+1", d)).toBe("**01.12. 09:05** Anna: a  \n  o weiter  \n  -> x  \n  +1");
+    const doc = parseMarkdown(`## Zeitlinie\n\n- ${timelineLine("Anna", pasted, d)}\n- **2** b\n`) as { content: { type: string; content?: unknown[] }[] };
+    expect(doc.content.find((n) => n.type === "bulletList")!.content).toHaveLength(2);
   });
 
   it("escape only what would really start Markdown of its own", () => {
     const d = new Date(2026, 11, 1, 9, 5);
-    const line = timelineLine("Anna", "a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n- Liste\n```\n---", d);
-    expect(line).toBe("**01.12. 09:05** Anna: a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\- Liste  \n  \\```  \n  \\---");
+    const line = timelineLine("Anna", "a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n# Titel\n```\n---", d);
+    expect(line).toBe("**01.12. 09:05** Anna: a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\# Titel  \n  \\```  \n  \\---");
   });
 
   it("are taken over whole into an open editor, also with more lines", () => {
     const base = "# T\n\n## Zeitlinie\n\n- **1** a\n\n## Ursache\n\nx\n";
     const theirs = base.replace("- **1** a\n", "- **1** a\n- **2** b  \n  zweite  \n  ![Screenshot](../bilder/s.png)\n- **3** c\n");
     expect(timelineAdditions(base, theirs)).toEqual(["**2** b  \n  zweite  \n  ![Screenshot](../bilder/s.png)", "**3** c"]);
+    // With a list inside: the blank lines that hold it together stay.
+    const listed = base.replace("- **1** a\n", "- **1** a\n- **2** b\n\n  - x\n  - y\n\n  danach\n- **3** c\n");
+    expect(timelineAdditions(base, listed)).toEqual(["**2** b\n\n  - x\n  - y\n\n  danach", "**3** c"]);
   });
 
   it("a line starting with # inside an entry does not end the timeline", () => {

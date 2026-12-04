@@ -130,24 +130,49 @@ export function timeToFix(fields: Record<string, string>, now = new Date()): num
 export function timelineLine(user: string, text: string, d = new Date(), kind?: Kind | null, important = false): string {
   const tags = [kind ? KINDS.find((k) => k.id === kind)!.label : null, important ? IMPORTANT : null].filter(Boolean);
   const who = [user, ...tags].join(" · ");
-  return `**${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}** ${who}: ${entryText(text)}`;
+  const body = entryText(text);
+  // (A list right at the start goes below the entry's own line.)
+  return `**${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}** ${who}:${body.startsWith("\n") ? "" : " "}${body}`;
+}
+
+/**
+ * A list line as written or pasted ("- x", "* x", "• x", "1. x", "2) x"; from Word also
+ * "o<Tab>x" and "§<Tab>x" (or several spaces) one level down): its level and Markdown, or null.
+ */
+export function listLine(raw: string): { level: number; md: string } | null {
+  const m = /^([ \t]*)(?:([-*+•·▪◦‣])[ \t]+|([o§])(?:\t+| {2,})|(\d{1,3})[.)][ \t]+)(\S.*)$/.exec(raw);
+  if (!m) return null;
+  const indent = m[1].replace(/\t/g, "  ").length;
+  // Word marks its second and third level with "o" and "§".
+  const word = m[3] ? (m[3] === "o" ? 1 : 2) : 0;
+  const level = Math.max(Math.floor(indent / 2), word);
+  return { level, md: m[4] ? `${m[4]}. ${m[5].trim()}` : `- ${m[5].trim()}` };
 }
 
 /**
  * The text of a timeline entry as one list item: further lines become line breaks inside it
- * (blank lines dropped), and a line that would start Markdown of its own stays text
- * (same rules as the backend's `entry_text`).
+ * (blank lines dropped), lists stay lists inside the entry, and any other line that would
+ * start Markdown of its own stays text (same rules as the backend's `entry_text`).
  */
 export function entryText(text: string): string {
-  return text
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .reduce((out, l, i) => {
-      if (i === 0) return l;
-      const image = /^!\[[^\]]*\]\(/.test(l);
-      return out + (image ? "\n\n  " : "  \n  ") + keepLineAsText(l);
-    }, "");
+  let out = "";
+  // What the last line was: the entry's start, text, a list item or a picture.
+  let last: "start" | "text" | "list" | "image" = "start";
+  for (const raw of text.split("\n")) {
+    if (!raw.trim()) continue;
+    const item = listLine(raw);
+    if (item) {
+      out += `${last === "list" ? "\n" : "\n\n"}  ${"  ".repeat(item.level)}${item.md}`;
+      last = "list";
+      continue;
+    }
+    const l = raw.trim();
+    const image = /^!\[[^\]]*\]\(/.test(l);
+    if (last === "start") out = l;
+    else out += (image || last === "list" ? "\n\n  " : "  \n  ") + keepLineAsText(l);
+    last = image ? "image" : "text";
+  }
+  return out;
 }
 
 /** A timeline entry, read from the plain text of its list item. */
@@ -203,9 +228,14 @@ function entriesOf(lines: string[]): string[][] {
   const out: string[][] = [];
   for (const line of lines) {
     if (line.startsWith("- ")) out.push([line]);
-    else if (line.trim() !== "" && out.length > 0) out[out.length - 1].push(line);
+    // Blank lines inside an entry hold its lists and pictures together.
+    else if (out.length > 0) out[out.length - 1].push(line);
   }
-  return out;
+  // …but none at an entry's end.
+  return out.map((e) => {
+    while (e.length > 1 && e[e.length - 1].trim() === "") e.pop();
+    return e;
+  });
 }
 
 export function timelineAdditions(base: string, theirs: string): string[] | null {
@@ -218,7 +248,8 @@ export function timelineAdditions(base: string, theirs: string): string[] | null
   while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
   // Something of base was changed or removed: not just additions.
   if (a.length - start - end !== 0) return null;
-  const added = b.slice(start, b.length - end).filter((l) => l !== "");
+  const added = b.slice(start, b.length - end);
+  while (added.length > 0 && added[0] === "") added.shift();
   // Only whole new entries (an entry with more lines comes with them).
   if (added.length === 0 || !added[0].startsWith("- ") || added.some(isHeading)) return null;
   // The additions must lie in the timeline section.

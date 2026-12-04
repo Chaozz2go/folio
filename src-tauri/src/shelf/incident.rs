@@ -339,21 +339,67 @@ fn claim_number(root: &Path, book_id: &str, year: &str) -> Result<String> {
 /// The text of a timeline entry as one list item: further lines become line breaks inside it
 /// (indented, blank lines dropped), and a line that would start Markdown of its own is kept as text.
 pub fn entry_text(text: &str) -> String {
-    let lines: Vec<String> = text
-        .split('\n')
-        .map(|l| l.trim())
-        .filter(|l| !l.is_empty())
-        .enumerate()
-        .map(|(i, l)| if i == 0 { l.to_string() } else { keep_as_text(l) })
-        .collect();
+    #[derive(PartialEq)]
+    enum Last {
+        Start,
+        Text,
+        List,
+        Image,
+    }
     let mut out = String::new();
-    for (i, line) in lines.iter().enumerate() {
-        if i > 0 {
-            out.push_str(if line.starts_with("![") { "\n\n  " } else { "  \n  " });
+    let mut last = Last::Start;
+    for raw in text.split('\n').map(|l| l.trim_end_matches('\r')) {
+        if raw.trim().is_empty() {
+            continue;
         }
-        out.push_str(line);
+        if let Some((level, md)) = list_line(raw) {
+            out.push_str(if last == Last::List { "\n" } else { "\n\n" });
+            out.push_str(&format!("  {}{md}", "  ".repeat(level)));
+            last = Last::List;
+            continue;
+        }
+        let l = raw.trim();
+        let image = l.starts_with("![");
+        if last == Last::Start {
+            out.push_str(l);
+        } else {
+            out.push_str(if image || last == Last::List { "\n\n  " } else { "  \n  " });
+            out.push_str(&keep_as_text(l));
+        }
+        last = if image { Last::Image } else { Last::Text };
     }
     out
+}
+
+/// A list line as written or pasted ("- x", "* x", "• x", "1. x", "2) x"; from Word also
+/// "o<Tab>x" and "§<Tab>x" one level down): its level and Markdown (same as the editor's `listLine`).
+fn list_line(raw: &str) -> Option<(usize, String)> {
+    let body = raw.trim_start_matches([' ', '\t']);
+    let indent: usize = raw[..raw.len() - body.len()].chars().map(|c| if c == '\t' { 2 } else { 1 }).sum();
+    let gap = |rest: &str, tab_only: bool| {
+        let after = rest.trim_start_matches(if tab_only { &['\t'][..] } else { &[' ', '\t'][..] });
+        (after.len() < rest.len() && !after.trim().is_empty()).then(|| after.trim().to_string())
+    };
+    let mut chars = body.chars();
+    let first = chars.next()?;
+    let rest = chars.as_str();
+    if "-*+•·▪◦‣".contains(first) {
+        return gap(rest, false).map(|t| (indent / 2, format!("- {t}")));
+    }
+    if first == 'o' || first == '§' {
+        let word = if first == 'o' { 1 } else { 2 };
+        // After a tab or several spaces ("o weiter" stays text).
+        let spaced = rest.starts_with("  ").then(|| rest.trim().to_string()).filter(|t| !t.is_empty());
+        return gap(rest, true).or(spaced).map(|t| ((indent / 2).max(word), format!("- {t}")));
+    }
+    let digits = body.chars().take_while(char::is_ascii_digit).count();
+    if (1..=3).contains(&digits) {
+        let after = &body[digits..];
+        if let Some(rest) = after.strip_prefix('.').or_else(|| after.strip_prefix(')')) {
+            return gap(rest, false).map(|t| (indent / 2, format!("{}. {t}", &body[..digits])));
+        }
+    }
+    None
 }
 
 /// Escapes what would make a line a list item, heading, quote, numbered item, code fence or
@@ -413,7 +459,8 @@ pub fn add_timeline_line(md: &str, line: &str) -> String {
             let next = lines[i + 1];
             if next.starts_with("- ") { break; }
             if next.trim().is_empty() {
-                if i + 2 < end && lines[i + 2].starts_with("  ![") {
+                // A picture, list or paragraph of the same entry (indented) after a blank line.
+                if i + 2 < end && lines[i + 2].starts_with("  ") && !lines[i + 2].trim().is_empty() {
                     i += 1;
                     continue;
                 }
@@ -529,7 +576,7 @@ mod tests {
 
     #[test]
     fn a_timeline_entry_keeps_its_lines_and_stays_one_entry() {
-        assert_eq!(entry_text("Kopf: erste\r\n\n- zweite\n# drei\n2) vier\n![Bild](../bilder/s.png)"), "Kopf: erste  \n  \\- zweite  \n  \\# drei  \n  2\\) vier\n\n  ![Bild](../bilder/s.png)");
+        assert_eq!(entry_text("Kopf: erste\r\n\n- zweite\n# drei\n2) vier\n![Bild](../bilder/s.png)"), "Kopf: erste\n\n  - zweite\n\n  \\# drei\n\n  2. vier\n\n  ![Bild](../bilder/s.png)");
         // only what really starts Markdown (same rules as the editor)
         assert_eq!(entry_text("a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n```\n---"), "a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\```  \n  \\---");
         // a line "#4711 …" in an entry does not end the timeline
@@ -560,6 +607,20 @@ mod tests {
         );
         // no section at all; further lines stay inside the entry
         assert_eq!(add_timeline_line("# T\n", "a\nb"), "# T\n\n## Zeitlinie\n\n- a  \n  b\n");
+        // A list inside an entry stays a list; the next entry comes after it.
+        let pasted = "Geprüft:\n•\tFirewall\no\tRegel 12\n•\tDNS\n  - Forwarder\nDanach neu gestartet\n1) eins\n2) zwei";
+        assert_eq!(
+            entry_text(pasted),
+            "Geprüft:\n\n  - Firewall\n    - Regel 12\n  - DNS\n    - Forwarder\n\n  Danach neu gestartet\n\n  1. eins\n  2. zwei"
+        );
+        assert_eq!(entry_text("a\no weiter\n-> x\n+1\n# Titel"), "a  \n  o weiter  \n  -> x  \n  +1  \n  \\# Titel");
+        assert_eq!(entry_text("- a\n- b"), "\n\n  - a\n  - b");
+        let md = add_timeline_line("## Zeitlinie\n\n- **1** a\n\n## Ursache\n", "**2** b\n- x\n- y\ndanach");
+        assert_eq!(md, "## Zeitlinie\n\n- **1** a\n- **2** b\n\n  - x\n  - y\n\n  danach\n\n## Ursache\n");
+        assert_eq!(
+            add_timeline_line(&md, "**3** c"),
+            "## Zeitlinie\n\n- **1** a\n- **2** b\n\n  - x\n  - y\n\n  danach\n- **3** c\n\n## Ursache\n"
+        );
         // the section is last
         assert_eq!(add_timeline_line("## Zeitlinie\n\n- a\n", "b"), "## Zeitlinie\n\n- a\n- b\n");
     }

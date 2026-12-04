@@ -873,3 +873,62 @@
   color: inherit;
   cursor: pointer;
 }
+
+/* Files attached to a timeline entry (logs, pcaps …) */
+.incident-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.incident-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 260px;
+  padding: 3px 4px 3px 9px;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 12.5px;
+}
+.incident-file > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.incident-file button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.incident-file button:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+/* Lists inside a timeline entry (pasted or written): close to their entry. */
+.paper-content ul.incident-timeline > li ul,
+.paper-content ul.incident-timeline > li ol {
+  margin: 2px 0 4px;
+  padding-left: 22px;
+}
+.paper-content ul.incident-timeline > li ul {
+  list-style: disc;
+}
+.paper-content ul.incident-timeline > li li,
+.paper-content ul.incident-timeline > li li > p {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.paper-content ul.incident-timeline > li > p + p {
+  margin-top: 2px;
+}
