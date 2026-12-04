@@ -31,6 +31,7 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("03 Finden und Ordnen", "02 Favoriten, Lesezeichen und Regale.md", include_str!("../../guide/03 Finden und Ordnen/02 Favoriten, Lesezeichen und Regale.md")),
     ("03 Finden und Ordnen", "03 Vorlagen.md", include_str!("../../guide/03 Finden und Ordnen/03 Vorlagen.md")),
     ("03 Finden und Ordnen", "04 Meine Aufgaben.md", include_str!("../../guide/03 Finden und Ordnen/04 Meine Aufgaben.md")),
+    ("03 Finden und Ordnen", "05 Hefte und E-Books.md", include_str!("../../guide/03 Finden und Ordnen/05 Hefte und E-Books.md")),
     ("04 Sicherheit und Export", "01 Verlauf und Backups.md", include_str!("../../guide/04 Sicherheit und Export/01 Verlauf und Backups.md")),
     ("04 Sicherheit und Export", "02 Export als PDF und Word.md", include_str!("../../guide/04 Sicherheit und Export/02 Export als PDF und Word.md")),
     ("04 Sicherheit und Export", "03 Deine Daten.md", include_str!("../../guide/04 Sicherheit und Export/03 Deine Daten.md")),

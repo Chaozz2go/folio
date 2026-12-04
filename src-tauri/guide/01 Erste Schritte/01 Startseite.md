@@ -10,7 +10,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 
 ## Erste Schritte
 
-- [Lesen und Bearbeiten](../01%20Erste%20Schritte/02%20Lesen%20und%20Bearbeiten.md): Lesemodus, automatisches Speichern, Schriftgröße, Fokusmodus
+- [Lesen und Bearbeiten](../01%20Erste%20Schritte/02%20Lesen%20und%20Bearbeiten.md): Lesemodus, automatisches Speichern, Schriftgröße, Fokusmodus, Vollbild
 - [Bücher, Kapitel und Seiten](../01%20Erste%20Schritte/03%20Bücher,%20Kapitel%20und%20Seiten.md): Bücher anlegen, Einband gestalten, Kapitel und Seiten ordnen, Word-Dateien übernehmen
 - [Navigation und Startseite](../01%20Erste%20Schritte/04%20Navigation%20und%20Startseite.md): Navigation, Startseite, Glocke, Hilfe, Tabs und die Einrichtung
 
@@ -29,6 +29,7 @@ Folio ist dein digitales Bücherregal für eigene Texte, Anleitungen, Notizen, B
 - [Favoriten, Lesezeichen und Regale](../03%20Finden%20und%20Ordnen/02%20Favoriten,%20Lesezeichen%20und%20Regale.md): Wichtiges schnell wiederfinden
 - [Vorlagen](../03%20Finden%20und%20Ordnen/03%20Vorlagen.md): Seiten, die du oft brauchst, mit einem Klick anlegen
 - [Meine Aufgaben](../03%20Finden%20und%20Ordnen/04%20Meine%20Aufgaben.md): Alle Aufgaben für dich, aus allen Büchern
+- [Hefte und E-Books](../03%20Finden%20und%20Ordnen/05%20Hefte%20und%20E-Books.md): Zeitschriften als PDF oder EPUB sammeln und lesen
 
 ## Sicherheit und Export
 

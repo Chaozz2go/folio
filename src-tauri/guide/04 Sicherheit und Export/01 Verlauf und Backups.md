@@ -22,6 +22,18 @@ Folio sichert dein ganzes Bücherregal als ZIP-Datei, von Haus aus einmal am Tag
 - **Sicherungen öffnen** zeigt den Ordner mit allen ZIP-Dateien.
 - **Sicherung einspielen…** (unter **Einstellungen → Sicherungen**) holt das ganze Regal auf den Stand einer ZIP-Datei zurück. Folio fragt vorher nach und legt den jetzigen Stand als eigene Sicherung „… vor Wiederherstellung“ ab; damit lässt sich das Einspielen wieder rückgängig machen. Bearbeitet gerade jemand im Regal eine Seite, wartet Folio, bis sie frei ist; während des Einspielens kann niemand im Regal etwas öffnen oder bearbeiten. Diese Sicherungen „… vor Wiederherstellung“ zählen nicht zu den aufbewahrten, von ihnen bleiben die letzten 5. Das Protokoll bleibt beim Einspielen erhalten. Der Backup-Ordner muss außerhalb des Regals liegen.
 
+### Bücher aus den Sicherungen nehmen
+
+Große Bücher, die du anderswo schon hast, zum Beispiel ein Buch mit Zeitschriften-PDFs, machen jede Sicherung um Gigabytes größer. Im Bücherregal öffnet ein Rechtsklick auf das Buch (oder **…** unter dem Einband) das Menü, dort schaltet **In Sicherungen aufnehmen** das Buch aus den Sicherungen heraus und wieder hinein. **Hefte**-Bücher sind von Haus aus nicht dabei.
+
+- Ein Buch außerhalb der Sicherungen löst auch keine neue Sicherung aus, wenn sich darin etwas ändert.
+- Unter **Einstellungen → Sicherungen** steht, welche Bücher nicht gesichert werden und wie groß sie sind.
+- Beim **Einspielen** einer Sicherung bleiben diese Bücher so, wie sie jetzt sind; Folio löscht oder ersetzt sie nicht.
+- Im Team-Ordner gilt der Schalter für alle, denn er steht im Buch.
+
+> [!WARNING]
+> Was nicht gesichert wird, kann Folio auch nicht wiederherstellen. Nimm nur Bücher heraus, deren Inhalt du noch woanders hast.
+
 ## Protokoll
 
 Unter **Einstellungen → Protokoll** steht, wer wann was gemacht hat: angelegt, geändert, umbenannt, verschoben, gelöscht, wiederhergestellt, kommentiert, Sicherung eingespielt. Du kannst nach Person, Zeitraum (24 Stunden, 3 Tage, 7 Tage; weiter zurück lädt Folio nicht) und Stichworten filtern. Bearbeitungen einer Seite stehen höchstens alle 10 Minuten darin. Im Team-Ordner sieht jeder das Protokoll aller.

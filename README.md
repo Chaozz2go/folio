@@ -20,6 +20,7 @@ Folio läuft unter **Windows** und **Linux**.
 - 🚨 **Incidents:** Störungen mit Phasen, Rollen, Zeitlinie, Runbooks und Bericht, dazu eine Übersicht über alle.
 - 🖥️ **Server-Logbuch:** pro Server festhalten, was wann gemacht wurde, mit Screenshots und Dateien, dazu eine Übersicht über alle Server.
 - 🗂️ **Akten:** Scans hineinziehen, zuordnen, automatisch benennen und als eine PDF drucken.
+- 📰 **Hefte und E-Books:** Zeitschriften als PDF oder EPUB hineinziehen, nach Jahr mit Titelbildern, im Vollbild lesen.
 - 🛟 **Sicher:** tägliche Sicherungen, Verlauf jeder Seite und ein Papierkorb, der Gelöschtes 30 Tage aufhebt.
 
 ---
@@ -65,7 +66,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Bilder** einfügen (auch per `Strg + V`) und verkleinern, **Audio und Video** abspielen, **Dateien** anhängen.
 - **Verweise** mit `[[` auf andere Seiten; jede Seite zeigt, wo sie erwähnt wird (Backlinks).
 - **Tabs nur auf Wunsch** (Strg-Klick oder mittlere Maustaste), zwei Tabs auch nebeneinander.
-- **Suchen und Ersetzen** in der Seite, **Rechtschreibprüfung**, Schriftgröße mit `Strg + Mausrad`, Fokusmodus, heller und dunkler Modus.
+- **Suchen und Ersetzen** in der Seite, **Rechtschreibprüfung**, Schriftgröße mit `Strg + Mausrad`, Fokusmodus, Vollbild (`F11`), heller und dunkler Modus.
 
 ### Ordnen und Finden
 
@@ -106,6 +107,13 @@ Folio läuft unter **Windows** und **Linux**.
 - Buchart **Server-Logbuch** mit eigenem Menüpunkt **Logbuch**: jeder Server hat eine Seite, der neueste Eintrag steht oben.
 - Einträge mit Datum, Uhrzeit, Name und Art (**Wartung**, **Änderung**, **Störung**, **Notiz**), dazu Screenshots, Dateien und Aufzählungen wie bei Incidents.
 - **Übersicht:** Server wählen und sofort eintragen, Karten mit dem letzten Eintrag je Server, die neuesten Einträge aller Server, filterbar nach Art.
+
+### Hefte und E-Books
+
+- Buchart **Hefte** für Zeitschriften: PDFs und EPUBs hineinziehen, Folio sortiert nach dem Jahr im Dateinamen (`ct.25.03.pdf` → 2025) und zeigt sie als Titelbilder.
+- **E-Book-Leser** für EPUB in jedem Buch: Schriftgröße, Inhaltsverzeichnis, Fortschritt; Folio merkt sich, wo du aufgehört hast.
+- **Vollbild** (`F11`) für jedes Buch: nur die Seite, Blättern mit den Pfeiltasten.
+- Hefte-Bücher bleiben von Haus aus aus den Sicherungen; jedes Buch lässt sich herausnehmen.
 
 ### Akten
 
