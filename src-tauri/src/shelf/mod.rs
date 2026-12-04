@@ -37,6 +37,8 @@ pub struct BookSummary {
     pub modified: Option<u64>,
     /// Marked as a favorite ("favorit" in buch.json).
     pub favorite: bool,
+    /// Part of the backups (`"sicherung": false` in buch.json takes it out).
+    pub backup: bool,
     /// A special kind of book ("art" in buch.json), e.g. "incident".
     pub kind: Option<String>,
     /// Incident books: how many incidents are not solved yet.

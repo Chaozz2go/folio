@@ -500,6 +500,19 @@ pub fn set_favorite(root: &Path, book_id: &str, on: bool) -> Result<BookSummary>
     summary(root, book_id)
 }
 
+/// Takes a book out of the backups (`"sicherung": false`) or puts it back in (key removed).
+pub fn set_book_backup(root: &Path, book_id: &str, on: bool) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let mut meta = read_meta(&dir)?;
+    if on {
+        meta.remove("sicherung");
+    } else {
+        meta.insert("sicherung".into(), Value::Bool(false));
+    }
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    summary(root, book_id)
+}
+
 /// Adds or removes the bookmark of a page; returns the book's bookmarks (page ids).
 pub fn set_bookmark(root: &Path, page_id: &str, on: bool) -> Result<Vec<String>> {
     let book_id = regal::book_of_page(page_id);
@@ -1983,6 +1996,20 @@ mod tests {
         assert!(!set_favorite(tmp.path(), "Rust", false).unwrap().favorite);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("favorit").is_none());
+    }
+
+    #[test]
+    fn a_book_can_be_kept_out_of_the_backups() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Hefte").unwrap();
+        assert!(scan_shelf(tmp.path()).unwrap()[0].backup);
+        assert!(!set_book_backup(tmp.path(), "Hefte", false).unwrap().backup);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Hefte/buch.json")).unwrap()).unwrap();
+        assert_eq!(v["sicherung"], false);
+        assert!(crate::backup::kept_out(&tmp.path().join("Hefte")));
+        assert!(set_book_backup(tmp.path(), "Hefte", true).unwrap().backup);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Hefte/buch.json")).unwrap()).unwrap();
+        assert!(v.get("sicherung").is_none());
     }
 
     #[test]

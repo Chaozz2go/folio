@@ -1143,6 +1143,14 @@ pub struct BackupInfo {
     keep: usize,
     /// Who made the newest backup (when Folio noted it).
     last_by: Option<String>,
+    /// Books kept out of the backups, with their size.
+    not_backed_up: Vec<KeptOut>,
+}
+
+#[derive(Serialize)]
+pub struct KeptOut {
+    title: String,
+    bytes: u64,
 }
 
 #[tauri::command]
@@ -1164,6 +1172,12 @@ pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<B
         team: area_of(&state) == Area::Team,
         every_hours: schedule.every_hours,
         keep: schedule.keep,
+        not_backed_up: root_of(&state)
+            .map(|root| crate::backup::not_backed_up(&root))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(title, bytes)| KeptOut { title, bytes })
+            .collect(),
     })
 }
 
@@ -2163,6 +2177,16 @@ pub async fn set_favorite(
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
     marked(&state, &book_id, s(shelf::ops::set_favorite(&root_of(&state)?, &book_id, on)))
+}
+
+#[tauri::command]
+pub async fn set_book_backup(
+    state: State<'_, AppState>,
+    book_id: String,
+    on: bool,
+) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
+    marked(&state, &book_id, s(shelf::ops::set_book_backup(&root_of(&state)?, &book_id, on)))
 }
 
 #[tauri::command]

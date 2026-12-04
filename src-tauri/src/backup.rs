@@ -68,6 +68,50 @@ const COMES_AND_GOES: &[&str] = &[
     ".buchapp/papierkorb/.uhr",
 ];
 
+/// A book its owners took out of the backups (`"sicherung": false` in its buch.json): neither
+/// zipped nor part of the fingerprint, and a restore leaves it as it is.
+pub fn kept_out(dir: &Path) -> bool {
+    fs::read_to_string(dir.join("buch.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v.get("sicherung") == Some(&serde_json::Value::Bool(false)))
+}
+
+/// The books kept out of the backups: (title, bytes).
+pub fn not_backed_up(root: &Path) -> Vec<(String, u64)> {
+    kept_out_books(root)
+        .into_iter()
+        .map(|(id, dir)| {
+            let title = fs::read_to_string(dir.join("buch.json"))
+                .ok()
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .and_then(|v| v.get("titel").and_then(|t| t.as_str()).map(str::to_string))
+                .unwrap_or_else(|| id.rsplit('/').next().unwrap_or(&id).to_string());
+            (title, size_of(&dir))
+        })
+        .collect()
+}
+
+/// (relative id, folder) of the books kept out of the backups.
+fn kept_out_books(root: &Path) -> Vec<(String, PathBuf)> {
+    crate::shelf::regal::book_dirs(root).into_iter().filter(|(_, dir)| kept_out(dir)).collect()
+}
+
+fn size_of(dir: &Path) -> u64 {
+    let mut total = 0;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+            match e.metadata() {
+                Ok(m) if m.is_dir() => stack.push(e.path()),
+                Ok(m) => total += m.len(),
+                Err(_) => {}
+            }
+        }
+    }
+    total
+}
+
 /// A fingerprint of what a backup would hold (paths, sizes, change times): equal fingerprints
 /// mean nothing was written since.
 pub fn state_of(root: &Path) -> io::Result<String> {
@@ -100,7 +144,9 @@ pub fn state_of(root: &Path) -> io::Result<String> {
             }
             let meta = entry.metadata()?;
             if meta.is_dir() {
-                stack.push(path);
+                if !kept_out(&path) {
+                    stack.push(path);
+                }
             } else if meta.is_file() {
                 let changed = meta
                     .modified()
@@ -416,6 +462,8 @@ pub fn restore(
             before.display()
         ))
     };
+    // Books kept out of the backups stay as they are now (the backup has none or an old one).
+    let kept: Vec<String> = kept_out_books(root).into_iter().map(|(id, _)| id).collect();
     fs::create_dir_all(&aside)?;
     let mut set_aside = Vec::new();
     if let Err(e) = move_all(root, &aside, &mut set_aside) {
@@ -429,6 +477,33 @@ pub fn restore(
         back(root, &staged, &brought, &mut failed);
         back(&aside, root, &set_aside, &mut failed);
         return Err(rolled_back(e, failed));
+    }
+    let mut not_back = Vec::new();
+    for id in &kept {
+        let now = aside.join(id);
+        let target = root.join(id);
+        let result = (|| -> io::Result<()> {
+            if target.exists() {
+                let replaced = work.join("ersetzt").join(id);
+                fs::create_dir_all(replaced.parent().unwrap_or(&work))?;
+                fs::rename(&target, &replaced)?;
+            }
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::rename(&now, &target)
+        })();
+        if let Err(e) = result {
+            not_back.push(format!("{id}: {e}"));
+        }
+    }
+    if !not_back.is_empty() {
+        // These books are in no backup: their folders stay in the work folder, never deleted.
+        return Err(io::Error::other(format!(
+            "Die Sicherung ist eingespielt, aber nicht gesicherte Bücher ließen sich nicht zurückholen ({}). Sie liegen unverändert im Ordner {}.",
+            not_back.join("; "),
+            aside.display()
+        )));
     }
     // The activity log goes on: what everyone did up to now stays (also the restore itself).
     let log_now = aside.join(crate::activity::DIR);
@@ -630,7 +705,9 @@ fn write_zip(root: &Path, out: &Path) -> io::Result<()> {
             }
             let kind = entry.file_type()?;
             if kind.is_dir() {
-                stack.push(path);
+                if !kept_out(&path) {
+                    stack.push(path);
+                }
             } else if kind.is_file() {
                 let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
                 let method = if ext.is_some_and(|e| STORED.contains(&e.as_str())) {
@@ -786,6 +863,62 @@ mod tests {
     fn ok() -> io::Result<()> {
         Ok(())
     }
+
+    fn kept_out_book(root: &Path, rel: &str, text: &str) {
+        for (f, t) in [("buch.json", r#"{"titel":"Hefte","sicherung":false}"#), ("2025/01 ct.pdf", text)] {
+            let p = root.join(rel).join(f);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, t).unwrap();
+        }
+    }
+
+    #[test]
+    fn books_kept_out_are_not_in_the_backup() {
+        let (_tmp, root) = shelf();
+        kept_out_book(&root, "Hefte", "pdf");
+        kept_out_book(&root, "Zeitschriften/Hefte", "pdf");
+        let zip = create(&root, "2026-12-04 10-00-00").unwrap();
+        let names = names_in(&zip);
+        assert!(names.contains(&"B/01 K/01 Seite.md".to_string()), "{names:?}");
+        assert!(!names.iter().any(|n| n.contains("Hefte")), "{names:?}");
+        assert!(kept_out(&root.join("Hefte")));
+        assert!(!kept_out(&root.join("B")));
+        let list = not_backed_up(&root);
+        assert_eq!(list.len(), 2, "{list:?}");
+        assert!(list.iter().all(|(t, bytes)| t == "Hefte" && *bytes > 0));
+    }
+
+    #[test]
+    fn new_issues_in_a_kept_out_book_change_nothing() {
+        let (_tmp, root) = shelf();
+        kept_out_book(&root, "Hefte", "pdf");
+        let before = state_of(&root).unwrap();
+        fs::write(root.join("Hefte/2025/02 ct.pdf"), "neu").unwrap();
+        assert_eq!(state_of(&root).unwrap(), before);
+        fs::write(root.join("B/01 K/01 Seite.md"), "neu").unwrap();
+        assert_ne!(state_of(&root).unwrap(), before);
+    }
+
+    #[test]
+    fn restoring_keeps_the_books_kept_out_as_they_are() {
+        let (tmp, root) = shelf();
+        // An old backup from before the book was kept out holds an older version of it.
+        kept_out_book(&root, "Hefte", "alt");
+        fs::write(root.join("Hefte/buch.json"), r#"{"titel":"Hefte"}"#).unwrap();
+        let zip = create(&root, "2026-11-30 21-44-05").unwrap();
+        assert!(names_in(&zip).contains(&"Hefte/2025/01 ct.pdf".to_string()));
+        kept_out_book(&root, "Hefte", "neu");
+        kept_out_book(&root, "Regal/Mehr", "mehr");
+        fs::write(root.join("Hefte/2025/03 ix.pdf"), "ix").unwrap();
+        let dir = tmp.path().join("Bücherregal Sicherungen");
+        restore(&root, &zip, &dir, "2026-12-04 09-00-00", &ok).unwrap();
+        assert_eq!(read(&root, "Hefte/2025/01 ct.pdf").as_deref(), Some("neu"));
+        assert_eq!(read(&root, "Hefte/2025/03 ix.pdf").as_deref(), Some("ix"));
+        assert_eq!(read(&root, "Regal/Mehr/2025/01 ct.pdf").as_deref(), Some("mehr"));
+        assert_eq!(read(&root, "B/01 K/01 Seite.md").as_deref(), Some("Hallo"));
+        assert!(!root.join(WORK).exists());
+    }
+
 
     #[test]
     fn leaves_the_program_out_when_the_shelf_is_the_portable_folder() {

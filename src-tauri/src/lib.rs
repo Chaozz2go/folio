@@ -166,6 +166,7 @@ pub fn run() {
             commands::update_book,
             commands::set_book_style,
             commands::set_favorite,
+            commands::set_book_backup,
             commands::create_guide_book,
             commands::restore_deleted,
             commands::quick_note,
