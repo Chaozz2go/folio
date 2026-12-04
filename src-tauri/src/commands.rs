@@ -724,6 +724,55 @@ pub async fn create_incident_book(
     indexed(&state, &[&id], Ok(book))
 }
 
+/// A new server logbook (a chapter "Server", a page per server).
+#[tauri::command]
+pub async fn create_logbook(state: State<'_, AppState>, title: String, regal: Option<String>) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let book = s(shelf::logbook::create_logbook(&root, &title))?;
+    mark_own(&state, &book.id);
+    let book = into_regal(&state, &root, book, regal.as_deref())?;
+    let id = book.id.clone();
+    log(&state, "angelegt", &id, "");
+    indexed(&state, &[&id], Ok(book))
+}
+
+/// A page for a server in a logbook; returns its id.
+#[tauri::command]
+pub async fn add_server(state: State<'_, AppState>, book_id: String, name: String) -> Result<String, String> {
+    let root = root_of(&state)?;
+    mark_own(&state, &book_id);
+    let id = s(shelf::logbook::add_server(&root, &book_id, &name))?;
+    log(&state, "angelegt", &id, "");
+    note_change(&state, &id, "angelegt");
+    indexed(&state, &[&id], Ok(id.clone()))
+}
+
+/// Puts an entry at the top of a server's logbook, straight into the file (the page is not
+/// open for editing here; an open editor elsewhere takes it over).
+#[tauri::command]
+pub async fn append_log(state: State<'_, AppState>, page_id: String, text: String, kind: Option<String>) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return Ok(());
+    }
+    let root = root_of(&state)?;
+    let now = chrono::Local::now().format("%d.%m.%Y %H:%M").to_string();
+    let line = shelf::logbook::log_line(&me_of(&state).user, &text, kind.as_deref(), &now);
+    let old = s(shelf::ops::read_page(&root, &page_id))?.replace("\r\n", "\n");
+    let new = shelf::logbook::add_log_line(&old, &line);
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
+    let result = s(shelf::ops::write_page(&root, &page_id, &new));
+    if result.is_ok() {
+        note_change(&state, &page_id, "geändert");
+    }
+    indexed(&state, &[&page_id], result)
+}
+
+/// All server logbooks of the open shelf: each server with its last entry, and the newest entries.
+#[tauri::command]
+pub async fn logbook_overview(state: State<'_, AppState>) -> Result<shelf::logbook::Overview, String> {
+    Ok(shelf::logbook::overview(&root_of(&state)?))
+}
+
 /// Opens a new incident; returns its page id.
 #[tauri::command]
 pub async fn create_incident(

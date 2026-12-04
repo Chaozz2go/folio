@@ -50,6 +50,7 @@ import { SlashMenu } from "./SlashMenu";
 import { FindReplace } from "../editor/FindReplace";
 import { FindBar } from "./FindBar";
 import { insertTimelineEntries, timelineAdditions } from "../incident/incident";
+import { insertLogEntries, logAdditions } from "../logbook/logbook";
 import { TimelineView } from "../incident/TimelineView";
 import { CommentMarks } from "../comments/CommentMarks";
 import { findSecrets, type Secret } from "../team/secrets";
@@ -535,10 +536,13 @@ export function PaperEditor({
       // Someone only added timeline entries (an incident): take them over without
       // disturbing the edits and the cursor here.
       const added = lastDisk.current !== null ? timelineAdditions(lastDisk.current, text) : null;
+      // …or entries at the top of a server's logbook.
+      const logged = !added && lastDisk.current !== null ? logAdditions(lastDisk.current, text) : null;
       const ed = editorRef.current;
-      if (added && ed && !ed.isDestroyed && (hasPending() || !readOnlyRef.current)) {
+      if ((added || logged) && ed && !ed.isDestroyed && (hasPending() || !readOnlyRef.current)) {
         lastDisk.current = text;
-        insertTimelineEntries(ed, added);
+        if (added) insertTimelineEntries(ed, added);
+        else if (logged) insertLogEntries(ed, logged);
         return;
       }
       if (hasPending()) {

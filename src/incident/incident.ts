@@ -29,6 +29,17 @@ export const KINDS = [
   { id: "kommunikation", label: "Kommunikation" },
 ] as const;
 export type Kind = (typeof KINDS)[number]["id"];
+/** The kinds of a server logbook's entries (see ../logbook). */
+export const LOG_KINDS = [
+  { id: "wartung", label: "Wartung" },
+  { id: "aenderung", label: "Änderung" },
+  { id: "stoerung", label: "Störung" },
+  { id: "notiz", label: "Notiz" },
+] as const;
+export type LogKind = (typeof LOG_KINDS)[number]["id"];
+const ALL_KINDS: readonly { id: Kind | LogKind; label: string }[] = [...KINDS, ...LOG_KINDS];
+/** The heading of a server page's entries. */
+export const LOGBOOK = "Logbuch";
 export const IMPORTANT = "wichtig";
 export const HIDDEN = "ausgeblendet";
 
@@ -179,7 +190,7 @@ export function entryText(text: string): string {
 export interface Entry {
   time: string;
   user: string;
-  kind: Kind | null;
+  kind: Kind | LogKind | null;
   important: boolean;
   hidden: boolean;
   text: string;
@@ -194,7 +205,7 @@ export function parseEntry(plain: string): Entry | null {
   if (!m) return null;
   const parts = m[2].split(" · ").map((s) => s.trim());
   const tags = parts.slice(1).map((t) => t.toLowerCase());
-  const kind = KINDS.find((k) => tags.includes(k.label.toLowerCase()))?.id ?? null;
+  const kind = ALL_KINDS.find((k) => tags.includes(k.label.toLowerCase()))?.id ?? null;
   return {
     time: m[1],
     user: parts[0],
@@ -209,7 +220,7 @@ export function parseEntry(plain: string): Entry | null {
 
 /** "Anna · Maßnahme · wichtig" for an entry. */
 export function entryHead(e: Pick<Entry, "user" | "kind" | "important" | "hidden">): string {
-  const kind = e.kind ? KINDS.find((k) => k.id === e.kind)!.label : null;
+  const kind = e.kind ? ALL_KINDS.find((k) => k.id === e.kind)!.label : null;
   return [e.user, kind, e.important ? IMPORTANT : null, e.hidden ? HIDDEN : null].filter(Boolean).join(" · ");
 }
 
@@ -239,6 +250,11 @@ function entriesOf(lines: string[]): string[][] {
 }
 
 export function timelineAdditions(base: string, theirs: string): string[] | null {
+  return sectionAdditions(base, theirs, TIMELINE);
+}
+
+/** Like `timelineAdditions`, for the list below the heading `title`. */
+export function sectionAdditions(base: string, theirs: string, title: string): string[] | null {
   if (base === theirs) return null;
   const a = base.split("\n");
   const b = theirs.split("\n");
@@ -255,14 +271,15 @@ export function timelineAdditions(base: string, theirs: string): string[] | null
   // The additions must lie in the timeline section.
   const before = b.slice(0, start);
   const heading = [...before].reverse().find(isHeading);
-  if (!heading || heading.replace(/^#+/, "").trim().toLowerCase() !== TIMELINE.toLowerCase()) return null;
+  if (!heading || heading.replace(/^#+/, "").trim().toLowerCase() !== title.toLowerCase()) return null;
   return entriesOf(added).map((entry) => [entry[0].slice(2), ...entry.slice(1)].join("\n"));
 }
 
 /** Where a section's list ends in the editor (to append to it), or where its heading ends. */
-function sectionTarget(editor: Editor, title: string, listType: string): { listEnd: number; headingEnd: number } {
+function sectionTarget(editor: Editor, title: string, listType: string): { listStart: number; listEnd: number; headingEnd: number } {
   let headingEnd = -1;
   let listEnd = -1;
+  let listStart = -1;
   let done = false;
   editor.state.doc.forEach((node, offset) => {
     if (done) return;
@@ -274,21 +291,24 @@ function sectionTarget(editor: Editor, title: string, listType: string): { listE
       if (node.textContent.trim().toLowerCase() === title.toLowerCase()) headingEnd = offset + node.nodeSize;
       return;
     }
-    if (headingEnd >= 0 && node.type.name === listType) listEnd = offset + node.nodeSize - 1;
+    if (headingEnd >= 0 && node.type.name === listType) {
+      if (listStart < 0) listStart = offset + 1;
+      listEnd = offset + node.nodeSize - 1;
+    }
   });
-  return { listEnd, headingEnd };
+  return { listStart, listEnd, headingEnd };
 }
 
 /** Appends list items (parsed from Markdown lines) to the list of a section, creating what is missing. */
-export function appendToSection(editor: Editor, title: string, lines: string[]): boolean {
+export function appendToSection(editor: Editor, title: string, lines: string[], atStart = false): boolean {
   if (lines.length === 0 || editor.isDestroyed) return false;
   const parsed = parseMarkdown(lines.join("\n") + "\n") as JSONContent;
   const list = parsed.content?.find((n) => n.type === "bulletList" || n.type === "taskList");
   const items = list?.content ?? [];
   if (!list || items.length === 0) return false;
-  const { listEnd, headingEnd } = sectionTarget(editor, title, list.type!);
+  const { listStart, listEnd, headingEnd } = sectionTarget(editor, title, list.type!);
   const chain = editor.chain().setMeta("addToHistory", false);
-  if (listEnd >= 0) return chain.insertContentAt(listEnd, items).run();
+  if (listEnd >= 0) return chain.insertContentAt(atStart ? listStart : listEnd, items).run();
   if (headingEnd >= 0) return chain.insertContentAt(headingEnd, list).run();
   return chain
     .insertContentAt(editor.state.doc.content.size, [

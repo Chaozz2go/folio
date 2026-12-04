@@ -339,3 +339,33 @@ export interface DeletedEntry {
   deletedMs: number;
   by: string;
 }
+
+/** An entry of a server's logbook (see the overview). */
+export interface LogEntry {
+  bookId: string;
+  pageId: string;
+  server: string;
+  /** dd.mm.yyyy HH:MM */
+  time: string;
+  /** yyyy-mm-dd HH:MM */
+  at: string;
+  user: string;
+  /** Wartung, Änderung, Störung, Notiz (the label) or null. */
+  kind: string | null;
+  text: string;
+  attachments: boolean;
+}
+
+export interface ServerLog {
+  bookId: string;
+  pageId: string;
+  title: string;
+  count: number;
+  last: LogEntry | null;
+}
+
+export interface LogbookOverview {
+  books: { id: string; title: string }[];
+  servers: ServerLog[];
+  recent: LogEntry[];
+}
