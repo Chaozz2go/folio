@@ -30,7 +30,12 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
   const load = useCallback(() => {
     const n = ++asked.current;
     logbookOverview().then(
-      (d) => n === asked.current && setData(d),
+      (d) => {
+        if (n !== asked.current) return;
+        setData(d);
+        // The first server is chosen once; what is chosen stays, whatever comes before it later.
+        setServer((s) => s || d.servers[0]?.pageId || "");
+      },
       (e) => n === asked.current && onError(errText(e)),
     );
   }, [onError]);
@@ -49,10 +54,6 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
 
   const servers = data?.servers ?? [];
   const chosen = servers.find((s) => s.pageId === server) ?? servers[0];
-  // The server chosen stays chosen, whatever comes before it in the list later.
-  useEffect(() => {
-    if (!server && servers[0]) setServer(servers[0].pageId);
-  }, [server, servers]);
   const open = (bookId: string, pageId: string) => requestLeave(() => openBook(bookId, pageId));
 
   if (data && data.books.length === 0) {
