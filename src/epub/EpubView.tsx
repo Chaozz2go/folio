@@ -104,6 +104,7 @@ export function EpubView({ pageId, title, shelf, active, onPastEnd, onBeforeStar
             setWhere(l);
             if (shelf) savePosition(shelf, pageId, { cfi: l.cfi, fraction: l.fraction });
           },
+          onWheel: (e) => wheelRef.current(e),
           onExternalLink: (href) => void Promise.resolve(openUrl(href)).catch(() => {}),
           onKey: (e) => {
             // Full screen listens on the app's window, which does not hear keys in the frame.
@@ -151,6 +152,23 @@ export function EpubView({ pageId, title, shelf, active, onPastEnd, onBeforeStar
     handle.current?.setStyle({ fontSize: next, ...colours() });
   };
 
+  // Ctrl + mouse wheel sizes the text, over the toolbar as over the book's frame.
+  const onWheel = (e: WheelEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
+    e.preventDefault();
+    resize(e.deltaY < 0 ? STEP : -STEP);
+  };
+  const wheelRef = useRef(onWheel);
+  wheelRef.current = onWheel;
+  const viewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) return;
+    const w = (e: WheelEvent) => wheelRef.current(e);
+    el.addEventListener("wheel", w, { passive: false });
+    return () => el.removeEventListener("wheel", w);
+  }, []);
+
   const tocList = (items: TocItem[], depth = 0) => (
     <ul className={depth ? "epub-toc-sub" : "epub-toc-list"}>
       {items.map((it) => (
@@ -171,7 +189,7 @@ export function EpubView({ pageId, title, shelf, active, onPastEnd, onBeforeStar
   );
 
   return (
-    <div className="epub-view">
+    <div className="epub-view" ref={viewRef}>
       <div className="toolbar">
         <button
           type="button"

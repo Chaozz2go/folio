@@ -35,8 +35,8 @@ Innerhalb eines Jahres stehen die Hefte nach Ausgabe. Was keinen erkennbaren Nam
 
 Ein Klick auf ein Titelbild öffnet das Heft. Zurück zu den Titelbildern geht es über **Übersicht** oben im Pfad.
 
-- **PDF-Hefte** zeigt Folio Seite für Seite, mit `−` und `+` zum Vergrößern.
-- **E-Books (EPUB)** passt Folio an das Fenster an. **A−** und **A+** machen die Schrift kleiner oder größer, **Inhalt** springt zu einem Kapitel, oben rechts steht, wie weit du bist. Blättern geht mit `←` `→`, `Bild ↑` `Bild ↓`, der Leertaste oder den Pfeilen links und rechts.
+- **PDF-Hefte** zeigt Folio Seite für Seite; `−` und `+` oder `Strg + Mausrad` vergrößern und verkleinern.
+- **E-Books (EPUB)** passt Folio an das Fenster an. **A−** und **A+** (oder `Strg + Mausrad`) machen die Schrift kleiner oder größer, **Inhalt** springt zu einem Kapitel, oben rechts steht, wie weit du bist. Blättern geht mit `←` `→`, `Bild ↑` `Bild ↓`, der Leertaste oder den Pfeilen links und rechts.
 - Mit `F11` liest du im **Vollbild**: nur das Heft, sonst nichts. Am Ende eines Hefts geht es mit `→` zum nächsten.
 - Folio merkt sich, wo du aufgehört hast, und öffnet das Heft dort wieder. Der Balken unten auf dem Titelbild zeigt, wie weit du gelesen hast. Das gilt nur für dich auf diesem Rechner; im Team verstellt niemand deinen Lesestand.
 - Die **Suche** findet auch Text in deinen Heften.

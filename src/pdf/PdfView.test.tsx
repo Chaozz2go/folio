@@ -234,3 +234,20 @@ describe("PdfView remembers where the reader was", () => {
     expect(loadPosition("C:/R", ID)).toEqual({ page: 1, fraction: 0.5 });
   });
 });
+
+describe("PdfView zoom", () => {
+  it("Ctrl + mouse wheel makes the pages bigger and smaller", async () => {
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    const desk = document.querySelector(".paper-bg")!;
+    expect(screen.getByText("100 %")).toBeInTheDocument();
+    fireEvent.wheel(desk, { deltaY: -100, ctrlKey: true });
+    expect(screen.getByText("120 %")).toBeInTheDocument();
+    fireEvent.wheel(desk, { deltaY: 100, ctrlKey: true });
+    fireEvent.wheel(desk, { deltaY: 100, ctrlKey: true });
+    expect(screen.getByText("80 %")).toBeInTheDocument();
+    // Without Ctrl the wheel only scrolls.
+    fireEvent.wheel(desk, { deltaY: 100 });
+    expect(screen.getByText("80 %")).toBeInTheDocument();
+  });
+});

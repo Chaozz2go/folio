@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
   openEpub: vi.fn(),
   fetchPdfBytes: vi.fn(),
   openUrl: vi.fn(),
-  opts: null as null | { at: string | null; onRelocate(l: Located): void; onExternalLink(h: string): void; onKey(e: KeyboardEvent): void },
+  opts: null as null | { at: string | null; onRelocate(l: Located): void; onExternalLink(h: string): void; onKey(e: KeyboardEvent): void; onWheel(e: WheelEvent): void },
 }));
 vi.mock("./foliate", () => ({ openEpub: m.openEpub }));
 vi.mock("../pdf/backgroundExtract", () => ({ fetchPdfBytes: m.fetchPdfBytes }));
@@ -114,6 +114,18 @@ describe("EpubView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Schrift kleiner" }));
     fireEvent.click(screen.getByRole("button", { name: "Schrift kleiner" }));
     expect((handle.setStyle as ReturnType<typeof vi.fn>).mock.lastCall![0].fontSize).toBe(90);
+  });
+
+  it("Ctrl + mouse wheel sizes the text, also over the book's frame", async () => {
+    show();
+    await waitFor(() => expect(handle.setStyle).toHaveBeenCalled());
+    const last = () => (handle.setStyle as ReturnType<typeof vi.fn>).mock.lastCall![0].fontSize;
+    fireEvent.wheel(document.querySelector(".epub-view")!, { deltaY: -100, ctrlKey: true });
+    expect(last()).toBe(110);
+    act(() => m.opts!.onWheel(new WheelEvent("wheel", { deltaY: 100, ctrlKey: true, cancelable: true })));
+    expect(last()).toBe(100);
+    fireEvent.wheel(document.querySelector(".epub-view")!, { deltaY: -100 });
+    expect(last()).toBe(100);
   });
 
   it("jumps to a chapter from the contents", async () => {

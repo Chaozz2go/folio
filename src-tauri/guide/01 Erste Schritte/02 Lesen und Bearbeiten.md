@@ -22,7 +22,7 @@ Im **Team-Bereich** sperrt Bearbeiten die Seite für die anderen, bis du **Ferti
 - **Kapitelleiste ausblenden:** Der Knopf neben dem Buchtitel blendet sie aus, vorne im Pfad holst du sie zurück.
 - **Seitenleiste rechts:** Gliederung (mit Wortzahl und Lesezeit), Backlinks, Versionen und Kommentare (Sprechblase). Über **…** oben rechts ein- und ausblenden.
 - **Fokusmodus:** Über **…** oben rechts. Nur noch die Seite, nichts lenkt ab.
-- **Vollbild:** `F11` oder **…** → **Vollbild**, in jedem Buch. Das Fenster füllt den ganzen Bildschirm, zu sehen ist nur die Seite. `←` und `→` blättern, in PDFs und E-Books Seite für Seite; am Ende geht es zur nächsten Seite des Buchs. Fährst du mit der Maus an den oberen Rand, erscheint eine Leiste mit Titel, Blättern und **Vollbild beenden**. `Esc` oder noch einmal `F11` beendet es.
+- **Vollbild:** `F11` oder das Pfeil-Symbol oben rechts neben **Exportieren**, in jedem Buch. Das Fenster füllt den ganzen Bildschirm, zu sehen ist nur die Seite. `←` und `→` blättern, in PDFs und E-Books Seite für Seite; am Ende geht es zur nächsten Seite des Buchs. Fährst du mit der Maus an den oberen Rand, erscheint eine Leiste mit Titel, Blättern und **Vollbild beenden**. `Esc` oder noch einmal `F11` beendet es.
 - **Hell oder dunkel:** Das Symbol oben rechts in der Titelleiste wechselt zwischen Automatisch, Hell und Dunkel.
 
 ## Blättern

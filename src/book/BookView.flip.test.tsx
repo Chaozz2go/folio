@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import "./pageCache";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { BookView } from "./BookView";
 import type { Book } from "../api/types";
 
@@ -230,8 +230,8 @@ describe("reading in full screen", () => {
     const ui = render(<BookView />);
     state.rerender = () => ui.rerender(<BookView />);
     await settle();
-    fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Vollbild" }));
+    // The button is right there in the bar, not in a menu.
+    fireEvent.click(screen.getByRole("button", { name: "Vollbild" }));
     await settle();
     expect(state.fullscreen).toEqual([true]);
     const bar = screen.getByRole("toolbar", { name: "Vollbild" });
@@ -249,7 +249,7 @@ describe("reading in full screen", () => {
     expect(screen.queryByRole("toolbar", { name: "Vollbild" })).toBeNull();
     fireEvent.keyDown(window, { key: "F11" });
     await settle();
-    fireEvent.click(screen.getByRole("button", { name: "Vollbild beenden" }));
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Vollbild" })).getByRole("button", { name: "Vollbild beenden" }));
     await settle();
     expect(state.fullscreen).toEqual([true, false, true, false]);
     ui.unmount();

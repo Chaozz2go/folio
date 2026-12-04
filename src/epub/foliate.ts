@@ -40,6 +40,8 @@ interface Options {
   onExternalLink(href: string): void;
   /** Keys pressed while the book's frame has the focus. */
   onKey(e: KeyboardEvent): void;
+  /** The mouse wheel turned over the book's frame. */
+  onWheel(e: WheelEvent): void;
 }
 
 type FoliateView = HTMLElement & {
@@ -72,6 +74,7 @@ export async function openEpub(container: HTMLElement, file: Blob, o: Options): 
   view.addEventListener("load", (e) => {
     const doc = (e as CustomEvent).detail.doc as Document;
     doc.addEventListener("keydown", o.onKey);
+    doc.addEventListener("wheel", o.onWheel, { passive: false });
   });
   await view.open(file);
   // The second lock after the CSP: chapters lose scripts and event handlers before they show.

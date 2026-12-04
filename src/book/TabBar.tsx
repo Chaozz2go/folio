@@ -118,6 +118,17 @@ export function TabBar(p: Props) {
             <History size={17} />
           </button>
         )}
+        {p.onToggleFullscreen && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={p.fullscreen ? "Vollbild beenden" : "Vollbild"}
+            title={p.fullscreen ? "Vollbild beenden (F11)" : "Vollbild: nur die Seite (F11)"}
+            onClick={p.onToggleFullscreen}
+          >
+            <Expand size={17} />
+          </button>
+        )}
         <button type="button" className="icon-btn" aria-label="Exportieren" title="Als PDF oder Word exportieren" onClick={p.onExport}>
           <Share size={17} />
         </button>
@@ -150,12 +161,7 @@ export function TabBar(p: Props) {
                   <Maximize2 size={15} />
                   {p.focusMode ? "Fokusmodus beenden" : "Fokusmodus"}
                 </button>
-                {p.onToggleFullscreen && (
-                  <button type="button" role="menuitem" onClick={p.onToggleFullscreen} title="F11">
-                    <Expand size={15} />
-                    {p.fullscreen ? "Vollbild beenden" : "Vollbild"}
-                  </button>
-                )}
+
                 {p.onReveal && (
                   <button type="button" role="menuitem" onClick={p.onReveal}>
                     <FolderOpen size={15} />
