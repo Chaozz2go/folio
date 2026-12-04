@@ -17,6 +17,12 @@ pub const BEFORE_KEEP: usize = 5;
 /// Where a restore unpacks and sets aside, inside the shelf.
 pub const WORK: &str = ".folio-wiederherstellung";
 
+/// The team's settings in the team folder: where and how often the team folder is backed up
+/// (the same for everybody), and the last backup.
+pub const TEAM_SETTINGS: &str = ".buchapp/team.json";
+/// Next to the backups: the state of the shelf at the newest one, when and by whom.
+const STATE_FILE: &str = ".stand.json";
+
 /// Not worth backing up: a cache that is rebuilt from the PDFs.
 const SKIP: &[&str] = &[".buchapp/pdftext", crate::locks::LOCK_DIR];
 
@@ -48,6 +54,191 @@ pub fn backup_dir(root: &Path) -> io::Result<PathBuf> {
         .parent()
         .ok_or_else(|| io::Error::other("Das Regal hat keinen übergeordneten Ordner"))?;
     Ok(parent.join(format!("{} Sicherungen", name.to_string_lossy())))
+}
+
+/// Files that change without anything being written in the books: locks, presence, the
+/// activity log and change feed, the version mark, the team's settings, the bin's clock probe.
+const COMES_AND_GOES: &[&str] = &[
+    crate::locks::LOCK_DIR,
+    ".buchapp/personen",
+    ".buchapp/protokoll",
+    ".buchapp/aenderungen",
+    crate::locks::VERSION_FILE,
+    TEAM_SETTINGS,
+    ".buchapp/papierkorb/.uhr",
+];
+
+/// A fingerprint of what a backup would hold (paths, sizes, change times): equal fingerprints
+/// mean nothing was written since.
+pub fn state_of(root: &Path) -> io::Result<String> {
+    // FNV-1a: the same on every computer and every version of Folio.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |bytes: &[u8]| {
+        for b in bytes {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    let mut stack = vec![root.to_path_buf()];
+    let mut files = 0u64;
+    while let Some(dir) = stack.pop() {
+        let mut entries: Vec<_> = fs::read_dir(&dir)?.collect::<io::Result<Vec<_>>>()?;
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let path = entry.path();
+            let Ok(rel) = path.strip_prefix(root) else { continue };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if SKIP.contains(&rel.as_str())
+                || COMES_AND_GOES.contains(&rel.as_str())
+                || rel == WORK
+                || (!rel.contains('/') && app_owned(&name))
+                || name.ends_with(".buchapp-tmp")
+                || name.starts_with("__buchapp_tmp_")
+            {
+                continue;
+            }
+            let meta = entry.metadata()?;
+            if meta.is_dir() {
+                stack.push(path);
+            } else if meta.is_file() {
+                let changed = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_millis());
+                feed(rel.as_bytes());
+                feed(&[0]);
+                feed(&meta.len().to_le_bytes());
+                feed(&changed.to_le_bytes());
+                files += 1;
+            }
+        }
+    }
+    Ok(format!("{hash:016x}-{files}"))
+}
+
+/// The newest backup in `dir`: when, by whom and the shelf's state then.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LastBackup {
+    /// `YYYY-MM-DD HH-MM-SS`
+    pub at: String,
+    pub by: String,
+    pub state: String,
+}
+
+pub fn last_backup(dir: &Path) -> Option<LastBackup> {
+    serde_json::from_slice(&fs::read(dir.join(STATE_FILE)).ok()?).ok()
+}
+
+/// What [`due_changed`] did.
+#[derive(Debug)]
+pub enum Due {
+    /// Not yet time (or someone else is at it).
+    No,
+    /// Time, but nothing was written since the newest backup.
+    Unchanged,
+    /// A new backup.
+    Made(PathBuf),
+}
+
+/// Like [`due_in`], but only when something was written since the newest backup; `by`
+/// is noted with it. A time slot looked at and found unchanged is not looked at again.
+pub fn due_changed(root: &Path, dir: &Path, stamp: &str, schedule: Schedule, by: &str) -> io::Result<Due> {
+    let Some(slot) = due_slot(dir, stamp, schedule) else { return Ok(Due::No) };
+    let looked = dir.join(format!(".{slot}.geprueft"));
+    if looked.exists() {
+        return Ok(Due::No);
+    }
+    let Some(claim) = claim_slot(dir, &slot)? else { return Ok(Due::No) };
+    let result = (|| {
+        let state = state_of(root)?;
+        if last_backup(dir).is_some_and(|l| l.state == state) {
+            fs::write(&looked, b"")?;
+            return Ok(Due::Unchanged);
+        }
+        Ok(Due::Made(make(root, dir, stamp, schedule.keep, by, Some(state))?))
+    })();
+    let _ = fs::remove_file(&claim);
+    result
+}
+
+/// A backup now (kept like the others), noting when, by whom and the shelf's state.
+pub fn make(root: &Path, dir: &Path, stamp: &str, keep: usize, by: &str, state: Option<String>) -> io::Result<PathBuf> {
+    let state = match state {
+        Some(s) => s,
+        None => state_of(root)?,
+    };
+    let made = create_kept(root, dir, stamp, keep)?;
+    let last = LastBackup { at: stamp.to_string(), by: by.to_string(), state };
+    fs::write(dir.join(STATE_FILE), serde_json::to_vec_pretty(&last).map_err(io::Error::other)?)?;
+    Ok(made)
+}
+
+/// The team's backup settings ([`TEAM_SETTINGS`], key "sicherung").
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TeamBackup {
+    /// Where the team's backups go (empty: next to the team folder).
+    #[serde(rename = "ordner", default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    #[serde(rename = "alle_stunden", default, skip_serializing_if = "Option::is_none")]
+    pub every_hours: Option<u32>,
+    #[serde(rename = "behalten", default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<usize>,
+}
+
+impl TeamBackup {
+    pub fn schedule(&self) -> Schedule {
+        let d = Schedule::default();
+        Schedule { every_hours: self.every_hours.unwrap_or(d.every_hours), keep: self.keep.unwrap_or(d.keep) }
+    }
+}
+
+fn team_json(root: &Path) -> serde_json::Map<String, serde_json::Value> {
+    fs::read(root.join(TEAM_SETTINGS))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+pub fn load_team(root: &Path) -> TeamBackup {
+    team_json(root)
+        .get("sicherung")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default()
+}
+
+/// Saves the team's backup settings (only the offered values), keeping the rest of the file.
+pub fn save_team(root: &Path, team: &TeamBackup) -> io::Result<()> {
+    let s = team.schedule();
+    if !EVERY_HOURS.contains(&s.every_hours) || !KEEP_CHOICES.contains(&s.keep) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Diese Auswahl gibt es nicht."));
+    }
+    let mut json = team_json(root);
+    json.insert("sicherung".into(), serde_json::to_value(team).map_err(io::Error::other)?);
+    let path = root.join(TEAM_SETTINGS);
+    fs::create_dir_all(path.parent().unwrap_or(root))?;
+    fs::write(path, serde_json::to_vec_pretty(&json).map_err(io::Error::other)?)
+}
+
+/// Notes the team's newest backup in [`TEAM_SETTINGS`] (key "letzte_sicherung"), for everybody.
+pub fn note_team_backup(root: &Path, last: &LastBackup) -> io::Result<()> {
+    let mut json = team_json(root);
+    json.insert(
+        "letzte_sicherung".into(),
+        serde_json::json!({ "zeit": last.at, "von": last.by, "stand": last.state }),
+    );
+    fs::write(root.join(TEAM_SETTINGS), serde_json::to_vec_pretty(&json).map_err(io::Error::other)?)
+}
+
+/// The team's newest backup as noted in [`TEAM_SETTINGS`].
+pub fn team_last_backup(root: &Path) -> Option<LastBackup> {
+    let v = team_json(root).get("letzte_sicherung")?.clone();
+    Some(LastBackup {
+        at: v.get("zeit")?.as_str()?.to_string(),
+        by: v.get("von")?.as_str().unwrap_or_default().to_string(),
+        state: v.get("stand").and_then(|s| s.as_str()).unwrap_or_default().to_string(),
+    })
 }
 
 /// Zips the shelf into `Sicherung <stamp>.zip` and prunes old backups.
@@ -288,27 +479,37 @@ pub fn daily_in(root: &Path, dir: &Path, stamp: &str) -> io::Result<Option<PathB
 /// Makes a backup when the schedule says one is due: for 24 hours once a calendar day, else
 /// when the newest is at least `every_hours` old (0: never on its own).
 pub fn due_in(root: &Path, dir: &Path, stamp: &str, schedule: Schedule) -> io::Result<Option<PathBuf>> {
+    let Some(slot) = due_slot(dir, stamp, schedule) else { return Ok(None) };
+    let Some(claim) = claim_slot(dir, &slot)? else { return Ok(None) };
+    let result = create_kept(root, dir, stamp, schedule.keep).map(Some);
+    let _ = fs::remove_file(&claim);
+    result
+}
+
+/// The time slot a backup is due for (a day, or an hour), or None when it is not time yet.
+fn due_slot(dir: &Path, stamp: &str, schedule: Schedule) -> Option<String> {
     if schedule.every_hours == 0 {
-        return Ok(None);
+        return None;
     }
-    let dir = dir.to_path_buf();
-    let newest = backups(&dir).last().and_then(|n| n.strip_prefix(PREFIX).and_then(time_of));
-    let slot = if schedule.every_hours == 24 {
+    let newest = backups(dir).last().and_then(|n| n.strip_prefix(PREFIX).and_then(time_of));
+    if schedule.every_hours == 24 {
         let day = stamp.get(..10).unwrap_or(stamp);
-        if backups(&dir).iter().any(|name| name.starts_with(&format!("{PREFIX}{day}"))) {
-            return Ok(None);
+        if backups(dir).iter().any(|name| name.starts_with(&format!("{PREFIX}{day}"))) {
+            return None;
         }
-        day.to_string()
-    } else {
-        let (Some(now), newest) = (time_of(stamp), newest) else { return Ok(None) };
-        if newest.is_some_and(|t| now.signed_duration_since(t) < chrono::Duration::hours(schedule.every_hours as i64)) {
-            return Ok(None);
-        }
-        stamp.get(..13).unwrap_or(stamp).to_string()
-    };
-    // On a shared shelf several people run Folio: whoever creates the slot's marker first
-    // makes the backup, the others skip it.
-    fs::create_dir_all(&dir)?;
+        return Some(day.to_string());
+    }
+    let now = time_of(stamp)?;
+    if newest.is_some_and(|t| now.signed_duration_since(t) < chrono::Duration::hours(schedule.every_hours as i64)) {
+        return None;
+    }
+    Some(stamp.get(..13).unwrap_or(stamp).to_string())
+}
+
+/// On a shared shelf several people run Folio: whoever creates the slot's marker first
+/// makes the backup, the others skip it (None). Returns the marker to remove afterwards.
+fn claim_slot(dir: &Path, slot: &str) -> io::Result<Option<PathBuf>> {
+    fs::create_dir_all(dir)?;
     let claim = dir.join(format!(".{slot}.claim"));
     match fs::OpenOptions::new().write(true).create_new(true).open(&claim) {
         Ok(_) => {}
@@ -331,18 +532,16 @@ pub fn due_in(root: &Path, dir: &Path, stamp: &str, schedule: Schedule) -> io::R
         }
         Err(e) => return Err(e),
     }
-    // Old markers of earlier slots go.
-    if let Ok(entries) = fs::read_dir(&dir) {
+    // Old markers of earlier slots go (claims and slots looked at).
+    if let Ok(entries) = fs::read_dir(dir) {
         for e in entries.filter_map(|e| e.ok()) {
             let n = e.file_name().to_string_lossy().into_owned();
-            if n.ends_with(".claim") && n != format!(".{slot}.claim") {
+            if (n.ends_with(".claim") || n.ends_with(".geprueft")) && !n.starts_with(&format!(".{slot}.")) {
                 let _ = fs::remove_file(e.path());
             }
         }
     }
-    let result = create_kept(root, &dir, stamp, schedule.keep).map(Some);
-    let _ = fs::remove_file(&claim);
-    result
+    Ok(Some(claim))
 }
 
 /// How the backups in `dir` look: the newest one's time (Unix ms) and how many there are.
@@ -459,6 +658,68 @@ fn write_zip(root: &Path, out: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn the_state_changes_with_the_books_not_with_who_is_around() {
+        let (_tmp, root) = shelf();
+        let before = state_of(&root).unwrap();
+        // Locks, presence, the activity log, the change feed, the version and the team's own
+        // settings come and go without anything being written.
+        for (rel, text) in [
+            (".buchapp/sperren/y.json", "lock"),
+            (".buchapp/personen/anna.json", "{}"),
+            (".buchapp/protokoll/anna@pc.jsonl", "{}"),
+            (".buchapp/aenderungen/1.json", "{}"),
+            (".buchapp/version.json", "{}"),
+            (TEAM_SETTINGS, "{}"),
+            (".buchapp/papierkorb/.uhr", ""),
+        ] {
+            fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
+            fs::write(root.join(rel), text).unwrap();
+        }
+        assert_eq!(state_of(&root).unwrap(), before);
+        fs::write(root.join("B/01 K/01 Seite.md"), "Hallo Welt").unwrap();
+        assert_ne!(state_of(&root).unwrap(), before);
+        let after = state_of(&root).unwrap();
+        fs::write(root.join(".buchapp/kommentare/c.json"), "{}").unwrap_or_else(|_| {
+            fs::create_dir_all(root.join(".buchapp/kommentare")).unwrap();
+            fs::write(root.join(".buchapp/kommentare/c.json"), "{}").unwrap();
+        });
+        assert_ne!(state_of(&root).unwrap(), after, "comments are content");
+    }
+
+    #[test]
+    fn a_backup_only_when_something_changed() {
+        let (tmp, root) = shelf();
+        let dir = tmp.path().join("Sicherungen");
+        let daily = Schedule { every_hours: 24, keep: 14 };
+        let first = due_changed(&root, &dir, "2026-12-01 09-00-00", daily, "Chris").unwrap();
+        assert!(matches!(first, Due::Made(_)), "{first:?}");
+        assert_eq!(last_backup(&dir).map(|l| (l.at, l.by)), Some(("2026-12-01 09-00-00".to_string(), "Chris".to_string())));
+        // The next day, nothing written: no new backup, and the day counts as looked at.
+        assert!(matches!(due_changed(&root, &dir, "2026-12-02 09-00-00", daily, "Anna").unwrap(), Due::Unchanged));
+        assert!(matches!(due_changed(&root, &dir, "2026-12-02 09-10-00", daily, "Anna").unwrap(), Due::No));
+        assert_eq!(backups(&dir).len(), 1);
+        // Something changed: the next day there is one again.
+        fs::write(root.join("B/01 K/01 Seite.md"), "neu").unwrap();
+        assert!(matches!(due_changed(&root, &dir, "2026-12-03 09-00-00", daily, "Anna").unwrap(), Due::Made(_)));
+        assert_eq!(backups(&dir).len(), 2);
+        assert_eq!(last_backup(&dir).unwrap().by, "Anna");
+    }
+
+    #[test]
+    fn the_team_settles_its_backups_in_the_team_folder() {
+        let (_tmp, root) = shelf();
+        assert_eq!(load_team(&root), TeamBackup::default());
+        assert_eq!(load_team(&root).schedule(), Schedule::default());
+        let set = TeamBackup { folder: Some("//nas/folio-sicherung".into()), every_hours: Some(4), keep: Some(30) };
+        save_team(&root, &set).unwrap();
+        assert_eq!(load_team(&root), set);
+        assert_eq!(load_team(&root).schedule(), Schedule { every_hours: 4, keep: 30 });
+        // Only the offered values.
+        let odd = TeamBackup { folder: None, every_hours: Some(5), keep: Some(3) };
+        assert!(save_team(&root, &odd).is_err());
+    }
 
     fn shelf() -> (TempDir, PathBuf) {
         let tmp = TempDir::new().unwrap();

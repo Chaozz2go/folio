@@ -922,25 +922,71 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
 /// (on opening a shelf and every few minutes while Folio runs).
 pub fn backup_if_due(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let Ok(shelf) = root_of(&state) else { return };
     if state.backing_up.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    let schedule = settings_location(app).map(|loc| settings::load_schedule(&loc)).unwrap_or_default();
-    let target = backup_target(app, &state, &shelf);
+    let by = me_of(&state).user;
     let app = app.clone();
     std::thread::spawn(move || {
-        let result = target.and_then(|(dir, custom)| {
-            if custom && !dir.is_dir() {
-                return Err(format!("Der Backup-Ordner {} ist nicht erreichbar.", dir.display()));
+        // Both areas, whichever is open: the own books and the team folder (when reachable).
+        for area in [Area::Privat, Area::Team] {
+            let state = app.state::<AppState>();
+            if state.restoring.load(std::sync::atomic::Ordering::SeqCst) {
+                break;
             }
-            crate::backup::due_in(&shelf, &dir, &now_stamp(), schedule).map_err(|e| e.to_string())
-        });
-        if let Err(e) = result {
-            eprintln!("Sicherung von {} fehlgeschlagen: {e}", shelf.display());
+            let Ok(target) = area_backup(&app, area) else { continue };
+            if target.custom && !target.dir.is_dir() {
+                eprintln!("Der Backup-Ordner {} ist nicht erreichbar.", target.dir.display());
+                continue;
+            }
+            match crate::backup::due_changed(&target.root, &target.dir, &now_stamp(), target.schedule, &by) {
+                Ok(crate::backup::Due::Made(_)) if area == Area::Team => {
+                    if let Some(last) = crate::backup::last_backup(&target.dir) {
+                        let _ = crate::backup::note_team_backup(&target.root, &last);
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("Sicherung von {} fehlgeschlagen: {e}", target.root.display()),
+            }
         }
         app.state::<AppState>().backing_up.store(false, std::sync::atomic::Ordering::SeqCst);
     });
+}
+
+/// Where and how an area's shelf is backed up.
+struct AreaBackup {
+    root: PathBuf,
+    dir: PathBuf,
+    /// A folder chosen (else: next to the shelf).
+    custom: bool,
+    schedule: crate::backup::Schedule,
+}
+
+/// The own books: folder and schedule from the user's settings. The team folder: from the
+/// team's settings in the team folder, the same for everybody.
+fn area_backup(app: &AppHandle, area: Area) -> Result<AreaBackup, String> {
+    let root = area_path(app, area)?;
+    let default = || crate::backup::backup_dir(&root).map_err(|e| e.to_string());
+    match area {
+        Area::Privat => {
+            let loc = settings_location(app)?;
+            let chosen = settings::load_backup(&loc);
+            let (dir, custom) = match chosen {
+                Some(d) => (d, true),
+                None => (default()?, false),
+            };
+            Ok(AreaBackup { schedule: settings::load_schedule(&loc), root, dir, custom })
+        }
+        Area::Team => {
+            let team = crate::backup::load_team(&root);
+            let chosen = team.folder.as_deref().map(str::trim).filter(|f| !f.is_empty()).map(PathBuf::from);
+            let (dir, custom) = match chosen {
+                Some(d) => (d, true),
+                None => (default()?, false),
+            };
+            Ok(AreaBackup { schedule: team.schedule(), root, dir, custom })
+        }
+    }
 }
 
 /// Local time as `YYYY-MM-DD HH-MM-SS` (for backup names).
@@ -948,14 +994,10 @@ fn now_stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string()
 }
 
-/// Where the backups of the shelf `root` go, and whether that is a folder the user
-/// chose (own shelf only; the team's backups stay next to the team folder for everyone).
-fn backup_target(app: &AppHandle, state: &AppState, root: &Path) -> Result<(PathBuf, bool), String> {
-    let own = (area_of(state) == Area::Privat).then(|| settings_location(app)).transpose()?;
-    if let Some(dir) = own.as_ref().and_then(settings::load_backup) {
-        return Ok((dir, true));
-    }
-    crate::backup::backup_dir(root).map(|d| (d, false)).map_err(|e| e.to_string())
+/// Where the backups of the open shelf go, and whether that is a chosen folder.
+fn backup_target(app: &AppHandle, state: &AppState, _root: &Path) -> Result<(PathBuf, bool), String> {
+    let t = area_backup(app, area_of(state))?;
+    Ok((t.dir, t.custom))
 }
 
 /// The backup folder of the open shelf, refusing a chosen one that is not there.
@@ -974,8 +1016,15 @@ fn reachable_backup_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, St
 #[tauri::command]
 pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let dir = reachable_backup_dir(&app, &state)?;
-    let keep = settings_location(&app).map(|loc| settings::load_schedule(&loc).keep).unwrap_or(crate::backup::KEEP);
-    let zip = crate::backup::create_kept(&root_of(&state)?, &dir, &now_stamp(), keep).map_err(|e| e.to_string())?;
+    let area = area_of(&state);
+    let keep = area_backup(&app, area).map(|t| t.schedule.keep).unwrap_or(crate::backup::KEEP);
+    let root = root_of(&state)?;
+    let zip = crate::backup::make(&root, &dir, &now_stamp(), keep, &me_of(&state).user, None).map_err(|e| e.to_string())?;
+    if area == Area::Team
+        && let Some(last) = crate::backup::last_backup(&dir)
+    {
+        let _ = crate::backup::note_team_backup(&root, &last);
+    }
     Ok(zip.to_string_lossy().into_owned())
 }
 
@@ -1043,15 +1092,21 @@ pub struct BackupInfo {
     every_hours: u32,
     /// How many backups are kept.
     keep: usize,
+    /// Who made the newest backup (when Folio noted it).
+    last_by: Option<String>,
 }
 
 #[tauri::command]
 pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<BackupInfo, String> {
-    let (dir, custom) = backup_target(&app, &state, &root_of(&state)?)?;
+    let area = area_of(&state);
+    let target = area_backup(&app, area)?;
+    let (dir, custom, schedule) = (target.dir, target.custom, target.schedule);
     let reachable = !custom || dir.is_dir();
     let (last, count) = if reachable { crate::backup::status(&dir) } else { (None, 0) };
-    let schedule = settings_location(&app).map(|loc| settings::load_schedule(&loc)).unwrap_or_default();
+    let noted = if reachable { crate::backup::last_backup(&dir) } else { None }
+        .or_else(|| (area == Area::Team).then(|| crate::backup::team_last_backup(&target.root)).flatten());
     Ok(BackupInfo {
+        last_by: noted.map(|l| l.by).filter(|b| !b.is_empty()),
         dir: dir.to_string_lossy().into_owned(),
         custom,
         reachable,
@@ -1065,9 +1120,17 @@ pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<B
 
 /// Sets how often backups are made on their own and how many are kept.
 #[tauri::command]
-pub async fn set_backup_schedule(app: AppHandle, every_hours: u32, keep: usize) -> Result<(), String> {
-    let loc = settings_location(&app)?;
-    settings::save_schedule(&loc, crate::backup::Schedule { every_hours, keep }).map_err(|e| e.to_string())?;
+pub async fn set_backup_schedule(app: AppHandle, state: State<'_, AppState>, every_hours: u32, keep: usize) -> Result<(), String> {
+    if area_of(&state) == Area::Team {
+        // The team's: in the team folder, for everybody.
+        let root = root_of(&state)?;
+        let team = crate::backup::TeamBackup { every_hours: Some(every_hours), keep: Some(keep), ..crate::backup::load_team(&root) };
+        crate::backup::save_team(&root, &team).map_err(|e| e.to_string())?;
+        log(&state, "Sicherung eingestellt", "", &format!("alle {every_hours} Std., {keep} behalten"));
+    } else {
+        let loc = settings_location(&app)?;
+        settings::save_schedule(&loc, crate::backup::Schedule { every_hours, keep }).map_err(|e| e.to_string())?;
+    }
     // A shorter interval may make one due right away.
     backup_if_due(&app);
     Ok(())
@@ -1083,6 +1146,14 @@ pub async fn set_backup_path(app: AppHandle, state: State<'_, AppState>, path: O
     }
     if let Some(p) = &path {
         std::fs::create_dir_all(p).map_err(|e| format!("Der Ordner {} lässt sich nicht anlegen: {e}", p.display()))?;
+    }
+    if area_of(&state) == Area::Team {
+        // The team's folder: in the team folder, for everybody.
+        let root = root_of(&state)?;
+        let team = crate::backup::TeamBackup { folder: path.map(|p| p.to_string_lossy().into_owned()), ..crate::backup::load_team(&root) };
+        crate::backup::save_team(&root, &team).map_err(|e| e.to_string())?;
+        log(&state, "Backup-Ordner geändert", "", team.folder.as_deref().unwrap_or("neben dem Team-Ordner"));
+        return Ok(());
     }
     settings::save_backup(&loc, path.as_deref()).map_err(|e| e.to_string())
 }

@@ -222,6 +222,28 @@ describe("Einstellungen", () => {
     expect(screen.getByText(/höchstens 7 Tage/)).toBeInTheDocument();
   });
 
+  it("sets the team's backups for everybody: folder, schedule, and who backed up last", async () => {
+    api.backupInfo.mockResolvedValue({
+      dir: "//server/Folio Sicherungen",
+      custom: false,
+      reachable: true,
+      last: Date.now(),
+      count: 5,
+      team: true,
+      everyHours: 24,
+      keep: 14,
+      lastBy: "Anna",
+    });
+    api.setBackupPath.mockResolvedValue(undefined);
+    dialog.mockResolvedValue("//nas/folio-sicherung");
+    show({ initialTab: "sicherungen" });
+    expect(await screen.findByText(/von Anna/)).toBeInTheDocument();
+    expect(screen.getAllByText(/gilt für alle im Team/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/nur, wenn sich seit der letzten etwas geändert hat/)).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Ordner ändern/ })));
+    expect(api.setBackupPath).toHaveBeenCalledWith("//nas/folio-sicherung");
+  });
+
   it("sets how often to back up and how many to keep", async () => {
     api.backupInfo.mockResolvedValue({ dir: "C:/Regal Sicherungen", custom: false, reachable: true, last: Date.now(), count: 3, team: false, everyHours: 24, keep: 14 });
     api.setBackupSchedule.mockResolvedValue(undefined);

@@ -330,6 +330,7 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           <h2>Letzte Sicherung</h2>
           <p className="backup-last">
             {info?.last ? dayAndTime(info.last) : info ? "Noch keine" : "…"}
+            {info?.last && info.lastBy && <> von {info.lastBy}</>}
             {info && info.count > 0 && <small> · {info.count === 1 ? "1 Sicherung" : `${info.count} Sicherungen`} vorhanden</small>}
           </p>
           <button type="button" className="btn-primary" disabled={backingUp} onClick={onBackup}>
@@ -364,14 +365,18 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           <p>
             {every === 0
               ? "Folio sichert nur noch, wenn du auf „Jetzt sichern“ klickst."
-              : `Folio sichert im Hintergrund, solange es läuft, und behält die neuesten ${keep}. Ältere werden gelöscht.`}
+              : `Folio sichert im Hintergrund, solange es läuft, aber nur, wenn sich seit der letzten etwas geändert hat, und behält die neuesten ${keep}. Ältere werden gelöscht.`}
+            {info?.team && " Das gilt für alle im Team und steht im Team-Ordner."}
           </p>
         </section>
         <section className="lib-card">
           <h2>Backup-Ordner</h2>
           <p className="lib-path">{info?.dir ?? "…"}</p>
           {info?.team ? (
-            <p>Die Sicherungen des Team-Ordners liegen für alle gemeinsam neben ihm. Einen eigenen Ordner gibt es für dein privates Regal.</p>
+            <p>
+              {info.custom ? "Ein eigener Ordner" : "Neben dem Team-Ordner"}; gilt für alle im Team. Am sichersten auf einem anderen Server oder
+              NAS als der Team-Ordner selbst.
+            </p>
           ) : (
             <p>{info?.custom ? "Ein eigener Ordner." : "Neben deinem Bücherregal."} Am sichersten auf einem anderen Laufwerk, einem USB-Stick oder in OneDrive.</p>
           )}
@@ -380,15 +385,13 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
               <FolderOpen size={16} />
               Sicherungen öffnen
             </button>
-            {!info?.team && (
-              <button type="button" onClick={() => void pick()}>
-                <FolderInput size={16} />
-                Ordner ändern…
-              </button>
-            )}
-            {info?.custom && !info.team && (
+            <button type="button" onClick={() => void pick()}>
+              <FolderInput size={16} />
+              Ordner ändern…
+            </button>
+            {info?.custom && (
               <button type="button" onClick={() => void changeFolder(null)}>
-                Wieder neben das Regal
+                {info.team ? "Wieder neben den Team-Ordner" : "Wieder neben das Regal"}
               </button>
             )}
           </div>

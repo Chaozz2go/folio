@@ -195,6 +195,8 @@ export interface BackupInfo {
   team: boolean;
   /** Hours between automatic backups (0 = none, 24 = daily, 168 = weekly). */
   everyHours?: number;
+  /** Who made the newest backup (when Folio noted it). */
+  lastBy?: string | null;
   /** How many backups are kept. */
   keep?: number;
 }

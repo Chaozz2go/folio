@@ -15,7 +15,7 @@ Folio hebt beim Speichern frühere Fassungen jeder Seite auf, höchstens alle 10
 
 ## Automatische Backups
 
-Folio sichert dein ganzes Bücherregal als ZIP-Datei, von Haus aus einmal am Tag, und behält die letzten 14 Sicherungen. Unter **Einstellungen → Sicherungen → Automatisch sichern** stellst du ein, wie oft (stündlich, alle 4 oder 12 Stunden, täglich, wöchentlich oder aus) und wie viele Sicherungen bleiben (7, 14, 30 oder 60). Folio prüft im Hintergrund, solange es läuft, ob eine Sicherung fällig ist.
+Folio sichert dein ganzes Bücherregal als ZIP-Datei, von Haus aus einmal am Tag, und behält die letzten 14 Sicherungen. Unter **Einstellungen → Sicherungen → Automatisch sichern** stellst du ein, wie oft (stündlich, alle 4 oder 12 Stunden, täglich, wöchentlich oder aus) und wie viele Sicherungen bleiben (7, 14, 30 oder 60). Folio prüft im Hintergrund, solange es läuft, ob eine Sicherung fällig ist, für dein eigenes Regal und den Team-Ordner, egal welcher Bereich gerade offen ist. Eine neue Sicherung entsteht nur, wenn sich seit der letzten etwas geändert hat; ein Wochenende ohne Änderungen füllt den Ordner also nicht mit gleichen Sicherungen.
 
 - Unter **Einstellungen → Sicherungen** siehst du, wann die letzte Sicherung war. **Jetzt sichern** legt sofort eine an. Stimmt etwas nicht, zeigt es die Glocke oben rechts.
 - **Ordner ändern…** legt fest, wohin die Sicherungen gehen, zum Beispiel auf einen USB-Stick, eine externe Festplatte oder in OneDrive. **Wieder neben das Regal** stellt den Standard wieder her.
@@ -31,4 +31,4 @@ Ist die letzte Sicherung älter als drei Tage oder der Backup-Ordner nicht errei
 > [!IMPORTANT]
 > Liegen die Sicherungen neben deinem Bücherregal, sind sie auf demselben Rechner. Wähle besser einen Ordner auf einem anderen Laufwerk, damit sie auch einen Festplattenschaden überstehen.
 
-Die Sicherungen des Team-Ordners liegen für alle gemeinsam neben dem Team-Ordner.
+Für den **Team-Ordner** gilt eine gemeinsame Einstellung: Wechsle in den Team-Bereich und öffne **Einstellungen → Sicherungen**. Ordner, Rhythmus und Anzahl stellst du dort für alle ein; Folio speichert sie im Team-Ordner. Von Haus aus liegen die Sicherungen neben dem Team-Ordner; besser ist ein Ordner auf einem anderen Server oder NAS. Gesichert wird von dem Folio, das gerade läuft und zuerst dran ist, und unter **Letzte Sicherung** steht, wer es war.
