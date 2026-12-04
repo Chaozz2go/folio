@@ -15,7 +15,7 @@ anklicken und lesen. Dazu soll jedes Buch, egal welcher Art, im echten Vollbild 
 
 ## Nicht-Ziele
 
-- **Kein EPUB** (ausdrücklich abgelehnt).
+- EPUB nicht im ersten Teil; es kommt als zweiter Teil (Abschnitt 4).
 - Kein Verweis auf einen fremden Ordner: Hefte werden ins Regal kopiert (Chris' Entscheidung).
 - Keine Doppelseitenansicht, kein eigener PDF-Leser: der vorhandene PDF-Viewer bleibt.
 
@@ -99,6 +99,28 @@ anklicken und lesen. Dazu soll jedes Buch, egal welcher Art, im echten Vollbild 
 - Im Team-Ordner gilt die Einstellung für alle, weil sie im Buch steht.
 - Wiederherstellen einer Sicherung lässt ausgenommene Bücher im Regal unangetastet, statt sie zu löschen.
 - In Einstellungen → Sicherungen steht ein Hinweis: „Nicht gesichert: Hefte (3,4 GB)“.
+
+### 4. EPUB (zweiter Teil, nach 1–3)
+
+Chris hat EPUB nachträglich doch gewünscht, als zweiten Schritt nach dem PDF-Teil.
+
+- Neue Seitenart **EPUB** neben Text, PDF und Bild. Eine `.epub` wird wie ein PDF als Seite ins Buch
+  kopiert: im Hefte-Buch per Drag & Drop (gleiche Jahr-Erkennung) und in jedem Buch über die
+  vorhandenen Import-Wege.
+- **Leser:** foliate-js (npm `foliate-js`), Fließtext mit
+  - Blättern (←/→, Bild auf/ab, Klick an den Rand),
+  - Schriftgröße (A−/A+), Inhaltsverzeichnis zum Springen
+  - und Fortschritt in Prozent.
+  Funktioniert im Vollbild wie PDFs, am Ende geht es zur nächsten Seite.
+- **Sicherheit:** Skripte im EPUB laufen nie. Inhalte werden in einem abgeschotteten Rahmen ohne
+  Skriptrechte angezeigt; Links nach außen öffnen im Browser, nicht in Folio.
+- **Titelbild:** das im EPUB mitgelieferte Cover. Fehlt es, gibt es eine Karte mit dem Titel.
+  Es wird genauso unter `.titelbilder/` abgelegt.
+- **Lesestand:** als Stelle im Text (CFI), lokal pro Benutzer wie beim PDF. Der Balken auf dem
+  Titelbild zeigt den Prozent-Fortschritt.
+- **Suche:** Der Text des EPUBs wird im Hintergrund ausgelesen und wie PDF-Text in die Volltextsuche
+  aufgenommen. Ein Treffer öffnet das EPUB (ohne genaue Stelle markieren zu müssen).
+- Papierkorb, Verschieben, Umbenennen, Lesezeichen und Sicherungs-Schalter gelten wie für PDF-Seiten.
 
 ## Rahmen
 
