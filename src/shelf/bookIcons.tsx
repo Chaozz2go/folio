@@ -31,6 +31,7 @@ import {
   Terminal,
   Wrench,
   type LucideIcon,
+  Newspaper,
 } from "lucide-react";
 
 /** The symbols a book cover can show, stored by name in buch.json ("symbol"). */
@@ -50,6 +51,7 @@ export const BOOK_ICONS: { id: string; label: string; Icon: LucideIcon }[] = [
   { id: "layers", label: "Projekte", Icon: Layers },
   { id: "square-pen", label: "Notizen", Icon: SquarePen },
   { id: "notebook-pen", label: "Notizbuch", Icon: NotebookPen },
+  { id: "newspaper", label: "Hefte", Icon: Newspaper },
   { id: "lightbulb", label: "Ideen", Icon: Lightbulb },
   { id: "graduation-cap", label: "Lernen", Icon: GraduationCap },
   { id: "flask-conical", label: "Wissenschaft", Icon: FlaskConical },

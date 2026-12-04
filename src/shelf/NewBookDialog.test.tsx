@@ -29,4 +29,14 @@ describe("NewBookDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
     expect(onSubmit).toHaveBeenCalledWith("X", "book", null, null);
   });
+
+  it("offers a Hefte book for magazines", () => {
+    const onSubmit = vi.fn();
+    render(<NewBookDialog heading="Neues Buch" submitLabel="Anlegen" offerKinds regale={[]} onSubmit={onSubmit} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole("radio", { name: /Hefte/ }));
+    expect(screen.getByPlaceholderText("Titel")).toHaveValue("Hefte");
+    expect(screen.getByRole("radio", { name: /Hefte/ })).toHaveTextContent(/nicht in den Sicherungen/);
+    fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+    expect(onSubmit).toHaveBeenCalledWith("Hefte", "hefte", null, null);
+  });
 });

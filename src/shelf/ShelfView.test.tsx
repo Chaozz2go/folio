@@ -10,6 +10,7 @@ vi.mock("../api/shelf", () => ({
   scanShelf: vi.fn(),
   createBook: vi.fn(),
   createIncidentBook: vi.fn(),
+  createHefte: vi.fn(),
   teamChanges: vi.fn(),
   moveBookToArea: vi.fn(),
   setRegal: vi.fn(),
@@ -117,6 +118,18 @@ describe("ShelfView", () => {
     expect(api.createBook).toHaveBeenCalledWith("Kochen", null);
     // The new book opens right away on its first (empty) page.
     await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Kochen"));
+  });
+
+  it("creates a Hefte book and opens its covers", async () => {
+    api.createHefte.mockResolvedValue(mk("Hefte", { kind: "hefte", backup: false }));
+    render(<ShelfView />);
+    await screen.findByText("Rust", CAPTION);
+    fireEvent.click(screen.getByLabelText("Neues Buch"));
+    fireEvent.click(screen.getByRole("radio", { name: /Hefte/ }));
+    fireEvent.click(screen.getByText("Anlegen"));
+    await waitFor(() => expect(api.createHefte).toHaveBeenCalledWith("Hefte", null));
+    expect(api.createBook).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Hefte"));
   });
 
   it("creates an incident book and shows how many incidents are open", async () => {

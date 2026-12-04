@@ -212,3 +212,25 @@ describe("PdfView in full screen", () => {
     expect(scrolled).toEqual([]);
   });
 });
+
+describe("PdfView remembers where the reader was", () => {
+  it("opens at the page read last and keeps the new one", async () => {
+    const { savePosition, loadPosition } = await import("../hefte/readingState");
+    localStorage.clear();
+    mocks.getDocument.mockReturnValue(fakeDoc(4));
+    savePosition("C:/R", ID, { page: 2, fraction: 0.75 });
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} shelf="C:/R" paged />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(4));
+    const pages = screen.getAllByTestId("pdf-page");
+    await waitFor(() => expect(scrolled[scrolled.length - 1]).toBe(pages[2]));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(loadPosition("C:/R", ID)).toEqual({ page: 3, fraction: 1 });
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(loadPosition("C:/R", ID)).toEqual({ page: 1, fraction: 0.5 });
+  });
+});

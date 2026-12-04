@@ -8,6 +8,7 @@ import {
   createBook,
   createIncidentBook,
   createLogbook,
+  createHefte,
   setBookBackup,
   createAkte,
   listDocLists,
@@ -871,7 +872,9 @@ export function ShelfView() {
                     ? await createAkte(title, targetRegal, list)
                     : kind === "logbuch"
                       ? await createLogbook(title, targetRegal)
-                      : await createBook(title, targetRegal);
+                      : kind === "hefte"
+                        ? await createHefte(title, targetRegal)
+                        : await createBook(title, targetRegal);
               setBooks((bs) => [...bs, created]);
               // A new book comes with an empty first page: start writing right away.
               openBook(created.id);

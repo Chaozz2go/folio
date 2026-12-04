@@ -2249,6 +2249,12 @@ html.folio-fullscreen .book-fullscreen .crumbs,
 html.folio-fullscreen .book-fullscreen .tabbar {
   display: none !important;
 }
+html.folio-fullscreen .app-shell {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html.folio-fullscreen .book-panes.split {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
 html.folio-fullscreen .book-pane:has(.book-fullscreen) {
   flex: 1 1 100%;
   max-width: none;

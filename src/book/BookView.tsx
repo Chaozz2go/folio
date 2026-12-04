@@ -18,6 +18,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronLeft, ChevronRight, Lock, Minimize2, PanelLeftOpen, PencilLine } from "lucide-react";
 import { useFullscreen } from "./useFullscreen";
+import { HefteView, type Incoming } from "../hefte/HefteView";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
@@ -257,7 +258,7 @@ export function BookView() {
       return;
     }
     // An incident book starts with its overview, an Akte with its documents.
-    if (book.summary.kind === "incident" || book.summary.kind === "akte") {
+    if (book.summary.kind === "incident" || book.summary.kind === "akte" || book.summary.kind === "hefte") {
       if (pageId !== null) openBook(bookId, null);
       return;
     }
@@ -518,6 +519,9 @@ export function BookView() {
   const incidentBook = book?.summary.kind === "incident";
   const logbookBook = book?.summary.kind === "logbuch";
   const akteBook = book?.summary.kind === "akte";
+  /** Magazines: the covers are the start; issues dropped anywhere on the book go there. */
+  const hefteBook = book?.summary.kind === "hefte";
+  const [heftDrop, setHeftDrop] = useState<Incoming[] | null>(null);
   /** Pages marked as document list (for the page menu). */
   const [docListIds, setDocListIds] = useState<Set<string>>(new Set());
   const loadDocLists = useCallback(() => {
@@ -664,16 +668,16 @@ export function BookView() {
         <button
           type="button"
           // Incident book and Akte start with their overview, any other book with its first page.
-          onClick={() => void leave(() => openBook(bookId, incidentBook || akteBook || !book ? null : (allPages(book)[0]?.id ?? null)))}
+          onClick={() => void leave(() => openBook(bookId, incidentBook || akteBook || hefteBook || !book ? null : (allPages(book)[0]?.id ?? null)))}
           title="Zum Anfang des Buchs"
         >
           {book?.summary.title ?? ""}
         </button>
-        {(incidentBook || akteBook) && (
+        {(incidentBook || akteBook || hefteBook) && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
             {page ? (
-              <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title={akteBook ? "Zur Akte" : "Alle Incidents"}>
+              <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title={akteBook ? "Zur Akte" : hefteBook ? "Alle Hefte" : "Alle Incidents"}>
                 Übersicht
               </button>
             ) : (
@@ -683,7 +687,7 @@ export function BookView() {
             )}
           </>
         )}
-        {page && chapterOfPage && !incidentBook && !akteBook && (
+        {page && chapterOfPage && !incidentBook && !akteBook && !hefteBook && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
             <span className="crumb">{chapterOfPage.title}</span>
@@ -712,6 +716,15 @@ export function BookView() {
           if (akteBook && !e.currentTarget.contains(e.relatedTarget as Node | null)) setAkteDropping(false);
         }}
         onDropCapture={(e) => {
+          // Issues dropped on an open issue (or the chapter list) go to the covers, which take them in.
+          if (hefteBook && page && e.dataTransfer.files?.length) {
+            e.preventDefault();
+            e.stopPropagation();
+            const files = Array.from(e.dataTransfer.files);
+            setHeftDrop(files.map((f) => ({ name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })));
+            void leave(() => openBook(bookId, null));
+            return;
+          }
           if (!akteBook || !e.dataTransfer.files?.length) return;
           e.preventDefault();
           e.stopPropagation();
@@ -951,6 +964,17 @@ export function BookView() {
               onError={setError}
             />
           )}
+          {hefteBook && !page && book && (
+            <HefteView
+              book={book}
+              shelf={shelfPath ?? ""}
+              onOpenPage={(id) => openBook(bookId, id)}
+              onChanged={reload}
+              onError={setError}
+              incoming={heftDrop}
+              onIncomingTaken={() => setHeftDrop(null)}
+            />
+          )}
           {(adoptable ?? 0) > 0 && !page && (
             <div className="book-placeholder book-adopt">
               <p>
@@ -997,6 +1021,7 @@ export function BookView() {
                 pageId={page.id}
                 title={page.title}
                 paged={fullscreen.on && paneActive}
+                shelf={shelfPath ?? undefined}
                 onPastEnd={() => turnPage("next")}
                 onBeforeStart={() => turnPage("prev")}
                 onError={setError}
@@ -1007,7 +1032,7 @@ export function BookView() {
               {panelFor(null)}
             </div>
           )}
-          {book && !page && !incidentBook && !akteBook && adoptable === 0 && allPages(book).length === 0 && (
+          {book && !page && !incidentBook && !akteBook && !hefteBook && adoptable === 0 && allPages(book).length === 0 && (
             <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
           )}
         </main>

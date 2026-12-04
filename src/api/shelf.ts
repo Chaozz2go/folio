@@ -308,6 +308,16 @@ export const cancelQuit = () => invoke<void>("cancel_quit");
 export const isPortable = () => invoke<boolean>("is_portable");
 
 /** A new server logbook (a chapter "Server", a page per server). */
+/** A new Hefte book (magazines as PDFs, kept out of the backups). */
+export const createHefte = (title: string, regal: string | null = null) => invoke<BookSummary>("create_hefte", { title, regal });
+/** Puts an issue into its year's chapter of a Hefte book. */
+export const importHeft = (bookId: string, path: string) => invoke<Page>("import_heft", { bookId, path });
+export const importHeftBytes = (bookId: string, fileName: string, bytes: Uint8Array) =>
+  upload<Page>("import_heft_bytes", bytes, { "x-book-id": bookId, "x-file-name": fileName });
+/** The issues' cover pictures (null: missing or older than the issue). */
+export const heftCovers = (bookId: string) => invoke<{ pageId: string; cover: string | null }[]>("heft_covers", { bookId });
+/** Stores an issue's cover picture (JPEG); returns its path. */
+export const saveHeftCover = (pageId: string, bytes: Uint8Array) => upload<string>("save_heft_cover", bytes, { "x-page-id": pageId });
 export const createLogbook = (title: string, regal: string | null = null) => invoke<BookSummary>("create_logbook", { title, regal });
 /** A page for a server in a logbook; returns its id. */
 export const addServer = (bookId: string, name: string) => invoke<string>("add_server", { bookId, name });

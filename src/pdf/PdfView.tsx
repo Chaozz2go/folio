@@ -8,6 +8,7 @@ import { openPdf } from "../book/pageCache";
 import { pdfToMarkdown } from "./pdfToMarkdown";
 import { findPage, takeJump } from "../search/jump";
 import { clearMarks, markTerms } from "./textMarks";
+import { loadPosition, savePosition } from "../hefte/readingState";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
@@ -26,6 +27,8 @@ interface Props {
   onPastEnd?(): void;
   /** Turned back before the first PDF page (full screen). */
   onBeforeStart?(): void;
+  /** The shelf's folder: where the reader stopped is kept (per person) and found again. */
+  shelf?: string;
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -157,7 +160,7 @@ function PdfPage({ doc, num, zoom, marks }: PageProps) {
 }
 
 /** A PDF page: all pages in a column on a gray background, rendered lazily. */
-export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart }: Props) {
+export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
@@ -216,9 +219,28 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
   // Full screen: one PDF page per key. Where the reader is follows scrolling as well.
   const scrollerRef = useRef<HTMLDivElement>(null);
   const shownPage = useRef(0);
+  const show = (i: number) => {
+    shownPage.current = i;
+    if (shelf && doc) savePosition(shelf, pageId, { page: i, fraction: Math.min(1, (i + 1) / doc.numPages) });
+  };
+  const showRef = useRef(show);
+  showRef.current = show;
   useEffect(() => {
     shownPage.current = 0;
   }, [pageId]);
+  // Opened again: at the page read last (unless a search hit says where to go).
+  useEffect(() => {
+    if (!doc || !shelf) return;
+    const at = loadPosition(shelf, pageId)?.page ?? 0;
+    if (at <= 0 || at >= doc.numPages) return;
+    shownPage.current = at;
+    const t = setTimeout(() => {
+      if (!marked) pagesBox.current?.children[at]?.scrollIntoView?.({ block: "start" });
+    }, 0);
+    return () => clearTimeout(t);
+    // Only when the document arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc]);
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -228,7 +250,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
       kids.forEach((k, n) => {
         if (k.offsetTop - el.offsetTop <= el.scrollTop + 20) i = n;
       });
-      shownPage.current = i;
+      if (i !== shownPage.current) showRef.current(i);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
@@ -249,7 +271,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
       const next = shownPage.current + dir;
       if (next >= doc.numPages) return edges.current.onPastEnd?.();
       if (next < 0) return edges.current.onBeforeStart?.();
-      shownPage.current = next;
+      showRef.current(next);
       pagesBox.current?.children[next]?.scrollIntoView?.({ block: "start" });
     };
     window.addEventListener("keydown", onKey);

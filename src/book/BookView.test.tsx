@@ -34,6 +34,16 @@ vi.mock("../api/shelf", () => ({
   akteImport: vi.fn(),
   closeToTray: vi.fn(),
 }));
+vi.mock("../hefte/HefteView", () => ({
+  HefteView: (p: { incoming?: { name: string }[] | null; onIncomingTaken?(): void; onOpenPage(id: string): void }) => (
+    <div>
+      Hefte-Übersicht {p.incoming?.map((f) => f.name).join(",")}
+      <button type="button" onClick={() => p.onOpenPage("Hefte/01 2025/01 ct.25.01.pdf")}>
+        Heft öffnen
+      </button>
+    </div>
+  ),
+}));
 vi.mock("../akte/AkteView", () => ({
   AkteView: (p: { selectFirst?: string | null }) => <div>Akte-Übersicht {p.selectFirst ?? ""}</div>,
 }));
@@ -500,5 +510,44 @@ describe("BookView Akte drop", () => {
       drag(container.querySelector(".book-body")!, "drop", [pdf("kaputt.pdf")]);
     });
     expect(screen.getByText(/„kaputt.pdf“ nicht übernommen: Datei gesperrt/)).toBeInTheDocument();
+  });
+});
+
+describe("BookView Hefte", () => {
+  const hefte: Book = {
+    summary: { id: "Hefte", title: "Hefte", color: "#7a2e3a", cover: null, chapterCount: 1, pageCount: 1, regal: null, kind: "hefte" },
+    chapters: [{ id: "Hefte/01 2025", title: "2025", pages: [{ id: "Hefte/01 2025/01 ct.25.01.pdf", title: "ct.25.01", kind: "pdf" }] }],
+  };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.loadBook.mockResolvedValue(hefte);
+    api.backlinks.mockResolvedValue([]);
+    api.readPage.mockResolvedValue("");
+    mocks.flush.mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("opens with the covers, not with the first issue", async () => {
+    mocks.view = { kind: "book", bookId: "Hefte", pageId: null };
+    render(<BookView />);
+    expect(await screen.findByText(/Hefte-Übersicht/)).toBeInTheDocument();
+    await act(async () => {});
+    expect(mocks.openBook).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Heft öffnen" }));
+    expect(mocks.openBook).toHaveBeenCalledWith("Hefte", "Hefte/01 2025/01 ct.25.01.pdf");
+  });
+
+  it("takes issues dropped on an open issue to the overview", async () => {
+    mocks.view = { kind: "book", bookId: "Hefte", pageId: "Hefte/01 2025/01 ct.25.01.pdf" };
+    const { container, rerender } = render(<BookView />);
+    await screen.findByText("Kapitelleiste");
+    const f = new File(["%PDF"], "ct.25.02.pdf", { type: "application/pdf" });
+    await act(async () => {
+      fireEvent.drop(container.querySelector(".book-body")!, { dataTransfer: { types: ["Files"], files: [f] } });
+    });
+    expect(mocks.openBook).toHaveBeenCalledWith("Hefte", null);
+    mocks.view = { kind: "book", bookId: "Hefte", pageId: null };
+    rerender(<BookView />);
+    expect(await screen.findByText(/Hefte-Übersicht ct.25.02.pdf/)).toBeInTheDocument();
   });
 });
