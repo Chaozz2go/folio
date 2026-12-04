@@ -2,6 +2,7 @@ import { fileIcon } from "../files/fileKinds";
 import { useState } from "react";
 import {
   Bookmark,
+  BookOpenText,
   Check,
   Expand,
   FileText,
@@ -68,6 +69,8 @@ export function TabBar(p: Props) {
             >
               {tab.kind === "pdf" ? (
                 <FileType size={15} strokeWidth={1.6} />
+              ) : tab.kind === "epub" ? (
+                <BookOpenText size={15} strokeWidth={1.6} />
               ) : tab.kind === "file" ? (
                 <TabFileIcon id={tab.id} />
               ) : (

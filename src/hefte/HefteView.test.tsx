@@ -11,6 +11,8 @@ const m = vi.hoisted(() => ({
   importHeft: vi.fn(),
   fetchPdfBytes: vi.fn(),
   renderPdfCover: vi.fn(),
+  scaleCover: vi.fn(),
+  epubCover: vi.fn(),
   runBackgroundExtraction: vi.fn(),
   open: vi.fn(),
   observers: [] as { cb: (e: { isIntersecting: boolean; target: Element }[]) => void; els: Element[] }[],
@@ -23,7 +25,8 @@ vi.mock("../api/shelf", () => ({
   fileUrl: (p: string) => `asset://${p}`,
 }));
 vi.mock("../pdf/backgroundExtract", () => ({ fetchPdfBytes: m.fetchPdfBytes, runBackgroundExtraction: m.runBackgroundExtraction }));
-vi.mock("./cover", () => ({ renderPdfCover: m.renderPdfCover }));
+vi.mock("./cover", () => ({ renderPdfCover: m.renderPdfCover, scaleCover: m.scaleCover }));
+vi.mock("../epub/foliate", () => ({ epubCover: m.epubCover }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: m.open }));
 
 const book: Book = {
@@ -142,7 +145,7 @@ describe("HefteView", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("1 von 2 Heften");
     await act(async () => finish());
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 Heft übernommen"));
-    expect(screen.getByRole("status")).toHaveTextContent("notizen.txt (keine PDF)");
+    expect(screen.getByRole("status")).toHaveTextContent("notizen.txt (keine PDF oder EPUB)");
     expect(screen.getByRole("status")).toHaveTextContent("ct.25.01.pdf (schon im Buch)");
     expect(m.importHeftBytes).toHaveBeenCalledTimes(2);
     expect(m.importHeftBytes.mock.calls[0][0]).toBe("Hefte");
@@ -164,6 +167,28 @@ describe("HefteView", () => {
   it("says how to start in an empty Hefte book", async () => {
     m.heftCovers.mockResolvedValue([]);
     show({ book: { ...book, chapters: [] } });
-    expect(await screen.findByText(/PDFs hierher ziehen/)).toBeInTheDocument();
+    expect(await screen.findByText(/EPUBs hierher ziehen/)).toBeInTheDocument();
+  });
+
+  it("takes EPUBs too, with the cover the e-book brings", async () => {
+    const epubBook: Book = {
+      ...book,
+      chapters: [{ id: "Hefte/01 2025", title: "2025", pages: [{ id: "Hefte/01 2025/01 Make 2025-01.epub", title: "Make 2025-01", kind: "epub" }] }],
+    };
+    m.heftCovers.mockResolvedValue([{ pageId: "Hefte/01 2025/01 Make 2025-01.epub", cover: null }]);
+    m.epubCover.mockResolvedValue(new Blob(["jpg"]));
+    m.scaleCover.mockResolvedValue(new Uint8Array([9]));
+    m.importHeftBytes.mockResolvedValue({ id: "x", title: "x", kind: "epub" });
+    show({ book: epubBook });
+    await screen.findByRole("region", { name: "2025" });
+    await act(async () => {});
+    await act(async () => seen("Make 2025-01"));
+    await waitFor(() => expect(m.saveHeftCover).toHaveBeenCalledWith("Hefte/01 2025/01 Make 2025-01.epub", new Uint8Array([9])));
+    expect(m.renderPdfCover).not.toHaveBeenCalled();
+    const view = screen.getByRole("region", { name: "Hefte" });
+    await act(async () => {
+      fireEvent.drop(view, { dataTransfer: { files: [new File(["PK"], "Make 2025-02.epub")], types: ["Files"] } });
+    });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 Heft übernommen"));
   });
 });

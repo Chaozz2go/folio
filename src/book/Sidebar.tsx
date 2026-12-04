@@ -40,7 +40,7 @@ import {
 } from "../api/shelf";
 import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, ChevronDown, FileText, FileType, FileUp, Layers, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Paperclip, Plus } from "lucide-react";
+import { BookOpen, BookOpenText, ChevronDown, FileText, FileType, FileUp, Layers, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Paperclip, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -204,6 +204,8 @@ function PageRow(p: PageRowProps) {
         <>
           {p.page.kind === "pdf" ? (
             <FileType size={15} strokeWidth={1.6} className="sb-page-icon" aria-label="PDF" />
+          ) : p.page.kind === "epub" ? (
+            <BookOpenText size={15} strokeWidth={1.6} className="sb-page-icon" aria-label="E-Book" />
           ) : p.page.kind === "file" ? (
             <EntryIcon size={15} strokeWidth={1.6} className="sb-page-icon" aria-label="Datei" />
           ) : (
@@ -599,7 +601,7 @@ export function Sidebar(props: Props) {
       },
       (fresh) => (created.length ? created[created.length - 1].id : keepOpen(fresh)),
     ).then(() => {
-      for (const pg of created.filter((p) => p.kind === "pdf")) {
+      for (const pg of created.filter((p) => p.kind === "pdf" || p.kind === "epub")) {
         void fetchPdfBytes(pg.id)
           .then((bytes) => extractAndStore(pg.id, bytes))
           .catch((e) => console.error("PDF-Text konnte nicht gelesen werden", e));

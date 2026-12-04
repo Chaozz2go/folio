@@ -63,9 +63,9 @@ function wrapLooseText(doc: JSONContent): JSONContent {
 async function pageBlocks(page: Page, deps: CollectDeps): Promise<Block[]> {
   if (page.kind === "pdf") return [{ kind: "images", images: await deps.pdfPages(page.id) }];
   // Other files cannot be printed: the export notes them by name.
-  if (page.kind === "file") {
+  if (page.kind === "file" || page.kind === "epub") {
     const name = page.id.slice(page.id.lastIndexOf("/") + 1).replace(/^\d+ /, "");
-    return [{ kind: "doc", doc: parseMarkdown(`*Datei: ${name}*\n`) }];
+    return [{ kind: "doc", doc: parseMarkdown(`*${page.kind === "epub" ? "E-Book" : "Datei"}: ${name}*\n`) }];
   }
   const { frontMatter, body } = splitFrontMatter(await deps.readPage(page.id));
   const text = withFieldTable(frontMatter, body);

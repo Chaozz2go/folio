@@ -34,6 +34,16 @@ vi.mock("../api/shelf", () => ({
   akteImport: vi.fn(),
   closeToTray: vi.fn(),
 }));
+vi.mock("../epub/EpubView", () => ({
+  EpubView: (p: { title: string; active: boolean; onPastEnd?(): void }) => (
+    <div>
+      E-Book {p.title} {p.active ? "vorn" : ""}
+      <button type="button" onClick={p.onPastEnd}>
+        E-Book zu Ende
+      </button>
+    </div>
+  ),
+}));
 vi.mock("../hefte/HefteView", () => ({
   HefteView: (p: { incoming?: { name: string }[] | null; onIncomingTaken?(): void; onOpenPage(id: string): void }) => (
     <div>
@@ -549,5 +559,26 @@ describe("BookView Hefte", () => {
     mocks.view = { kind: "book", bookId: "Hefte", pageId: null };
     rerender(<BookView />);
     expect(await screen.findByText(/Hefte-Übersicht ct.25.02.pdf/)).toBeInTheDocument();
+  });
+
+  it("reads an EPUB issue in the e-book reader and turns on to the next issue at its end", async () => {
+    api.loadBook.mockResolvedValue({
+      ...hefte,
+      chapters: [
+        {
+          id: "Hefte/01 2025",
+          title: "2025",
+          pages: [
+            { id: "Hefte/01 2025/01 Make 2025-01.epub", title: "Make 2025-01", kind: "epub" },
+            { id: "Hefte/01 2025/02 ct.25.02.pdf", title: "ct.25.02", kind: "pdf" },
+          ],
+        },
+      ],
+    });
+    mocks.view = { kind: "book", bookId: "Hefte", pageId: "Hefte/01 2025/01 Make 2025-01.epub" };
+    render(<BookView />);
+    expect(await screen.findByText(/E-Book Make 2025-01 vorn/)).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "E-Book zu Ende" })));
+    await waitFor(() => expect(mocks.openBook).toHaveBeenCalledWith("Hefte", "Hefte/01 2025/02 ct.25.02.pdf"));
   });
 });

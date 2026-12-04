@@ -8,6 +8,7 @@ vi.mock("../api/shelf", () => ({
   fileUrl: (p: string) => `asset://${p}`,
 }));
 vi.mock("./extractText", () => ({ extractText: vi.fn() }));
+vi.mock("../epub/foliate", () => ({ epubText: vi.fn(async () => "Text des Romans") }));
 
 import * as shelfApi from "../api/shelf";
 import { extractText } from "./extractText";
@@ -87,5 +88,12 @@ describe("runBackgroundExtraction", () => {
     await runBackgroundExtraction();
     await runBackgroundExtraction();
     expect(api.pdfsMissingText).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the text of EPUBs with the e-book reader, not with pdf.js", async () => {
+    api.pdfsMissingText.mockResolvedValue(["B/01 K/01 roman.epub"]);
+    await runBackgroundExtraction();
+    expect(extract).not.toHaveBeenCalled();
+    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/01 roman.epub", "Text des Romans");
   });
 });

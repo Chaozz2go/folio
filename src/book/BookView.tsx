@@ -19,6 +19,7 @@ import type { Editor } from "@tiptap/core";
 import { BookOpen, ChevronLeft, ChevronRight, Lock, Minimize2, PanelLeftOpen, PencilLine } from "lucide-react";
 import { useFullscreen } from "./useFullscreen";
 import { HefteView, type Incoming } from "../hefte/HefteView";
+import { EpubView } from "../epub/EpubView";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
@@ -452,7 +453,7 @@ export function BookView() {
   turnRef.current = turnPage;
   // Full screen: ← and → turn the pages of the book (a PDF turns its own pages first).
   useEffect(() => {
-    if (!fullscreen.on || !paneActive || !page || page.kind === "pdf" || canEdit) return;
+    if (!fullscreen.on || !paneActive || !page || page.kind === "pdf" || page.kind === "epub" || canEdit) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       const t = e.target instanceof HTMLElement ? e.target : null;
@@ -1011,6 +1012,21 @@ export function BookView() {
           {page?.kind === "file" && (
             <div className="pdf-area">
               <FileView key={page.id} pageId={page.id} title={page.title} modified={page.modified} onError={setError} />
+              {panelFor(null)}
+            </div>
+          )}
+          {page?.kind === "epub" && (
+            <div className="pdf-area">
+              <EpubView
+                key={page.id}
+                pageId={page.id}
+                title={page.title}
+                shelf={shelfPath ?? undefined}
+                active={paneActive}
+                onPastEnd={() => turnPage("next")}
+                onBeforeStart={() => turnPage("prev")}
+                onError={setError}
+              />
               {panelFor(null)}
             </div>
           )}

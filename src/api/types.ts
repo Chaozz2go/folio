@@ -1,5 +1,5 @@
 /** "file": any other file kept in the chapter, opened with its program. */
-export type PageKind = "markdown" | "pdf" | "file";
+export type PageKind = "markdown" | "pdf" | "epub" | "file";
 
 export interface BookSummary {
   id: string;

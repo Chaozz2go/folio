@@ -4,17 +4,24 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { Book, Page } from "../api/types";
 import { fileUrl, heftCovers, importHeft, importHeftBytes, saveHeftCover } from "../api/shelf";
 import { fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { renderPdfCover } from "./cover";
+import { renderPdfCover, scaleCover } from "./cover";
+import { epubCover } from "../epub/foliate";
 import { loadPosition } from "./readingState";
 import "./hefte.css";
 
 /** File types a Hefte book takes. */
-export const HEFT_EXTENSIONS = ["pdf"];
+export const HEFT_EXTENSIONS = ["pdf", "epub"];
 const takes = (name: string) => HEFT_EXTENSIONS.includes(name.split(".").pop()?.toLowerCase() ?? "");
 
 /** Makes the cover picture of an issue (its kind decides how). */
 export type CoverMaker = (page: Page) => Promise<Uint8Array>;
 const pdfCover: CoverMaker = async (page) => renderPdfCover(await fetchPdfBytes(page.id));
+/** An EPUB's own cover picture; without one the card shows the title. */
+const epubCoverMaker: CoverMaker = async (page) => {
+  const cover = await epubCover(new Blob([await fetchPdfBytes(page.id)]));
+  if (!cover) throw new Error("Das E-Book bringt kein Titelbild mit.");
+  return scaleCover(cover);
+};
 
 /** One file to take in: dropped (bytes) or picked in the dialog (path). */
 export type Incoming = { name: string; bytes: () => Promise<Uint8Array> } | { name: string; path: string };
@@ -39,7 +46,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const reason = (e: unknown) => {
   const t = errText(e);
   if (/schon im Buch/i.test(t)) return "schon im Buch";
-  if (/keine PDF/i.test(t)) return "keine PDF";
+  if (/keine PDF/i.test(t)) return "keine PDF oder EPUB";
   return t.replace(/[.]$/, "");
 };
 const issues = (n: number) => (n === 1 ? "1 Heft" : `${n} Hefte`);
@@ -83,7 +90,7 @@ export function HefteView({ book, shelf, onOpenPage, onChanged, onError, incomin
       while (alive.current && queue.current.length) {
         const page = queue.current.shift()!;
         try {
-          const make = coverFor?.(page) ?? pdfCover;
+          const make = coverFor?.(page) ?? (page.kind === "epub" ? epubCoverMaker : pdfCover);
           const path = await saveHeftCover(page.id, await make(page));
           if (alive.current) setCovers((m) => new Map(m).set(page.id, `${path}?v=${Date.now()}`));
         } catch (e) {
@@ -111,7 +118,7 @@ export function HefteView({ book, shelf, onOpenPage, onChanged, onError, incomin
       const skipped: string[] = [];
       const wanted = files.filter((f) => {
         if (takes(f.name)) return true;
-        skipped.push(`${f.name} (keine PDF)`);
+        skipped.push(`${f.name} (keine PDF oder EPUB)`);
         return false;
       });
       let added = 0;
@@ -213,7 +220,7 @@ export function HefteView({ book, shelf, onOpenPage, onChanged, onError, incomin
       {chapters.length === 0 ? (
         <div className="hefte-empty">
           <BookOpen size={34} strokeWidth={1.3} />
-          <p>Noch keine Hefte. PDFs hierher ziehen oder über „Hefte hinzufügen …“ auswählen.</p>
+          <p>Noch keine Hefte. PDFs oder EPUBs hierher ziehen oder über „Hefte hinzufügen …“ auswählen.</p>
           <p className="hefte-hint">Folio sortiert sie nach dem Jahr im Dateinamen, z. B. „ct.25.03.pdf“ → 2025.</p>
         </div>
       ) : (

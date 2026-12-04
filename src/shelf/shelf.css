@@ -1867,7 +1867,7 @@
 .book-menu-checkmark {
   display: inline-block;
   width: 14px;
-  color: var(--c-accent, #2f5d4a);
+  color: var(--accent, #2f5d4a);
   font-weight: 600;
 }
 .lib-card .backup-kept-out {

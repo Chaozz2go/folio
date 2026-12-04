@@ -13,6 +13,11 @@ export async function fetchPdfBytes(pageId: string): Promise<ArrayBuffer> {
 /** Extracts the text of a PDF and stores it for search. Never throws; failures are logged. */
 export async function extractAndStore(pageId: string, bytes: ArrayBuffer): Promise<void> {
   try {
+    if (/\.epub$/i.test(pageId)) {
+      const { epubText } = await import("../epub/foliate");
+      await storePdfText(pageId, await epubText(new Blob([bytes])));
+      return;
+    }
     const pages = await extractText(bytes);
     await storePdfText(pageId, pages.join("\n\n"));
   } catch (e) {
