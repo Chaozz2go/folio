@@ -16,7 +16,8 @@ import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import type { Editor } from "@tiptap/core";
-import { BookOpen, ChevronRight, Lock, PanelLeftOpen, PencilLine } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Lock, Minimize2, PanelLeftOpen, PencilLine } from "lucide-react";
+import { useFullscreen } from "./useFullscreen";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
@@ -86,6 +87,18 @@ export function BookView() {
   const [preview, setPreview] = useState<string | null>(null);
   const [showExport, setShowExport] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  // Full screen: the window fills the screen and only the page shows (F11, Esc ends).
+  const fullscreen = useFullscreen(paneActive && !!bookId, bookId);
+  /** Sidebar, page panel and the app's frame are away. */
+  const focused = focusMode || fullscreen.on;
+  // The bar at the top shows for a moment on entering, then only near the top edge.
+  const [barShown, setBarShown] = useState(false);
+  useEffect(() => {
+    if (!fullscreen.on) return;
+    setBarShown(true);
+    const t = setTimeout(() => setBarShown(false), 2500);
+    return () => clearTimeout(t);
+  }, [fullscreen.on]);
 
   const flushAll = useCallback(async () => {
     await editorRef.current?.flush();
@@ -419,20 +432,39 @@ export function BookView() {
     prev: around.prev,
     next: around.next,
     page: page?.id ?? null,
-    onFlip: (dir: FlipDir) => {
-      const target = dir === "next" ? around.next : around.prev;
-      // One turn at a time, even when saving the page takes a while.
-      if (!target || !page || turning.current) return;
-      turning.current = true;
-      void leave(() => {
-        // Only a turn that happens says where to arrive (a refused save leaves it alone).
-        arriveAtEnd.current = dir === "prev";
-        openBook(bookId, target.id);
-      }).finally(() => {
-        turning.current = false;
-      });
-    },
+    onFlip: (dir: FlipDir) => turnPage(dir),
   });
+  function turnPage(dir: FlipDir) {
+    const target = dir === "next" ? around.next : around.prev;
+    // One turn at a time, even when saving the page takes a while.
+    if (!target || !page || turning.current) return;
+    turning.current = true;
+    void leave(() => {
+      // Only a turn that happens says where to arrive (a refused save leaves it alone).
+      arriveAtEnd.current = dir === "prev";
+      openBook(bookId, target.id);
+    }).finally(() => {
+      turning.current = false;
+    });
+  }
+  const turnRef = useRef(turnPage);
+  turnRef.current = turnPage;
+  // Full screen: ← and → turn the pages of the book (a PDF turns its own pages first).
+  useEffect(() => {
+    if (!fullscreen.on || !paneActive || !page || page.kind === "pdf" || canEdit) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (document.querySelector(".dialog-overlay, [role=dialog]")) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        turnRef.current(e.key === "ArrowRight" ? "next" : "prev");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen.on, paneActive, page?.id, page?.kind, canEdit]);
   // Turned back: the previous page shows its end. PDF pages and pictures grow while they load,
   // so it follows for a moment, until the reader scrolls.
   useEffect(() => {
@@ -559,7 +591,7 @@ export function BookView() {
   }, []);
 
   const panelFor = (editor: Editor | null) =>
-    book && page && detailsOpen && !focusMode ? (
+    book && page && detailsOpen && !focused ? (
       <PagePanel
         // Not page.id alone: the page view beside it already uses that key.
         key={`panel:${page.id}`}
@@ -605,9 +637,9 @@ export function BookView() {
   const chapterOfPage = page ? book?.chapters.find((c) => c.pages.some((p) => p.id === page.id)) : undefined;
 
   return (
-    <div className={`book-view${focusMode ? " folio-focus" : ""}${reading ? " reading" : ""}`}>
+    <div className={`book-view${focused ? " folio-focus" : ""}${fullscreen.on ? " book-fullscreen" : ""}${reading ? " reading" : ""}`}>
       <nav className="crumbs" aria-label="Pfad">
-        {treeHidden && !focusMode && (
+        {treeHidden && !focused && (
           <button
             type="button"
             className="icon-btn crumbs-tree"
@@ -691,7 +723,7 @@ export function BookView() {
             Dateien hier ablegen – sie kommen in die Akte unter „Noch zuzuordnen“.
           </div>
         )}
-        {book && !focusMode && !treeHidden && (
+        {book && !focused && !treeHidden && (
           <CommentCountsContext.Provider value={commentCounts}>
           <OtherLocksContext.Provider value={otherLocks}>
           <Sidebar
@@ -745,6 +777,24 @@ export function BookView() {
         )}
         <main className="book-main" ref={mainRef}>
           <FlipBar state={flip} prev={around.prev} next={around.next} />
+          {fullscreen.on && book && (
+            <div className={`fullscreen-bar${barShown ? " shown" : ""}`} role="toolbar" aria-label="Vollbild">
+              <button type="button" className="icon-btn" aria-label="Vorige Seite" disabled={!around.prev} onClick={() => turnPage("prev")}>
+                <ChevronLeft size={18} />
+              </button>
+              <span className="fullscreen-title">
+                {book.summary.title}
+                {page && <> · {page.title}</>}
+              </span>
+              <button type="button" className="icon-btn" aria-label="Nächste Seite" disabled={!around.next} onClick={() => turnPage("next")}>
+                <ChevronRight size={18} />
+              </button>
+              <button type="button" className="fullscreen-exit" onClick={fullscreen.exit}>
+                <Minimize2 size={15} />
+                Vollbild beenden
+              </button>
+            </div>
+          )}
           <TabBar
             tabs={[]}
             activeId={pageId}
@@ -764,6 +814,8 @@ export function BookView() {
             onTogglePanel={() => setDetailsOpen((v) => !v)}
             focusMode={focusMode}
             onToggleFocus={() => setFocusMode((v) => !v)}
+            fullscreen={fullscreen.on}
+            onToggleFullscreen={fullscreen.toggle}
             onReveal={page ? () => reveal(page.id) : undefined}
           />
           {error && (
@@ -944,6 +996,9 @@ export function BookView() {
                 key={page.id}
                 pageId={page.id}
                 title={page.title}
+                paged={fullscreen.on && paneActive}
+                onPastEnd={() => turnPage("next")}
+                onBeforeStart={() => turnPage("prev")}
                 onError={setError}
                 onConverted={(id) => {
                   void reload().then(() => openBook(bookId, id));

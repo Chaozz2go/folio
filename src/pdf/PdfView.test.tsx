@@ -173,3 +173,42 @@ describe("PdfView", () => {
     );
   });
 });
+
+describe("PdfView in full screen", () => {
+  it("turns one PDF page at a time, and hands over at the last one", async () => {
+    mocks.getDocument.mockReturnValue(fakeDoc(3));
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    const onPastEnd = vi.fn();
+    const onBeforeStart = vi.fn();
+    render(
+      <PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} paged onPastEnd={onPastEnd} onBeforeStart={onBeforeStart} />,
+    );
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(3));
+    const pages = screen.getAllByTestId("pdf-page");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(scrolled[scrolled.length - 1]).toBe(pages[1]);
+    fireEvent.keyDown(window, { key: "PageDown" });
+    expect(scrolled[scrolled.length - 1]).toBe(pages[2]);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(onPastEnd).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(scrolled[scrolled.length - 1]).toBe(pages[1]);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(onBeforeStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the keys alone when not in full screen", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(scrolled).toEqual([]);
+  });
+});

@@ -2239,3 +2239,73 @@
   margin-right: 4px;
   font-size: 0.95em;
 }
+
+/* Full screen (F11): only the page; the app's frame and the other half go away. */
+html.folio-fullscreen .app-nav,
+html.folio-fullscreen .titlebar,
+html.folio-fullscreen .app-tabs,
+html.folio-fullscreen .book-pane:not(:has(.book-fullscreen)),
+html.folio-fullscreen .book-fullscreen .crumbs,
+html.folio-fullscreen .book-fullscreen .tabbar {
+  display: none !important;
+}
+html.folio-fullscreen .book-pane:has(.book-fullscreen) {
+  flex: 1 1 100%;
+  max-width: none;
+}
+.book-fullscreen .book-main {
+  position: relative;
+}
+.fullscreen-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(720px, 92%);
+  padding: 4px 6px 4px 4px;
+  transform: translate(-50%, -110%);
+  background: var(--c-surface, #fff);
+  border: 1px solid var(--c-border, #ddd);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease;
+}
+/* Shows when the mouse comes near the top edge, or while it has the focus. */
+.fullscreen-bar:hover,
+.fullscreen-bar:focus-within,
+.book-fullscreen .book-main:hover > .fullscreen-bar:is(:hover),
+.fullscreen-bar.shown {
+  transform: translate(-50%, 0);
+}
+.fullscreen-bar::before {
+  /* a strip above it catches the mouse at the top edge */
+  content: "";
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  bottom: -28px;
+  height: 28px;
+}
+.fullscreen-title {
+  overflow: hidden;
+  padding: 0 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--c-muted, #777);
+}
+.fullscreen-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--c-border, #ddd);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  white-space: nowrap;
+}

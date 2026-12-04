@@ -20,6 +20,12 @@ interface Props {
   /** A text page was created from this PDF. */
   onConverted(newPageId: string): void;
   onError(message: string): void;
+  /** Full screen: arrow keys and Page Up/Down turn one PDF page at a time. */
+  paged?: boolean;
+  /** Turned on past the last PDF page (full screen): the next page of the book. */
+  onPastEnd?(): void;
+  /** Turned back before the first PDF page (full screen). */
+  onBeforeStart?(): void;
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -151,7 +157,7 @@ function PdfPage({ doc, num, zoom, marks }: PageProps) {
 }
 
 /** A PDF page: all pages in a column on a gray background, rendered lazily. */
-export function PdfView({ pageId, title, onConverted, onError }: Props) {
+export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
@@ -207,6 +213,49 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
     };
   }, [doc, pageId]);
 
+  // Full screen: one PDF page per key. Where the reader is follows scrolling as well.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const shownPage = useRef(0);
+  useEffect(() => {
+    shownPage.current = 0;
+  }, [pageId]);
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const kids = Array.from(pagesBox.current?.children ?? []) as HTMLElement[];
+      let i = 0;
+      kids.forEach((k, n) => {
+        if (k.offsetTop - el.offsetTop <= el.scrollTop + 20) i = n;
+      });
+      shownPage.current = i;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [doc]);
+  const edges = useRef({ onPastEnd, onBeforeStart });
+  edges.current = { onPastEnd, onBeforeStart };
+  useEffect(() => {
+    if (!paged || !doc) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (document.querySelector(".dialog-overlay, [role=dialog]")) return;
+      const dir = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0;
+      if (!dir) return;
+      e.preventDefault();
+      if (e.repeat && (shownPage.current + dir < 0 || shownPage.current + dir >= doc.numPages)) return;
+      const next = shownPage.current + dir;
+      if (next >= doc.numPages) return edges.current.onPastEnd?.();
+      if (next < 0) return edges.current.onBeforeStart?.();
+      shownPage.current = next;
+      pagesBox.current?.children[next]?.scrollIntoView?.({ block: "start" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [paged, doc]);
+
   async function convert() {
     setConverting(true);
     try {
@@ -256,7 +305,7 @@ export function PdfView({ pageId, title, onConverted, onError }: Props) {
           Als Text übernehmen
         </button>
       </div>
-      <div className="paper-bg">
+      <div className="paper-bg" ref={scrollerRef}>
         {failed ? (
           <div className="pdf-error">PDF konnte nicht angezeigt werden.</div>
         ) : (

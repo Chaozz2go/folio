@@ -21,6 +21,8 @@
     "core:window:allow-unminimize",
     "core:window:allow-is-visible",
     "core:window:allow-is-focused",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen",
     "notification:default",
     "autostart:allow-enable",
     "autostart:allow-disable",

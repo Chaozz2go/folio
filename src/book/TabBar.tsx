@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   Bookmark,
   Check,
+  Expand,
   FileText,
   FileType,
   FolderOpen,
@@ -43,6 +44,9 @@ interface Props {
   panelOpen: boolean;
   onTogglePanel(): void;
   focusMode: boolean;
+  /** The book is read in full screen. */
+  fullscreen?: boolean;
+  onToggleFullscreen?(): void;
   onToggleFocus(): void;
   /** Shows the open page's file in the Explorer. */
   onReveal?(): void;
@@ -143,6 +147,12 @@ export function TabBar(p: Props) {
                   <Maximize2 size={15} />
                   {p.focusMode ? "Fokusmodus beenden" : "Fokusmodus"}
                 </button>
+                {p.onToggleFullscreen && (
+                  <button type="button" role="menuitem" onClick={p.onToggleFullscreen} title="F11">
+                    <Expand size={15} />
+                    {p.fullscreen ? "Vollbild beenden" : "Vollbild"}
+                  </button>
+                )}
                 {p.onReveal && (
                   <button type="button" role="menuitem" onClick={p.onReveal}>
                     <FolderOpen size={15} />

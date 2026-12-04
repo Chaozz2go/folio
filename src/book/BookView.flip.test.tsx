@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   paneActive: true,
   winClose: vi.fn(),
   readPage: vi.fn((id: string) => Promise.resolve(`Text von ${id}\n`)),
+  fullscreen: [] as boolean[],
 }));
 const book: Book = {
   summary: { id: "A", title: "A", color: "#c0392b", cover: null, chapterCount: 2, pageCount: 3, regal: null },
@@ -47,6 +48,10 @@ vi.mock("@tauri-apps/api/window", () => ({
       return Promise.resolve(() => {});
     },
     destroy: vi.fn(),
+    setFullscreen: (on: boolean) => {
+      state.fullscreen.push(on);
+      return Promise.resolve();
+    },
   }),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (command: string, args: { id: string; select: boolean }) => { if (command === "reveal_shelf_item") return (args.select ? state.reveal : state.openPath)(args.id); return Promise.resolve(); } }));
@@ -215,5 +220,38 @@ describe("turning the pages of a book", () => {
       ch.mockRestore();
       vi.useRealTimers();
     }
+  });
+});
+
+describe("reading in full screen", () => {
+  it("F11 or the menu shows only the page; arrows turn, Esc ends", async () => {
+    state.view = { kind: "book", bookId: "A", pageId: "A/01 K/01 Eins.md" };
+    state.fullscreen = [];
+    const ui = render(<BookView />);
+    state.rerender = () => ui.rerender(<BookView />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Vollbild" }));
+    await settle();
+    expect(state.fullscreen).toEqual([true]);
+    const bar = screen.getByRole("toolbar", { name: "Vollbild" });
+    expect(bar).toHaveTextContent("Eins");
+    expect(document.querySelector(".book-view")).toHaveClass("folio-focus");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await settle();
+    expect(state.view.pageId).toBe("A/01 K/02 Zwei.md");
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await settle();
+    expect(state.view.pageId).toBe("A/01 K/01 Eins.md");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await settle();
+    expect(state.fullscreen).toEqual([true, false]);
+    expect(screen.queryByRole("toolbar", { name: "Vollbild" })).toBeNull();
+    fireEvent.keyDown(window, { key: "F11" });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Vollbild beenden" }));
+    await settle();
+    expect(state.fullscreen).toEqual([true, false, true, false]);
+    ui.unmount();
   });
 });
