@@ -561,6 +561,28 @@ describe("BookView Hefte", () => {
     expect(await screen.findByText(/Hefte-Übersicht ct.25.02.pdf/)).toBeInTheDocument();
   });
 
+  it("leaves Page Down to the e-book reader", async () => {
+    api.loadBook.mockResolvedValue({
+      ...hefte,
+      chapters: [
+        {
+          id: "Hefte/01 2025",
+          title: "2025",
+          pages: [
+            { id: "Hefte/01 2025/01 Make 2025-01.epub", title: "Make 2025-01", kind: "epub" },
+            { id: "Hefte/01 2025/02 ct.25.02.pdf", title: "ct.25.02", kind: "pdf" },
+          ],
+        },
+      ],
+    });
+    mocks.view = { kind: "book", bookId: "Hefte", pageId: "Hefte/01 2025/01 Make 2025-01.epub" };
+    render(<BookView />);
+    await screen.findByText(/E-Book Make 2025-01/);
+    await act(async () => void fireEvent.keyDown(window, { key: "PageDown" }));
+    await act(async () => void fireEvent.keyDown(window, { key: " " }));
+    expect(mocks.openBook).not.toHaveBeenCalledWith("Hefte", "Hefte/01 2025/02 ct.25.02.pdf");
+  });
+
   it("reads an EPUB issue in the e-book reader and turns on to the next issue at its end", async () => {
     api.loadBook.mockResolvedValue({
       ...hefte,

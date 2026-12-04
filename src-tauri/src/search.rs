@@ -537,7 +537,16 @@ fn fnv1a(s: &str) -> u64 {
     })
 }
 
+/// Where the text of a PDF or EPUB is kept: by its place without the order numbers
+/// ("B/K/doc.pdf"), so a page put before it or a chapter moved does not lose it.
 fn cache_path(root: &Path, page_id: &str) -> PathBuf {
+    let steady: Vec<&str> = page_id.split('/').map(|part| crate::shelf::names::split_prefix(part).1).collect();
+    root.join(CACHE_DIR)
+        .join(format!("{:016x}.txt", fnv1a(&steady.join("/"))))
+}
+
+/// Where earlier versions kept it (by the page id with its numbers).
+fn old_cache_path(root: &Path, page_id: &str) -> PathBuf {
     root.join(CACHE_DIR)
         .join(format!("{:016x}.txt", fnv1a(page_id)))
 }
@@ -550,7 +559,9 @@ fn mtime_millis(path: &Path) -> Option<u128> {
 /// Cached text of a PDF page, unless missing or recorded for another mtime.
 fn read_pdf_text(root: &Path, page_id: &str) -> Option<String> {
     let current = mtime_millis(&resolve(root, page_id).ok()?)?;
-    let cached = fs::read_to_string(cache_path(root, page_id)).ok()?;
+    let cached = fs::read_to_string(cache_path(root, page_id))
+        .or_else(|_| fs::read_to_string(old_cache_path(root, page_id)))
+        .ok()?;
     let (first, text) = cached.split_once('\n')?;
     (first.trim().parse::<u128>().ok()? == current).then(|| text.to_string())
 }
@@ -799,6 +810,19 @@ mod tests {
         store_pdf_text(tmp.path(), id, "Ein Zebra im Kapitel eins").unwrap();
         assert!(pdfs_missing_text(tmp.path()).is_empty());
         assert_eq!(ids(&index(tmp.path()).query("zebra", 50)), [id]);
+    }
+
+    #[test]
+    fn pdf_text_survives_renumbering() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "B/01 K/01 doc.pdf", "%PDF-1.4");
+        store_pdf_text(tmp.path(), "B/01 K/01 doc.pdf", "zebra").unwrap();
+        // A page was put before it and the chapter moved down: the same file, new numbers.
+        fs::create_dir_all(tmp.path().join("B/02 K")).unwrap();
+        fs::rename(tmp.path().join("B/01 K/01 doc.pdf"), tmp.path().join("B/02 K/03 doc.pdf")).unwrap();
+        fs::remove_dir(tmp.path().join("B/01 K")).unwrap();
+        assert!(pdfs_missing_text(tmp.path()).is_empty());
+        assert_eq!(ids(&index(tmp.path()).query("zebra", 50)), ["B/02 K/03 doc.pdf"]);
     }
 
     #[test]

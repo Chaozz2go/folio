@@ -105,7 +105,15 @@ export function EpubView({ pageId, title, shelf, active, onPastEnd, onBeforeStar
             if (shelf) savePosition(shelf, pageId, { cfi: l.cfi, fraction: l.fraction });
           },
           onExternalLink: (href) => void Promise.resolve(openUrl(href)).catch(() => {}),
-          onKey: (e) => keyRef.current(e),
+          onKey: (e) => {
+            // Full screen listens on the app's window, which does not hear keys in the frame.
+            if (e.key === "F11" || e.key === "Escape") {
+              e.preventDefault();
+              window.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, bubbles: true, cancelable: true }));
+              return;
+            }
+            keyRef.current(e);
+          },
         });
         if (gone) {
           opened.destroy();

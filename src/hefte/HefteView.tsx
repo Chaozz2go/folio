@@ -111,27 +111,45 @@ export function HefteView({ book, shelf, onOpenPage, onChanged, onError, incomin
     [makeCovers],
   );
 
+  // Issues come in one after the other; a drop during an import waits its turn in the same run.
+  const pending = useRef<Incoming[]>([]);
+  const importing = useRef(false);
   const take = useCallback(
     async (files: Incoming[]) => {
       if (!files.length) return;
+      pending.current.push(...files);
+      if (importing.current) {
+        setProgress((p) => (p ? { ...p, total: p.total + files.filter((f) => takes(f.name)).length } : p));
+        return;
+      }
+      importing.current = true;
       setReport(null);
       const skipped: string[] = [];
-      const wanted = files.filter((f) => {
-        if (takes(f.name)) return true;
-        skipped.push(`${f.name} (keine PDF oder EPUB)`);
-        return false;
-      });
       let added = 0;
-      setProgress({ done: 0, total: wanted.length });
-      for (const [i, f] of wanted.entries()) {
-        try {
-          if ("path" in f) await importHeft(bookId, f.path);
-          else await importHeftBytes(bookId, f.name, await f.bytes());
-          added++;
-        } catch (e) {
-          skipped.push(`${f.name} (${reason(e)})`);
+      let done = 0;
+      try {
+        while (pending.current.length) {
+          const batch = pending.current.splice(0);
+          const wanted = batch.filter((f) => {
+            if (takes(f.name)) return true;
+            skipped.push(`${f.name} (keine PDF oder EPUB)`);
+            return false;
+          });
+          setProgress({ done, total: done + wanted.length + pending.current.filter((f) => takes(f.name)).length });
+          for (const f of wanted) {
+            try {
+              if ("path" in f) await importHeft(bookId, f.path);
+              else await importHeftBytes(bookId, f.name, await f.bytes());
+              added++;
+            } catch (e) {
+              skipped.push(`${f.name} (${reason(e)})`);
+            }
+            done++;
+            setProgress((p) => (p ? { ...p, done } : p));
+          }
         }
-        setProgress({ done: i + 1, total: wanted.length });
+      } finally {
+        importing.current = false;
       }
       setProgress(null);
       setReport(

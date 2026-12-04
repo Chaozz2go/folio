@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::fsutil::atomic_write;
-use super::ops::{create_book, create_chapter, entry_title, insert_entry, reorder_chapters, set_book_style, set_meta_key};
+use super::names::sanitize_name;
+use super::ops::{create_book, create_chapter, insert_entry, reorder_chapters, set_book_style, set_meta_key};
 use super::scan::load_book;
 use super::{BookSummary, Page, PageKind, Result, ShelfError};
 
@@ -16,8 +17,9 @@ use super::{BookSummary, Page, PageKind, Result, ShelfError};
 pub const KIND: &str = "hefte";
 /// The chapter of issues whose file name names no year.
 pub const NO_YEAR: &str = "Ohne Jahr";
-/// Folder (in the book) with the cover pictures, `<page title>.jpg`.
-pub const COVERS: &str = ".titelbilder";
+/// Folder (in the book) with the cover pictures, `<page title>.jpg`. No leading dot: the asset
+/// protocol does not serve dot folders on Linux; it is never a chapter (see `chapter_names`).
+pub const COVERS: &str = "titelbilder";
 
 /// Year and issue from a file name: `ct.25.03` → (2025, 3), `c't 2025-03` → (2025, 3),
 /// `Make 4-2023` → (2023, 4). A year is 1980–2099.
@@ -56,7 +58,7 @@ pub fn issue_of(stem: &str) -> (Option<u16>, Option<u16>) {
             && let (Some(y), Some(n)) = (num(a.2), num(b.2))
             && issue_ok(n)
         {
-            return (Some(2000 + y), Some(n));
+            return (Some(if y >= 80 { 1900 + y } else { 2000 + y }), Some(n));
         }
     }
     (None, None)
@@ -108,7 +110,14 @@ pub fn add_heft(
     if !takes(leaf) {
         return Err(ShelfError::Invalid(format!("„{leaf}“ ist keine PDF- oder EPUB-Datei.")));
     }
-    let title = entry_title(stem.trim());
+    // The whole name is the title: a leading year ("2025 03 c't") is no order number here.
+    let title = sanitize_name(stem.trim());
+    if title.trim_matches(['-', '_', '.', ' ']).is_empty() {
+        return Err(ShelfError::Invalid(format!("„{leaf}“ hat keinen brauchbaren Namen.")));
+    }
+    // One issue at a time: two at once could each make the same year's chapter.
+    static ADDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ADDING.lock().unwrap_or_else(|e| e.into_inner());
     let book = load_book(root, book_id)?;
     if book.chapters.iter().flat_map(|c| &c.pages).any(|p| p.title.eq_ignore_ascii_case(&title)) {
         return Err(ShelfError::Invalid(format!("„{title}“ ist schon im Buch.")));
@@ -138,7 +147,7 @@ pub fn add_heft(
     let mine = page_rank(&title);
     let index = chapter.pages.iter().position(|p| page_rank(&p.title) > mine).unwrap_or(usize::MAX);
     let kind = super::ops::kind_of(ext);
-    insert_entry(root, &chapter.id, stem.trim(), ext, kind, index, write)
+    insert_entry(root, &chapter.id, &title, Some(&title), ext, kind, index, write)
 }
 
 /// A page's cover picture, if there is one at least as new as the file.
@@ -219,6 +228,8 @@ mod tests {
         assert_eq!(issue_of("c't Jahresrückblick 2025"), (Some(2025), None));
         assert_eq!(issue_of("Sonderheft Linux"), (None, None));
         assert_eq!(issue_of("ct 1234 Seiten"), (None, None));
+        assert_eq!(issue_of("ct.99.05"), (Some(1999), Some(5)));
+        assert_eq!(issue_of("2025 03 c't"), (Some(2025), Some(3)));
     }
 
     #[test]
@@ -246,6 +257,19 @@ mod tests {
                 ("2024".to_string(), vec!["ct.24.26".to_string()]),
                 (NO_YEAR.to_string(), vec!["Sonderheft".to_string()]),
             ]
+        );
+    }
+
+    #[test]
+    fn a_leading_year_stays_in_the_title() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        create_hefte(root, "Hefte").unwrap();
+        add(root, "Hefte", "2025 03 c't.pdf").unwrap();
+        add(root, "Hefte", "2025 Jahresrückblick.pdf").unwrap();
+        assert_eq!(
+            layout(root, "Hefte"),
+            vec![("2025".to_string(), vec!["2025 03 c't".to_string(), "2025 Jahresrückblick".to_string()])]
         );
     }
 
@@ -282,7 +306,7 @@ mod tests {
         assert_eq!(covers(root, "Hefte").unwrap(), vec![HeftCover { page_id: page.id.clone(), cover: None }]);
         let path = save_cover(root, &page.id, b"jpg").unwrap();
         assert!(path.ends_with("ct.25.03.jpg"));
-        assert!(root.join("Hefte/.titelbilder/ct.25.03.jpg").is_file());
+        assert!(root.join("Hefte/titelbilder/ct.25.03.jpg").is_file());
         assert_eq!(covers(root, "Hefte").unwrap()[0].cover.as_deref(), Some(path.as_str()));
         // The issue was replaced later: the picture is old.
         std::thread::sleep(std::time::Duration::from_millis(20));

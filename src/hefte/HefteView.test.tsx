@@ -154,6 +154,30 @@ describe("HefteView", () => {
     expect(m.runBackgroundExtraction).toHaveBeenCalled();
   });
 
+  it("takes a second drop after the first, never two at once", async () => {
+    let running = 0;
+    let most = 0;
+    const order: string[] = [];
+    m.importHeftBytes.mockImplementation(async (_b: string, name: string) => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 5));
+      order.push(name);
+      running--;
+      return { id: name, title: name, kind: "pdf" };
+    });
+    show();
+    const view = await screen.findByRole("region", { name: "Hefte" });
+    const file = (name: string) => new File(["%PDF"], name);
+    await act(async () => {
+      fireEvent.drop(view, { dataTransfer: { files: [file("a.pdf"), file("b.pdf")], types: ["Files"] } });
+      fireEvent.drop(view, { dataTransfer: { files: [file("c.pdf")], types: ["Files"] } });
+    });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("3 Hefte übernommen"));
+    expect(order).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
+    expect(most).toBe(1);
+  });
+
   it("adds issues picked in the file dialog", async () => {
     m.open.mockResolvedValue(["D:/Heise/ct.25.04.pdf", "D:/Heise/ct.25.05.pdf"]);
     m.importHeft.mockImplementation(async (_b: string, p: string) => ({ id: p, title: p, kind: "pdf" }));

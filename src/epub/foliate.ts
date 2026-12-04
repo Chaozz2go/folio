@@ -1,3 +1,5 @@
+import { withoutScripts } from "./sanitize";
+
 /**
  * The few things Folio needs from foliate-js (the EPUB renderer), behind one small interface,
  * so the reader can be tested without it. Scripts in books never run: the app's CSP allows
@@ -72,6 +74,13 @@ export async function openEpub(container: HTMLElement, file: Blob, o: Options): 
     doc.addEventListener("keydown", o.onKey);
   });
   await view.open(file);
+  // The second lock after the CSP: chapters lose scripts and event handlers before they show.
+  const target = (view.book as { transformTarget?: EventTarget }).transformTarget;
+  target?.addEventListener("data", (e) => {
+    const detail = (e as CustomEvent).detail as { data: unknown; type: string };
+    if (!/html|xml|svg/i.test(detail.type)) return;
+    detail.data = Promise.resolve(detail.data).then((d) => (typeof d === "string" ? withoutScripts(d) : d));
+  });
   view.renderer.setAttribute("flow", "paginated");
   view.renderer.setAttribute("max-inline-size", "720px");
   view.renderer.setAttribute("gap", "6%");

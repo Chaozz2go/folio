@@ -43,6 +43,29 @@ describe("full screen", () => {
     expect(ui.getByText("aus")).toBeInTheDocument();
   });
 
+  it("ends when its half goes to the back", async () => {
+    const ui = render(<Probe active />);
+    await act(async () => current!.toggle());
+    ui.rerender(<Probe active={false} />);
+    await act(async () => {});
+    expect(ui.getByText("aus")).toBeInTheDocument();
+    expect(win.setFullscreen).toHaveBeenLastCalledWith(false);
+  });
+
+  it("Esc that closes a dialog does not end it too", async () => {
+    const ui = render(<Probe active />);
+    await act(async () => current!.toggle());
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    // The dialog closes on Esc (a bubbling handler), before a late listener would look.
+    const close = () => dialog.remove();
+    document.body.addEventListener("keydown", close);
+    await act(async () => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    document.body.removeEventListener("keydown", close);
+    expect(ui.getByText("an")).toBeInTheDocument();
+  });
+
   it("an inactive half ignores F11", async () => {
     const ui = render(<Probe active={false} />);
     await act(async () => void fireEvent.keyDown(window, { key: "F11" }));

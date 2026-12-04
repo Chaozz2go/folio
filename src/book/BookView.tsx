@@ -429,7 +429,8 @@ export function BookView() {
   const arriveAtEnd = useRef(false);
   const turning = useRef(false);
   const flip = useFlip(mainRef, {
-    enabled: !!page && !editing,
+    // An e-book turns its own pages (and its frame does not scroll).
+    enabled: !!page && !editing && page.kind !== "epub",
     keys: paneActive,
     prev: around.prev,
     next: around.next,
@@ -722,8 +723,10 @@ export function BookView() {
             e.preventDefault();
             e.stopPropagation();
             const files = Array.from(e.dataTransfer.files);
-            setHeftDrop(files.map((f) => ({ name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })));
-            void leave(() => openBook(bookId, null));
+            void leave(() => {
+              setHeftDrop(files.map((f) => ({ name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })));
+              openBook(bookId, null);
+            });
             return;
           }
           if (!akteBook || !e.dataTransfer.files?.length) return;

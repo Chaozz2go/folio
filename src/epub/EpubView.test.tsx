@@ -83,6 +83,18 @@ describe("EpubView", () => {
     expect(handle.next).toHaveBeenCalledTimes(3);
   });
 
+  it("passes F11 and Esc from the book's frame on to the app (full screen)", async () => {
+    show();
+    await waitFor(() => expect(m.opts).not.toBeNull());
+    const seen: string[] = [];
+    const listen = (e: KeyboardEvent) => seen.push(e.key);
+    window.addEventListener("keydown", listen);
+    m.opts!.onKey(new KeyboardEvent("keydown", { key: "F11" }));
+    m.opts!.onKey(new KeyboardEvent("keydown", { key: "Escape" }));
+    window.removeEventListener("keydown", listen);
+    expect(seen).toEqual(["F11", "Escape"]);
+  });
+
   it("leaves the keys to the other half when it is not in front", async () => {
     show({ active: false });
     await waitFor(() => expect(m.opts).not.toBeNull());

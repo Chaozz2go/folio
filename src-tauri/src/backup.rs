@@ -390,6 +390,18 @@ pub fn restore(
     if !folio {
         return Err(refuse("Das ist keine Folio-Sicherung (keine Bücher darin)."));
     }
+    // Books kept out of the backups that an earlier restore could not bring back wait in the
+    // work folder, and they are in no backup: nothing may clear it before they are back.
+    let left = root.join(WORK).join("alt");
+    let waiting = kept_out_books(&left);
+    if !waiting.is_empty() {
+        let names: Vec<String> = waiting.into_iter().map(|(id, _)| id).collect();
+        return Err(refuse(&format!(
+            "Im Ordner {} liegen noch nicht gesicherte Bücher von einem früheren Einspielen ({}). Bitte sie zuerst zurück ins Regal holen.",
+            left.display(),
+            names.join(", ")
+        )));
+    }
     let before = create_in_unpruned(root, dir, &format!("{stamp}{BEFORE}"))?;
     prune_before(dir, BEFORE_KEEP, &[zip_path, &before]);
 
@@ -886,6 +898,18 @@ mod tests {
         let list = not_backed_up(&root);
         assert_eq!(list.len(), 2, "{list:?}");
         assert!(list.iter().all(|(t, bytes)| t == "Hefte" && *bytes > 0));
+    }
+
+    #[test]
+    fn no_restore_while_books_kept_out_wait_in_the_work_folder() {
+        let (tmp, root) = shelf();
+        let zip = create(&root, "2026-11-30 21-44-05").unwrap();
+        // An earlier restore could not bring this book back: it is in no backup.
+        kept_out_book(&root.join(WORK).join("alt"), "Hefte", "einzig");
+        let dir = tmp.path().join("Bücherregal Sicherungen");
+        let err = restore(&root, &zip, &dir, "2026-12-04 09-00-00", &ok).unwrap_err().to_string();
+        assert!(err.contains("Hefte"), "{err}");
+        assert_eq!(read(&root, &format!("{WORK}/alt/Hefte/2025/01 ct.pdf")).as_deref(), Some("einzig"));
     }
 
     #[test]

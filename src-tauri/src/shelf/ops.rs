@@ -1544,7 +1544,7 @@ fn append_entry(
     kind: PageKind,
     write: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<Page> {
-    insert_entry(root, chapter_id, stem, ext, kind, usize::MAX, write)
+    insert_entry(root, chapter_id, stem, None, ext, kind, usize::MAX, write)
 }
 
 /// The title a file gets as a page: without an order number ("03 Angebot" → "Angebot").
@@ -1552,11 +1552,14 @@ pub fn entry_title(stem: &str) -> String {
     sanitize_name(split_prefix(stem).1)
 }
 
-/// Writes a new entry (via `write`) at position `index` of the chapter and renumbers.
+/// Writes a new entry (via `write`) at position `index` of the chapter and renumbers. `title`:
+/// the page's title as it is (else the file's name without an order number).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn insert_entry(
     root: &Path,
     chapter_id: &str,
     stem: &str,
+    title: Option<&str>,
     ext: &str,
     kind: PageKind,
     index: usize,
@@ -1564,7 +1567,7 @@ pub(crate) fn insert_entry(
 ) -> Result<Page> {
     let dir = existing_dir(root, chapter_id, 2)?;
     // An existing order number of the file ("03 Angebot.xlsx") is not part of its title.
-    let title = entry_title(stem);
+    let title = title.map_or_else(|| entry_title(stem), str::to_string);
     let names = page_names(&dir)?;
     let ext = if ext.trim().is_empty() { String::new() } else { sanitize_name(ext).replace(' ', "") };
     let placeholder = unique_name(&dir, &format!("{PLACEHOLDER_PREFIX}{title}"), &ext);

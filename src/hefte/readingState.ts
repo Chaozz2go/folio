@@ -11,7 +11,9 @@ export interface Position {
   fraction: number;
 }
 
-const key = (shelf: string, pageId: string) => "folio.lesestand." + JSON.stringify([shelf, pageId]);
+/** The page's place without order numbers: it stays when a page is put before it or a new year comes. */
+const steady = (pageId: string) => pageId.split("/").map((part) => part.replace(/^\d+ /, "")).join("/");
+const key = (shelf: string, pageId: string) => "folio.lesestand." + JSON.stringify([shelf, steady(pageId)]);
 
 export function savePosition(shelf: string, pageId: string, pos: Position): void {
   try {
