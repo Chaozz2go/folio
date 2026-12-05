@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  BookCopy,
   FileText,
   FolderInput,
   FolderOpen,
@@ -17,7 +18,7 @@ import {
   Sun,
   WandSparkles,
 } from "lucide-react";
-import { deleteTemplate, listTemplates, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath, setBackupSchedule } from "../api/shelf";
+import { deleteTemplate, listBackupBooks, listTemplates, openBackupBook, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath, setBackupSchedule } from "../api/shelf";
 import { ActivityLog } from "./ActivityLog";
 import { SetupWizard } from "../setup/SetupWizard";
 import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
@@ -250,8 +251,33 @@ const EVERY: [number, string][] = [
 const KEEP = [7, 14, 30, 60];
 
 function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: BackupProps) {
-  const { shelfPath, team, requestLeave } = useApp();
+  const { shelfPath, team, requestLeave, openBook } = useApp();
   const { info, reload } = useBackupInfo(shelfPath, 0);
+  /** A backup picked to open one book of it as a copy, and the books it holds. */
+  const [opening, setOpening] = useState<{ path: string; books: { id: string; title: string }[] } | null>(null);
+  const pickBookOf = async () => {
+    setError(null);
+    try {
+      const chosen = await openDialog({
+        title: "Sicherung wählen",
+        defaultPath: info?.dir,
+        filters: [{ name: "Folio-Sicherung", extensions: ["zip"] }],
+      });
+      if (typeof chosen !== "string") return;
+      setOpening({ path: chosen, books: await listBackupBooks(chosen) });
+    } catch (e) {
+      setError(`Sicherung nicht lesbar: ${errText(e)}`);
+    }
+  };
+  const openCopy = async (path: string, bookId: string) => {
+    setOpening(null);
+    try {
+      const copy = await openBackupBook(path, bookId);
+      openBook(copy.id);
+    } catch (e) {
+      setError(`Buch nicht geöffnet: ${errText(e)}`);
+    }
+  };
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -411,6 +437,14 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
             <ArchiveRestore size={16} />
             {busy ? "Spiele ein…" : "Sicherung einspielen…"}
           </button>
+          <p>
+            Nur nachsehen, was in einem Buch oder einer Akte stand? Das öffnet ein einzelnes Buch der Sicherung als Kopie neben dem jetzigen, samt
+            Anhängen; alles andere bleibt, wie es ist.
+          </p>
+          <button type="button" disabled={busy} onClick={() => void pickBookOf()}>
+            <BookCopy size={16} />
+            Ein Buch daraus öffnen…
+          </button>
         </section>
       </div>
       {busy &&
@@ -425,6 +459,7 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           </div>,
           document.body,
         )}
+      {opening && <BackupBookPicker file={fileName(opening.path)} books={opening.books} onPick={(id) => void openCopy(opening.path, id)} onCancel={() => setOpening(null)} />}
       {restoring && (
         <ConfirmDialog
           label="Sicherung einspielen"
@@ -674,5 +709,39 @@ function NavSettings() {
         ))}
       </div>
     </section>
+  );
+}
+
+/** Which book of a backup to open as a copy (with a filter: an Akten-Regal holds hundreds). */
+function BackupBookPicker({ file, books, onPick, onCancel }: { file: string; books: { id: string; title: string }[]; onPick(id: string): void; onCancel(): void }) {
+  const [q, setQ] = useState("");
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = books.filter((b) => words.every((w) => `${b.title} ${b.id}`.toLowerCase().includes(w)));
+  return (
+    <div className="dialog-overlay" onClick={onCancel}>
+      <div className="dialog backup-book-picker" role="dialog" aria-label="Buch aus der Sicherung öffnen" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
+        <h2>Buch aus der Sicherung öffnen</h2>
+        <p className="dialog-hint">
+          Aus „{file}“. Das Buch kommt als Kopie mit dem Stand der Sicherung neben das jetzige; es wird selbst nicht gesichert und lässt sich danach einfach löschen.
+        </p>
+        <input type="search" autoFocus placeholder="Buch oder Akte suchen …" value={q} onChange={(e) => setQ(e.target.value)} />
+        <ul className="backup-book-list">
+          {shown.map((b) => (
+            <li key={b.id}>
+              <button type="button" onClick={() => onPick(b.id)}>
+                <span>{b.title}</span>
+                {b.id.includes("/") && <small>{b.id.slice(0, b.id.lastIndexOf("/"))}</small>}
+              </button>
+            </li>
+          ))}
+          {shown.length === 0 && <li className="backup-book-none">{books.length ? "Nichts gefunden." : "In dieser Sicherung ist kein Buch."}</li>}
+        </ul>
+        <div className="dialog-actions">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

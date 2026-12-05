@@ -1910,3 +1910,40 @@
 .task-done-text {
   color: var(--c-text-3, #888);
 }
+
+.backup-book-picker {
+  width: min(520px, 92vw);
+}
+.backup-book-picker input[type="search"] {
+  width: 100%;
+  margin: 6px 0 8px;
+}
+.backup-book-list {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.backup-book-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.backup-book-list button:hover {
+  background: var(--c-hover, #eee);
+}
+.backup-book-list small,
+.backup-book-none {
+  color: var(--c-text-3, #888);
+}
+.backup-book-none {
+  padding: 8px 10px;
+}

@@ -68,6 +68,110 @@ const COMES_AND_GOES: &[&str] = &[
     ".buchapp/papierkorb/.uhr",
 ];
 
+/// A book found in a backup.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct BackupBook {
+    /// Its folder in the backup ("Regal/Buch").
+    pub id: String,
+    pub title: String,
+}
+
+/// The books a backup holds (folders with a buch.json, top level or in a Regal), by title.
+pub fn books_in(zip_path: &Path) -> io::Result<Vec<BackupBook>> {
+    let mut archive = zip::ZipArchive::new(fs::File::open(zip_path)?).map_err(|_| io::Error::other("Die Datei ist kein ZIP-Archiv."))?;
+    let mut books = Vec::new();
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(io::Error::other)?;
+        let Some(path) = entry.enclosed_name() else { continue };
+        let parts: Vec<String> = path.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+        if !(2..=3).contains(&parts.len()) || parts.last().map(String::as_str) != Some("buch.json") || parts[0].starts_with('.') {
+            continue;
+        }
+        let id = parts[..parts.len() - 1].join("/");
+        let mut text = String::new();
+        let _ = io::Read::read_to_string(&mut entry, &mut text);
+        let title = serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .and_then(|v| v.get("titel").and_then(|t| t.as_str()).map(str::to_string))
+            .unwrap_or_else(|| parts[parts.len() - 2].clone());
+        books.push(BackupBook { id, title });
+    }
+    books.sort_by_key(|b| (b.title.to_lowercase(), b.id.clone()));
+    Ok(books)
+}
+
+/// "01.12.2026 21:44" from a backup's name ("Sicherung 2026-12-01 21-44-05.zip"), else its name.
+fn backup_label(zip_path: &Path) -> String {
+    let stem = zip_path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let b = stem.as_bytes();
+    let digits = |at: usize, r: std::ops::Range<usize>| b.get(at + r.start..at + r.end).is_some_and(|s| s.iter().all(u8::is_ascii_digit));
+    let at = (0..b.len().saturating_sub(15)).find(|&i| {
+        digits(i, 0..4) && b[i + 4] == b'-' && digits(i, 5..7) && b[i + 7] == b'-' && digits(i, 8..10) && b[i + 10] == b' ' && digits(i, 11..13) && digits(i, 14..16)
+    });
+    match at {
+        Some(i) => format!("{}.{}.{} {}:{}", &stem[i + 8..i + 10], &stem[i + 5..i + 7], &stem[i..i + 4], &stem[i + 11..i + 13], &stem[i + 14..i + 16]),
+        None => stem,
+    }
+}
+
+/// Opens one book of a backup as a copy beside the current one ("Titel (Sicherung 01.12.2026
+/// 21:44)", in its Regal if that is there): the rest of the shelf stays as it is. The copy is
+/// kept out of the backups (it is one). Returns its id.
+pub fn copy_book_out(zip_path: &Path, book_id: &str, root: &Path) -> io::Result<String> {
+    let book = books_in(zip_path)?
+        .into_iter()
+        .find(|b| b.id == book_id)
+        .ok_or_else(|| io::Error::other("Dieses Buch ist nicht in der Sicherung."))?;
+    let label = backup_label(zip_path);
+    let title = format!("{} (Sicherung {label})", book.title);
+    let regal = book_id.rsplit_once('/').map(|(r, _)| r).filter(|r| root.join(r).is_dir());
+    let base = crate::shelf::names::sanitize_name(&title.replace(':', "-"));
+    let mut name = base.clone();
+    let mut n = 2;
+    let id_of = |name: &str| regal.map_or_else(|| name.to_string(), |r| format!("{r}/{name}"));
+    while root.join(id_of(&name)).exists() {
+        name = format!("{base} ({n})");
+        n += 1;
+    }
+    let id = id_of(&name);
+    let target = root.join(&id);
+    let prefix = format!("{book_id}/");
+    let mut archive = zip::ZipArchive::new(fs::File::open(zip_path)?).map_err(io::Error::other)?;
+    let result = (|| -> io::Result<()> {
+        fs::create_dir_all(&target)?;
+        for i in 0..archive.len() {
+            let mut entry = archive.by_index(i).map_err(io::Error::other)?;
+            let Some(path) = entry.enclosed_name() else { continue };
+            let rel = path.to_string_lossy().replace('\\', "/");
+            let Some(inner) = rel.strip_prefix(&prefix) else { continue };
+            let out = target.join(inner);
+            if entry.is_dir() {
+                fs::create_dir_all(&out)?;
+                continue;
+            }
+            if let Some(dir) = out.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            io::copy(&mut entry, &mut fs::File::create(&out)?)?;
+        }
+        let meta_path = target.join("buch.json");
+        let mut meta: serde_json::Map<String, serde_json::Value> = fs::read_to_string(&meta_path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        meta.insert("titel".into(), title.clone().into());
+        meta.insert("sicherung".into(), false.into());
+        meta.insert("untertitel".into(), format!("Kopie aus der Sicherung vom {label}").into());
+        meta.remove("favorit");
+        fs::write(&meta_path, serde_json::to_vec_pretty(&meta).map_err(io::Error::other)?)
+    })();
+    if let Err(e) = result {
+        let _ = fs::remove_dir_all(&target);
+        return Err(e);
+    }
+    Ok(id)
+}
+
 /// A book its owners took out of the backups (`"sicherung": false` in its buch.json): neither
 /// zipped nor part of the fingerprint, and a restore leaves it as it is.
 pub fn kept_out(dir: &Path) -> bool {
@@ -882,6 +986,54 @@ mod tests {
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(p, t).unwrap();
         }
+    }
+
+    #[test]
+    fn lists_the_books_in_a_backup() {
+        let tmp = TempDir::new().unwrap();
+        let zip = tmp.path().join("2026-12-01 21-44-05.zip");
+        zip_of(&zip, &[
+            ("Netz/buch.json", r#"{"titel":"Netzwerk"}"#),
+            ("Netz/01 K/01 S.md", "x"),
+            ("2025/Max/buch.json", r#"{"titel":"Max, Anna","art":"akte"}"#),
+            ("2025/Max/01 Akte/01 Antrag.pdf", "pdf"),
+            ("Ohne/01 K/01 S.md", "y"),
+            (".buchapp/vorlagen/x.md", "t"),
+        ]);
+        let books = books_in(&zip).unwrap();
+        let shown: Vec<_> = books.iter().map(|b| (b.id.as_str(), b.title.as_str())).collect();
+        assert_eq!(shown, [("2025/Max", "Max, Anna"), ("Netz", "Netzwerk")]);
+    }
+
+    #[test]
+    fn opens_one_book_of_a_backup_as_a_copy_next_to_the_current_one() {
+        let (tmp, root) = shelf();
+        fs::create_dir_all(root.join("2025/Max")).unwrap();
+        fs::write(root.join("2025/Max/buch.json"), r#"{"titel":"Max, Anna"}"#).unwrap();
+        let zip = tmp.path().join("Sicherung 2026-12-01 21-44-05.zip");
+        zip_of(&zip, &[
+            ("2025/Max/buch.json", r#"{"titel":"Max, Anna","art":"akte"}"#),
+            ("2025/Max/01 Akte/01 Antrag.pdf", "alt"),
+            ("2025/Max/bilder/a.png", "png"),
+            ("Netz/buch.json", r#"{"titel":"Netzwerk"}"#),
+        ]);
+        let id = copy_book_out(&zip, "2025/Max", &root).unwrap();
+        assert_eq!(id, "2025/Max, Anna (Sicherung 01.12.2026 21-44)");
+        assert_eq!(read(&root, &format!("{id}/01 Akte/01 Antrag.pdf")).as_deref(), Some("alt"));
+        assert_eq!(read(&root, &format!("{id}/bilder/a.png")).as_deref(), Some("png"));
+        let meta: serde_json::Value = serde_json::from_str(&read(&root, &format!("{id}/buch.json")).unwrap()).unwrap();
+        assert_eq!(meta["titel"], "Max, Anna (Sicherung 01.12.2026 21:44)");
+        assert_eq!(meta["art"], "akte");
+        assert_eq!(meta["sicherung"], false);
+        // The current book and the rest of the shelf are untouched; nothing else came out.
+        assert_eq!(read(&root, "2025/Max/buch.json").as_deref(), Some(r#"{"titel":"Max, Anna"}"#));
+        assert!(!root.join("Netz").exists());
+        // Once more: a second copy beside it.
+        let again = copy_book_out(&zip, "2025/Max", &root).unwrap();
+        assert_ne!(again, id);
+        assert!(root.join(&again).join("buch.json").is_file());
+        // A book that is not in it.
+        assert!(copy_book_out(&zip, "Gibt/Es nicht", &root).is_err());
     }
 
     #[test]

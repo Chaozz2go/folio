@@ -8,9 +8,12 @@ const app = vi.hoisted(() => ({
   team: { userName: "Chris", loginName: "chris", teamPath: null, teamReachable: false, area: "privat" },
   refreshTeam: vi.fn(),
   requestLeave: vi.fn((go: () => void) => go()),
+  openBook: vi.fn(),
 }));
 const dialog = vi.hoisted(() => vi.fn());
 vi.mock("../api/shelf", () => ({
+  listBackupBooks: vi.fn(),
+  openBackupBook: vi.fn(),
   setBackupPath: vi.fn(),
   backupInfo: vi.fn(),
   restoreBackup: vi.fn(),
@@ -148,6 +151,30 @@ describe("Einstellungen", () => {
   it("opens on the area asked for", () => {
     show({ initialTab: "sicherungen" });
     expect(screen.getByRole("button", { name: /Jetzt sichern/ })).toBeInTheDocument();
+  });
+
+  it("opens one book of a backup as a copy, the rest of the shelf stays", async () => {
+    dialog.mockResolvedValue("C:/Regal Sicherungen/Sicherung 2026-12-01 08-00-00.zip");
+    api.listBackupBooks.mockResolvedValue([
+      { id: "2025/Max", title: "Max, Anna" },
+      { id: "2025/Moritz", title: "Moritz, Paul" },
+      { id: "Netz", title: "Netzwerk" },
+    ]);
+    api.openBackupBook.mockResolvedValue({ id: "2025/Max, Anna (Sicherung 01.12.2026 08-00)", title: "Max, Anna (Sicherung 01.12.2026 08:00)" } as never);
+    show({ initialTab: "sicherungen" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ein Buch daraus öffnen…" }));
+    });
+    const pick = screen.getByRole("dialog", { name: "Buch aus der Sicherung öffnen" });
+    expect(pick.textContent).toContain("Sicherung 2026-12-01 08-00-00.zip");
+    fireEvent.change(within(pick).getByRole("searchbox"), { target: { value: "max" } });
+    expect(within(pick).queryByRole("button", { name: /Netzwerk/ })).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(pick).getByRole("button", { name: /Max, Anna/ }));
+    });
+    expect(api.openBackupBook).toHaveBeenCalledWith("C:/Regal Sicherungen/Sicherung 2026-12-01 08-00-00.zip", "2025/Max");
+    expect(api.restoreBackup).not.toHaveBeenCalled();
+    expect(app.openBook).toHaveBeenCalledWith("2025/Max, Anna (Sicherung 01.12.2026 08-00)");
   });
 
   it("puts a backup back after asking, saving the open pages first", async () => {

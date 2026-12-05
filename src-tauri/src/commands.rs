@@ -1244,6 +1244,23 @@ pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<St
     Ok(zip.to_string_lossy().into_owned())
 }
 
+/// The books in a backup (to open one of them as a copy).
+#[tauri::command]
+pub async fn list_backup_books(path: String) -> Result<Vec<crate::backup::BackupBook>, String> {
+    crate::backup::books_in(Path::new(&path)).map_err(|e| e.to_string())
+}
+
+/// Opens one book of a backup as a copy beside the current one; the rest of the shelf stays.
+#[tauri::command]
+pub async fn open_backup_book(state: State<'_, AppState>, path: String, book_id: String) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let id = crate::backup::copy_book_out(Path::new(&path), &book_id, &root).map_err(|e| e.to_string())?;
+    mark_own(&state, &id);
+    log(&state, "aus Sicherung geöffnet", &id, "");
+    let book = s(shelf::ops::summary(&root, &id));
+    indexed(&state, &[&id], book)
+}
+
 /// Puts a backup (a zip) back into the open shelf. What is there now is backed up first
 /// ("… vor Wiederherstellung"); refused while someone else is editing in this shelf.
 #[tauri::command]

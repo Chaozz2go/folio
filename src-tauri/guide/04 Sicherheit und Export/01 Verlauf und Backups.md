@@ -22,6 +22,10 @@ Folio sichert dein ganzes Bücherregal als ZIP-Datei, von Haus aus einmal am Tag
 - **Sicherungen öffnen** zeigt den Ordner mit allen ZIP-Dateien.
 - **Sicherung einspielen…** (unter **Einstellungen → Sicherungen**) holt das ganze Regal auf den Stand einer ZIP-Datei zurück. Folio fragt vorher nach und legt den jetzigen Stand als eigene Sicherung „… vor Wiederherstellung“ ab; damit lässt sich das Einspielen wieder rückgängig machen. Bearbeitet gerade jemand im Regal eine Seite, wartet Folio, bis sie frei ist; während des Einspielens kann niemand im Regal etwas öffnen oder bearbeiten. Diese Sicherungen „… vor Wiederherstellung“ zählen nicht zu den aufbewahrten, von ihnen bleiben die letzten 5. Das Protokoll bleibt beim Einspielen erhalten. Der Backup-Ordner muss außerhalb des Regals liegen.
 
+### Ein einzelnes Buch aus einer Sicherung
+
+Willst du nur wissen, was letzten Dienstag in einer bestimmten Akte stand, musst du nicht das ganze Regal zurücksetzen. Unter **Einstellungen → Sicherungen** wählt **Ein Buch daraus öffnen…** eine Sicherung; dann suchst du das Buch oder die Akte heraus. Folio legt es als Kopie neben das jetzige, samt Bildern und Anhängen, zum Beispiel „Max, Anna (Sicherung 01.12.2026 21:44)“. Alle anderen Bücher bleiben, wie sie sind. Die Kopie wird selbst nicht gesichert; brauchst du sie nicht mehr, löschst du sie wie jedes Buch.
+
 ### Bücher aus den Sicherungen nehmen
 
 Große Bücher, die du anderswo schon hast, zum Beispiel ein Buch mit Zeitschriften-PDFs, machen jede Sicherung um Gigabytes größer. Im Bücherregal öffnet ein Rechtsklick auf das Buch (oder **…** unter dem Einband) das Menü, dort schaltet **In Sicherungen aufnehmen** das Buch aus den Sicherungen heraus und wieder hinein. **Hefte**-Bücher sind von Haus aus nicht dabei.

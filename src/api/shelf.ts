@@ -338,3 +338,7 @@ export const reopenDone = (area: Area, id: string) => invoke<void>("reopen_done"
 export const forgetDone = (area: Area | null, id: string | null) => invoke<void>("forget_done", { area, id });
 /** A task for someone ticked off right in the page (it went): into "Erledigt". */
 export const noteDoneLine = (pageId: string, line: string, before: string | null) => invoke<void>("note_done_line", { pageId, line, before });
+/** The books in a backup (a zip). */
+export const listBackupBooks = (path: string) => invoke<{ id: string; title: string }[]>("list_backup_books", { path });
+/** Opens one book of a backup as a copy beside the current one; the rest of the shelf stays. */
+export const openBackupBook = (path: string, bookId: string) => invoke<BookSummary>("open_backup_book", { path, bookId });

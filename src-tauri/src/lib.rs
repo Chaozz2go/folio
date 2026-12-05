@@ -218,6 +218,8 @@ pub fn run() {
             commands::pdfs_missing_text,
             commands::backup_now,
             commands::restore_backup,
+            commands::list_backup_books,
+            commands::open_backup_book,
             commands::activity_log,
             commands::backup_info,
             commands::set_backup_schedule,
