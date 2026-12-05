@@ -946,7 +946,9 @@
 .kind-dot.tl-note { --kind: #8a867f; }
 
 .incident-entry-row .incident-when {
-  width: 5.6em;
+  flex: 0 0 auto;
+  width: 6.6em;
+  min-width: 0;
   align-self: stretch;
   padding: 0 4px;
   border: 1px solid var(--c-border, #ddd);

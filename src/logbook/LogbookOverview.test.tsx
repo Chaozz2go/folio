@@ -73,6 +73,37 @@ describe("LogbookOverview: a click on an entry", () => {
   });
 });
 
+describe("LogbookOverview history", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.logbookOverview.mockResolvedValue(DATA);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("looks through a whole period, for chosen servers and a kind", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12, 0));
+    render(<LogbookOverview onError={vi.fn()} />);
+    await screen.findByRole("list", { name: "Neueste Einträge" });
+    expect(api.logbookOverview).toHaveBeenLastCalledWith(null);
+    await act(async () => void fireEvent.change(screen.getByLabelText("Zeitraum"), { target: { value: "24h" } }));
+    expect(api.logbookOverview).toHaveBeenLastCalledWith("2026-12-02 12:00");
+    // Only DC01 (several servers can be chosen together).
+    const servers = screen.getByRole("group", { name: "Server im Verlauf" });
+    fireEvent.click(within(servers).getByRole("button", { name: "DC01" }));
+    const list = screen.getByRole("list", { name: "Neueste Einträge" });
+    expect(within(list).queryByText("Platte voll")).toBeNull();
+    expect(within(list).getByText("Neustart")).toBeInTheDocument();
+    expect(document.querySelector(".logbook-count")).toHaveTextContent("2 Einträge");
+    fireEvent.click(screen.getByRole("button", { name: "Wartung" }));
+    expect(within(list).queryByText("Neustart")).toBeNull();
+    expect(document.querySelector(".logbook-count")).toHaveTextContent("1 Eintrag");
+  });
+});
+
 describe("LogbookOverview", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -95,7 +126,7 @@ describe("LogbookOverview", () => {
 
   it("shows each server with its last entry, and opens its page", async () => {
     render(<LogbookOverview onError={vi.fn()} />);
-    const card = (await screen.findByRole("button", { name: /^DC01/ })) as HTMLElement;
+    const card = within(await screen.findByRole("region", { name: "Alle Server" })).getByRole("button", { name: /^DC01/ }) as HTMLElement;
     expect(card.textContent).toContain("Neustart");
     expect(card.textContent).toContain("2 Einträge");
     fireEvent.click(card);

@@ -326,4 +326,5 @@ export const addServer = (bookId: string, name: string) => invoke<string>("add_s
 export const appendLog = (pageId: string, text: string, kind: string | null, at: Date | null = null) =>
   invoke<void>("append_log", { pageId, text, kind, at: at ? at.getTime() : null });
 /** All server logbooks of the open shelf: each server with its last entry, and the newest entries. */
-export const logbookOverview = () => invoke<LogbookOverview>("logbook_overview");
+/** `since` ("yyyy-mm-dd HH:MM"): every entry from then on, else the newest hundred. */
+export const logbookOverview = (since: string | null = null) => invoke<LogbookOverview>("logbook_overview", { since });

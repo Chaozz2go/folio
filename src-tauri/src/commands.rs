@@ -828,8 +828,8 @@ pub async fn append_log(
 
 /// All server logbooks of the open shelf: each server with its last entry, and the newest entries.
 #[tauri::command]
-pub async fn logbook_overview(state: State<'_, AppState>) -> Result<shelf::logbook::Overview, String> {
-    Ok(shelf::logbook::overview(&root_of(&state)?))
+pub async fn logbook_overview(state: State<'_, AppState>, since: Option<String>) -> Result<shelf::logbook::Overview, String> {
+    Ok(shelf::logbook::overview_since(&root_of(&state)?, since.as_deref()))
 }
 
 /// Opens a new incident; returns its page id.

@@ -248,6 +248,15 @@ fn entries_of(md: &str, book_id: &str, page_id: &str, server: &str) -> Vec<LogEn
 
 /// All server logbooks of the shelf: each server with its last entry, and the newest entries.
 pub fn overview(root: &Path) -> Overview {
+    overview_since(root, None)
+}
+
+/// At most this many entries for a period (a guard, far above a working period).
+const PERIOD_MAX: usize = 5000;
+
+/// The overview; with `since` ("yyyy-mm-dd HH:MM"), every entry from then on instead of the
+/// newest hundred: "what changed since yesterday" must not miss one.
+pub fn overview_since(root: &Path, since: Option<&str>) -> Overview {
     let mut books = Vec::new();
     let mut servers = Vec::new();
     let mut recent = Vec::new();
@@ -270,7 +279,13 @@ pub fn overview(root: &Path) -> Overview {
     }
     servers.sort_by_key(|s| s.title.to_lowercase());
     recent.sort_by(|a, b| b.at.cmp(&a.at));
-    recent.truncate(RECENT);
+    match since {
+        Some(from) => {
+            recent.retain(|e| e.at.as_str() >= from);
+            recent.truncate(PERIOD_MAX);
+        }
+        None => recent.truncate(RECENT),
+    }
     Overview { books, servers, recent }
 }
 
@@ -351,5 +366,24 @@ mod tests {
         assert_eq!(o.recent[0].kind.as_deref(), Some("Störung"));
         assert_eq!(o.recent[0].text, "Platte voll");
         assert!(o.recent[0].attachments);
+    }
+
+    #[test]
+    fn a_period_brings_every_entry_in_it_not_only_the_newest_hundred() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let book = create_logbook(root, "Server-Logbuch").unwrap();
+        let dc = add_server(root, &book.id, "DC01").unwrap();
+        let mut md = read_page(root, &dc).unwrap();
+        for i in 0..150 {
+            md = add_log_line(&md, &log_line("Chris", &format!("Eintrag {i}"), None, &format!("04.12.2026 {:02}:{:02}", i / 60, i % 60)));
+        }
+        md = add_log_line(&md, &log_line("Chris", "alt", None, "01.11.2026 09:00"));
+        crate::shelf::ops::write_page(root, &dc, &md).unwrap();
+        assert_eq!(overview(root).recent.len(), 100);
+        let day = overview_since(root, Some("2026-12-04 00:00"));
+        assert_eq!(day.recent.len(), 150);
+        assert!(day.recent.iter().all(|e| e.at.as_str() >= "2026-12-04 00:00"));
+        assert_eq!(overview_since(root, Some("0000")).recent.len(), 151);
     }
 }

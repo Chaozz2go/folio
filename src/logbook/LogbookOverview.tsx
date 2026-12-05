@@ -15,6 +15,25 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The kind's id from its label (for the coloured dot). */
 const kindId = (label: string | null) => LOG_KINDS.find((k) => k.label === label)?.id ?? "note";
 
+/** The periods of the history: the newest hundred, or every entry since a point in time. */
+const PERIODS = [
+  { id: "neu", label: "Neueste", hours: 0 },
+  { id: "24h", label: "Letzte 24 Stunden", hours: 24 },
+  { id: "7d", label: "Letzte 7 Tage", hours: 24 * 7 },
+  { id: "30d", label: "Letzte 30 Tage", hours: 24 * 30 },
+  { id: "alle", label: "Alles", hours: Infinity },
+] as const;
+type Period = (typeof PERIODS)[number]["id"];
+const two = (n: number) => String(n).padStart(2, "0");
+/** "yyyy-mm-dd HH:MM" of the period's start (null: the newest hundred). */
+export function periodStart(period: Period, now = new Date()): string | null {
+  const hours = PERIODS.find((p) => p.id === period)?.hours ?? 0;
+  if (!hours) return null;
+  if (hours === Infinity) return "0000";
+  const d = new Date(now.getTime() - hours * 3600_000);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 /**
  * Logbuch: enter something for a server right away, see every server with its last entry,
  * and the newest entries of all servers.
@@ -24,13 +43,18 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
   const [data, setData] = useState<Data | null>(null);
   const [server, setServer] = useState<string>("");
   const [filter, setFilter] = useState<string | null>(null);
+  const [period, setPeriod] = useState<Period>("neu");
+  const periodRef = useRef(period);
+  periodRef.current = period;
+  /** The servers whose entries the history shows (none chosen: all). */
+  const [onlyServers, setOnlyServers] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
 
   // Only the newest answer counts (on a team folder an older one may come back later).
   const asked = useRef(0);
   const load = useCallback(() => {
     const n = ++asked.current;
-    logbookOverview().then(
+    logbookOverview(periodStart(periodRef.current)).then(
       (d) => {
         if (n !== asked.current) return;
         setData(d);
@@ -40,7 +64,7 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
       (e) => n === asked.current && onError(errText(e)),
     );
   }, [onError]);
-  useEffect(load, [load]);
+  useEffect(load, [load, period]);
   // Changes elsewhere on the shelf leave the logbooks alone; a burst of changes reads once.
   const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(later.current), []);
@@ -83,7 +107,14 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
     );
   }
 
-  const shown = (data?.recent ?? []).filter((e) => !filter || e.kind === filter);
+  const shown = (data?.recent ?? []).filter((e) => (!filter || e.kind === filter) && (onlyServers.size === 0 || onlyServers.has(e.pageId)));
+  const toggleServer = (pageId: string) =>
+    setOnlyServers((s) => {
+      const next = new Set(s);
+      if (next.has(pageId)) next.delete(pageId);
+      else next.add(pageId);
+      return next;
+    });
 
   return (
     <div className="lib-page logbook-page">
@@ -149,10 +180,18 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
         </section>
       )}
 
-      {(data?.recent.length ?? 0) > 0 && (
+      {((data?.recent.length ?? 0) > 0 || period !== "neu") && (
         <section className="lib-card logbook-recent">
           <div className="logbook-recent-head">
-            <h2>Neueste Einträge</h2>
+            <h2>{period === "neu" ? "Neueste Einträge" : "Verlauf"}</h2>
+            <select aria-label="Zeitraum" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+              {PERIODS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <span className="logbook-count">{shown.length === 1 ? "1 Eintrag" : `${shown.length} Einträge`}</span>
             <div className="logbook-filter">
               <button type="button" className={!filter ? "on" : ""} aria-pressed={!filter} onClick={() => setFilter(null)}>
                 Alle
@@ -171,6 +210,16 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
               ))}
             </div>
           </div>
+          {servers.length > 1 && (
+            <div className="logbook-server-filter" role="group" aria-label="Server im Verlauf">
+              {servers.map((s) => (
+                <button key={s.pageId} type="button" aria-pressed={onlyServers.has(s.pageId)} className={onlyServers.has(s.pageId) ? "on" : ""} onClick={() => toggleServer(s.pageId)}>
+                  {s.title}
+                </button>
+              ))}
+            </div>
+          )}
+          {shown.length === 0 && <p className="logbook-none">Keine Einträge in diesem Zeitraum.</p>}
           <ul aria-label="Neueste Einträge">
             {shown.map((e: LogEntry, i) => (
               <li key={`${e.pageId}|${e.at}|${i}`}>

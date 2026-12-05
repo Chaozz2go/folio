@@ -174,3 +174,47 @@
 .logbook-bar {
   margin-bottom: 18px;
 }
+
+.logbook-recent-head {
+  justify-content: flex-start;
+}
+.logbook-recent-head .logbook-filter {
+  margin-left: auto;
+}
+.logbook-recent-head select {
+  padding: 3px 8px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+}
+.logbook-count {
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+.logbook-server-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.logbook-server-filter button {
+  padding: 2px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.logbook-server-filter button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--c-text);
+}
+.logbook-none {
+  color: var(--c-text-3);
+  font-size: 13px;
+}
