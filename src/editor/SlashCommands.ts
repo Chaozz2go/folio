@@ -160,8 +160,11 @@ export const mentionPluginKey = new PluginKey("mentions");
 /** Typing "@" suggests the people of the team; picking one writes "@Name ". */
 export const Mentions = SlashCommands.extend({ name: "mentions" });
 
-/** The people matching `query`, as menu entries that insert "@Name ". */
-export function mentionItems(people: string[], query: string): SlashItem[] {
+/**
+ * The people matching `query`, as menu entries that insert "@Name ". `onPicked` hears where
+ * the mention now stands (to offer making a task of it).
+ */
+export function mentionItems(people: string[], query: string, onPicked?: (name: string, from: number, to: number) => void): SlashItem[] {
   const q = norm(query.trim());
   const starts = people.filter((p) => norm(p).startsWith(q) || norm(p).split(/\s+/).some((w) => w.startsWith(q)));
   const contains = people.filter((p) => !starts.includes(p) && norm(p).includes(q));
@@ -169,6 +172,9 @@ export function mentionItems(people: string[], query: string): SlashItem[] {
     id: `person-${name}`,
     label: name,
     icon: "user",
-    run: (e: Editor, r: Range) => e.chain().focus().deleteRange(r).insertContent(`@${name} `).run(),
+    run: (e: Editor, r: Range) => {
+      e.chain().focus().deleteRange(r).insertContent(`@${name} `).run();
+      onPicked?.(name, r.from, r.from + name.length + 2);
+    },
   }));
 }

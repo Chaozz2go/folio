@@ -277,6 +277,8 @@ export function PaperEditor({
   const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {}, insertTask: () => {} });
   /** Where "Aufgabe für jemanden …" goes (the "/" menu's place). */
   const [taskAt, setTaskAt] = useState<number | null>(null);
+  /** A name just picked after "@": where its mention stands, and the task text around it. */
+  const [mentionTask, setMentionTask] = useState<{ name: string; from: number; to: number; text: string } | null>(null);
 
   const extensions = useMemo(
     () => [
@@ -292,7 +294,11 @@ export function PaperEditor({
       Mentions.configure({
         char: "@",
         pluginKey: mentionPluginKey,
-        items: (query: string) => mentionItems(peopleRef.current, query),
+        items: (query: string) =>
+          mentionItems(peopleRef.current, query, (name, from, to) => {
+            // Offered as a task right away (due date, rhythm); "Nur erwähnen" keeps the mention.
+            if (!readOnlyRef.current) setMentionTask({ name, from, to, text: taskTextAround(editorRef.current, from, to) });
+          }),
         onState: setSlash,
         onKey: (e) => slashKeys.current(e),
       }),
@@ -678,10 +684,40 @@ export function PaperEditor({
     },
   };
 
+  /**
+   * The picked name becomes a task: in a checkbox already, that line is written anew; else the
+   * mention gives way to a new checkbox after its block (an empty paragraph is replaced).
+   */
+  function mentionToTask(line: string) {
+    const m = mentionTask;
+    setMentionTask(null);
+    const ed = editorRef.current;
+    if (!m || !ed || ed.isDestroyed || readOnlyRef.current) return;
+    const size = ed.state.doc.content.size;
+    const stillThere = m.to <= size && ed.state.doc.textBetween(m.from, m.to) === `@${m.name} `;
+    const item = stillThere ? taskItemAt(ed, m.from) : null;
+    if (item) {
+      ed.chain()
+        .focus()
+        .command(({ tr }) => {
+          tr.replaceWith(item.from, item.to, ed.state.schema.text(line));
+          return true;
+        })
+        .run();
+      return;
+    }
+    if (stillThere) ed.chain().deleteRange({ from: m.from, to: m.to }).run();
+    insertTaskAt(Math.min(m.from, ed.state.doc.content.size), line);
+  }
+
   /** The task from the form, as an open checkbox where the "/" was (after the block it was in). */
   function insertTask(line: string) {
     const at = taskAt;
     setTaskAt(null);
+    if (at !== null) insertTaskAt(at, line);
+  }
+
+  function insertTaskAt(at: number | null, line: string) {
     const ed = editorRef.current;
     if (at === null || !ed || ed.isDestroyed || readOnlyRef.current) return;
     const task = {
@@ -870,6 +906,22 @@ export function PaperEditor({
           }}
         />
       )}
+      {mentionTask && (
+        <TaskDialog
+          heading={`Aufgabe für ${mentionTask.name}`}
+          submitLabel="Als Aufgabe einfügen"
+          cancelLabel="Nur erwähnen"
+          me={userName}
+          people={people}
+          who={mentionTask.name}
+          text={mentionTask.text}
+          onSubmit={(line) => mentionToTask(line)}
+          onCancel={() => {
+            setMentionTask(null);
+            editorRef.current?.commands.focus();
+          }}
+        />
+      )}
       {picker && (
         <LinkPicker
           fromPageId={pageId}
@@ -885,4 +937,27 @@ export function PaperEditor({
       )}
     </div>
   );
+}
+
+/** The paragraph of the checkbox at `pos` (its content range), if it is in one. */
+function taskItemAt(ed: Editor, pos: number): { from: number; to: number } | null {
+  const $pos = ed.state.doc.resolve(pos);
+  for (let d = $pos.depth; d > 0; d--) {
+    if ($pos.node(d).type.name === "taskItem") {
+      const para = $pos.node(d).firstChild;
+      if (!para || para.type.name !== "paragraph") return null;
+      const start = $pos.start(d) + 1;
+      return { from: start, to: start + para.content.size };
+    }
+  }
+  return null;
+}
+
+/** In a checkbox already: its text without the mention just picked (the task's text). */
+function taskTextAround(ed: Editor | null, from: number, to: number): string {
+  if (!ed || ed.isDestroyed) return "";
+  const item = taskItemAt(ed, from);
+  if (!item) return "";
+  const doc = ed.state.doc;
+  return (doc.textBetween(item.from, from) + doc.textBetween(Math.min(to, item.to), item.to)).replace(/\s+/g, " ").trim();
 }

@@ -16,6 +16,12 @@ interface Props {
   area?: Area;
   heading?: string;
   submitLabel?: string;
+  /** For whom at first (else the user). */
+  who?: string;
+  /** The task's text at first. */
+  text?: string;
+  /** The button that closes without a task. */
+  cancelLabel?: string;
   onSubmit(line: string, area: Area): void;
   onCancel(): void;
 }
@@ -24,9 +30,21 @@ interface Props {
  * "Neue Aufgabe": text, for whom, due date and rhythm, without knowing how to write it.
  * Shows the line as it will stand in the book.
  */
-export function TaskDialog({ me, people, withTeam, area: start = "privat", heading = "Neue Aufgabe", submitLabel = "Aufgabe anlegen", onSubmit, onCancel }: Props) {
-  const [text, setText] = useState("");
-  const [who, setWho] = useState(me);
+export function TaskDialog({
+  me,
+  people,
+  withTeam,
+  area: start = "privat",
+  heading = "Neue Aufgabe",
+  submitLabel = "Aufgabe anlegen",
+  who: firstWho,
+  text: firstText = "",
+  cancelLabel = "Abbrechen",
+  onSubmit,
+  onCancel,
+}: Props) {
+  const [text, setText] = useState(firstText);
+  const [who, setWho] = useState(firstWho ?? me);
   const [due, setDue] = useState("");
   const [repeat, setRepeat] = useState("");
   const [area, setArea] = useState<Area>(start);
@@ -109,7 +127,7 @@ export function TaskDialog({ me, people, withTeam, area: start = "privat", headi
         </div>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>
-            Abbrechen
+            {cancelLabel}
           </button>
           <button type="button" disabled={!ok} onClick={submit}>
             {submitLabel}

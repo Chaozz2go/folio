@@ -129,6 +129,80 @@ describe("PaperEditor", () => {
     expect(ref.current!.editor!.getText()).toContain("@Anna Müller ");
   });
 
+  it("after picking a name, offers to make it a task with date and rhythm", async () => {
+    const { ref } = await renderEditor("Oben\n\n\n", { people: ["Patrick", "Tom"] });
+    const ed = ref.current!.editor!;
+    act(() => {
+      ed.chain().focus("end").insertContent("@Pa").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const option = screen.getByRole("option", { name: /Patrick/ });
+    act(() => {
+      fireEvent.mouseDown(option);
+      fireEvent.click(option);
+    });
+    const dialog = screen.getByRole("dialog", { name: "Aufgabe für Patrick" });
+    expect(within(dialog).getByLabelText("Für")).toHaveValue("Patrick");
+    fireEvent.change(within(dialog).getByLabelText("Aufgabe"), { target: { value: "Drucker tauschen" } });
+    fireEvent.change(within(dialog).getByLabelText("Wiederholen"), { target: { value: "monatlich" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Als Aufgabe einfügen" }));
+    const md = ed.getText();
+    expect(md).toContain("Drucker tauschen @Patrick monatlich");
+    expect(md.match(/@Patrick/g)).toHaveLength(1);
+    expect(ed.state.doc.textContent).not.toContain("@Patrick Drucker");
+    let tasks = 0;
+    ed.state.doc.descendants((n) => {
+      if (n.type.name === "taskItem") tasks++;
+    });
+    expect(tasks).toBe(1);
+  });
+
+  it("writes the checkbox anew when the name was picked inside one", async () => {
+    const { ref } = await renderEditor("- [ ] Band wechseln \n", { people: ["Patrick"] });
+    const ed = ref.current!.editor!;
+    act(() => {
+      // At the end of the checkbox's text ("Band wechseln " starts at 3).
+      ed.chain().focus().setTextSelection(3 + "Band wechseln".length).insertContent(" @Pa").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const option = screen.getByRole("option", { name: /Patrick/ });
+    act(() => {
+      fireEvent.mouseDown(option);
+      fireEvent.click(option);
+    });
+    const dialog = screen.getByRole("dialog", { name: "Aufgabe für Patrick" });
+    expect(within(dialog).getByLabelText("Aufgabe")).toHaveValue("Band wechseln");
+    fireEvent.change(within(dialog).getByLabelText("Wiederholen"), { target: { value: "jeden Montag" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Als Aufgabe einfügen" }));
+    const items: string[] = [];
+    ed.state.doc.descendants((n) => {
+      if (n.type.name === "taskItem") items.push(n.textContent);
+    });
+    expect(items).toEqual(["Band wechseln @Patrick jeden Montag"]);
+  });
+
+  it("keeps a plain mention with „Nur erwähnen“", async () => {
+    const { ref } = await renderEditor("Frag \n", { people: ["Patrick"] });
+    const ed = ref.current!.editor!;
+    act(() => {
+      ed.chain().focus("end").insertContent("@Pa").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const option = screen.getByRole("option", { name: /Patrick/ });
+    act(() => {
+      fireEvent.mouseDown(option);
+      fireEvent.click(option);
+    });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Nur erwähnen" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(ed.getText()).toContain("Frag @Patrick");
+    let tasks = 0;
+    ed.state.doc.descendants((n) => {
+      if (n.type.name === "taskItem") tasks++;
+    });
+    expect(tasks).toBe(0);
+  });
+
   it("checks spelling in German unless switched off in the settings", async () => {
     await renderEditor("Hallo\n");
     const body = document.querySelector(".ProseMirror")!;
