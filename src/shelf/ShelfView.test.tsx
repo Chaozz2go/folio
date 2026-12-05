@@ -24,6 +24,7 @@ vi.mock("../api/shelf", () => ({
   setBookStyle: vi.fn(),
   setFavorite: vi.fn(),
   setBookBackup: vi.fn(),
+  setBookLocked: vi.fn(),
   createGuideBook: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
@@ -330,6 +331,18 @@ describe("ShelfView", () => {
     await waitFor(() =>
       expect(screen.getByRole("menuitemcheckbox", { name: "In Sicherungen aufnehmen" })).toHaveAttribute("aria-checked", "false"),
     );
+  });
+
+  it("locks a book from its menu and shows it on the cover", async () => {
+    api.scanShelf.mockResolvedValue([mk("Vorgaben")]);
+    api.setBookLocked.mockImplementation(async (id: string, on: boolean) => mk(id, { locked: on }));
+    render(<ShelfView />);
+    fireEvent.contextMenu(await screen.findByText("Vorgaben", CAPTION));
+    const item = screen.getByRole("menuitemcheckbox", { name: "Buch sperren" });
+    expect(item).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(item);
+    await waitFor(() => expect(api.setBookLocked).toHaveBeenCalledWith("Vorgaben", true));
+    expect(await screen.findByLabelText("Gesperrt")).toBeInTheDocument();
   });
 
   it("asks before taking the cover off", async () => {

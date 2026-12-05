@@ -23,6 +23,8 @@ export interface BookSummary {
   favorite?: boolean;
   /** Part of the backups (false: `"sicherung": false` in buch.json). Missing counts as true. */
   backup?: boolean;
+  /** Locked against changes by mistake (`"gesperrt": true` in buch.json). */
+  locked?: boolean;
   /** A special kind of book, e.g. "incident". */
   kind?: string | null;
   /** Incident books: how many incidents are not solved yet. */

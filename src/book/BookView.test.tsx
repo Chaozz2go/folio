@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   openShelf: vi.fn(),
   closeHandler: null as null | ((e: { preventDefault(): void }) => Promise<void>),
   view: { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" as string | null },
-  sidebar: null as null | { onBack(): void; onHide?(): void },
+  sidebar: null as null | { onBack(): void; onHide?(): void; mayChange?(): Promise<boolean>; lockState?: string | null },
   openBook: vi.fn(),
   openUrl: vi.fn(),
   editorProps: null as null | { onFollowLink?(href: string): void; editing?: boolean; onEditingChange?(on: boolean): void },
@@ -230,6 +230,42 @@ describe("BookView switching books", () => {
     view.rerender(<BookView />);
     expect(await screen.findByText("Editor")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("BookView locked book", () => {
+  const locked: Book = { ...book, summary: { ...book.summary, locked: true } };
+  const other: Book = {
+    summary: { ...book.summary, id: "C", title: "C", locked: true },
+    chapters: [{ id: "C/01 K", title: "K", pages: [{ id: "C/01 K/01 Neu.md", title: "Neu", kind: "markdown" }] }],
+  };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.backlinks.mockResolvedValue([]);
+    api.loadBook.mockImplementation((id: string) => Promise.resolve(id === "B" ? locked : other));
+    mocks.view = { kind: "book", bookId: "B", pageId: "B/01 K/01 Seite.md" };
+  });
+  afterEach(cleanup);
+
+  it("asks before a change, unlocks for now, and locks again in another book", async () => {
+    const view = render(<BookView />);
+    await screen.findByText("Editor");
+    expect(mocks.sidebar!.lockState).toBe("locked");
+    // Cancelled: nothing changes.
+    let answer!: Promise<boolean>;
+    act(() => void (answer = mocks.sidebar!.mayChange!()));
+    fireEvent.click(await screen.findByRole("button", { name: "Abbrechen" }));
+    expect(await answer).toBe(false);
+    // Unlocked for now: no more questions in this book.
+    act(() => void (answer = mocks.sidebar!.mayChange!()));
+    fireEvent.click(await screen.findByRole("button", { name: "Für diesmal entsperren" }));
+    expect(await answer).toBe(true);
+    expect(mocks.sidebar!.lockState).toBe("open");
+    expect(await mocks.sidebar!.mayChange!()).toBe(true);
+    // Another book: locked again.
+    mocks.view = { kind: "book", bookId: "C", pageId: "C/01 K/01 Neu.md" };
+    view.rerender(<BookView />);
+    await waitFor(() => expect(mocks.sidebar!.lockState).toBe("locked"));
   });
 });
 

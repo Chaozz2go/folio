@@ -10,6 +10,7 @@ import {
   createLogbook,
   createHefte,
   setBookBackup,
+  setBookLocked,
   createAkte,
   listDocLists,
   teamChanges,
@@ -66,6 +67,7 @@ import {
   FolderOpen,
   Newspaper,
   TriangleAlert,
+  Lock,
 } from "lucide-react";
 import { BookStyleDialog } from "./BookStyleDialog";
 import { relativeDay, relativeTime } from "../ui/time";
@@ -485,6 +487,11 @@ export function ShelfView() {
             </span>
             {layout === "list" && b.subtitle && <span className="shelf-book-sub">{b.subtitle}</span>}
             <span className="folio-book-meta">
+              {b.locked && (
+                <span className="book-locked" role="img" aria-label="Gesperrt" title="Gesperrt: Änderungen nur nach Nachfrage">
+                  <Lock size={13} strokeWidth={1.8} />
+                </span>
+              )}
               {b.kind === "incident" && b.openIncidents != null ? (
                 <span className={`open-badge${b.openIncidents === 0 ? " none" : ""}`}>
                   {b.openIncidents === 0 ? "alles gelöst" : `${b.openIncidents} offen`}
@@ -925,6 +932,8 @@ export function ShelfView() {
           onToggleBackup={() =>
             void run(async () => replaceBook(menuBook.id, await setBookBackup(menuBook.id, menuBook.backup === false)))
           }
+          locked={!!menuBook.locked}
+          onToggleLock={() => void run(async () => replaceBook(menuBook.id, await setBookLocked(menuBook.id, !menuBook.locked)))}
           onStyle={() => setDialog({ kind: "style", book: menuBook })}
           onOpenInNewTab={() => openBook(menuBook.id, null, { newTab: true })}
           onClose={() => setMenu(null)}

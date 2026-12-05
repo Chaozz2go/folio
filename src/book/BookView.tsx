@@ -30,7 +30,8 @@ import { extOf, groupOf } from "../files/fileKinds";
 import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { AkteView } from "../akte/AkteView";
-import { akteAdopt, akteAdoptable, akteImport, closeToTray, listDocLists, setDocList } from "../api/shelf";
+import { akteAdopt, akteAdoptable, akteImport, akteLooseCount, closeToTray, listDocLists, setBookLocked, setDocList } from "../api/shelf";
+import { AKTE_CHANGED } from "../akte/events";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
@@ -83,7 +84,24 @@ export function BookView() {
   // Another book was opened: it starts in reading mode, and so does this one when it returns.
   if (editingBook !== null && editingBook !== bookId) setEditingBook(null);
   const editing = editingBook === bookId;
-  const setEditing = (on: boolean) => setEditingBook(on ? bookId : null);
+  /**
+   * A locked book ("Buch sperren") changes only after a question; the answer holds until
+   * another book opens (then it is locked again).
+   */
+  const [unlockedBook, setUnlockedBook] = useState<string | null>(null);
+  if (unlockedBook !== null && unlockedBook !== bookId) setUnlockedBook(null);
+  const lockedNow = !!book?.summary.locked && unlockedBook !== bookId;
+  const [askUnlock, setAskUnlock] = useState<((ok: boolean) => void) | null>(null);
+  // Asked a moment later: the Enter that confirmed a name must not land on the question's buttons.
+  const mayChange = (): Promise<boolean> =>
+    lockedNow ? new Promise((answer) => setTimeout(() => setAskUnlock(() => answer), 0)) : Promise.resolve(true);
+  const setEditing = (on: boolean) => {
+    if (on && lockedNow) {
+      void mayChange().then((ok) => ok && setEditingBook(bookId));
+      return;
+    }
+    setEditingBook(on ? bookId : null);
+  };
   /** Set when saving failed while the window was closing. */
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
@@ -138,6 +156,7 @@ export function BookView() {
   }, []);
   useShelfChanged((ids) => {
     if (!ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) return;
+    setAkteCountGen((g) => g + 1);
     // What was read ahead of the changed pages is out of date; the neighbours are read again below.
     if (ids.includes(bookId)) forgetAll();
     else forget(ids);
@@ -523,6 +542,30 @@ export function BookView() {
   const incidentBook = book?.summary.kind === "incident";
   const logbookBook = book?.summary.kind === "logbuch";
   const akteBook = book?.summary.kind === "akte";
+  /** Files of the Akte not filed yet: shown beside its overview in the chapter tree. */
+  const [akteLoose, setAkteLoose] = useState(0);
+  const [akteCountGen, setAkteCountGen] = useState(0);
+  useEffect(() => {
+    setAkteLoose(0);
+    if (!akteBook) return;
+    let gone = false;
+    const count = () =>
+      void Promise.resolve()
+        .then(() => akteLooseCount(bookId))
+        .then(
+          (n) => !gone && setAkteLoose(typeof n === "number" ? n : 0),
+          () => {},
+        );
+    count();
+    // Files copied into the folder by hand arrive without telling: looked for now and then.
+    const t = setInterval(count, 30_000);
+    window.addEventListener(AKTE_CHANGED, count);
+    return () => {
+      gone = true;
+      clearInterval(t);
+      window.removeEventListener(AKTE_CHANGED, count);
+    };
+  }, [akteBook, bookId, page?.id, akteCountGen]);
   /** Magazines: the covers are the start; issues dropped anywhere on the book go there. */
   const hefteBook = book?.summary.kind === "hefte";
   const [heftDrop, setHeftDrop] = useState<Incoming[] | null>(null);
@@ -649,6 +692,7 @@ export function BookView() {
   /** Files dropped onto an Akte: in, then its overview shows them to be filed. */
   const dropIntoAkte = async (files: File[]) => {
     setAkteDropping(false);
+    if (!(await mayChange())) return;
     const names: string[] = [];
     const failed: string[] = [];
     for (const f of files) {
@@ -792,6 +836,21 @@ export function BookView() {
               setBusy(true);
               await flushAll();
             }}
+            mayChange={mayChange}
+            lockState={book.summary.locked ? (lockedNow ? "locked" : "open") : null}
+            onToggleLock={() =>
+              void setBookLocked(bookId, !book.summary.locked).then(
+                (summary) => {
+                  setBook((b) => (b && b.summary.id === summary.id ? { ...b, summary } : b));
+                  if (summary.locked) {
+                    setUnlockedBook(null);
+                    setEditingBook(null);
+                  }
+                },
+                (e) => setError(errText(e)),
+              )
+            }
+            overview={akteBook ? { count: akteLoose, active: !page, onOpen: () => void leave(() => openBook(bookId, null)) } : undefined}
             onBookChanged={(fresh, active) => {
               setBusy(false);
               setBook(fresh);
@@ -1075,6 +1134,7 @@ export function BookView() {
                 paged={fullscreen.on && paneActive}
                 shelf={shelfPath ?? undefined}
                 stamp={book?.summary.kind === "akte" && !readOnlyArea ? { userName: team?.userName ?? "" } : undefined}
+                mayChange={mayChange}
                 onMark={(m) => {
                   setPdfMark({ ...m, n: Date.now() });
                   setPanelTab("comments");
@@ -1122,6 +1182,22 @@ export function BookView() {
           onConfirm={() => {
             setConfirmTakeOver(false);
             takeOver();
+          }}
+        />
+      )}
+      {askUnlock && (
+        <ConfirmDialog
+          label="Buch gesperrt"
+          message={`„${book?.summary.title ?? ""}“ ist gesperrt, damit nichts aus Versehen geändert wird. Trotzdem bearbeiten? Sobald du das Buch verlässt, ist es wieder gesperrt; ganz aufheben geht im Buchmenü.`}
+          confirmLabel="Für diesmal entsperren"
+          onCancel={() => {
+            askUnlock(false);
+            setAskUnlock(null);
+          }}
+          onConfirm={() => {
+            setUnlockedBook(bookId);
+            askUnlock(true);
+            setAskUnlock(null);
           }}
         />
       )}

@@ -16,6 +16,8 @@ Welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen, 
 - Eine Seite wird zur Dokumentliste über die rechte Maustaste in der Kapitelleiste: **Als Dokumentliste markieren**.
 - Gibt es noch keine Liste, legt **Beispiel-Liste anlegen** in einer Akte eine im Buch „Vorgaben“ an.
 
+Legt Folio das Buch **Vorgaben** mit der Beispiel-Liste an, ist es gleich gesperrt, damit niemand aus Versehen eine Liste ändert. Zum Ändern einfach bearbeiten und **Für diesmal entsperren** bestätigen.
+
 ## Eine Akte anlegen
 
 **Neues Buch** → **Akte** wählen, Titel eingeben, zum Beispiel „Mustermann, Max, 123456“. Am besten steht jede Akte im Regal ihres Jahres. Gibt es mehrere Dokumentlisten, wählst du hier die passende.
@@ -25,7 +27,7 @@ Welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen, 
 - Dateien auf die geöffnete Akte ziehen, oder
 - mit dem Explorer direkt in den Ordner der Akte kopieren, auch ohne dass Folio läuft.
 
-Beides landet unter **Noch zuzuordnen**. Eine Datei, die gerade noch übers Netz kopiert wird, zeigt „wird noch kopiert …“ und lässt sich erst danach zuordnen.
+Beides landet unter **Noch zuzuordnen**. Ganz oben in der Kapitelleiste der Akte steht immer **Übersicht**, daneben in Orange, wie viele Dateien noch zuzuordnen sind. So siehst du es auch, während du ein Dokument liest, und bist mit einem Klick zurück. Eine Datei, die gerade noch übers Netz kopiert wird, zeigt „wird noch kopiert …“ und lässt sich erst danach zuordnen.
 
 ## Zuordnen
 

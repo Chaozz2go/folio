@@ -1820,6 +1820,12 @@ pub async fn create_akte(
     indexed(&state, &[&id], Ok(book))
 }
 
+/// How many files of an Akte wait to be filed (shown beside its overview; does not sort).
+#[tauri::command]
+pub async fn akte_loose_count(state: State<'_, AppState>, book_id: String) -> Result<usize, String> {
+    Ok(s(shelf::akte::view(&root_of(&state)?, &book_id))?.loose.len())
+}
+
 /// What an Akte holds (sorted by its list first, unless someone edits in it).
 #[tauri::command]
 pub async fn akte_view(app: AppHandle, state: State<'_, AppState>, book_id: String) -> Result<shelf::akte::AkteView, String> {
@@ -2403,6 +2409,17 @@ pub async fn set_favorite(
 ) -> Result<BookSummary, String> {
     mark_own(&state, &book_id);
     marked(&state, &book_id, s(shelf::ops::set_favorite(&root_of(&state)?, &book_id, on)))
+}
+
+/// Locks a book against changes by mistake, or takes the lock off.
+#[tauri::command]
+pub async fn set_book_locked(state: State<'_, AppState>, book_id: String, on: bool) -> Result<BookSummary, String> {
+    mark_own(&state, &book_id);
+    let result = s(shelf::ops::set_book_locked(&root_of(&state)?, &book_id, on));
+    if result.is_ok() {
+        log(&state, if on { "Buch gesperrt" } else { "Sperre aufgehoben" }, &book_id, "");
+    }
+    marked(&state, &book_id, result)
 }
 
 #[tauri::command]

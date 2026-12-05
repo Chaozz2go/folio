@@ -43,6 +43,8 @@ interface Props {
   onOpenComment?(id: string): void;
   /** Eingangsstempel can be set (Akten); the name the stamp suggests. */
   stamp?: { userName: string };
+  /** A locked book: asks first whether to unlock it (text taken over, stamps). */
+  mayChange?(): Promise<boolean>;
 }
 
 type Rect = [number, number, number, number];
@@ -265,7 +267,7 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
 }
 
 /** A PDF page: all pages in a column on a gray background, rendered lazily. */
-export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf, onMark, onOpenComment, stamp }: Props) {
+export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf, onMark, onOpenComment, stamp, mayChange }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
@@ -527,6 +529,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
   }
 
   async function convert() {
+    if (mayChange && !(await mayChange())) return;
     setConverting(true);
     try {
       const pages = await extractText(await fetchPdfBytes(pageId));
@@ -595,12 +598,15 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
               aria-pressed={!!placing}
               title={stamped ? "Eingangsstempel ändern, verschieben oder entfernen" : "Eingangsstempel setzen: danach auf die Stelle der Seite klicken"}
               disabled={!doc || stamping || seen === null}
-              onClick={() => {
-                if (placing) return setPlacing(null);
-                if (stamped) return setStampEdit(stamped);
-                setDrawing(false);
-                setPlacing({ date: today(), name: stamp.userName });
-              }}
+              onClick={() =>
+                void (async () => {
+                  if (placing) return setPlacing(null);
+                  if (mayChange && !(await mayChange())) return;
+                  if (stamped) return setStampEdit(stamped);
+                  setDrawing(false);
+                  setPlacing({ date: today(), name: stamp.userName });
+                })()
+              }
             >
               <Stamp size={15} />
               Eingangsstempel
