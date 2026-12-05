@@ -18,6 +18,7 @@ vi.mock("../api/shelf", () => ({
   finishMention: vi.fn(),
   teamMembers: vi.fn(),
   doneTasks: vi.fn(),
+  readPage: vi.fn(),
   reopenDone: vi.fn(),
   forgetDone: vi.fn(),
 }));
@@ -86,12 +87,33 @@ describe("TasksPage", () => {
     fireEvent.click(screen.getByText("Irgendwann"));
     expect(app.openBook).toHaveBeenCalledWith("B", "B/01 K/01 Irgendwann.md");
     // … right at the task's line.
-    expect(jump).toHaveBeenCalledWith("B/01 K/01 Irgendwann.md", "Irgendwann");
+    await act(async () => {});
+    expect(jump).toHaveBeenCalledWith("B/01 K/01 Irgendwann.md", "Irgendwann", 0);
     await act(async () => {
       fireEvent.click(screen.getByText("Team-Sache"));
     });
     expect(app.switchArea).toHaveBeenCalledWith("team");
     expect(app.openBook).toHaveBeenLastCalledWith("T", "B/01 K/01 Team-Sache.md");
+  });
+});
+
+describe("jumping to the right one of equal tasks", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    api.myMentions.mockResolvedValue([]);
+    api.doneTasks.mockResolvedValue([]);
+  });
+  afterEach(cleanup);
+
+  it("counts the equal lines above it in the page", async () => {
+    api.myTasks.mockResolvedValue([task("Logs sichern", "", { pageId: "B/01 K/01 S.md", line: 4 })]);
+    api.readPage.mockResolvedValue("## A\n- [x] Logs sichern\n\n## B\n- [ ] Logs sichern\n");
+    render(<TasksPage onError={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Logs sichern"));
+    await act(async () => {});
+    expect(jump).toHaveBeenCalledWith("B/01 K/01 S.md", "Logs sichern", 1);
   });
 });
 

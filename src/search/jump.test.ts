@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import { createExtensions } from "../editor/extensions";
 import { parseMarkdown } from "../editor/markdown";
-import { findInDoc, findPage, queryTerms, requestJump, takeJump } from "./jump";
+import { findInDoc, findPage, queryTerms, requestJump, takeJump, takeJumpTarget } from "./jump";
 
 function docOf(md: string) {
   const editor = new Editor({
@@ -27,6 +27,25 @@ describe("queryTerms", () => {
 });
 
 describe("findInDoc", () => {
+  it("goes to the n-th of equal lines when told which", () => {
+    const ed = docOf("- [x] Logs sichern\n\n## B\n\n- [ ] Logs sichern\n");
+    try {
+      const first = findInDoc(ed.state.doc, queryTerms("Logs sichern"))!;
+      const second = findInDoc(ed.state.doc, queryTerms("Logs sichern"), 1)!;
+      expect(second.from).toBeGreaterThan(first.from);
+      expect(ed.state.doc.textBetween(second.from, second.to)).toBe("Logs sichern");
+      // Fewer than asked: the first.
+      expect(findInDoc(ed.state.doc, queryTerms("Logs sichern"), 5)).toEqual(first);
+    } finally {
+      ed.destroy();
+    }
+  });
+
+  it("passes which one along with the request", () => {
+    requestJump("P", "Logs sichern", 1);
+    expect(takeJumpTarget("P")).toEqual({ terms: ["logs", "sichern"], nth: 1 });
+  });
+
   it("finds the typed sentence, not the first lone word", () => {
     const ed = docOf(
       "Damit du sie in Word findest.\n\nAnderes. Wenn sie **gleich** bleiben, ermüden sie. Danach.\n",

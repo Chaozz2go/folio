@@ -194,6 +194,18 @@ describe("ShelfView", () => {
     expect(screen.getByText("Go", CAPTION).closest("button")).toHaveClass("last-opened");
   });
 
+  it("keeps each part of the shelf to itself when switching between them", async () => {
+    api.scanShelf.mockResolvedValue([mk("Netz"), mk("Max", { kind: "akte" })]);
+    const ui = render(<ShelfView />);
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Bücher durchsuchen" }), { target: { value: "netz" } });
+    mockView = { kind: "shelf", section: "akten" };
+    ui.rerender(<ShelfView />);
+    await waitFor(() => expect(screen.getByRole("searchbox", { name: "Bücher durchsuchen" })).toHaveValue(""));
+    mockView = { kind: "shelf", section: "shelf" };
+    ui.rerender(<ShelfView />);
+    await waitFor(() => expect(screen.getByRole("searchbox", { name: "Bücher durchsuchen" })).toHaveValue("netz"));
+  });
+
   it("lists the Hefte books under Hefte, and makes one from there", async () => {
     api.scanShelf.mockResolvedValue([mk("Rust"), mk("c't", { kind: "hefte" }), mk("iX", { kind: "hefte" })]);
     mockView = { kind: "shelf", section: "hefte" };

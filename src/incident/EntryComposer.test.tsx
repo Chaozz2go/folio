@@ -5,6 +5,7 @@ import { EntryComposer, forgetDrafts } from "./EntryComposer";
 const m = vi.hoisted(() => ({ saveFile: vi.fn(), saveImage: vi.fn() }));
 vi.mock("../api/shelf", () => ({ saveFile: m.saveFile, saveImage: m.saveImage }));
 
+
 const KINDS = [
   { id: "beobachtung", label: "Beobachtung" },
   { id: "massnahme", label: "Maßnahme" },
@@ -18,6 +19,15 @@ afterEach(() => {
 
 const show = (submit = vi.fn(async () => {}), draftKey = "incident:A") =>
   render(<EntryComposer bookId="A" draftKey={draftKey} kinds={KINDS} withImportant submit={submit} onError={vi.fn()} />);
+
+describe("EntryComposer event time ahead", () => {
+  it("takes a time a few minutes ahead (another clock) as now, not as yesterday", async () => {
+    const { eventTime } = await import("./EntryComposer");
+    const now = new Date(2026, 11, 5, 9, 25);
+    expect(eventTime("09:27", now).getDate()).toBe(5);
+    expect(eventTime("09:40", now).getDate()).toBe(4);
+  });
+});
 
 describe("EntryComposer drafts", () => {
   it("keeps text, kind, star and files when it goes and comes back", async () => {

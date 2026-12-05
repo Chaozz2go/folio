@@ -919,6 +919,7 @@ export function BookView() {
                       <IncidentBar
                         ctx={ctx}
                         pageId={page.id}
+                        shelf={shelfPath ?? ""}
                         bookId={bookId}
                         title={page.title}
                         systems={systems}
@@ -938,6 +939,7 @@ export function BookView() {
                         <LogbookBar
                           ctx={ctx}
                           pageId={page.id}
+                          shelf={shelfPath ?? ""}
                           bookId={bookId}
                           server={page.title}
                           userName={team?.userName ?? ""}

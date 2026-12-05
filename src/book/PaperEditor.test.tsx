@@ -181,6 +181,46 @@ describe("PaperEditor", () => {
     expect(items).toEqual(["Band wechseln @Patrick jeden Montag"]);
   });
 
+  it("leaves the task above alone when the name was picked in a point below it", async () => {
+    const { ref } = await renderEditor("- [ ] Eltern Aufgabe\n  - Unterpunkt \n", { people: ["Patrick"] });
+    const ed = ref.current!.editor!;
+    let at = 0;
+    ed.state.doc.descendants((n, p) => {
+      if (n.isText && n.text?.startsWith("Unterpunkt")) at = p + "Unterpunkt".length;
+    });
+    act(() => {
+      ed.chain().focus().setTextSelection(at).insertContent(" @Pa").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const option = screen.getByRole("option", { name: /Patrick/ });
+    act(() => {
+      fireEvent.mouseDown(option);
+      fireEvent.click(option);
+    });
+    const dialog = screen.getByRole("dialog", { name: "Aufgabe für Patrick" });
+    expect(within(dialog).getByLabelText("Aufgabe")).toHaveValue("");
+    fireEvent.change(within(dialog).getByLabelText("Aufgabe"), { target: { value: "Toner" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Als Aufgabe einfügen" }));
+    expect(ed.state.doc.textContent).toContain("Eltern Aufgabe");
+    expect(ed.state.doc.textContent).toContain("Toner @Patrick");
+  });
+
+  it("offers no task for a name in a heading", async () => {
+    const { ref } = await renderEditor("# Titel \n", { people: ["Patrick"] });
+    const ed = ref.current!.editor!;
+    act(() => {
+      ed.chain().focus().setTextSelection(1 + "Titel".length).insertContent(" @Pa").run();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const option = screen.getByRole("option", { name: /Patrick/ });
+    act(() => {
+      fireEvent.mouseDown(option);
+      fireEvent.click(option);
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(ed.getText()).toContain("@Patrick");
+  });
+
   it("keeps a plain mention with „Nur erwähnen“", async () => {
     const { ref } = await renderEditor("Frag \n", { people: ["Patrick"] });
     const ed = ref.current!.editor!;

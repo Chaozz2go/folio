@@ -178,7 +178,7 @@ fn sortable(time: &str) -> String {
     let parts: Vec<&str> = date.split('.').collect();
     match parts.as_slice() {
         [d, m, y] if digits(d, 1..=2) && digits(m, 1..=2) && digits(y, 4..=4) => {
-            let clock = if clock.len() <= 5 && clock.bytes().all(|b| b.is_ascii_digit() || b == b':') { clock } else { "" };
+            let clock = if (4..=5).contains(&clock.len()) && clock.bytes().all(|b| b.is_ascii_digit() || b == b':') { clock } else { "00:00" };
             format!("{y}-{m:0>2}-{d:0>2} {clock:0>5}")
         }
         _ => "0000-00-00 00:00".to_string(),
@@ -385,5 +385,11 @@ mod tests {
         assert_eq!(day.recent.len(), 150);
         assert!(day.recent.iter().all(|e| e.at.as_str() >= "2026-12-04 00:00"));
         assert_eq!(overview_since(root, Some("0000")).recent.len(), 151);
+    }
+
+    #[test]
+    fn a_date_without_time_counts_from_the_start_of_that_day() {
+        assert_eq!(sortable("04.12.2026"), "2026-12-04 00:00");
+        assert!(sortable("04.12.2026").as_str() >= "2026-12-04 00:00");
     }
 }

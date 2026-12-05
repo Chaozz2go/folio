@@ -15,7 +15,7 @@ import {
   noteDoneLine,
 } from "../api/shelf";
 import { mediaKind } from "../editor/media";
-import { findInDoc, takeJump } from "../search/jump";
+import { findInDoc, takeJumpTarget } from "../search/jump";
 import { createExtensions } from "../editor/extensions";
 import { flashAt } from "../editor/JumpFlash";
 import {
@@ -297,7 +297,9 @@ export function PaperEditor({
         items: (query: string) =>
           mentionItems(peopleRef.current, query, (name, from, to) => {
             // Offered as a task right away (due date, rhythm); "Nur erwähnen" keeps the mention.
-            if (!readOnlyRef.current) setMentionTask({ name, from, to, text: taskTextAround(editorRef.current, from, to) });
+            const ed = editorRef.current;
+            if (!readOnlyRef.current && ed && taskMayGoAt(ed, from))
+              setMentionTask({ name, from, to, text: taskTextAround(ed, from, to) });
           }),
         onState: setSlash,
         onKey: (e) => slashKeys.current(e),
@@ -393,8 +395,8 @@ export function PaperEditor({
   const jumpToMatch = useCallback(() => {
     const ed = editorRef.current;
     if (!ed || ed.isDestroyed || loading.current) return;
-    const terms = takeJump(pageId);
-    const match = terms && findInDoc(ed.state.doc, terms);
+    const target = takeJumpTarget(pageId);
+    const match = target && findInDoc(ed.state.doc, target.terms, target.nth);
     if (!match) return;
     // We scroll ourselves (to the middle); TipTap's scroll would only nudge it to the edge.
     ed.chain().setTextSelection(match).focus(null, { scrollIntoView: false }).run();
@@ -706,7 +708,12 @@ export function PaperEditor({
         .run();
       return;
     }
-    if (stillThere) ed.chain().deleteRange({ from: m.from, to: m.to }).run();
+    if (!stillThere) {
+      // The page changed meanwhile (reloaded): the task goes where the cursor is now.
+      insertTaskAt(ed.state.selection.from, line);
+      return;
+    }
+    ed.chain().deleteRange({ from: m.from, to: m.to }).run();
     insertTaskAt(Math.min(m.from, ed.state.doc.content.size), line);
   }
 
@@ -942,15 +949,24 @@ export function PaperEditor({
 /** The paragraph of the checkbox at `pos` (its content range), if it is in one. */
 function taskItemAt(ed: Editor, pos: number): { from: number; to: number } | null {
   const $pos = ed.state.doc.resolve(pos);
-  for (let d = $pos.depth; d > 0; d--) {
-    if ($pos.node(d).type.name === "taskItem") {
-      const para = $pos.node(d).firstChild;
-      if (!para || para.type.name !== "paragraph") return null;
-      const start = $pos.start(d) + 1;
-      return { from: start, to: start + para.content.size };
-    }
-  }
-  return null;
+  // Only the checkbox's own line: its first paragraph, not a point or paragraph below it.
+  const d = $pos.depth - 1;
+  if (d < 1 || $pos.node(d).type.name !== "taskItem" || $pos.index(d) !== 0 || $pos.parent.type.name !== "paragraph") return null;
+  const start = $pos.start($pos.depth);
+  return { from: start, to: start + $pos.parent.content.size };
+}
+
+/** Where a picked name may become a task: a paragraph (also in a list), not a heading or table. */
+function taskMayGoAt(ed: Editor, pos: number): boolean {
+  const $pos = ed.state.doc.resolve(pos);
+  if ($pos.parent.type.name !== "paragraph") return false;
+  for (let d = $pos.depth; d > 0; d--) if (/table|codeBlock|blockquote/i.test($pos.node(d).type.name)) return false;
+  // Not in an incident's timeline or a logbook: names there are records, not tasks.
+  let heading = "";
+  ed.state.doc.forEach((node, offset) => {
+    if (offset < $pos.before(1) && node.type.name === "heading") heading = node.textContent.trim().toLowerCase();
+  });
+  return heading !== "zeitlinie" && heading !== "logbuch";
 }
 
 /** In a checkbox already: its text without the mention just picked (the task's text). */

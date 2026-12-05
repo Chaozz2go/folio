@@ -1,7 +1,7 @@
 import { requestJump } from "../search/jump";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AtSign, Check, ChevronDown, ChevronRight, ListChecks, Plus, Repeat, Users, X } from "lucide-react";
-import { addTask, completeTask, doneTasks, finishMention, forgetDone, myMentions, myTasks, reopenDone, teamMembers } from "../api/shelf";
+import { addTask, completeTask, doneTasks, finishMention, forgetDone, myMentions, myTasks, readPage, reopenDone, teamMembers } from "../api/shelf";
 import { TaskDialog } from "../tasks/TaskDialog";
 import { rhythmOf } from "../tasks/taskLine";
 import type { DoneTask, MyMention, MyTask } from "../api/types";
@@ -90,13 +90,19 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
   const key = (t: MyTask) => `${t.area}:${t.pageId}:${t.line}`;
 
   /** Ticked off by mistake: back into its page (and into the list above). */
+  const reopening = useRef(false);
   const reopen = async (d: DoneTask) => {
+    // A double click must not put the line in twice.
+    if (reopening.current) return;
+    reopening.current = true;
     try {
       await reopenDone(d.area, d.id);
       load();
       window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
     } catch (e) {
       onError(`Nicht wieder geöffnet: ${errText(e)}`);
+    } finally {
+      reopening.current = false;
     }
   };
   const forget = async (d: DoneTask | null) => {
@@ -147,12 +153,23 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
   };
 
   /** Opens the page right at the task's (or mention's) line. */
-  const open = (t: { area: MyTask["area"]; bookId: string; pageId: string; text?: string; comment?: string | null }) =>
+  const open = (t: { area: MyTask["area"]; bookId: string; pageId: string; text?: string; comment?: string | null; line?: number }) =>
     requestLeave(() => {
       const here = team?.area ?? "privat";
       const go = () => {
         openBook(t.bookId, t.pageId);
-        if (t.text && !t.comment) requestJump(t.pageId, t.text);
+        const text = t.text;
+        if (!text || t.comment) return;
+        // The same text more than once on the page: which of them (by the lines above).
+        void Promise.resolve()
+          .then(() => (typeof t.line === "number" && t.line > 0 ? readPage(t.pageId) : ""))
+          .then(
+            (md) => {
+              const lines = (md ?? "").split(/\r?\n/).slice(0, t.line ?? 0);
+              requestJump(t.pageId, text, lines.filter((l) => l.includes(text)).length);
+            },
+            () => requestJump(t.pageId, text, 0),
+          );
       };
       if (t.area !== here && switchArea) {
         switchArea(t.area).then(go, (e) => onError(errText(e)));

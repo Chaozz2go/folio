@@ -40,6 +40,8 @@ export interface SystemEntry {
 interface Props {
   ctx: PageHeaderContext;
   pageId: string;
+  /** The shelf's folder (a begun entry is kept per shelf and incident). */
+  shelf?: string;
   bookId: string;
   /** The page title (number and title). */
   title: string;
@@ -84,6 +86,7 @@ const ROLES = [
 export function IncidentBar({
   ctx,
   pageId,
+  shelf = "",
   bookId,
   title,
   userName,
@@ -450,7 +453,7 @@ export function IncidentBar({
       )}
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
       {!readOnly && (
-        <EntryComposer bookId={bookId} draftKey={`incident:${bookId}`} kinds={KINDS} withImportant submit={submitEntry} onError={onError} />
+        <EntryComposer bookId={bookId} draftKey={`${shelf}|incident:${pageId}`} kinds={KINDS} withImportant submit={submitEntry} onError={onError} />
       )}
 
       {review && <RunbookReview runbooks={review} onSkip={() => setReview(null)} onDone={(v) => void applyReview(v)} />}

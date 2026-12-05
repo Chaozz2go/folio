@@ -88,11 +88,7 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
   if (!view) return null;
 
   // "2 von 10": where in the stack of dropped scans the one shown is.
-  const stillLoose = stack.filter((n) => view.loose.some((l) => l.name === n));
-  const stackPos =
-    current && stack.length > 1 && stack.includes(current.name)
-      ? `${stack.length - stillLoose.length + 1} von ${stack.length}`
-      : null;
+  const stackPos = current && stack.length > 1 && stack.includes(current.name) ? `${stack.indexOf(current.name) + 1} von ${stack.length}` : null;
 
   const assign = async () => {
     if (!current || !kind) return;

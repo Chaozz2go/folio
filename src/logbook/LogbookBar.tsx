@@ -8,6 +8,8 @@ interface Props {
   ctx: PageHeaderContext;
   pageId: string;
   bookId: string;
+  /** The shelf's folder (a begun entry is kept per shelf and server). */
+  shelf?: string;
   /** The server (the page's title). */
   server: string;
   userName: string;
@@ -15,7 +17,7 @@ interface Props {
 }
 
 /** Above a server's page in a logbook: write an entry (kind, text, screenshots, files). */
-export function LogbookBar({ ctx, pageId, bookId, server, userName, onError }: Props) {
+export function LogbookBar({ ctx, pageId, bookId, shelf = "", server, userName, onError }: Props) {
   const submit = async (text: string, kind: string | null, _important: boolean, now: Date) => {
     if (ctx.editable) {
       if (!insertLogEntries(ctx.editor, [logLine(userName, text, now, kind)])) {
@@ -31,7 +33,7 @@ export function LogbookBar({ ctx, pageId, bookId, server, userName, onError }: P
     <div className="incident-bar logbook-bar">
       <EntryComposer
         bookId={bookId}
-        draftKey={`log:${pageId}`}
+        draftKey={`${shelf}|log:${pageId}`}
         kinds={LOG_KINDS}
         label={`Neuer Eintrag im Logbuch von ${server}`}
         placeholder="Was wurde gemacht? Enter trägt es mit Datum, Uhrzeit und Namen oben ins Logbuch ein. Strg+V fügt einen Screenshot an, Dateien per Büroklammer oder hineinziehen."

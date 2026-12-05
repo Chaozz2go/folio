@@ -154,6 +154,28 @@ describe("recurring tasks", () => {
     }
   });
 
+  it("hands over the line as it stands in the file: links, bold, its place in a nested list", async () => {
+    const removed: [string, string | null][] = [];
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (s) => s, onTaskRemoved: (line, before) => removed.push([line, before]) }),
+      content: "## Drucker\n\n- [ ] Oben\n  - [ ] **Toner** für [HP](https://hp.example) @Patrick\n",
+      contentType: "markdown",
+    });
+    const items: number[] = [];
+    editor.state.doc.descendants((n, p) => {
+      if (n.type.name === "taskItem") items.push(p);
+    });
+    try {
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(items[1], undefined, { checked: true }));
+      await Promise.resolve();
+      expect(removed).toHaveLength(1);
+      expect(removed[0][0]).toMatch(/^\s+- \[ \] \*\*Toner\*\* für \[HP\]\(https:\/\/hp\.example\) @Patrick$/);
+      expect(removed[0][1]).toBe("- [ ] Oben");
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it("keeps ticked tasks with @ in an incident's record, and @ in code names nobody", () => {
     const make = (keepTicked: boolean) =>
       new Editor({

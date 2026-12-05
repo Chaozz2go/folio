@@ -39,7 +39,7 @@ export function periodStart(period: Period, now = new Date()): string | null {
  * and the newest entries of all servers.
  */
 export function LogbookOverview({ onError }: { onError(message: string): void }) {
-  const { openBook, requestLeave } = useApp();
+  const { openBook, requestLeave, shelfPath } = useApp();
   const [data, setData] = useState<Data | null>(null);
   const [server, setServer] = useState<string>("");
   const [filter, setFilter] = useState<string | null>(null);
@@ -141,7 +141,7 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
           <EntryComposer
             // Each server keeps its own draft.
             key={chosen.pageId}
-            draftKey={`log:${chosen.pageId}`}
+            draftKey={`${shelfPath ?? ""}|log:${chosen.pageId}`}
             bookId={chosen.bookId}
             kinds={LOG_KINDS}
             label={`Neuer Eintrag im Logbuch von ${chosen.title}`}
@@ -219,7 +219,9 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
               ))}
             </div>
           )}
-          {shown.length === 0 && <p className="logbook-none">Keine Einträge in diesem Zeitraum.</p>}
+          {shown.length === 0 && (
+            <p className="logbook-none">{period === "neu" ? "Unter den neuesten Einträgen ist keiner dafür; ein Zeitraum sucht weiter zurück." : "Keine Einträge in diesem Zeitraum."}</p>
+          )}
           <ul aria-label="Neueste Einträge">
             {shown.map((e: LogEntry, i) => (
               <li key={`${e.pageId}|${e.at}|${i}`}>

@@ -118,13 +118,13 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
           <span>
             {chosen.size} von {printable.length} ausgewählt
           </span>
-          <button type="button" className="link-btn" onClick={() => {
+          <button type="button" className="link-btn" disabled={busy} onClick={() => {
               setHeld(null);
               setChosen(new Set(printable.map((d) => d.pageId)));
             }}>
             Alle
           </button>
-          <button type="button" className="link-btn" onClick={() => {
+          <button type="button" className="link-btn" disabled={busy} onClick={() => {
               setHeld(null);
               setChosen(new Set());
             }}>
@@ -135,7 +135,7 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
           {printable.map((d) => (
             <li key={d.pageId}>
               <label>
-                <input type="checkbox" checked={chosen.has(d.pageId)} onChange={() => toggle(d.pageId)} />
+                <input type="checkbox" checked={chosen.has(d.pageId)} disabled={busy} onChange={() => toggle(d.pageId)} />
                 <span>{d.name.replace(/\.[^.]+$/, "")}</span>
               </label>
             </li>

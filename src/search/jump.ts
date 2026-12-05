@@ -23,7 +23,7 @@ const isWordChar = (c: string) => /[\p{L}\p{N}]/u.test(c);
  * Where the search words are in a page: the words as one run (the typed
  * sentence) if the page has them, otherwise the first word found.
  */
-export function findInDoc(doc: PMNode, terms: string[]): { from: number; to: number } | null {
+export function findInDoc(doc: PMNode, terms: string[], nth = 0): { from: number; to: number } | null {
   if (terms.length === 0) return null;
   // Flat text of the page; `pos[i]` is the document position of char i (-1: block gap).
   let text = "";
@@ -39,7 +39,18 @@ export function findInDoc(doc: PMNode, terms: string[]): { from: number; to: num
     }
   });
 
-  const m = phraseIn(text, terms) ?? clusterIn(text, terms) ?? firstWordIn(text, terms);
+  // The n-th of equal places (a task that is there twice), when asked for.
+  let m: Span | null = null;
+  if (nth > 0) {
+    let from = 0;
+    for (let k = 0; k <= nth; k++) {
+      const hit = phraseIn(text.slice(from), terms) ?? (terms.length === 1 ? firstWordIn(text.slice(from), terms) : null);
+      if (!hit) break;
+      if (k === nth) m = { start: hit.start + from, end: hit.end + from };
+      from += hit.end;
+    }
+  }
+  m ??= phraseIn(text, terms) ?? clusterIn(text, terms) ?? firstWordIn(text, terms);
   return m ? { from: pos[m.start], to: pos[m.end - 1] + 1 } : null;
 }
 
@@ -156,18 +167,23 @@ function firstWordIn(text: string, terms: string[]): Span | null {
 }
 
 const MAX_AGE_MS = 10_000;
-let pending: { pageId: string; terms: string[]; at: number } | null = null;
+let pending: { pageId: string; terms: string[]; nth: number; at: number } | null = null;
 
-/** Asks the editor of `pageId` to show the search match (it may open only later). */
-export function requestJump(pageId: string, query: string) {
-  pending = { pageId, terms: queryTerms(query), at: Date.now() };
+/** Asks the editor of `pageId` to show the search match (it may open only later); `nth`: which of equal places. */
+export function requestJump(pageId: string, query: string, nth = 0) {
+  pending = { pageId, terms: queryTerms(query), nth, at: Date.now() };
   window.dispatchEvent(new CustomEvent("buchapp:jump"));
+}
+
+/** The search words waiting for `pageId` and which of equal places, once; `null` when there are none. */
+export function takeJumpTarget(pageId: string): { terms: string[]; nth: number } | null {
+  if (!pending || pending.pageId !== pageId) return null;
+  const { terms, nth, at } = pending;
+  pending = null;
+  return Date.now() - at <= MAX_AGE_MS ? { terms, nth } : null;
 }
 
 /** The search words waiting for `pageId`, once; `null` when there are none. */
 export function takeJump(pageId: string): string[] | null {
-  if (!pending || pending.pageId !== pageId) return null;
-  const { terms, at } = pending;
-  pending = null;
-  return Date.now() - at <= MAX_AGE_MS ? terms : null;
+  return takeJumpTarget(pageId)?.terms ?? null;
 }

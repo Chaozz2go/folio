@@ -121,13 +121,10 @@ export const RecurringTasks = Extension.create<{
               if (nextItem) tr.replaceWith(pos, end, nextItem);
               else tr.delete(pos, end);
               if (!next && onTaskRemoved) {
-                // For "Erledigt" in Meine Aufgaben, so it can come back.
-                const prev = i > 0 && after[i - 1].pos + after[i - 1].node.nodeSize === pos ? after[i - 1].node : null;
-                const mark = (n: typeof node) => `- [${n.attrs.checked ? "x" : " "}] ${lineOf(n)}`;
+                // For "Erledigt" in Meine Aufgaben, so it can come back: the line as the file has it.
+                const found = fileLines(editor, oldState.doc, before[i].pos, old);
                 const cb = onTaskRemoved;
-                const lineText = `- [ ] ${line}`;
-                const above = prev ? mark(prev) : null;
-                queueMicrotask(() => cb(lineText, above));
+                if (found) queueMicrotask(() => cb(found.line, found.before));
               }
             } else if (nextItem) tr.insert(end, nextItem);
           }
@@ -137,3 +134,33 @@ export const RecurringTasks = Extension.create<{
     ];
   },
 });
+
+type Md = { serialize(doc: unknown): string };
+/**
+ * The task item at `pos` (still open) as its line in the file, with its indentation, and the
+ * nearest line above it that says something; null without a Markdown serializer.
+ */
+function fileLines(editor: { markdown?: unknown }, doc: PmNode, pos: number, item: PmNode): { line: string; before: string | null } | null {
+  const md = editor.markdown as Md | undefined;
+  if (!md?.serialize) return null;
+  const write = (content: unknown[]) => md.serialize({ type: "doc", content });
+  const open = { ...item.toJSON(), attrs: { ...item.attrs, checked: false } };
+  const own = write([{ type: "taskList", content: [open] }]).split("\n")[0].trim();
+  const $pos = doc.resolve(pos);
+  const top = $pos.node(1);
+  const lines = write([top.toJSON()]).split("\n");
+  // The item's line in its block, the open one (it was open there before the tick).
+  const at = lines.findIndex((l) => l.trim() === own);
+  const line = at >= 0 ? lines[at] : own;
+  let before: string | null = null;
+  for (let j = at - 1; j >= 0 && before === null; j--) if (lines[j].trim()) before = lines[j];
+  if (before === null) {
+    // The first line of its block: the end of the block above.
+    const index = $pos.index(0);
+    if (index > 0) {
+      const above = write([doc.child(index - 1).toJSON()]).split("\n").filter((l) => l.trim());
+      before = above.length ? above[above.length - 1] : null;
+    }
+  }
+  return { line, before };
+}

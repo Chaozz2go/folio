@@ -301,13 +301,16 @@ export function ShelfView() {
   // Kept as it changes, so leaving for a book (the view goes) loses nothing.
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTop = useRef(places.get(placeKey)?.scroll ?? 0);
-  useEffect(() => {
-    places.set(placeKey, { filter, query, collapsed: [...collapsed], scroll: scrollTop.current });
-  }, [placeKey, filter, query, collapsed]);
   // Another part of the shelf (Akten, Hefte …): its own place.
   const shownKey = useRef(placeKey);
   useEffect(() => {
+    // Just switched: these states still belong to the part before (the switch below sets them).
+    if (shownKey.current !== placeKey) return;
+    places.set(placeKey, { filter, query, collapsed: [...collapsed], scroll: scrollTop.current });
+  }, [placeKey, filter, query, collapsed]);
+  useEffect(() => {
     if (shownKey.current === placeKey) return;
+    // Where the part before was left (its scroll was kept as it went).
     shownKey.current = placeKey;
     const p = places.get(placeKey);
     setFilter(p?.filter ?? "");

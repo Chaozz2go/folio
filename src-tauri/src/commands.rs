@@ -985,7 +985,7 @@ fn record_done(root: &Path, user: &str, page_id: &str, text: &str, line: String,
         .unwrap_or_default();
     let now = crate::history::now_ms();
     let item = crate::done::Done {
-        id: format!("{now}-{}", now % 9973),
+        id: crate::done::new_id(),
         page_id: page_id.to_string(),
         book_title: titles.0,
         page_title: titles.1,
@@ -1028,7 +1028,7 @@ pub async fn done_tasks(app: AppHandle, state: State<'_, AppState>) -> Result<Ve
         let Ok(root) = area_path(&app, area) else { continue };
         out.extend(crate::done::list(&root, &user).into_iter().map(|done| AreaDone {
             area,
-            book_id: shelf::regal::book_of(&root, &done.page_id).unwrap_or_default(),
+            book_id: shelf::regal::book_of(&root, &done.page_id).unwrap_or_else(|| shelf::regal::book_of_page(&done.page_id).to_string()),
             done,
         }));
     }

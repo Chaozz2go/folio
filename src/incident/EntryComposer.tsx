@@ -11,7 +11,9 @@ const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.g
 export function eventTime(time: string, now: Date): Date {
   const [h, m] = time.split(":").map(Number);
   const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
-  if (at.getTime() > now.getTime()) at.setDate(at.getDate() - 1);
+  // A few minutes ahead is another clock (the wall's, the phone's): today. More: yesterday.
+  if (at.getTime() > now.getTime() + 10 * 60_000) at.setDate(at.getDate() - 1);
+  else if (at.getTime() > now.getTime()) return now;
   return at;
 }
 const IMAGE_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
@@ -32,12 +34,13 @@ interface Draft {
 const drafts = new Map<string, Draft>();
 /** Forgets every draft (tests). */
 export function forgetDrafts() {
+  for (const d of drafts.values()) for (const s of d.shots) if (s.preview) URL.revokeObjectURL(s.preview);
   drafts.clear();
 }
 
 interface Props {
   bookId: string;
-  /** Where a begun entry is kept until it is entered (e.g. "incident:<book>"). */
+  /** Where a begun entry is kept until it is entered (e.g. "<shelf>|incident:<page>"; with the shelf, as the own and the team's may have pages of the same name). */
   draftKey?: string;
   /** The kinds to choose from (coloured dots), e.g. Beobachtung … or Wartung … */
   kinds: readonly { id: string; label: string }[];
