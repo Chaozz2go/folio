@@ -373,3 +373,24 @@ export interface LogbookOverview {
   servers: ServerLog[];
   recent: LogEntry[];
 }
+
+/** A task the user ticked off ("Erledigt" in Meine Aufgaben). */
+export interface DoneTask {
+  area: Area;
+  id: string;
+  bookId: string;
+  pageId: string;
+  bookTitle: string;
+  pageTitle: string;
+  text: string;
+  /** The line as it was, open. */
+  line: string;
+  at: number;
+  before: string | null;
+  /** The line went from the page (a task for someone); else it stayed, ticked. */
+  removed: boolean;
+  /** Recurring: its next turn is open already. */
+  recurring: boolean;
+  /** When (ms). */
+  done: number;
+}

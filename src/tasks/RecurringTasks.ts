@@ -68,14 +68,19 @@ function badges(doc: PmNode): DecorationSet {
  * the next date, and a task for someone ("@Patrick …") leaves the page. (Ticked off in "Meine
  * Aufgaben", the backend does the same.)
  */
-export const RecurringTasks = Extension.create<{ keepTicked: () => boolean }>({
+export const RecurringTasks = Extension.create<{
+  keepTicked: () => boolean;
+  /** A task for someone ticked off here went from the page: its line (open) and the one above. */
+  onTaskRemoved?: (line: string, before: string | null) => void;
+}>({
   name: "recurringTasks",
   addOptions() {
-    return { keepTicked: () => false };
+    return { keepTicked: () => false, onTaskRemoved: undefined };
   },
   addProseMirrorPlugins() {
     const editor = this.editor;
     const keepTicked = this.options.keepTicked;
+    const onTaskRemoved = this.options.onTaskRemoved;
     return [
       new Plugin({
         key: new PluginKey("recurringTasks"),
@@ -115,6 +120,15 @@ export const RecurringTasks = Extension.create<{ keepTicked: () => boolean }>({
             if (!keepTicked() && hasMention(textOutsideCode(node)) && node.childCount === 1) {
               if (nextItem) tr.replaceWith(pos, end, nextItem);
               else tr.delete(pos, end);
+              if (!next && onTaskRemoved) {
+                // For "Erledigt" in Meine Aufgaben, so it can come back.
+                const prev = i > 0 && after[i - 1].pos + after[i - 1].node.nodeSize === pos ? after[i - 1].node : null;
+                const mark = (n: typeof node) => `- [${n.attrs.checked ? "x" : " "}] ${lineOf(n)}`;
+                const cb = onTaskRemoved;
+                const lineText = `- [ ] ${line}`;
+                const above = prev ? mark(prev) : null;
+                queueMicrotask(() => cb(lineText, above));
+              }
             } else if (nextItem) tr.insert(end, nextItem);
           }
           return tr.docChanged ? tr : null;

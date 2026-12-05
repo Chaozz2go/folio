@@ -128,6 +128,32 @@ describe("recurring tasks", () => {
     }
   });
 
+  it("tells who wants to know which task for someone was ticked off here, and the line above it", async () => {
+    const removed: [string, string | null][] = [];
+    const editor = new Editor({
+      extensions: createExtensions({ resolveImage: (s) => s, onTaskRemoved: (line, before) => removed.push([line, before]) }),
+      content: "- [ ] Erst\n- [ ] @Patrick Drucker tauschen\n- [ ] Ohne Namen\n",
+      contentType: "markdown",
+    });
+    const items = () => {
+      const out: number[] = [];
+      editor.state.doc.descendants((n, p) => {
+        if (n.type.name === "taskItem") out.push(p);
+      });
+      return out;
+    };
+    try {
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(items()[1], undefined, { checked: true }));
+      await Promise.resolve();
+      expect(removed).toEqual([["- [ ] @Patrick Drucker tauschen", "- [ ] Erst"]]);
+      // Ticked without going (no name): not "removed".
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(items()[1], undefined, { checked: true }));
+      expect(removed).toHaveLength(1);
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it("keeps ticked tasks with @ in an incident's record, and @ in code names nobody", () => {
     const make = (keepTicked: boolean) =>
       new Editor({

@@ -4,6 +4,7 @@ pub mod backup;
 pub mod changes;
 pub mod comments;
 pub mod commands;
+pub mod done;
 pub mod history;
 pub mod locks;
 pub mod search;
@@ -137,6 +138,10 @@ pub fn run() {
             commands::complete_task,
             commands::add_task,
             commands::finish_mention,
+            commands::done_tasks,
+            commands::note_done_line,
+            commands::reopen_done,
+            commands::forget_done,
             commands::create_incident_book,
             commands::create_logbook,
             commands::create_hefte,

@@ -1888,3 +1888,25 @@
   outline-offset: 3px;
   border-radius: 3px;
 }
+
+.task-done-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.task-done li {
+  opacity: 0.8;
+}
+.task-done-check {
+  flex: 0 0 auto;
+  color: var(--accent, #2f5d4a);
+}
+.task-done-text {
+  color: var(--c-text-3, #888);
+}

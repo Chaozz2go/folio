@@ -12,6 +12,7 @@ import {
   restoreVersion,
   saveFile,
   writePage,
+  noteDoneLine,
 } from "../api/shelf";
 import { mediaKind } from "../editor/media";
 import { findInDoc, takeJump } from "../search/jump";
@@ -269,6 +270,8 @@ export function PaperEditor({
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const keepTickedRef = useRef(keepTicked);
   keepTickedRef.current = keepTicked;
+  const pageIdRef = useRef(pageId);
+  pageIdRef.current = pageId;
   const peopleRef = useRef(people);
   peopleRef.current = people;
   const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {}, insertTask: () => {} });
@@ -277,7 +280,12 @@ export function PaperEditor({
 
   const extensions = useMemo(
     () => [
-      ...createExtensions({ resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src), keepTicked: () => keepTickedRef.current }),
+      ...createExtensions({
+        resolveImage: (src) => resolveImageUrl(shelfPath, bookId, src),
+        keepTicked: () => keepTickedRef.current,
+        // Ticked off here and gone: "Erledigt" in Meine Aufgaben remembers it.
+        onTaskRemoved: (line, before) => void Promise.resolve(noteDoneLine(pageIdRef.current, line, before)).catch(() => {}),
+      }),
       FindReplace,
       TimelineView,
       CommentMarks,

@@ -4,6 +4,7 @@ import type {
   DeletedEntry,
   LogbookOverview,
   Area,
+  DoneTask,
   Incident,
   LockInfo,
   MyTask,
@@ -328,3 +329,12 @@ export const appendLog = (pageId: string, text: string, kind: string | null, at:
 /** All server logbooks of the open shelf: each server with its last entry, and the newest entries. */
 /** `since` ("yyyy-mm-dd HH:MM"): every entry from then on, else the newest hundred. */
 export const logbookOverview = (since: string | null = null) => invoke<LogbookOverview>("logbook_overview", { since });
+
+/** What the user ticked off, in both areas, newest first. */
+export const doneTasks = () => invoke<DoneTask[]>("done_tasks");
+/** A task ticked off by mistake: back into its page. */
+export const reopenDone = (area: Area, id: string) => invoke<void>("reopen_done", { area, id });
+/** Takes one (or, with nulls, every) done task off the list; the pages stay. */
+export const forgetDone = (area: Area | null, id: string | null) => invoke<void>("forget_done", { area, id });
+/** A task for someone ticked off right in the page (it went): into "Erledigt". */
+export const noteDoneLine = (pageId: string, line: string, before: string | null) => invoke<void>("note_done_line", { pageId, line, before });

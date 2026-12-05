@@ -17,6 +17,9 @@ vi.mock("../api/shelf", () => ({
   addTask: vi.fn(),
   finishMention: vi.fn(),
   teamMembers: vi.fn(),
+  doneTasks: vi.fn(),
+  reopenDone: vi.fn(),
+  forgetDone: vi.fn(),
 }));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
@@ -164,5 +167,77 @@ describe("mentions in Meine Aufgaben", () => {
     // A comment is only seen, not taken out.
     const comment = screen.getByText("Kommentar @Chris").closest("li")!;
     expect(within(comment).queryByRole("checkbox")).toBeNull();
+  });
+});
+
+describe("Erledigt in Meine Aufgaben", () => {
+  const done = (id: string, text: string, extra: object = {}) => ({
+    area: "privat" as const,
+    id,
+    bookId: "B",
+    pageId: "B/01 K/01 S.md",
+    bookTitle: "Netz",
+    pageTitle: "Router",
+    text,
+    line: `- [ ] ${text}`,
+    at: 2,
+    before: null,
+    removed: true,
+    recurring: false,
+    done: new Date(2026, 11, 5, 14, 20).getTime(),
+    ...extra,
+  });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    app.requestLeave.mockImplementation((go: () => void) => go());
+    api.myTasks.mockResolvedValue([]);
+    api.myMentions.mockResolvedValue([]);
+    api.doneTasks.mockResolvedValue([done("2", "@Chris Drucker tauschen"), done("1", "Backup prüfen", { recurring: true })]);
+  });
+  afterEach(cleanup);
+
+  it("lists what was ticked off, newest first, struck through, folded away at first", async () => {
+    render(<TasksPage onError={vi.fn()} />);
+    const head = await screen.findByRole("button", { name: /Erledigt \(2\)/ });
+    expect(head).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(head);
+    const list = screen.getByRole("list", { name: "Erledigt" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("@Chris Drucker tauschen");
+    expect(items[0]).toHaveTextContent("05.12. 14:20");
+    expect(items[0].querySelector("s, del, .task-done-text")).not.toBeNull();
+    // A recurring one is open again already: it does not come back.
+    expect(within(items[1]).queryByRole("button", { name: "Wieder öffnen" })).toBeNull();
+  });
+
+  it("opens a task again, and takes entries off the list", async () => {
+    api.reopenDone.mockResolvedValue(undefined);
+    api.forgetDone.mockResolvedValue(undefined);
+    render(<TasksPage onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Erledigt \(2\)/ }));
+    const list = screen.getByRole("list", { name: "Erledigt" });
+    api.doneTasks.mockResolvedValue([done("1", "Backup prüfen", { recurring: true })]);
+    await act(async () => {
+      fireEvent.click(within(list).getAllByRole("button", { name: "Wieder öffnen" })[0]);
+    });
+    expect(api.reopenDone).toHaveBeenCalledWith("privat", "2");
+    expect(api.myTasks).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Liste leeren" }));
+    });
+    expect(api.forgetDone).toHaveBeenLastCalledWith(null, null);
+    expect(screen.queryByRole("button", { name: /Erledigt/ })).toBeNull();
+  });
+
+  it("takes a single entry off the list", async () => {
+    api.forgetDone.mockResolvedValue(undefined);
+    render(<TasksPage onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Erledigt \(2\)/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "„Backup prüfen“ aus der Liste nehmen" }));
+    });
+    expect(api.forgetDone).toHaveBeenCalledWith("privat", "1");
+    expect(screen.getByRole("button", { name: /Erledigt \(1\)/ })).toBeInTheDocument();
   });
 });

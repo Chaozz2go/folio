@@ -34,6 +34,8 @@ export interface ExtensionOptions {
   resolveImage: (relSrc: string) => string;
   /** Ticked-off tasks stay even when they name someone (an incident book's record). */
   keepTicked?: () => boolean;
+  /** A task for someone ticked off in the page went from it (for "Erledigt"). */
+  onTaskRemoved?: (line: string, before: string | null) => void;
 }
 
 /** The single extension set used by the editor UI and by Markdown parse/serialize. */
@@ -55,7 +57,7 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
     QuoteOrCallout,
     TaskList,
     TaskItem.configure({ nested: true }),
-    RecurringTasks.configure({ keepTicked: opts.keepTicked ?? (() => false) }),
+    RecurringTasks.configure({ keepTicked: opts.keepTicked ?? (() => false), onTaskRemoved: opts.onTaskRemoved }),
     GfmTable.configure({ resizable: false }),
     TableRow,
     TableHeader,

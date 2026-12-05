@@ -1,10 +1,10 @@
 import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AtSign, ListChecks, Plus, Repeat, Users } from "lucide-react";
-import { addTask, completeTask, finishMention, myMentions, myTasks, teamMembers } from "../api/shelf";
+import { AtSign, Check, ChevronDown, ChevronRight, ListChecks, Plus, Repeat, Users, X } from "lucide-react";
+import { addTask, completeTask, doneTasks, finishMention, forgetDone, myMentions, myTasks, reopenDone, teamMembers } from "../api/shelf";
 import { TaskDialog } from "../tasks/TaskDialog";
 import { rhythmOf } from "../tasks/taskLine";
-import type { MyMention, MyTask } from "../api/types";
+import type { DoneTask, MyMention, MyTask } from "../api/types";
 import { markSeen, mentionKey, unseen } from "../ui/mentions";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { LibraryHeader } from "./LibraryPages";
@@ -47,6 +47,9 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
   const [busy, setBusy] = useState<string | null>(null);
 
   const [mentions, setMentions] = useState<MyMention[]>([]);
+  /** What was ticked off (newest first), folded away until wanted. */
+  const [done, setDone] = useState<DoneTask[]>([]);
+  const [showDone, setShowDone] = useState(false);
   const [creating, setCreating] = useState(false);
   const [people, setPeople] = useState<string[]>([]);
   useEffect(() => {
@@ -61,6 +64,9 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
     Promise.resolve()
       .then(myMentions)
       .then((list) => setMentions(unseen(list ?? [])), () => setMentions([]));
+    Promise.resolve()
+      .then(doneTasks)
+      .then((list) => setDone(Array.isArray(list) ? list : []), () => setDone([]));
   }, [onError]);
   const seen = (...list: MyMention[]) => {
     markSeen(...list);
@@ -83,11 +89,33 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
 
   const key = (t: MyTask) => `${t.area}:${t.pageId}:${t.line}`;
 
+  /** Ticked off by mistake: back into its page (and into the list above). */
+  const reopen = async (d: DoneTask) => {
+    try {
+      await reopenDone(d.area, d.id);
+      load();
+      window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
+    } catch (e) {
+      onError(`Nicht wieder geöffnet: ${errText(e)}`);
+    }
+  };
+  const forget = async (d: DoneTask | null) => {
+    try {
+      await forgetDone(d?.area ?? null, d?.id ?? null);
+      setDone((old) => (d ? old.filter((x) => !(x.id === d.id && x.area === d.area)) : []));
+    } catch (e) {
+      onError(errText(e));
+    }
+  };
+
   const tick = async (t: MyTask) => {
     setBusy(key(t));
     try {
       await completeTask(t);
       setTasks((old) => (old ?? []).filter((x) => key(x) !== key(t)));
+      void Promise.resolve()
+        .then(doneTasks)
+        .then((list) => setDone(Array.isArray(list) ? list : []), () => {});
       window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
     } catch (e) {
       onError(`Aufgabe nicht abgehakt: ${errText(e)}`);
@@ -237,6 +265,56 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
           </ul>
         </section>
       ))}
+      {done.length > 0 && (
+        <section className="task-group task-done" aria-label="Erledigt">
+          <h2>
+            <button type="button" className="task-done-toggle" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+              {showDone ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              Erledigt ({done.length})
+            </button>
+            {showDone && (
+              <button type="button" className="task-seen task-seen-all" onClick={() => void forget(null)}>
+                Liste leeren
+              </button>
+            )}
+          </h2>
+          {showDone && (
+            <ul aria-label="Erledigt">
+              {done.map((d) => (
+                <li key={`${d.area}:${d.id}`}>
+                  <Check size={15} className="task-done-check" aria-hidden />
+                  <button type="button" className="task-text" onClick={() => open({ area: d.area, bookId: d.bookId, pageId: d.pageId })} title="Seite öffnen">
+                    <s className="task-done-text">{d.text}</s>
+                    <small>
+                      {d.area === "team" && (
+                        <span className="task-team">
+                          <Users size={12} /> Team
+                        </span>
+                      )}
+                      {d.bookTitle} · {d.pageTitle} · erledigt {doneAt(d.done)}
+                    </small>
+                  </button>
+                  {!d.recurring && (
+                    <button type="button" className="task-seen" onClick={() => void reopen(d)}>
+                      Wieder öffnen
+                    </button>
+                  )}
+                  <button type="button" className="icon-btn" aria-label={`„${d.text}“ aus der Liste nehmen`} title="Aus meiner Erledigt-Liste nehmen (die Seite bleibt, wie sie ist)" onClick={() => void forget(d)}>
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
+}
+
+/** "05.12. 14:20" */
+function doneAt(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}. ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
