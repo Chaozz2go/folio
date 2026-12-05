@@ -74,6 +74,19 @@ describe("SearchPalette", () => {
     expect(jump).not.toHaveBeenCalled();
   });
 
+  it("opens again with the kind of search chosen last, the field empty", async () => {
+    const input = await openPalette();
+    fireEvent.click(screen.getByRole("button", { name: "Aktenname" }));
+    fireEvent.change(input, { target: { value: "Mueller" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    act(() => void window.dispatchEvent(new CustomEvent("buchapp:open-search")));
+    const again = screen.getByRole("textbox", { name: "Suchbegriff" });
+    expect(again).toHaveValue("");
+    expect(again).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Aktenname" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Inhalt" }));
+  });
+
   it("shows no heading when every hit is exact", async () => {
     api.search.mockResolvedValue([hit(1)]);
     const input = await openPalette();

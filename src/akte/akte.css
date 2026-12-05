@@ -213,3 +213,11 @@
   width: auto;
   margin: 0;
 }
+
+.akte-stack-pos {
+  align-self: center;
+  color: var(--c-text-3, #888);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

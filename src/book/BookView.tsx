@@ -620,22 +620,22 @@ export function BookView() {
 
   const [akteDropping, setAkteDropping] = useState(false);
   const [akteRev, setAkteRev] = useState(0);
-  const [akteNew, setAkteNew] = useState<string | null>(null);
+  const [akteNew, setAkteNew] = useState<string[] | null>(null);
   /** Files dropped onto an Akte: in, then its overview shows them to be filed. */
   const dropIntoAkte = async (files: File[]) => {
     setAkteDropping(false);
-    let last: string | null = null;
+    const names: string[] = [];
     const failed: string[] = [];
     for (const f of files) {
       try {
-        last = await akteImport(bookId, f.name, new Uint8Array(await f.arrayBuffer()));
+        names.push(await akteImport(bookId, f.name, new Uint8Array(await f.arrayBuffer())));
       } catch (err) {
         failed.push(`„${f.name}“ nicht übernommen: ${errText(err)}`);
       }
     }
     if (failed.length) setError(failed.join(" · "));
-    if (last) {
-      setAkteNew(last);
+    if (names.length) {
+      setAkteNew(names);
       setAkteRev((n) => n + 1);
       if (page) void leave(() => openBook(bookId, null));
     }
@@ -969,7 +969,7 @@ export function BookView() {
               key={`${bookId}|${akteRev}`}
               bookId={bookId}
               title={book.summary.title}
-              selectFirst={akteNew}
+              stack={akteNew}
               onOpenPage={(id) => openBook(bookId, id)}
               onError={setError}
             />

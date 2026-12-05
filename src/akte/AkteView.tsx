@@ -9,7 +9,8 @@ import "./akte.css";
 
 interface Props {
   /** A file just dropped in: shown first (to be filed). */
-  selectFirst?: string | null;
+  /** Scans just dropped on the Akte, in their order: the first is shown, then the next. */
+  stack?: string[] | null;
   bookId: string;
   title: string;
   onOpenPage(pageId: string): void;
@@ -20,9 +21,11 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const withoutExt = (name: string) => name.replace(/\.[^.]+$/, "");
 
 /** An Akte: files still to file (preview, kind, "Zuordnen"), the sorted documents and "Akte drucken". */
-export function AkteView({ bookId, title, selectFirst = null, onOpenPage, onError }: Props) {
+export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onError }: Props) {
   const [view, setView] = useState<View | null>(null);
-  const [selected, setSelected] = useState<string | null>(selectFirst);
+  /** The scans dropped together, in their order: worked through one after the other. */
+  const [stack, setStack] = useState<string[]>(dropped ?? []);
+  const [selected, setSelected] = useState<string | null>(dropped?.[0] ?? null);
   const [kind, setKind] = useState("");
   const [busy, setBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -31,15 +34,18 @@ export function AkteView({ bookId, title, selectFirst = null, onOpenPage, onErro
   /** Files dragged onto the Akte wait under "Noch zuzuordnen". */
   const drop = async (files: FileList) => {
     setDropping(false);
-    let last: string | null = null;
+    const names: string[] = [];
     for (const f of Array.from(files)) {
       try {
-        last = await akteImport(bookId, f.name, new Uint8Array(await f.arrayBuffer()));
+        names.push(await akteImport(bookId, f.name, new Uint8Array(await f.arrayBuffer())));
       } catch (e) {
         onError(`„${f.name}“ nicht übernommen: ${errText(e)}`);
       }
     }
-    if (last) setSelected(last);
+    if (names.length) {
+      setStack(names);
+      setSelected(names[0]);
+    }
     load();
   };
 
@@ -81,13 +87,24 @@ export function AkteView({ bookId, title, selectFirst = null, onOpenPage, onErro
 
   if (!view) return null;
 
+  // "2 von 10": where in the stack of dropped scans the one shown is.
+  const stillLoose = stack.filter((n) => view.loose.some((l) => l.name === n));
+  const stackPos =
+    current && stack.length > 1 && stack.includes(current.name)
+      ? `${stack.length - stillLoose.length + 1} von ${stack.length}`
+      : null;
+
   const assign = async () => {
     if (!current || !kind) return;
     setBusy(true);
     try {
       await akteAssign(bookId, current.name, kind);
-      const next = view.loose.find((l) => l.name !== current.name && !l.settling);
-      setSelected(next?.name ?? null);
+      // The next scan of the stack, else the first one still to file.
+      const ready = (name: string) => view.loose.some((l) => l.name === name && !l.settling);
+      const next =
+        stack.find((n) => n !== current.name && ready(n)) ??
+        view.loose.find((l) => l.name !== current.name && !l.settling)?.name;
+      setSelected(next ?? null);
       load();
     } catch (e) {
       onError(errText(e));
@@ -213,6 +230,7 @@ export function AkteView({ bookId, title, selectFirst = null, onOpenPage, onErro
                     <button type="button" className="primary" disabled={busy || !kind || current.settling} onClick={() => void assign()}>
                       Zuordnen
                     </button>
+                    {stackPos && <span className="akte-stack-pos">{stackPos}</span>}
                     {current.settling && <span className="akte-settling">Die Datei wird noch kopiert …</span>}
                   </div>
                   <FilePreview path={current.path} name={current.name} />

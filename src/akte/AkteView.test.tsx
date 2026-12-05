@@ -9,6 +9,7 @@ vi.mock("../api/shelf", () => ({
   akteView: vi.fn(),
   akteAssign: vi.fn(),
   akteUnassign: vi.fn(),
+  akteImport: vi.fn(),
   createExampleList: vi.fn(),
   listDocLists: vi.fn(),
   setAkteList: vi.fn(),
@@ -59,6 +60,33 @@ describe("AkteView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Zuordnen" }));
     });
     expect(api.akteAssign).toHaveBeenCalledWith("2025/Max", "07_gehalt.pdf", "Einkommensnachweis");
+  });
+
+  it("works through a stack of scans in the order they came, counting along", async () => {
+    render(<AkteView bookId="2025/Max" title="Max" stack={["scan.pdf", "07_gehalt.pdf"]} onOpenPage={vi.fn()} onError={vi.fn()} />);
+    await screen.findByText("07_gehalt.pdf");
+    expect(screen.getByText("Vorschau scan.pdf")).toBeInTheDocument();
+    expect(screen.getByText("1 von 2")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Dokumentart"), { target: { value: "Erstantrag" } });
+    api.akteView.mockResolvedValue({ ...VIEW, loose: VIEW.loose.filter((l) => l.name !== "scan.pdf") });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Zuordnen" }));
+    });
+    expect(await screen.findByText("Vorschau 07_gehalt.pdf")).toBeInTheDocument();
+    expect(screen.getByText("2 von 2")).toBeInTheDocument();
+  });
+
+  it("starts with the first of the files dropped on it", async () => {
+    api.akteImport.mockImplementation(async (_b: string, name: string) => name);
+    await show();
+    api.akteView.mockResolvedValue({ ...VIEW, loose: [...VIEW.loose, loose("b.pdf"), loose("a.pdf")] });
+    await act(async () => {
+      fireEvent.drop(screen.getByRole("region", { name: "Noch zuzuordnen" }).closest(".akte")!, {
+        dataTransfer: { files: [new File(["x"], "b.pdf"), new File(["x"], "a.pdf")], types: ["Files"] },
+      });
+    });
+    expect(await screen.findByText("Vorschau b.pdf")).toBeInTheDocument();
+    expect(screen.getByText("1 von 2")).toBeInTheDocument();
   });
 
   it("waits for files still being copied", async () => {

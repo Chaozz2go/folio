@@ -39,10 +39,30 @@ export function SearchPalette() {
   return open ? <Palette onClose={close} /> : null;
 }
 
+type Mode = "content" | "akte" | "book" | "all";
+const MODE_KEY = "folio.suchmodus";
+/** The kind of search chosen last: who looks for one Akte after another keeps "Aktenname". */
+function lastMode(): Mode {
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    return m === "akte" || m === "book" || m === "all" ? m : "content";
+  } catch {
+    return "content";
+  }
+}
+
 function Palette({ onClose }: { onClose(): void }) {
   const { openBook } = useApp();
   const [query, setQuery] = useState("");
-  const [mode, setMode] = useState<"content" | "akte" | "book" | "all">("content");
+  const [mode, setModeState] = useState<Mode>(lastMode);
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      // only a convenience
+    }
+  };
   const catalog = useRef<Promise<BookSummary[]> | null>(null);
   const names = async (q: string, scope: typeof mode): Promise<SearchHit[]> => {
     catalog.current ??= scanShelf().catch(e => { catalog.current = null; throw e; });
