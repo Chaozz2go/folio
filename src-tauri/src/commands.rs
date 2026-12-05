@@ -294,6 +294,7 @@ fn with_links<T>(
     let (result, log) = shelf::fsutil::track_renames(|| op(&root));
     crate::history::after_renames(&root, &log);
     crate::comments::after_renames(&root, &log);
+    crate::stamp::after_renames(&root, &log);
     shelf::ops::bookmarks_after_renames(&root, &log);
     shelf::akte::lists_after_renames(&root, &log);
     let rewritten = shelf::links::after_renames(&root, &log);
@@ -638,6 +639,7 @@ pub async fn move_book_to_area(
     if let Ok(new_id) = &result {
         log(&state, "in den anderen Bereich verschoben", &book_id, &format!("→ {} ({})", new_id, if area == Area::Team { "Team" } else { "Privat" }));
         crate::history::copy_to(&root, &book_id, &other, new_id);
+        crate::stamp::copy_to(&root, &book_id, &other, new_id);
     }
     indexed(&state, &[&book_id], marked(&state, &book_id, result))
 }
@@ -666,6 +668,7 @@ pub async fn move_page_to_area(
     if let Ok(new_id) = &result {
         log(&state, "in den anderen Bereich verschoben", &page_id, &format!("→ {} ({})", new_id, if area == Area::Team { "Team" } else { "Privat" }));
         crate::history::copy_to(&root, &page_id, &other, new_id);
+        crate::stamp::copy_to(&root, &page_id, &other, new_id);
     }
     indexed(&state, &[&book], marked(&state, &book, result))
 }
@@ -1656,6 +1659,7 @@ pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: Strin
         let root = area_path(&app, Area::Privat)?;
         let (result, log) = shelf::fsutil::track_renames(|| shelf::ops::quick_note(&root, &title, &time));
         crate::history::after_renames(&root, &log);
+        crate::stamp::after_renames(&root, &log);
         shelf::ops::bookmarks_after_renames(&root, &log);
         shelf::links::after_renames(&root, &log);
         return Ok(QuickNote { page_id: s(result)?, area: Area::Privat });
@@ -2147,6 +2151,43 @@ pub async fn akte_import(state: State<'_, AppState>, request: Request<'_>) -> Re
     let (bytes, [book_id, name]) = raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
     mark_own(&state, &book_id);
     s(shelf::akte::import_loose(&root_of(&state)?, &book_id, &name, bytes))
+}
+
+/// The Eingangsstempel of a PDF page, if it has one.
+#[tauri::command]
+pub async fn stamp_info(state: State<'_, AppState>, page_id: String) -> Result<crate::stamp::StampState, String> {
+    s(crate::stamp::info(&root_of(&state)?, &page_id))
+}
+
+/// The PDF as it was before it was stamped (to draw the stamp on again).
+#[tauri::command]
+pub async fn stamp_original(state: State<'_, AppState>, page_id: String) -> Result<tauri::ipc::Response, String> {
+    Ok(tauri::ipc::Response::new(s(crate::stamp::original(&root_of(&state)?, &page_id))?))
+}
+
+/// The stamped PDF (raw body) for a page (`x-page-id`), the stamp as JSON in `x-stamp`,
+/// the fingerprint of the file it replaces in `x-base`. Returns the new fingerprint.
+#[tauri::command]
+pub async fn save_stamped(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
+    let (bytes, [page_id, stamp, base]) = raw_upload(request.body(), request.headers(), ["x-page-id", "x-stamp", "x-base"])?;
+    let stamp: crate::stamp::Stamp = serde_json::from_str(&stamp).map_err(|e| e.to_string())?;
+    mark_own(&state, &book_of(&state, &page_id));
+    let result = s(crate::stamp::save(&root_of(&state)?, &page_id, bytes, stamp.clone(), &base));
+    if result.is_ok() {
+        log(&state, "Eingangsstempel gesetzt", &page_id, &stamp.date);
+    }
+    result
+}
+
+/// Takes the stamp off a PDF page (the original goes back); `base`: the file's fingerprint as seen.
+#[tauri::command]
+pub async fn remove_stamp(state: State<'_, AppState>, page_id: String, base: String) -> Result<String, String> {
+    mark_own(&state, &book_of(&state, &page_id));
+    let result = s(crate::stamp::remove(&root_of(&state)?, &page_id, &base));
+    if result.is_ok() {
+        log(&state, "Eingangsstempel entfernt", &page_id, "");
+    }
+    result
 }
 
 /// Writes a merged Akte into the temp folder and opens it in the PDF program

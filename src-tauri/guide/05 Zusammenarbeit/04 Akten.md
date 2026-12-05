@@ -37,6 +37,16 @@ Ziehst du mehrere Scans auf einmal hinein, beginnt Folio mit dem ersten, geht na
 
 Kommt eine Art zweimal vor, heißt das zweite Dokument zum Beispiel „Einkommensnachweis (2)“ und steht direkt hinter dem ersten. Der Pfeil neben einem Dokument legt es zurück unter **Noch zuzuordnen**, etwa um es neu zuzuordnen.
 
+## Eingangsstempel
+
+Ein zugeordnetes Dokument kannst du wie auf Papier mit dem Eingangsdatum stempeln:
+
+1. Das Dokument öffnen und oben in der Leiste auf **Eingangsstempel** klicken.
+2. Auf die Stelle der Seite klicken, wo der Stempel hin soll, am besten in einen freien Rand. **Esc** bricht ab.
+3. Datum prüfen (vorgeschlagen ist heute) und **Stempeln**.
+
+Der rote Stempel mit „EINGEGANGEN“, Datum und Namen wird fest in die PDF geschrieben. Er ist also beim Drucken und auch ohne Folio zu sehen, etwa wenn du die Datei weiterleitest. Folio hebt die Datei ohne Stempel zusätzlich auf: Ein erneuter Klick auf **Eingangsstempel** ändert das Datum, setzt den Stempel woanders hin oder entfernt ihn wieder. Geschützte PDFs lassen sich nicht stempeln.
+
 ## Akte drucken
 
 **Akte drucken** zeigt alle Dokumente mit Häkchen. Folio fügt die gewählten in der Reihenfolge der Akte zu einer PDF zusammen und öffnet sie in deinem PDF-Programm; dort druckst du wie gewohnt. **Speichern unter…** legt die PDF stattdessen dort ab, wo du willst. Fotos (JPG, PNG) kommen als eigene Seite mit; eine PDF, die sich nicht lesen lässt, nennt Folio.

@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
   fetchPdfBytes: vi.fn(),
   extractText: vi.fn(),
+  stampInfo: vi.fn(async () => ({ stamp: null, current: "f0" }) as unknown),
+  stampOriginal: vi.fn(async () => new ArrayBuffer(8)),
+  saveStamped: vi.fn(async () => "f1"),
+  removeStamp: vi.fn(async () => "f2"),
+  drawStamp: vi.fn(async () => new Uint8Array([1, 2, 3])),
   TextLayer: class {
     constructor(public o: { textContentSource: { items: { str: string }[] }; container: HTMLElement }) {}
     async render() {
@@ -24,7 +29,15 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../api/shelf", () => ({ createPage: vi.fn(), listComments: mocks.listComments }));
+vi.mock("../api/shelf", () => ({
+  createPage: vi.fn(),
+  listComments: mocks.listComments,
+  stampInfo: mocks.stampInfo,
+  stampOriginal: mocks.stampOriginal,
+  saveStamped: mocks.saveStamped,
+  removeStamp: mocks.removeStamp,
+}));
+vi.mock("../akte/stamp", async (orig) => ({ ...(await orig<typeof import("../akte/stamp")>()), drawStamp: mocks.drawStamp }));
 vi.mock("./pdfjs", () => ({ pdfjs: { getDocument: mocks.getDocument, TextLayer: mocks.TextLayer } }));
 vi.mock("./backgroundExtract", () => ({ fetchPdfBytes: mocks.fetchPdfBytes }));
 vi.mock("./extractText", () => ({ extractText: mocks.extractText }));
@@ -311,5 +324,81 @@ describe("PdfView marks and comments", () => {
     const flash = screen.getAllByTestId("pdf-page")[1].querySelector(".pdf-note-flash") as HTMLElement;
     expect(flash).not.toBeNull();
     expect(scrolled).toContain(flash);
+  });
+});
+
+describe("PdfView Eingangsstempel", () => {
+  beforeEach(() => mocks.stampInfo.mockResolvedValue({ stamp: null, current: "f0" }));
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const box = () => ({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0, toJSON() {} }) as DOMRect;
+
+  it("is only there where stamping is offered", async () => {
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: "Eingangsstempel" })).toBeNull();
+  });
+
+  it("stamps where one clicks, with today's date and one's name", async () => {
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} stamp={{ userName: "Chris" }} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    const page = screen.getAllByTestId("pdf-page")[1];
+    page.getBoundingClientRect = box;
+    fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
+    fireEvent.mouseDown(page, { clientX: 150, clientY: 40, button: 0 });
+    const dialog = await screen.findByRole("dialog", { name: "Eingangsstempel" });
+    expect((dialog.querySelector("input[type=date]") as HTMLInputElement).value).toBe(today());
+    expect((dialog.querySelector("input[type=text]") as HTMLInputElement).value).toBe("Chris");
+    fireEvent.click(screen.getByRole("button", { name: "Stempeln" }));
+    await waitFor(() => expect(mocks.saveStamped).toHaveBeenCalled());
+    const want = { page: 1, x: 0.75, y: 0.1, date: today(), name: "Chris" };
+    expect(mocks.drawStamp).toHaveBeenCalledWith(expect.any(Uint8Array), want);
+    expect(mocks.saveStamped).toHaveBeenCalledWith(ID, new Uint8Array([1, 2, 3]), want, "f0");
+    expect(mocks.stampOriginal).toHaveBeenCalledWith(ID);
+    // The stamped file is shown: the PDF is read again.
+    await waitFor(() => expect(mocks.fetchPdfBytes).toHaveBeenCalledTimes(2));
+  });
+
+  it("changes or takes off a stamp that is there", async () => {
+    mocks.stampInfo.mockResolvedValue({ stamp: { page: 0, x: 0.8, y: 0.1, date: "2026-12-01", name: "Chris" }, current: "f0" });
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} stamp={{ userName: "Alex" }} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
+    const dialog = await screen.findByRole("dialog", { name: "Eingangsstempel" });
+    const date = dialog.querySelector("input[type=date]") as HTMLInputElement;
+    expect(date.value).toBe("2026-12-01");
+    fireEvent.change(date, { target: { value: "2026-12-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(mocks.saveStamped).toHaveBeenCalledWith(ID, expect.any(Uint8Array), { page: 0, x: 0.8, y: 0.1, date: "2026-12-02", name: "Chris" }, "f0"));
+    fireEvent.click(screen.getByRole("button", { name: "Eingangsstempel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Entfernen" }));
+    // The file as written last is the one taken off.
+    await waitFor(() => expect(mocks.removeStamp).toHaveBeenCalledWith(ID, "f1"));
+  });
+
+  it("placing a stamp and marking an area do not run at once", async () => {
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onMark={vi.fn()} onOpenComment={vi.fn()} stamp={{ userName: "Chris" }} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bereich markieren" }));
+    expect(screen.getByRole("button", { name: "Eingangsstempel" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Eingangsstempel" }));
+    expect(screen.getByRole("button", { name: "Bereich markieren" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("says why a stamp could not be set", async () => {
+    mocks.drawStamp.mockRejectedValueOnce(new Error("Diese PDF ist geschützt; ein Stempel lässt sich nicht hineinschreiben."));
+    const onError = vi.fn();
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={onError} stamp={{ userName: "Chris" }} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    const page = screen.getAllByTestId("pdf-page")[0];
+    page.getBoundingClientRect = box;
+    fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
+    fireEvent.mouseDown(page, { clientX: 100, clientY: 200, button: 0 });
+    fireEvent.click(await screen.findByRole("button", { name: "Stempeln" }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringMatching(/geschützt/)));
+    expect(mocks.saveStamped).not.toHaveBeenCalled();
   });
 });

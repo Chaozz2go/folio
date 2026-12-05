@@ -1,4 +1,5 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import type { StampInfo } from "../akte/stamp";
 import { renewed } from "../tasks/recur";
 import type {
   DeletedEntry,
@@ -342,3 +343,16 @@ export const noteDoneLine = (pageId: string, line: string, before: string | null
 export const listBackupBooks = (path: string) => invoke<{ id: string; title: string }[]>("list_backup_books", { path });
 /** Opens one book of a backup as a copy beside the current one; the rest of the shelf stays. */
 export const openBackupBook = (path: string, bookId: string) => invoke<BookSummary>("open_backup_book", { path, bookId });
+
+/** The Eingangsstempel of a PDF page, if it has one. */
+export const stampInfo = (pageId: string) => invoke<{ stamp: StampInfo | null; current: string }>("stamp_info", { pageId });
+/** The PDF as it was before it was stamped. */
+export const stampOriginal = (pageId: string) => invoke<ArrayBuffer>("stamp_original", { pageId });
+/**
+ * Writes the stamped PDF over the file with the fingerprint `base` (the untouched one is
+ * kept by Folio; a file changed in between is not overwritten). Returns the new fingerprint.
+ */
+export const saveStamped = (pageId: string, bytes: Uint8Array, stamp: StampInfo, base: string) =>
+  upload<string>("save_stamped", bytes, { "x-page-id": pageId, "x-stamp": JSON.stringify(stamp), "x-base": base });
+/** Takes the stamp off the file with the fingerprint `base` (the original goes back). Returns the new fingerprint. */
+export const removeStamp = (pageId: string, base: string) => invoke<string>("remove_stamp", { pageId, base });
