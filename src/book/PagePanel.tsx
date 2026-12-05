@@ -27,6 +27,8 @@ interface Props {
   onOpenBookmark?(pageId: string): void;
   /** For comments: who writes them, which one to show, and what happened. */
   userName?: string;
+  /** Names offered after `@` in comments. */
+  people?: string[];
   activeComment?: string | null;
   /** A place just marked in the PDF, to comment on. */
   pendingMark?: { quote: string; area: PdfArea; n: number } | null;
@@ -104,6 +106,7 @@ export function PagePanel({
   bookmarks = [],
   onOpenBookmark,
   userName = "",
+  people = [],
   activeComment = null,
   pendingMark = null,
   openComments = 0,
@@ -166,6 +169,7 @@ export function PagePanel({
             pageId={pageId}
             editor={editor ?? null}
             userName={userName}
+            people={people}
             active={activeComment}
             pendingMark={pendingMark}
             onChanged={onCommentsChanged}

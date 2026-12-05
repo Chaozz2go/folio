@@ -2,9 +2,24 @@
 
 Folio ist aufgebaut wie ein Bücherregal: **Bücher** enthalten **Kapitel**, Kapitel enthalten **Seiten**.
 
+## Ein Buch anlegen
+
+1. Links auf **Bücherregal**, dann oben rechts auf **Neues Buch**.
+2. Einen **Titel** eingeben.
+3. Das **Regal** wählen, in dem das Buch stehen soll („Allgemein“, wenn du keins brauchst).
+4. Die **Art des Buchs** wählen:
+   - **Buch:** Kapitel und Seiten, frei gestaltet. Das Richtige für Anleitungen, Notizen und Dokumentation.
+   - **Incident-Buch:** jede Störung eine Seite mit Nummer, Status, Priorität und Zeitlinie.
+   - **Akte:** Dokumente eines Vorgangs, nach einer Dokumentliste zugeordnet, sortiert und gedruckt.
+   - **Server-Logbuch:** eine Seite pro Server, Einträge mit Zeit, Art, Screenshots und Dateien.
+   - **Hefte:** Zeitschriften als PDF, nach Jahr mit Titelbildern; nicht in den Sicherungen.
+5. **Anlegen**. Das Buch öffnet sich, und du kannst gleich die erste Seite schreiben.
+
+Die Seiten **Incidents**, **Akten**, **Logbuch** und **Hefte** links zeigen nur Bücher ihrer Art. Gibt es noch keins, steht dort ein Knopf, der gleich das passende anlegt. Gibt es nur ein Akten- oder Hefte-Buch, öffnet ein Klick links es direkt.
+
 ## Bücher
 
-- **Neues Buch:** Im Bücherregal oben rechts auf **Neues Buch**.
+- **Neues Buch:** Im Bücherregal oben rechts auf **Neues Buch** (siehe oben).
 - **Einband gestalten:** Im Menü **…** unter einem Buch. Wähle Untertitel, Symbol und Farbe, das Motiv passt sich der Farbe an. Ein eigenes Titelbild geht über **Cover ändern…**.
 - **Umbenennen, Exportieren, Löschen:** Ebenfalls im Menü **…** oder mit einem Rechtsklick auf das Buch.
 - **Ansicht:** Oben rechts zwischen **Raster** (Bücher auf dem Regalbrett) und **Liste** wechseln.

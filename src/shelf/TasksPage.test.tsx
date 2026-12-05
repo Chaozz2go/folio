@@ -1,3 +1,4 @@
+import { takeComment } from "../comments/openComment";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import * as shelfApi from "../api/shelf";
@@ -140,6 +141,9 @@ describe("mentions in Meine Aufgaben", () => {
     fireEvent.click(within(list).getAllByRole("button", { name: "Gesehen" })[0]);
     expect(within(list).queryByText("@Chris schau dir den Router an")).toBeNull();
     expect(within(list).getByText("@Chris passt das?")).toBeInTheDocument();
+    // A question in a comment opens the page at that comment, to answer it.
+    fireEvent.click(within(list).getByText("@Chris passt das?"));
+    expect(takeComment("IT/01 K/01 Netz.md")).toBe("c1");
   });
 
   it("marks them all as seen at once", async () => {

@@ -36,7 +36,7 @@ Was du abhakst, steht unten unter **Erledigt (12)**, zum Aufklappen: das Neueste
 
 ## Erwähnungen
 
-Erwähnt dich jemand mit `@Name` im Text einer Seite, in der Zeitlinie eines Incidents oder in einem Kommentar, steht das oben unter **Erwähnungen**, auch wenn es keine Aufgabe ist. Ein Klick öffnet die Seite, **Gesehen** nimmt die Erwähnung aus der Liste. Eine Zeile im Text (etwa „@Chris mach das bitte“) hat vorne ein Kästchen: abgehakt verschwindet sie aus dem Buch. Neue Erwähnungen meldet Folio unten rechts mit einem kleinen Hinweis, auch wenn du dich selbst erwähnst.
+Erwähnt dich jemand mit `@Name` im Text einer Seite, in der Zeitlinie eines Incidents oder in einem Kommentar, steht das oben unter **Erwähnungen**, auch wenn es keine Aufgabe ist. Ein Klick öffnet die Seite, bei einem Kommentar gleich den Kommentar zum Antworten. **Gesehen** nimmt die Erwähnung aus der Liste. Eine Zeile im Text (etwa „@Chris mach das bitte“) hat vorne ein Kästchen: abgehakt verschwindet sie aus dem Buch. Neue Erwähnungen meldet Folio unten rechts mit einem kleinen Hinweis, auch wenn du dich selbst erwähnst.
 
 ## Erinnerung
 

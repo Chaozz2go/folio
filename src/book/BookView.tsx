@@ -1,3 +1,4 @@
+import { OPEN_COMMENT, takeComment } from "../comments/openComment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -588,6 +589,22 @@ export function BookView() {
   useEffect(() => {
     setActiveComment(null);
     setPdfMark(null);
+    if (!page) return;
+    // Opened at a comment (a question to me): the comments show it, ready to answer.
+    const show = () => {
+      const asked = takeComment(page.id);
+      if (!asked) return;
+      setActiveComment(asked);
+      setDetailsOpen(true);
+      setFocusMode(false);
+      setPanelTab("comments");
+    };
+    show();
+    const mine = (e: Event) => (e as CustomEvent<string>).detail === page.id && show();
+    window.addEventListener(OPEN_COMMENT, mine);
+    return () => window.removeEventListener(OPEN_COMMENT, mine);
+    // Only when another page is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page?.id]);
   useEffect(() => {
     const onClick = (e: Event) => {
@@ -616,6 +633,7 @@ export function BookView() {
         bookmarks={allPages(book).filter((p) => bookmarks.includes(p.id))}
         onOpenBookmark={(id) => void leave(() => openBook(bookId, id))}
         userName={team?.userName ?? ""}
+        people={people}
         activeComment={activeComment}
         pendingMark={pdfMark}
         openComments={commentCounts.get(page.id) ?? 0}

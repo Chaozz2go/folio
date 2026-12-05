@@ -206,3 +206,38 @@
   justify-content: flex-end;
   gap: 6px;
 }
+
+.mention-box {
+  position: relative;
+}
+
+.mention-box > textarea {
+  width: 100%;
+}
+
+.mention-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 20;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--c-surface, #fff);
+  border: 1px solid var(--c-border, #ddd);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.mention-list li {
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.mention-list li.on,
+.mention-list li:hover {
+  background: var(--c-accent-soft, #e3efe6);
+}
