@@ -21,10 +21,14 @@ Oben in der Übersicht wählst du den **Server**, die **Art** und schreibst los:
 
 **Enter** trägt den Eintrag mit Datum, Uhrzeit und deinem Namen ein. Wie bei Incidents gehen **Screenshots** mit **Strg + V**, **Dateien** (Logs, Exporte …) über die **Büroklammer** oder durch Hineinziehen, und **Aufzählungen** bleiben Aufzählungen. Dasselbe Eingabefeld steht auch oben auf jeder Server-Seite.
 
+- **Später eingetragen?** Im Feld mit der Uhr neben **Eintragen** gibst du an, wann es passiert ist (leer: jetzt). Der Eintrag bekommt diese Zeit und den Hinweis „nachgetragen 09:25“.
+- **Angefangen und kurz weg?** Ein begonnener Eintrag bleibt für jeden Server erhalten, auch mit Screenshots und Dateien, bis du ihn einträgst oder mit **×** verwirfst.
+
 ## Überblick
 
 - Die **Server-Karten** zeigen jeden Server mit seinem letzten Eintrag und der Zahl der Einträge; ein Klick öffnet seine Seite.
-- **Neueste Einträge** listet die letzten Einträge aller Server, filterbar nach Art.
+- **Neueste Einträge** listet die letzten Einträge aller Server. Ein Klick öffnet die Server-Seite genau an diesem Eintrag.
+- Für die Fehlersuche wählst du den **Zeitraum** (letzte 24 Stunden, 7 oder 30 Tage, alles), einen oder mehrere **Server** und die **Art**, zum Beispiel „Letzte 24 Stunden · Änderung · DC01 und DC02“: Was hat sich seit gestern geändert? Dabei durchsucht Folio den ganzen Zeitraum, nicht nur die neuesten Einträge.
 
 > [!TIP]
 > Ein Klick auf einen angehängten Log öffnet die Vorschau mit Suche, ohne dass ein Programm starten muss.

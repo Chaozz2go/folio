@@ -10,7 +10,7 @@ export interface Update {
 }
 
 const parts = (v: string) => {
-  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim());
+  const m = /^[vV]?(\d+)\.(\d+)\.(\d+)/.exec(v.trim());
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 };
 
@@ -33,7 +33,7 @@ export async function newerRelease(current: string, get: typeof fetch = fetch): 
     const url = typeof body.html_url === "string" ? body.html_url : "";
     // Only ever a link to this project's releases.
     if (!isNewer(tag, current) || !url.startsWith(RELEASES)) return null;
-    return { version: tag.replace(/^v/, ""), url };
+    return { version: tag.replace(/^[vV]/, ""), url };
   } catch {
     return null;
   }

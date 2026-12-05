@@ -8,7 +8,9 @@ Die **Volltextsuche** durchsucht alle Bücher auf einmal: Seiten, Überschriften
 2. Suchbegriff tippen, zum Beispiel `Gruppenrichtlinie`.
 3. Mit den Pfeiltasten einen Treffer wählen und Enter drücken.
 
-Folio springt genau zur Fundstelle und markiert sie, auch in PDFs.
+Folio springt genau zur Fundstelle und markiert sie, auch in PDFs; die Zeile leuchtet kurz auf.
+
+Über dem Suchfeld wählst du, wonach gesucht wird: **Alle**, **Aktenname**, **Buchtitel** oder **Inhalt**. Folio merkt sich die Wahl; suchst du eine Akte nach der anderen, bleibt „Aktenname“ eingestellt.
 
 ## Auf der Seite suchen
 

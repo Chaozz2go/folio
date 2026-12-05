@@ -8,6 +8,9 @@ describe("update check", () => {
     expect(isNewer("v0.21.0", "0.20.0")).toBe(true);
     expect(isNewer("0.20.1", "0.20.0")).toBe(true);
     expect(isNewer("1.0.0", "0.99.9")).toBe(true);
+    // A tag written with a capital V counts the same.
+    expect(isNewer("V1.0.0", "0.22.0")).toBe(true);
+    expect(isNewer("1.1.0", "V1.0.0")).toBe(true);
     expect(isNewer("0.20.0", "0.20.0")).toBe(false);
     expect(isNewer("0.19.9", "0.20.0")).toBe(false);
     expect(isNewer("0.10.0", "0.9.0")).toBe(true);

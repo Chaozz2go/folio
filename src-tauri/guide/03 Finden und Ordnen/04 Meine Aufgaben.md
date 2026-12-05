@@ -11,7 +11,7 @@ Nenne die Person mit `@` oder mit einem langen Strich am Ende:
 - [ ] Firewall-Regeln prüfen — Anna bis 15.12.2026
 ```
 
-Beim Tippen von `@` schlägt Folio die Namen aller vor, die den Team-Ordner benutzen; Pfeiltasten und Enter übernehmen einen.
+Beim Tippen von `@` schlägt Folio die Namen aller vor, die den Team-Ordner benutzen; Pfeiltasten und Enter übernehmen einen. Danach fragt ein kleines Fenster, ob daraus eine Aufgabe werden soll: mit **Aufgabe**, **Fällig am** und **Wiederholen**. **Als Aufgabe einfügen** schreibt die Zeile als Kästchen ins Buch (stand der Name schon in einem Kästchen, wird diese Zeile ergänzt), **Nur erwähnen** lässt es bei der Erwähnung.
 
 Steht ein Datum dabei (`bis 15.12.2026` oder `bis 15.12.`), sortiert Folio danach: **Überfällig**, **Heute**, **Nächste 7 Tage**, **Später** und **Ohne Datum**. In deinen privaten Büchern erscheinen auch Aufgaben mit Datum, die niemanden nennen.
 
@@ -23,7 +23,16 @@ Beim Schreiben einer Seite öffnet `/` → **Aufgabe für jemanden …** dasselb
 
 ## Abgehakt verschwindet
 
-Steht in einer Aufgabe jemand mit `@` (`- [ ] @Patrick Drucker tauschen`), verschwindet die Zeile beim Abhaken aus dem Buch, auf der Seite wie unter **Meine Aufgaben**. Aufgaben ohne `@`, etwa Checklisten oder Folgeaufgaben mit „— Name“, bleiben abgehakt stehen. Versehentlich abgehakt? Im Editor `Strg + Z`, sonst über die früheren Fassungen der Seite.
+Steht in einer Aufgabe jemand mit `@` (`- [ ] @Patrick Drucker tauschen`), verschwindet die Zeile beim Abhaken aus dem Buch, auf der Seite wie unter **Meine Aufgaben**. Aufgaben ohne `@`, etwa Checklisten oder Folgeaufgaben mit „— Name“, bleiben abgehakt stehen. Versehentlich abgehakt? Unter **Erledigt** holt **Wieder öffnen** sie zurück (siehe unten), im Editor geht auch `Strg + Z`.
+
+## Erledigt
+
+Was du abhakst, steht unten unter **Erledigt (12)**, zum Aufklappen: das Neueste oben, durchgestrichen, mit Buch, Seite und Zeitpunkt. So siehst du am Freitag noch, was du am Montag erledigt hast.
+
+- **Wieder öffnen** holt eine versehentlich abgehakte Aufgabe zurück: Eine verschwundene Zeile kommt an ihre Stelle im Buch, ein abgehaktes Kästchen wird wieder offen.
+- Das **×** nimmt einen Eintrag aus deiner Liste, **Liste leeren** alle. Die Bücher bleiben dabei, wie sie sind.
+- Bei wiederkehrenden Aufgaben ist der nächste Termin schon wieder offen; der erledigte bleibt nur in der Liste stehen.
+- Die Liste gehört dir allein; im Team hat jeder seine eigene.
 
 ## Erwähnungen
 
@@ -35,7 +44,7 @@ Ist beim Start von Folio etwas heute fällig oder überfällig, erinnert dich un
 
 ## Abhaken
 
-Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klick auf den Text öffnet die Seite, auch wenn sie im anderen Bereich liegt.
+Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klick auf den Text öffnet die Seite genau an dieser Zeile und hebt sie kurz hervor, auch wenn sie im anderen Bereich liegt.
 
 ## Wiederkehrende Aufgaben
 

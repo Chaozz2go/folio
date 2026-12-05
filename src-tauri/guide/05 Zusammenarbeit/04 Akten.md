@@ -33,11 +33,16 @@ Beides landet unter **Noch zuzuordnen**. Eine Datei, die gerade noch übers Netz
 2. Im Auswahlfeld die **Dokumentart** wählen. Beginnt der Dateiname mit einer Nummer der Liste (`07.pdf`, `07_scan.pdf`), ist sie schon vorausgewählt.
 3. **Zuordnen** klicken.
 
+Ziehst du mehrere Scans auf einmal hinein, beginnt Folio mit dem ersten, geht nach dem Zuordnen in der Reihenfolge des Stapels weiter und zeigt neben **Zuordnen**, wo du bist, etwa „2 von 10“.
+
 Kommt eine Art zweimal vor, heißt das zweite Dokument zum Beispiel „Einkommensnachweis (2)“ und steht direkt hinter dem ersten. Der Pfeil neben einem Dokument legt es zurück unter **Noch zuzuordnen**, etwa um es neu zuzuordnen.
 
 ## Akte drucken
 
-**Akte drucken** zeigt alle Dokumente mit Häkchen. Folio fügt die gewählten in der Reihenfolge der Akte zu einer PDF zusammen und öffnet sie in deinem PDF-Programm; dort druckst du wie gewohnt. **Speichern unter…** legt die PDF stattdessen dort ab, wo du willst. Fotos (JPG, PNG) kommen als eigene Seite mit; eine PDF, die sich nicht lesen lässt, nennt Folio und lässt sie aus.
+**Akte drucken** zeigt alle Dokumente mit Häkchen. Folio fügt die gewählten in der Reihenfolge der Akte zu einer PDF zusammen und öffnet sie in deinem PDF-Programm; dort druckst du wie gewohnt. **Speichern unter…** legt die PDF stattdessen dort ab, wo du willst. Fotos (JPG, PNG) kommen als eigene Seite mit; eine PDF, die sich nicht lesen lässt, nennt Folio.
+
+- Brauchst du nur einen Teil, nimmt **Keine** alle Häkchen weg, **Alle** setzt sie wieder; darüber steht, wie viele gewählt sind („2 von 30 ausgewählt“).
+- Fehlt ein gewähltes Dokument (verschoben, umbenannt oder nicht lesbar), druckt Folio nicht einfach weiter, sondern sagt zuerst: „11 von 12 Dokumenten bereit. Es fehlt: …“. **Erneut versuchen** schaut noch einmal nach, **Mit 11 Dokumenten fortfahren** gibt die PDF ohne das fehlende aus.
 
 ## Vorhandene Akten übernehmen
 
