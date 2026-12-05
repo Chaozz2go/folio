@@ -45,7 +45,7 @@ Ein zugeordnetes Dokument kannst du wie auf Papier mit dem Eingangsdatum stempel
 2. Auf die Stelle der Seite klicken, wo der Stempel hin soll, am besten in einen freien Rand. **Esc** bricht ab.
 3. Datum prüfen (vorgeschlagen ist heute) und **Stempeln**.
 
-Der rote Stempel mit „EINGEGANGEN“, Datum und Namen wird fest in die PDF geschrieben. Er ist also beim Drucken und auch ohne Folio zu sehen, etwa wenn du die Datei weiterleitest. Folio hebt die Datei ohne Stempel zusätzlich auf: Ein erneuter Klick auf **Eingangsstempel** ändert das Datum, setzt den Stempel woanders hin oder entfernt ihn wieder. Geschützte PDFs lassen sich nicht stempeln.
+Der rote Stempel mit „EINGEGANGEN“, Datum und Namen wird fest in die PDF geschrieben. Er ist also beim Drucken und auch ohne Folio zu sehen, etwa wenn du die Datei weiterleitest. Folio hebt die Datei ohne Stempel zusätzlich auf: Ein erneuter Klick auf **Eingangsstempel** ändert das Datum, setzt den Stempel woanders hin oder entfernt ihn wieder. Geschützte und digital signierte PDFs lassen sich nicht stempeln (die Signatur würde sonst ungültig).
 
 ## Akte drucken
 
