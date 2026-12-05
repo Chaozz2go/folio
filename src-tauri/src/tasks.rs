@@ -207,7 +207,11 @@ fn commented_pages(root: &Path) -> std::collections::HashSet<String> {
             }
             let name = e.file_name().to_string_lossy().into_owned();
             let id = if rel.is_empty() { name } else { format!("{rel}/{name}") };
-            if id.to_lowercase().ends_with(".md") {
+            // A page's folder holds its comments (.json); a book's or chapter's holds folders.
+            let has_comments = fs::read_dir(e.path())
+                .map(|it| it.flatten().any(|f| f.path().extension().is_some_and(|x| x == "json")))
+                .unwrap_or(false);
+            if has_comments {
                 out.insert(id);
             } else {
                 walk(&e.path(), &id, out);
@@ -227,7 +231,9 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
     for summary in scan_shelf(root)? {
         let Ok(book) = load_book(root, &summary.id) else { continue };
         for page in book.chapters.iter().flat_map(|c| &c.pages) {
-            if !page.id.to_lowercase().ends_with(".md") {
+            // Text pages are read for mentions; any page (PDFs too) may have comments.
+            let text_page = page.id.to_lowercase().ends_with(".md");
+            if !text_page && !commented.contains(&page.id) {
                 continue;
             }
             let incident = summary.kind.as_deref() == Some(crate::shelf::incident::KIND);
@@ -243,7 +249,7 @@ pub fn mentions(root: &Path, user: &str) -> Result<Vec<Mention>> {
                 by,
                 at,
             };
-            if let Some(md) = crate::textcache::read(&root.join(&page.id)) {
+            if let Some(md) = text_page.then(|| crate::textcache::read(&root.join(&page.id))).flatten() {
                 let mut code = false;
                 let unix = md.replace("\r\n", "\n");
                 let all: Vec<&str> = unix.split('\n').collect();
@@ -459,6 +465,21 @@ mod tests {
         assert!(found[..2].iter().all(|m| m.comment.is_none()));
         // a plain "Chris" or "— Chris" (an assignment of a task) is no mention
         assert!(mentions(root, "Max").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_comment_on_a_pdf_mentions_me_too() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let book = create_book(root, "Akte Meier").unwrap();
+        let ch = create_chapter(root, &book.id, "Akte").unwrap();
+        let pdf = crate::shelf::ops::import_pdf_bytes(root, &ch.id, "Bescheid.pdf", b"%PDF-1.4").unwrap();
+        crate::comments::add(root, &pdf.id, "", "@Chris fehlt hier die Unterschrift?", None, "Anna", 5, "a").unwrap();
+        let found = mentions(root, "Chris").unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].page_id, pdf.id);
+        assert_eq!(found[0].by, "Anna");
+        assert!(found[0].comment.is_some());
     }
 
     #[test]

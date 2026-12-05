@@ -168,10 +168,14 @@ describe("ShelfView", () => {
     api.scanShelf.mockResolvedValue([mk("Rust")]);
     render(<ShelfView />);
     expect(await screen.findByText(/Noch kein Akten-Buch/)).toBeInTheDocument();
+    // One click to the first one: the dialog opens with the right kind.
+    fireEvent.click(screen.getByRole("button", { name: "Akten-Buch anlegen" }));
+    expect(within(screen.getByRole("dialog")).getByRole("radio", { name: /Akte/ })).toHaveAttribute("aria-checked", "true");
     cleanup();
     mockView = { kind: "shelf", section: "incidents" };
     render(<ShelfView />);
     expect(await screen.findByText(/Noch kein Incident-Buch/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Incident-Buch anlegen" })).toBeInTheDocument();
   });
 
   it("comes back as it was left: Regal, search, scroll position, the book just opened", async () => {
@@ -219,6 +223,7 @@ describe("ShelfView", () => {
     api.scanShelf.mockResolvedValue([mk("Rust")]);
     render(<ShelfView />);
     expect(await screen.findByText(/Noch kein Hefte-Buch/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hefte-Buch anlegen" })).toBeInTheDocument();
   });
 
   it("chooses the kind of book from where it is made", async () => {

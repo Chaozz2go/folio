@@ -192,6 +192,25 @@ export function forgetShelfPlaces() {
   lastOpened = null;
 }
 
+/** The pages for one kind of book, while there is none: what it is for, and a button for the first. */
+const FIRST_OF_KIND: Record<string, { kind: "incident" | "akte" | "hefte"; text: string; button: string } | undefined> = {
+  incidents: {
+    kind: "incident",
+    text: "Noch kein Incident-Buch. Darin bekommt jede Störung eine eigene Seite mit Nummer, Status, Priorität und Zeitlinie. Lege zuerst eins an, dann erscheinen hier die Incidents.",
+    button: "Incident-Buch anlegen",
+  },
+  akten: {
+    kind: "akte",
+    text: "Noch kein Akten-Buch. Eine Akte sammelt die Dokumente eines Vorgangs und ordnet sie nach einer Dokumentliste. Lege zuerst eine an, danach ziehst du die Dateien einfach hinein.",
+    button: "Akten-Buch anlegen",
+  },
+  hefte: {
+    kind: "hefte",
+    text: "Noch kein Hefte-Buch. Darin sammelst du Zeitschriften als PDF, nach Jahr geordnet und mit Titelbildern. Lege zuerst eins an, danach ziehst du die Hefte einfach hinein.",
+    button: "Hefte-Buch anlegen",
+  },
+};
+
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath, view, team, forwardTabs, closeBookTabs } = useApp();
   /** A book's folder moved: recent pages and open tabs follow it. */
@@ -683,7 +702,20 @@ export function ShelfView() {
           </div>
         </section>
       )}
-      {(visibleBooks.length === 0 || (needle && shownCount === 0)) && (
+      {visibleBooks.length === 0 && !needle && FIRST_OF_KIND[sec] && (
+        <section className="lib-card lib-first">
+          <p>{FIRST_OF_KIND[sec]!.text}</p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setDialog({ kind: "new", regal: null, bookKind: FIRST_OF_KIND[sec]!.kind })}
+          >
+            <Plus size={18} />
+            {FIRST_OF_KIND[sec]!.button}
+          </button>
+        </section>
+      )}
+      {(visibleBooks.length === 0 || (needle && shownCount === 0)) && !(visibleBooks.length === 0 && !needle && FIRST_OF_KIND[sec]) && (
         <div className="lib-empty">
           {sec === "favorites" ? <Star size={28} strokeWidth={1.3} /> : <BookOpen size={28} strokeWidth={1.3} />}
           <p>

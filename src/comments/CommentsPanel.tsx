@@ -1,3 +1,4 @@
+import { MentionTextarea } from "./MentionTextarea";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { Check, CornerDownRight, MessageSquarePlus, RotateCcw, Trash2 } from "lucide-react";
@@ -18,6 +19,8 @@ interface Props {
   pageId: string;
   editor: Editor | null;
   userName: string;
+  /** Names offered after `@` (a mention shows up in that person's "Meine Aufgaben"). */
+  people?: string[];
   /** A comment to show (its passage was clicked). */
   active?: string | null;
   /** The comments changed (counts in the chapter tree). */
@@ -50,7 +53,7 @@ function showPassage(editor: Editor | null, quote: string) {
 }
 
 /** Comments in the margin: on a passage or the page, with answers; marking done keeps them. */
-export function CommentsPanel({ pageId, editor, userName, active = null, onChanged, pendingMark = null, onError }: Props) {
+export function CommentsPanel({ pageId, editor, userName, people = [], active = null, onChanged, pendingMark = null, onError }: Props) {
   const [askDelete, setAskDelete] = useState<{ id: string; answer: boolean } | null>(null);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [quote, setQuote] = useState(pendingMark?.quote ?? "");
@@ -194,12 +197,13 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
       {c.resolved && <p className="comment-resolved">Erledigt{c.resolvedBy ? ` von ${c.resolvedBy}` : ""}</p>}
       {answerTo === c.id ? (
         <div className="comment-answer">
-          <textarea
+          <MentionTextarea
             autoFocus
             aria-label="Antwort"
             rows={2}
+            people={people}
             value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
+            onChange={setAnswer}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitAnswer(c.id);
               if (e.key === "Escape") setAnswerTo(null);
@@ -260,13 +264,14 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
               : "In der PDF Text markieren oder „Bereich markieren“, um eine Stelle zu kommentieren – oder zur ganzen Seite schreiben."}
           </p>
         )}
-        <textarea
+        <MentionTextarea
           ref={newBox}
           aria-label="Neuer Kommentar"
-          placeholder="Kommentar …"
+          placeholder="Kommentar … (@Name fragt jemanden direkt)"
           rows={3}
+          people={people}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
           onKeyDown={(e) => e.key === "Enter" && (e.ctrlKey || e.metaKey) && submit()}
         />
         <div className="comment-actions">

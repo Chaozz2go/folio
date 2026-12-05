@@ -1,3 +1,4 @@
+import { requestComment } from "../comments/openComment";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -606,6 +607,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onMention={(m) =>
                 requestLeave(() => {
                   markSeen(m);
+                  if (m.comment) requestComment(m.pageId, m.comment);
                   if (m.area !== area && switchArea)
                     switchArea(m.area).then(
                       () => openBook(m.bookId, m.pageId),

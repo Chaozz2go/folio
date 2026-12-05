@@ -1,3 +1,4 @@
+import { requestComment } from "../comments/openComment";
 import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AtSign, Check, ChevronDown, ChevronRight, ListChecks, Plus, Repeat, Users, X } from "lucide-react";
@@ -157,6 +158,7 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
     requestLeave(() => {
       const here = team?.area ?? "privat";
       const go = () => {
+        if (t.comment) requestComment(t.pageId, t.comment);
         openBook(t.bookId, t.pageId);
         const text = t.text;
         if (!text || t.comment) return;

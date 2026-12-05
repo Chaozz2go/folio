@@ -14,6 +14,10 @@ Oder über die Seitenleiste:
 
 Die Stelle ist danach im Text gelb unterstrichen; ein Klick darauf öffnet den Kommentar. Andere können **antworten** oder ihn als **erledigt** markieren. Erledigte bleiben einsehbar, sind aber eingeklappt. Löschen kann nur, wer den Kommentar geschrieben hat, und Folio fragt vorher nach.
 
+### Jemanden direkt fragen
+
+Schreibst du im Kommentar `@` und den Anfang eines Namens, schlägt Folio die Namen aus dem Team vor. Pfeiltasten und Enter (oder ein Klick) übernehmen einen. Der Kommentar steht dann bei dieser Person unter **Meine Aufgaben → Erwähnungen**, egal in welchem Buch, auch bei PDFs, Akten und Heften. Ein Klick dort öffnet die Seite gleich beim Kommentar, so dass sie direkt antworten kann. Ist der Kommentar erledigt, verschwindet er aus ihrer Liste.
+
 > [!NOTE]
 > Kommentieren sperrt die Seite nicht. Die Kommentare liegen neben der Seite und folgen ihr, wenn sie umbenannt oder verschoben wird. In der Kapitelleiste zeigt eine kleine Sprechblase, wo offene Kommentare sind.
 
