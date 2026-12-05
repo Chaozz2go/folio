@@ -71,7 +71,7 @@ describe("LogbookOverview", () => {
     const input = screen.getByLabelText("Neuer Eintrag im Logbuch von FS01");
     fireEvent.change(input, { target: { value: "Platte getauscht" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
-    expect(api.appendLog).toHaveBeenCalledWith("L/01 Server/FS01.md", "Platte getauscht", "Wartung");
+    expect(api.appendLog).toHaveBeenCalledWith("L/01 Server/FS01.md", "Platte getauscht", "Wartung", expect.any(Date));
     expect(api.logbookOverview).toHaveBeenCalledTimes(2);
   });
 

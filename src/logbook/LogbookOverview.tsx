@@ -106,8 +106,8 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
             kinds={LOG_KINDS}
             label={`Neuer Eintrag im Logbuch von ${chosen.title}`}
             placeholder={`Was wurde an ${chosen.title} gemacht? Enter trägt es mit Datum, Uhrzeit und Namen ein. Strg+V fügt einen Screenshot an, Dateien per Büroklammer oder hineinziehen.`}
-            submit={async (text, kind) => {
-              await appendLog(chosen.pageId, text, LOG_KINDS.find((k) => k.id === kind)?.label ?? null);
+            submit={async (text, kind, _important, at) => {
+              await appendLog(chosen.pageId, text, LOG_KINDS.find((k) => k.id === kind)?.label ?? null, at);
               load();
             }}
             onError={onError}

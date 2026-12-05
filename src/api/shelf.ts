@@ -260,8 +260,9 @@ export const createIncident = (bookId: string, title: string, priority: string, 
   invoke<string>("create_incident", { bookId, title, priority, systems });
 export const listIncidents = (bookId: string) => invoke<Incident[]>("list_incidents", { bookId });
 /** Adds an entry with time and name to the timeline on disk. */
-export const appendTimeline = (pageId: string, text: string, kind: string | null = null, important = false) =>
-  invoke<void>("append_timeline", { pageId, text, kind, important });
+/** `at`: when it happened (an entry written later), else now. */
+export const appendTimeline = (pageId: string, text: string, kind: string | null = null, important = false, at: Date | null = null) =>
+  invoke<void>("append_timeline", { pageId, text, kind, important, at: at ? at.getTime() : null });
 /** The tasks (`- [ ] …`) of the checklist for `priority` in the book's "Vorgaben". */
 export const incidentChecklist = (bookId: string, priority: string) =>
   invoke<string[]>("incident_checklist", { bookId, priority });
@@ -322,6 +323,7 @@ export const createLogbook = (title: string, regal: string | null = null) => inv
 /** A page for a server in a logbook; returns its id. */
 export const addServer = (bookId: string, name: string) => invoke<string>("add_server", { bookId, name });
 /** Puts an entry at the top of a server's logbook (straight into the file). `kind` is the label. */
-export const appendLog = (pageId: string, text: string, kind: string | null) => invoke<void>("append_log", { pageId, text, kind });
+export const appendLog = (pageId: string, text: string, kind: string | null, at: Date | null = null) =>
+  invoke<void>("append_log", { pageId, text, kind, at: at ? at.getTime() : null });
 /** All server logbooks of the open shelf: each server with its last entry, and the newest entries. */
 export const logbookOverview = () => invoke<LogbookOverview>("logbook_overview");

@@ -223,7 +223,7 @@ export function IncidentBar({
       return;
     }
     // Reading (or someone else edits): straight into the file; an open editor elsewhere takes it over.
-    await appendTimeline(pageId, text, kind as Kind | null, important);
+    await appendTimeline(pageId, text, kind as Kind | null, important, now);
     await ctx.reload();
   };
   const fix = timeToFix(f);

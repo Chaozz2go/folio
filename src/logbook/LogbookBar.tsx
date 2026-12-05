@@ -24,7 +24,7 @@ export function LogbookBar({ ctx, pageId, bookId, server, userName, onError }: P
       return;
     }
     // Reading (or someone else edits): straight into the file; an open editor elsewhere takes it over.
-    await appendLog(pageId, text, LOG_KINDS.find((k) => k.id === kind)?.label ?? null);
+    await appendLog(pageId, text, LOG_KINDS.find((k) => k.id === kind)?.label ?? null, now);
     await ctx.reload();
   };
   return (

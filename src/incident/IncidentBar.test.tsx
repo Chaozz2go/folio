@@ -153,6 +153,7 @@ describe("IncidentBar", () => {
       expect.stringMatching(/^Fehlermeldung im OWA\n!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/screenshot-1\.png\)$/),
       null,
       false,
+      expect.any(Date),
     );
     expect(screen.queryByRole("img", { name: /Screenshot/ })).toBeNull();
   });
@@ -175,7 +176,7 @@ describe("IncidentBar", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
     });
-    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Mitschnitt vom Core-Switch\n[📎 capture.pcap](../dateien/capture.pcap)", null, false);
+    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Mitschnitt vom Core-Switch\n[📎 capture.pcap](../dateien/capture.pcap)", null, false, expect.any(Date));
     expect(screen.queryByText("capture.pcap")).toBeNull();
   });
 
@@ -236,7 +237,7 @@ describe("IncidentBar", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
     });
-    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", expect.stringMatching(/^!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/b\.png\)$/), null, false);
+    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", expect.stringMatching(/^!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/b\.png\)$/), null, false, expect.any(Date));
   });
 
   it("while someone else edits: fields stay, entries go to the file", async () => {
@@ -250,7 +251,7 @@ describe("IncidentBar", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
     });
-    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Info verschickt", "kommunikation", false);
+    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Info verschickt", "kommunikation", false, expect.any(Date));
     expect(ctx.reload).toHaveBeenCalled();
   });
 

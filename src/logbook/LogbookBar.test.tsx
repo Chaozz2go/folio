@@ -44,7 +44,7 @@ describe("LogbookBar", () => {
     const input = screen.getByLabelText("Neuer Eintrag im Logbuch von DC01");
     fireEvent.change(input, { target: { value: "Neustart" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
-    expect(api.appendLog).toHaveBeenCalledWith("L/01 Server/01 DC01.md", "Neustart", null);
+    expect(api.appendLog).toHaveBeenCalledWith("L/01 Server/01 DC01.md", "Neustart", null, expect.any(Date));
     expect(ctx.reload).toHaveBeenCalled();
   });
 });

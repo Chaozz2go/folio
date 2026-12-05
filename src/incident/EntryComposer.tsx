@@ -5,12 +5,23 @@ import { markdownDestination } from "../editor/BookImage";
 import { listsFromHtml } from "./pasteList";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+/** When it happened: "09:12" today, or yesterday when that is still ahead. */
+export function eventTime(time: string, now: Date): Date {
+  const [h, m] = time.split(":").map(Number);
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  if (at.getTime() > now.getTime()) at.setDate(at.getDate() - 1);
+  return at;
+}
 const IMAGE_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
 interface Draft {
   entry: string;
   kind: string | null;
   important: boolean;
+  /** When it happened ("09:12"), when not just now. */
+  when: string;
   shots: { href: string; preview: string }[];
   attached: { href: string; name: string }[];
 }
@@ -58,6 +69,7 @@ export function EntryComposer({
   const [entry, setEntry] = useState(draft?.entry ?? "");
   const [kind, setKind] = useState<string | null>(draft?.kind ?? null);
   const [important, setImportant] = useState(draft?.important ?? false);
+  const [when, setWhen] = useState(draft?.when ?? "");
   const [sending, setSending] = useState(false);
   const [storing, setStoring] = useState(0);
   const [shots, setShots] = useState<{ href: string; preview: string }[]>(draft?.shots ?? []);
@@ -67,9 +79,9 @@ export function EntryComposer({
   // The draft follows every change; nothing begun, nothing kept.
   useEffect(() => {
     if (!draftKey) return;
-    if (begun || kind || important) drafts.set(draftKey, { entry, kind, important, shots, attached });
+    if (begun || kind || important || when) drafts.set(draftKey, { entry, kind, important, when, shots, attached });
     else drafts.delete(draftKey);
-  }, [draftKey, begun, entry, kind, important, shots, attached]);
+  }, [draftKey, begun, entry, kind, important, when, shots, attached]);
   // Previews are freed when the composer goes, unless a draft still shows them later.
   const shotsRef = useRef(shots);
   shotsRef.current = shots;
@@ -87,6 +99,7 @@ export function EntryComposer({
     setEntry("");
     setKind(null);
     setImportant(false);
+    setWhen("");
     setShots([]);
     setAttached([]);
     if (draftKey) drafts.delete(draftKey);
@@ -124,28 +137,33 @@ export function EntryComposer({
 
   const addEntry = async () => {
     const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const time = hhmm(now);
+    // Written down later than it happened: the entry gets the time it happened, and says so.
+    const at = when ? eventTime(when, now) : now;
+    const late = hhmm(at) !== time || at.getDate() !== now.getDate() ? ` _(nachgetragen ${time})_` : "";
     // The text, then each screenshot on a line of its own (inside the same entry).
     const text = [
-      entry.trim(),
+      entry.trim() ? entry.trim() + late : late.trim(),
       ...shots.map((s) => `![Screenshot ${time}](${markdownDestination(s.href)})`),
       ...attached.map((f) => `[📎 ${f.name.replace(/([[\]\\])/g, "\\$1")}](${markdownDestination(f.href)})`),
     ]
       .filter(Boolean)
       .join("\n");
+    if (!entry.trim() && !shots.length && !attached.length) return;
     // A picture still being stored would land in the next entry.
     if (!text || sending || storing > 0) return;
     const done = () => {
       if (draftKey) drafts.delete(draftKey);
       setEntry("");
       setImportant(false);
+      setWhen("");
       for (const s of shots) if (s.preview) URL.revokeObjectURL(s.preview);
       setShots([]);
       setAttached([]);
     };
     setSending(true);
     try {
-      await submit(text, kind, important, now);
+      await submit(text, kind, important, at);
       done();
     } catch (e) {
       onError(`Eintrag nicht gespeichert: ${errText(e)}`);
@@ -242,6 +260,14 @@ export function EntryComposer({
                 }}
               />
             </label>
+            <input
+              type="time"
+              className="incident-when"
+              aria-label="Uhrzeit des Ereignisses"
+              title="Wann ist es passiert? Leer: jetzt. Später eingetragen, steht „nachgetragen“ dabei."
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
+            />
             {begun && (
               <button type="button" className="incident-btn incident-discard" aria-label="Entwurf verwerfen" title="Entwurf verwerfen" disabled={sending} onClick={discard}>
                 <X size={15} />

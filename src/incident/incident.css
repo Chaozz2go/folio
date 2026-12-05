@@ -944,3 +944,15 @@
 .tl-notiz { --kind: #8a867f; }
 .tl-note .kind-dot,
 .kind-dot.tl-note { --kind: #8a867f; }
+
+.incident-entry-row .incident-when {
+  width: 5.6em;
+  align-self: stretch;
+  padding: 0 4px;
+  border: 1px solid var(--c-border, #ddd);
+  border-radius: 6px;
+  background: var(--c-surface, #fff);
+  color: var(--c-text-2, #555);
+  font: inherit;
+  font-size: 13px;
+}

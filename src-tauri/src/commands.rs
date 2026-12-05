@@ -670,7 +670,13 @@ pub async fn move_page_to_area(
 }
 
 /// A timeline entry: `**01.12. 14:07** Anna · Maßnahme · wichtig: text` (same format as the frontend's).
-fn timeline_line(user: &str, text: &str, kind: Option<&str>, important: bool) -> String {
+/// When an entry happened: `at` (ms since 1970, a time entered later), else now.
+fn entry_time(at: Option<i64>) -> chrono::DateTime<chrono::Local> {
+    use chrono::TimeZone;
+    at.and_then(|ms| chrono::Local.timestamp_millis_opt(ms).single()).unwrap_or_else(chrono::Local::now)
+}
+
+fn timeline_line(user: &str, text: &str, kind: Option<&str>, important: bool, at: Option<i64>) -> String {
     let kind = match kind {
         Some("beobachtung") => Some("Beobachtung"),
         Some("massnahme") => Some("Maßnahme"),
@@ -679,7 +685,7 @@ fn timeline_line(user: &str, text: &str, kind: Option<&str>, important: bool) ->
         _ => None,
     };
     let who: Vec<&str> = [Some(user), kind, important.then_some("wichtig")].into_iter().flatten().collect();
-    format!("**{}** {}: {}", chrono::Local::now().format("%d.%m. %H:%M"), who.join(" · "), text.trim())
+    format!("**{}** {}: {}", entry_time(at).format("%d.%m. %H:%M"), who.join(" · "), text.trim())
 }
 
 /// Puts a book just made into the Regal `regal`; a refused Regal leaves no book behind.
@@ -797,12 +803,18 @@ pub async fn add_server(state: State<'_, AppState>, book_id: String, name: Strin
 /// Puts an entry at the top of a server's logbook, straight into the file (the page is not
 /// open for editing here; an open editor elsewhere takes it over).
 #[tauri::command]
-pub async fn append_log(state: State<'_, AppState>, page_id: String, text: String, kind: Option<String>) -> Result<(), String> {
+pub async fn append_log(
+    state: State<'_, AppState>,
+    page_id: String,
+    text: String,
+    kind: Option<String>,
+    at: Option<i64>,
+) -> Result<(), String> {
     if text.trim().is_empty() {
         return Ok(());
     }
     let root = root_of(&state)?;
-    let now = chrono::Local::now().format("%d.%m.%Y %H:%M").to_string();
+    let now = entry_time(at).format("%d.%m.%Y %H:%M").to_string();
     let line = shelf::logbook::log_line(&me_of(&state).user, &text, kind.as_deref(), &now);
     let old = s(shelf::ops::read_page(&root, &page_id))?.replace("\r\n", "\n");
     let new = shelf::logbook::add_log_line(&old, &line);
@@ -832,7 +844,7 @@ pub async fn create_incident(
     let root = root_of(&state)?;
     let user = me_of(&state).user;
     let now = chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
-    let opened = timeline_line(&user, "Incident eröffnet", Some("entscheidung"), false);
+    let opened = timeline_line(&user, "Incident eröffnet", Some("entscheidung"), false, None);
     mark_own(&state, &book_id);
     let result = s(shelf::incident::create(
         &root,
@@ -865,12 +877,13 @@ pub async fn append_timeline(
     text: String,
     kind: Option<String>,
     important: Option<bool>,
+    at: Option<i64>,
 ) -> Result<(), String> {
     if text.trim().is_empty() {
         return Ok(());
     }
     let root = root_of(&state)?;
-    let line = timeline_line(&me_of(&state).user, &text, kind.as_deref(), important.unwrap_or(false));
+    let line = timeline_line(&me_of(&state).user, &text, kind.as_deref(), important.unwrap_or(false), at);
     let old = s(shelf::ops::read_page(&root, &page_id))?.replace("\r\n", "\n");
     let new = shelf::incident::add_timeline_line(&old, &line);
     let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
