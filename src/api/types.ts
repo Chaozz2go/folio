@@ -41,6 +41,8 @@ export interface Comment {
   at: number;
   resolved: boolean;
   resolvedBy?: string | null;
+  /** In a PDF: the marked place (a passage or a drawn area). */
+  area?: { page: number; rects: [number, number, number, number][] } | null;
 }
 
 /** A page someone else changed in the team's shelf. */

@@ -17,6 +17,15 @@ Die Stelle ist danach im Text gelb unterstrichen; ein Klick darauf öffnet den K
 > [!NOTE]
 > Kommentieren sperrt die Seite nicht. Die Kommentare liegen neben der Seite und folgen ihr, wenn sie umbenannt oder verschoben wird. In der Kapitelleiste zeigt eine kleine Sprechblase, wo offene Kommentare sind.
 
+### In PDFs und Akten
+
+Auch in PDFs, etwa den Dokumenten einer Akte, lassen sich Stellen markieren und kommentieren:
+
+- **Text markieren:** Hat die PDF echten Text, ziehst du mit der Maus darüber; neben der Markierung erscheint **Kommentieren**.
+- **Bereich markieren:** Bei reinen Scans ohne Text klickst du oben in der Leiste auf **Bereich markieren** und ziehst ein Rechteck über die Stelle, zum Beispiel über eine fehlende Unterschrift.
+
+Danach öffnet sich rechts der Kommentar dazu. Die Stelle bleibt gelb hinterlegt, solange der Kommentar offen ist; ein Klick darauf zeigt den Kommentar, ein Klick auf „Markierter Bereich auf Seite 2“ im Kommentar springt zur Stelle. Markierungen und Kommentare speichert Folio neben der PDF: Die Datei selbst bleibt unverändert, auch beim Drucken der Akte sind sie nicht zu sehen. Im Team sehen alle dieselben Markierungen.
+
 ## Was ist neu?
 
 Im Team-Bereich steht oben im Regal **Neu im Team**: welche Seiten die anderen in den letzten Tagen angelegt, geändert oder kommentiert haben. Ein Punkt hinter einem Buchtitel bedeutet: Hier hat sich seit deinem letzten Besuch etwas getan. Sobald du das Buch öffnest, verschwindet er.

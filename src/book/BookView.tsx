@@ -20,6 +20,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Lock, Minimize2, PanelLeftOpen, Pe
 import { useFullscreen } from "./useFullscreen";
 import { HefteView, type Incoming } from "../hefte/HefteView";
 import { EpubView } from "../epub/EpubView";
+import type { PdfArea } from "../comments/pdfAreas";
 import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
@@ -582,7 +583,12 @@ export function BookView() {
     return () => window.removeEventListener(COMMENTS_CHANGED, loadCommentCounts);
   }, [loadCommentCounts]);
   const [activeComment, setActiveComment] = useState<string | null>(null);
-  useEffect(() => setActiveComment(null), [page?.id]);
+  /** A place just marked in a PDF: the comments panel opens to comment on it. */
+  const [pdfMark, setPdfMark] = useState<{ quote: string; area: PdfArea; n: number } | null>(null);
+  useEffect(() => {
+    setActiveComment(null);
+    setPdfMark(null);
+  }, [page?.id]);
   useEffect(() => {
     const onClick = (e: Event) => {
       // Two books side by side: the comment was clicked in the half in front.
@@ -611,6 +617,7 @@ export function BookView() {
         onOpenBookmark={(id) => void leave(() => openBook(bookId, id))}
         userName={team?.userName ?? ""}
         activeComment={activeComment}
+        pendingMark={pdfMark}
         openComments={commentCounts.get(page.id) ?? 0}
         onCommentsChanged={loadCommentCounts}
         onError={setError}
@@ -1049,6 +1056,16 @@ export function BookView() {
                 title={page.title}
                 paged={fullscreen.on && paneActive}
                 shelf={shelfPath ?? undefined}
+                onMark={(m) => {
+                  setPdfMark({ ...m, n: Date.now() });
+                  setPanelTab("comments");
+                  setDetailsOpen(true);
+                }}
+                onOpenComment={(id) => {
+                  setActiveComment(id);
+                  setPanelTab("comments");
+                  setDetailsOpen(true);
+                }}
                 onPastEnd={() => turnPage("next")}
                 onBeforeStart={() => turnPage("prev")}
                 onError={setError}

@@ -290,8 +290,8 @@ export const teamChanges = (days = 7) => invoke<TeamChange[]>("team_changes", { 
 
 // --- Kommentare ---
 export const listComments = (pageId: string) => invoke<Comment[]>("list_comments", { pageId });
-export const addComment = (pageId: string, quote: string, text: string, parent: string | null = null) =>
-  invoke<Comment>("add_comment", { pageId, quote, text, parent });
+export const addComment = (pageId: string, quote: string, text: string, parent: string | null = null, area: Comment["area"] = null) =>
+  invoke<Comment>("add_comment", { pageId, quote, text, parent, area });
 export const resolveComment = (pageId: string, id: string, resolved: boolean) =>
   invoke<Comment>("resolve_comment", { pageId, id, resolved });
 export const deleteComment = (pageId: string, id: string) => invoke<void>("delete_comment", { pageId, id });

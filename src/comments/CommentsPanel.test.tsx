@@ -113,3 +113,47 @@ describe("CommentsPanel", () => {
     expect(screen.getByText("Erledigt von Tom")).toBeInTheDocument();
   });
 });
+
+describe("CommentsPanel on a PDF", () => {
+  const PDF = "A/01 Akte/01 Antrag.pdf";
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.listComments.mockResolvedValue([]);
+  });
+  afterEach(cleanup);
+
+  it("comments on the place marked in the PDF", async () => {
+    const area = { page: 1, rects: [[0.1, 0.2, 0.3, 0.05]] as [number, number, number, number][] };
+    api.addComment.mockResolvedValue(c("n"));
+    const saved: string[] = [];
+    const heard = (e: Event) => saved.push((e as CustomEvent<string>).detail);
+    window.addEventListener("folio:comments-saved", heard);
+    render(<CommentsPanel pageId={PDF} editor={null} userName="Chris" pendingMark={{ quote: "", area, n: 1 }} onError={vi.fn()} />);
+    await act(async () => {});
+    expect(screen.getByText("Zum markierten Bereich auf Seite 2")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Neuer Kommentar" })).toHaveFocus();
+    fireEvent.change(screen.getByRole("textbox", { name: "Neuer Kommentar" }), { target: { value: "Unterschrift fehlt" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kommentieren" })));
+    expect(api.addComment).toHaveBeenCalledWith(PDF, "", "Unterschrift fehlt", null, area);
+    expect(saved).toContain(PDF);
+    window.removeEventListener("folio:comments-saved", heard);
+  });
+
+  it("takes marked text as the passage, and shows a comment's place on request", async () => {
+    const area = { page: 0, rects: [[0.1, 0.1, 0.2, 0.02]] as [number, number, number, number][] };
+    api.listComments.mockResolvedValue([c("a", { quote: "Einkommen 2025", area }), c("b", { area: { page: 2, rects: [[0, 0, 0.5, 0.5]] } })]);
+    const asked: unknown[] = [];
+    const heard = (e: Event) => asked.push((e as CustomEvent).detail);
+    window.addEventListener("folio:pdf-show", heard);
+    render(<CommentsPanel pageId={PDF} editor={null} userName="Chris" pendingMark={{ quote: "Datum der Antragstellung", area, n: 1 }} onError={vi.fn()} />);
+    await act(async () => {});
+    expect(screen.getByText("Zu „Datum der Antragstellung“")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "„Einkommen 2025“" }));
+    fireEvent.click(screen.getByRole("button", { name: "Markierter Bereich auf Seite 3" }));
+    expect(asked).toEqual([
+      { pageId: PDF, area },
+      { pageId: PDF, area: { page: 2, rects: [[0, 0, 0.5, 0.5]] } },
+    ]);
+    window.removeEventListener("folio:pdf-show", heard);
+  });
+});

@@ -29,6 +29,28 @@ pub struct Comment {
     pub resolved: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved_by: Option<String>,
+    /// In a PDF: the marked place (a text passage or a drawn area), on which page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<PdfArea>,
+}
+
+/// A place in a PDF page: rectangles as fractions of the page (x, y, width, height, 0 … 1).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PdfArea {
+    /// The PDF page, from 0.
+    pub page: u32,
+    pub rects: Vec<[f64; 4]>,
+}
+
+impl PdfArea {
+    /// Within the page and not too many pieces (a passage over many lines is still fine).
+    fn checked(self) -> Result<PdfArea> {
+        let fine = |r: &[f64; 4]| r.iter().all(|v| v.is_finite() && (-0.01..=1.01).contains(v)) && r[2] > 0.0 && r[3] > 0.0;
+        if self.rects.is_empty() || self.rects.len() > 200 || !self.rects.iter().all(fine) {
+            return Err(ShelfError::Invalid("Die markierte Stelle liegt nicht auf der Seite.".into()));
+        }
+        Ok(self)
+    }
 }
 
 fn page_dir(root: &Path, page_id: &str) -> Result<PathBuf> {
@@ -59,6 +81,23 @@ pub fn list(root: &Path, page_id: &str) -> Result<Vec<Comment>> {
 /// Adds a comment (or, with `parent`, an answer); returns it.
 #[allow(clippy::too_many_arguments)]
 pub fn add(root: &Path, page_id: &str, quote: &str, text: &str, parent: Option<&str>, user: &str, now: u64, token: &str) -> Result<Comment> {
+    add_at(root, page_id, quote, None, text, parent, user, now, token)
+}
+
+/// Like `add`, for a marked place in a PDF.
+#[allow(clippy::too_many_arguments)]
+pub fn add_at(
+    root: &Path,
+    page_id: &str,
+    quote: &str,
+    area: Option<PdfArea>,
+    text: &str,
+    parent: Option<&str>,
+    user: &str,
+    now: u64,
+    token: &str,
+) -> Result<Comment> {
+    let area = area.map(PdfArea::checked).transpose()?;
     let text = text.trim();
     if text.is_empty() {
         return Err(ShelfError::Invalid("Der Kommentar ist leer.".into()));
@@ -75,6 +114,7 @@ pub fn add(root: &Path, page_id: &str, quote: &str, text: &str, parent: Option<&
         at: now,
         resolved: false,
         resolved_by: None,
+        area,
     };
     let path = file(root, page_id, &comment.id)?;
     fs::create_dir_all(path.parent().unwrap_or(root))?;
@@ -199,5 +239,23 @@ mod tests {
         });
         after_renames(root, &log);
         assert_eq!(list(root, "B/02 Kapitel/01 Seite.md").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_comment_on_a_marked_place_in_a_pdf_keeps_the_place() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
+        fs::create_dir_all(root.join("A/01 Akte")).unwrap();
+        fs::write(root.join("A/01 Akte/01 Antrag.pdf"), "%PDF").unwrap();
+        let area = PdfArea { page: 1, rects: vec![[0.1, 0.2, 0.3, 0.05], [0.1, 0.25, 0.2, 0.05]] };
+        let c = add_at(root, "A/01 Akte/01 Antrag.pdf", "Einkommen 2025", Some(area.clone()), "Stimmt das?", None, "Chris", 5, "a").unwrap();
+        assert_eq!(c.area.as_ref(), Some(&area));
+        assert_eq!(list(root, "A/01 Akte/01 Antrag.pdf").unwrap()[0].area.as_ref(), Some(&area));
+        // Off the page: refused.
+        let off = PdfArea { page: 0, rects: vec![[0.5, 0.5, 2.0, 0.1]] };
+        assert!(add_at(root, "A/01 Akte/01 Antrag.pdf", "", Some(off), "x", None, "Chris", 6, "b").is_err());
+        // A comment without a place stays as it was.
+        let plain = add(root, "A/01 Akte/01 Antrag.pdf", "", "Ganze Seite", None, "Chris", 7, "c").unwrap();
+        assert!(serde_json::to_string(&plain).unwrap().find("area").is_none());
     }
 }
