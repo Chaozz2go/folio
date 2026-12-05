@@ -128,7 +128,7 @@ pub fn reopen(md: &str, done: &Done) -> Result<String, String> {
         // Back already (Ctrl+Z, a page not saved): nothing to do.
         let lo = at.saturating_sub(2);
         let hi = (at + 2).min(lines.len());
-        if lines[lo..hi].iter().any(|l| *l == done.line) {
+        if lines[lo..hi].contains(&done.line) {
             let out = lines.join("\n");
             return Ok(if crlf { out.replace('\n', "\r\n") } else { out });
         }
