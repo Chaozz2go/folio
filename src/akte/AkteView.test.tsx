@@ -156,7 +156,52 @@ describe("AkteView", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Drucken" }));
     });
     expect(merge.mergeDocuments.mock.calls[0][0].map((f) => f.name)).toEqual(["02 Einkommensnachweis.pdf"]);
-    expect(within(dialog).getByRole("alert")).toHaveTextContent("01 Erstantrag.pdf");
+    // Nothing goes out incomplete without asking.
+    expect(api.printPdf).not.toHaveBeenCalled();
+    const alert = within(dialog).getByRole("alert");
+    expect(alert).toHaveTextContent("1 von 2 Dokumenten bereit. Es fehlt: 01 Erstantrag.pdf");
+    // Tried again: still missing. Then on with the one there is.
+    await act(async () => {
+      fireEvent.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+    });
+    expect(merge.mergeDocuments).toHaveBeenCalledTimes(2);
+    expect(api.printPdf).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Mit 1 Dokument fortfahren" }));
+    });
+    expect(api.printPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before saving an incomplete PDF too, and saves where chosen", async () => {
+    merge.mergeDocuments.mockImplementation(async () => ({ pdf: new Uint8Array([1]), skipped: [] }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: !url.includes("01 Erstantrag"), arrayBuffer: async () => new ArrayBuffer(4) })));
+    const dialogApi = await import("@tauri-apps/plugin-dialog");
+    vi.mocked(dialogApi.save).mockResolvedValue("C:/out.pdf");
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: /Akte drucken/ }));
+    const dialog = screen.getByRole("dialog", { name: "Akte drucken" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Speichern unter…" }));
+    });
+    expect(api.saveExport).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Mit 1 Dokument fortfahren" }));
+    });
+    expect(api.saveExport).toHaveBeenCalledWith("C:/out.pdf", expect.any(Uint8Array));
+  });
+
+  it("chooses all or none at once and counts the chosen", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: /Akte drucken/ }));
+    const dialog = screen.getByRole("dialog", { name: "Akte drucken" });
+    expect(within(dialog).getByText("2 von 2 ausgewählt")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keine" }));
+    expect(within(dialog).getAllByRole("checkbox").some((b) => (b as HTMLInputElement).checked)).toBe(false);
+    expect(within(dialog).getByText("0 von 2 ausgewählt")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getAllByRole("checkbox")[1]);
+    expect(within(dialog).getByText("1 von 2 ausgewählt")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alle" }));
+    expect(within(dialog).getByText("2 von 2 ausgewählt")).toBeInTheDocument();
   });
 
   it("says why the order may be off", async () => {

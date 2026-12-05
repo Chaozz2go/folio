@@ -221,3 +221,26 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.akte-print-choose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+  color: var(--c-text-3, #888);
+  font-size: 13px;
+}
+.akte-print-choose span {
+  margin-right: auto;
+}
+.akte-print-choose button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-link, #2f5d4a);
+  font-size: 13px;
+  cursor: pointer;
+}
+.akte-print-held p {
+  margin: 0 0 6px;
+}
