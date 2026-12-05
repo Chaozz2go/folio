@@ -2315,3 +2315,18 @@ html.folio-fullscreen .book-pane:has(.book-fullscreen) {
   font-size: 12.5px;
   white-space: nowrap;
 }
+
+/* The line a click from a task, a log entry or the search led to. */
+.ProseMirror .jump-flash {
+  animation: jump-flash 2s ease-out;
+  border-radius: 4px;
+}
+@keyframes jump-flash {
+  0%,
+  35% {
+    background: color-mix(in srgb, var(--accent, #2f5d4a) 22%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}

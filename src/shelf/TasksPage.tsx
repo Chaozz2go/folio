@@ -1,3 +1,4 @@
+import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AtSign, ListChecks, Plus, Repeat, Users } from "lucide-react";
 import { addTask, completeTask, finishMention, myMentions, myTasks, teamMembers } from "../api/shelf";
@@ -117,15 +118,17 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
     }
   };
 
-  const open = (t: { area: MyTask["area"]; bookId: string; pageId: string }) =>
+  /** Opens the page right at the task's (or mention's) line. */
+  const open = (t: { area: MyTask["area"]; bookId: string; pageId: string; text?: string; comment?: string | null }) =>
     requestLeave(() => {
       const here = team?.area ?? "privat";
+      const go = () => {
+        openBook(t.bookId, t.pageId);
+        if (t.text && !t.comment) requestJump(t.pageId, t.text);
+      };
       if (t.area !== here && switchArea) {
-        switchArea(t.area).then(
-          () => openBook(t.bookId, t.pageId),
-          (e) => onError(errText(e)),
-        );
-      } else openBook(t.bookId, t.pageId);
+        switchArea(t.area).then(go, (e) => onError(errText(e)));
+      } else go();
     });
 
   return (

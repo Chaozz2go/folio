@@ -20,6 +20,8 @@ vi.mock("../api/shelf", () => ({
 }));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
+const jump = vi.hoisted(() => vi.fn());
+vi.mock("../search/jump", () => ({ requestJump: jump }));
 
 const today = new Date();
 const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
@@ -80,6 +82,8 @@ describe("TasksPage", () => {
     expect(screen.queryByText("Heute", { selector: ".task-text span" })).toBeNull();
     fireEvent.click(screen.getByText("Irgendwann"));
     expect(app.openBook).toHaveBeenCalledWith("B", "B/01 K/01 Irgendwann.md");
+    // … right at the task's line.
+    expect(jump).toHaveBeenCalledWith("B/01 K/01 Irgendwann.md", "Irgendwann");
     await act(async () => {
       fireEvent.click(screen.getByText("Team-Sache"));
     });

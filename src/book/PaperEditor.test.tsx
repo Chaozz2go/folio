@@ -172,6 +172,16 @@ describe("PaperEditor", () => {
     expect(ed.state.doc.textBetween(from, to)).toBe("gleich bleiben, ermüden");
   });
 
+  it("lights up the line it jumped to for a moment", async () => {
+    requestJump(PAGE, "Drucker tauschen");
+    const { ref } = await renderEditor("- [ ] Erst\n- [ ] @Patrick Drucker tauschen\n");
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    const lit = ref.current!.editor!.view.dom.querySelector(".jump-flash");
+    expect(lit?.textContent).toContain("Drucker tauschen");
+    await act(() => vi.advanceTimersByTimeAsync(2500));
+    expect(ref.current!.editor!.view.dom.querySelector(".jump-flash")).toBeNull();
+  });
+
   it("jumps within the page that is already open", async () => {
     const { ref } = await renderEditor("Eins.\n\nZwei drei.\n");
     await act(async () => {

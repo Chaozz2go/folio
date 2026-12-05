@@ -1,3 +1,4 @@
+import { JumpFlash } from "./JumpFlash";
 import type { Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
@@ -38,6 +39,7 @@ export interface ExtensionOptions {
 /** The single extension set used by the editor UI and by Markdown parse/serialize. */
 export function createExtensions(opts: ExtensionOptions): Extensions {
   return [
+    JumpFlash,
     // TipTap 3's StarterKit already bundles Underline and Link; configure them here
     // instead of registering the standalone packages a second time.
     StarterKit.configure({

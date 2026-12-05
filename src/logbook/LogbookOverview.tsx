@@ -1,3 +1,4 @@
+import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NotebookPen, Paperclip, Plus } from "lucide-react";
 import { addServer, appendLog, createLogbook, logbookOverview } from "../api/shelf";
@@ -54,7 +55,15 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
 
   const servers = data?.servers ?? [];
   const chosen = servers.find((s) => s.pageId === server) ?? servers[0];
-  const open = (bookId: string, pageId: string) => requestLeave(() => openBook(bookId, pageId));
+  const open = (bookId: string, pageId: string, entry?: LogEntry) =>
+    requestLeave(() => {
+      openBook(bookId, pageId);
+      // Right at the entry: its time, who, and the first words say which one.
+      if (entry) {
+        const words = entry.text.replace(/[[\]()!*_`]/g, " ").split(/\s+/).filter(Boolean).slice(0, 10).join(" ");
+        requestJump(pageId, `${entry.time} ${entry.user} ${words}`);
+      }
+    });
 
   if (data && data.books.length === 0) {
     return (
@@ -165,7 +174,7 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
           <ul aria-label="Neueste Einträge">
             {shown.map((e: LogEntry, i) => (
               <li key={`${e.pageId}|${e.at}|${i}`}>
-                <button type="button" onClick={() => open(e.bookId, e.pageId)}>
+                <button type="button" onClick={() => open(e.bookId, e.pageId, e)}>
                   <span className={`kind-dot tl-${kindId(e.kind)}`} aria-hidden />
                   <span className="logbook-time">{e.time}</span>
                   <strong>{e.server}</strong>

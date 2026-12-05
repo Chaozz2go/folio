@@ -16,6 +16,7 @@ import {
 import { mediaKind } from "../editor/media";
 import { findInDoc, takeJump } from "../search/jump";
 import { createExtensions } from "../editor/extensions";
+import { flashAt } from "../editor/JumpFlash";
 import {
   hasLossyContent,
   parseMarkdown,
@@ -388,6 +389,8 @@ export function PaperEditor({
       const { node } = ed.view.domAtPos(match.from);
       const el = node instanceof Element ? node : node.parentElement;
       el?.scrollIntoView?.({ block: "center" });
+      // The line lights up for a moment, so the eye finds it.
+      flashAt(ed.view, match.from);
     }, 0);
   }, [pageId]);
 

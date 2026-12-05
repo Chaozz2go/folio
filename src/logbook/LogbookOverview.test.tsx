@@ -25,6 +25,8 @@ vi.mock("../api/shelf", () => ({
   saveFile: vi.fn(),
 }));
 const api = vi.mocked(shelfApi);
+const jump = vi.hoisted(() => vi.fn());
+vi.mock("../search/jump", () => ({ requestJump: jump }));
 
 const entry = (server: string, time: string, kind: string | null, text: string, extra: Partial<LogEntry> = {}): LogEntry => ({
   bookId: "L",
@@ -54,6 +56,22 @@ const DATA: Data = {
 // Every test starts without a draft from the one before.
 import { forgetDrafts } from "../incident/EntryComposer";
 afterEach(() => forgetDrafts());
+
+describe("LogbookOverview: a click on an entry", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.logbookOverview.mockResolvedValue(DATA);
+  });
+  afterEach(cleanup);
+
+  it("opens the server page right at that entry", async () => {
+    render(<LogbookOverview onError={vi.fn()} />);
+    const list = await screen.findByRole("list", { name: "Neueste Einträge" });
+    fireEvent.click(within(list).getByText("Neustart").closest("button")!);
+    expect(app.openBook).toHaveBeenCalledWith("L", "L/01 Server/DC01.md");
+    expect(jump).toHaveBeenCalledWith("L/01 Server/DC01.md", "02.12.2026 10:15 Anna Neustart");
+  });
+});
 
 describe("LogbookOverview", () => {
   beforeEach(() => {
