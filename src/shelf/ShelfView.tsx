@@ -176,6 +176,22 @@ function readIds(key: string): string[] {
   try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
 }
 
+/** Where each part of the shelf was left, for this session: back from a book, it is as it was. */
+interface Place {
+  filter: string;
+  query: string;
+  collapsed: string[];
+  scroll: number;
+}
+const places = new Map<string, Place>();
+/** The book opened from the shelf last: marked and focused on the way back. */
+let lastOpened: string | null = null;
+/** Forgets every place (tests; another shelf folder starts fresh by its key anyway). */
+export function forgetShelfPlaces() {
+  places.clear();
+  lastOpened = null;
+}
+
 export function ShelfView() {
   const { shelfPath, openBook, setShelfPath, view, team, forwardTabs, closeBookTabs } = useApp();
   /** A book's folder moved: recent pages and open tabs follow it. */
@@ -184,8 +200,9 @@ export function ShelfView() {
     forwardTabs?.(from, to);
   };
   const section = view.kind === "shelf" ? (view.section ?? "shelf") : "shelf";
-  const [filter, setFilter] = useState<string>("");
-  const [query, setQuery] = useState("");
+  const placeKey = `${shelfPath}|${team?.area ?? ""}|${section}`;
+  const [filter, setFilter] = useState<string>(() => places.get(placeKey)?.filter ?? "");
+  const [query, setQuery] = useState(() => places.get(placeKey)?.query ?? "");
   const [sort, setSort] = useState<SortKey>(() => {
     const v = readPref(SORT_KEY);
     return v === "modified" || v === "pages" ? v : "title";
@@ -209,9 +226,24 @@ export function ShelfView() {
       // only a convenience
     }
   };
-  const visitBook = (id: string) => openBook(id);
+  const visitBook = (id: string) => {
+    lastOpened = id;
+    openBook(id);
+  };
   const offerUndo = useOfferUndo();
   const [books, setBooks] = useState<BookSummary[]>([]);
+  // Once the books are there: the old scroll position, and the book just closed has the focus.
+  const placeBack = useRef(false);
+  useEffect(() => {
+    if (placeBack.current || books.length === 0) return;
+    placeBack.current = true;
+    const el = scrollRef.current;
+    if (el && scrollTop.current) el.scrollTop = scrollTop.current;
+    if (lastOpened) {
+      const btn = el?.querySelector<HTMLElement>(`[data-book-id="${CSS.escape(lastOpened)}"]`);
+      btn?.focus({ preventScroll: !!scrollTop.current });
+    }
+  }, [books]);
   // Folio's own changes (favourite, new, renamed, deleted) reach no watcher: tell the navigation.
   const shown = useRef<string | null>(null);
   useEffect(() => {
@@ -265,7 +297,25 @@ export function ShelfView() {
   }, []);
   const [backingUp, setBackingUp] = useState(false);
   /** Shelves folded away by the user (for this session). */
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(places.get(placeKey)?.collapsed ?? []));
+  // Kept as it changes, so leaving for a book (the view goes) loses nothing.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollTop = useRef(places.get(placeKey)?.scroll ?? 0);
+  useEffect(() => {
+    places.set(placeKey, { filter, query, collapsed: [...collapsed], scroll: scrollTop.current });
+  }, [placeKey, filter, query, collapsed]);
+  // Another part of the shelf (Akten, Hefte …): its own place.
+  const shownKey = useRef(placeKey);
+  useEffect(() => {
+    if (shownKey.current === placeKey) return;
+    shownKey.current = placeKey;
+    const p = places.get(placeKey);
+    setFilter(p?.filter ?? "");
+    setQuery(p?.query ?? "");
+    setCollapsed(new Set(p?.collapsed ?? []));
+    scrollTop.current = p?.scroll ?? 0;
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollTop.current;
+  }, [placeKey]);
 
   function toggleShelf(name: string) {
     setCollapsed((c) => {
@@ -387,7 +437,8 @@ export function ShelfView() {
       <div className="shelf-slot" key={b.id}>
         <button
           type="button"
-          className="shelf-book"
+          className={`shelf-book${b.id === lastOpened ? " last-opened" : ""}`}
+          data-book-id={b.id}
           onClick={() => visitBook(b.id)}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -731,7 +782,15 @@ export function ShelfView() {
   const looseCount = books.filter((b) => !b.regalFolder && !b.id.includes("/")).length;
   return (
     <div className="library">
-      <div className="library-scroll">
+      <div
+        className="library-scroll"
+        ref={scrollRef}
+        onScroll={(e) => {
+          scrollTop.current = e.currentTarget.scrollTop;
+          const p = places.get(placeKey);
+          if (p) p.scroll = scrollTop.current;
+        }}
+      >
         {error && (
           <div className="shelf-error" role="alert">
             <span>{error}</span>

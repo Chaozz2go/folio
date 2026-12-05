@@ -1881,3 +1881,10 @@
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 2px 16px;
 }
+
+/* The book just closed: easy to find on the way back. */
+.shelf-book.last-opened .shelf-book-cover {
+  outline: 2px solid var(--accent, #2f5d4a);
+  outline-offset: 3px;
+  border-radius: 3px;
+}

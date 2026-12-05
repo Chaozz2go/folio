@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { ShelfView, relativeDay } from "./ShelfView";
+import { ShelfView, forgetShelfPlaces, relativeDay } from "./ShelfView";
 import * as shelfApi from "../api/shelf";
 import * as dialogApi from "@tauri-apps/plugin-dialog";
 import type { BookSummary } from "../api/types";
@@ -77,6 +77,9 @@ const mk = (title: string, extra: Partial<BookSummary> = {}): BookSummary => ({
 
 // A book title shows on its cover and below it; tests use the caption below.
 const CAPTION = { selector: ".folio-book-caption" };
+
+// Each test starts with a shelf as never seen.
+beforeEach(() => forgetShelfPlaces());
 
 describe("ShelfView", () => {
   beforeEach(() => {
@@ -169,6 +172,26 @@ describe("ShelfView", () => {
     mockView = { kind: "shelf", section: "incidents" };
     render(<ShelfView />);
     expect(await screen.findByText(/Noch kein Incident-Buch/)).toBeInTheDocument();
+  });
+
+  it("comes back as it was left: Regal, search, scroll position, the book just opened", async () => {
+    api.scanShelf.mockResolvedValue([mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }), mk("IT/Netz", { title: "Netz", regal: "IT", regalFolder: true }), mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true })]);
+    api.listRegale.mockResolvedValue(["Code", "IT"]);
+    const first = render(<ShelfView />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Code/ }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Bücher durchsuchen" }), { target: { value: "o" } });
+    const scroller = document.querySelector(".library-scroll") as HTMLElement;
+    scroller.scrollTop = 420;
+    fireEvent.scroll(scroller);
+    fireEvent.click(screen.getByText("Go", CAPTION));
+    expect(mockOpenBook).toHaveBeenCalledWith("Code/Go");
+    first.unmount();
+    render(<ShelfView />);
+    expect(await screen.findByRole("tab", { name: /Code/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("searchbox", { name: "Bücher durchsuchen" })).toHaveValue("o");
+    await waitFor(() => expect((document.querySelector(".library-scroll") as HTMLElement).scrollTop).toBe(420));
+    await waitFor(() => expect(screen.getByText("Go", CAPTION).closest("button")).toHaveFocus());
+    expect(screen.getByText("Go", CAPTION).closest("button")).toHaveClass("last-opened");
   });
 
   it("lists the Hefte books under Hefte, and makes one from there", async () => {
@@ -608,6 +631,7 @@ describe("ShelfView", () => {
       expect(screen.getByText(/Kein Buch passt zu „netz“/)).toBeInTheDocument();
       // without a search, an empty Regal folder still says so (and can go)
       cleanup();
+      forgetShelfPlaces();
       api.listRegale.mockResolvedValue(["Arbeit", "Leer"]);
       render(<ShelfView />);
       await screen.findByText("Netzplan", CAPTION);
