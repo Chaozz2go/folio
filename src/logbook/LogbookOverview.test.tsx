@@ -51,6 +51,10 @@ const DATA: Data = {
   ],
 };
 
+// Every test starts without a draft from the one before.
+import { forgetDrafts } from "../incident/EntryComposer";
+afterEach(() => forgetDrafts());
+
 describe("LogbookOverview", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -7,8 +7,27 @@ import { listsFromHtml } from "./pasteList";
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const IMAGE_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
+interface Draft {
+  entry: string;
+  kind: string | null;
+  important: boolean;
+  shots: { href: string; preview: string }[];
+  attached: { href: string; name: string }[];
+}
+/**
+ * Entries begun but not entered, per incident or server (`draftKey`), for this session: a look
+ * at the runbook in between loses nothing. Pictures and files are in the book already.
+ */
+const drafts = new Map<string, Draft>();
+/** Forgets every draft (tests). */
+export function forgetDrafts() {
+  drafts.clear();
+}
+
 interface Props {
   bookId: string;
+  /** Where a begun entry is kept until it is entered (e.g. "incident:<book>"). */
+  draftKey?: string;
   /** The kinds to choose from (coloured dots), e.g. Beobachtung … or Wartung … */
   kinds: readonly { id: string; label: string }[];
   /** Offer the star for important entries. */
@@ -27,6 +46,7 @@ interface Props {
  */
 export function EntryComposer({
   bookId,
+  draftKey,
   kinds,
   withImportant = false,
   label = "Neuer Eintrag in der Zeitlinie",
@@ -34,23 +54,43 @@ export function EntryComposer({
   submit,
   onError,
 }: Props) {
-  const [entry, setEntry] = useState("");
-  const [kind, setKind] = useState<string | null>(null);
-  const [important, setImportant] = useState(false);
+  const draft = draftKey ? drafts.get(draftKey) : undefined;
+  const [entry, setEntry] = useState(draft?.entry ?? "");
+  const [kind, setKind] = useState<string | null>(draft?.kind ?? null);
+  const [important, setImportant] = useState(draft?.important ?? false);
   const [sending, setSending] = useState(false);
   const [storing, setStoring] = useState(0);
-  const [shots, setShots] = useState<{ href: string; preview: string }[]>([]);
+  const [shots, setShots] = useState<{ href: string; preview: string }[]>(draft?.shots ?? []);
   /** Other files (a log, a pcap …): stored in the book's files, linked from the entry. */
-  const [attached, setAttached] = useState<{ href: string; name: string }[]>([]);
-  // Previews are freed when the composer goes.
+  const [attached, setAttached] = useState<{ href: string; name: string }[]>(draft?.attached ?? []);
+  const begun = !!entry.trim() || shots.length > 0 || attached.length > 0;
+  // The draft follows every change; nothing begun, nothing kept.
+  useEffect(() => {
+    if (!draftKey) return;
+    if (begun || kind || important) drafts.set(draftKey, { entry, kind, important, shots, attached });
+    else drafts.delete(draftKey);
+  }, [draftKey, begun, entry, kind, important, shots, attached]);
+  // Previews are freed when the composer goes, unless a draft still shows them later.
   const shotsRef = useRef(shots);
   shotsRef.current = shots;
+  const keyRef = useRef(draftKey);
+  keyRef.current = draftKey;
   useEffect(
     () => () => {
+      if (keyRef.current && drafts.has(keyRef.current)) return;
       for (const s of shotsRef.current) if (s.preview) URL.revokeObjectURL(s.preview);
     },
     [],
   );
+  const discard = () => {
+    for (const s of shots) if (s.preview) URL.revokeObjectURL(s.preview);
+    setEntry("");
+    setKind(null);
+    setImportant(false);
+    setShots([]);
+    setAttached([]);
+    if (draftKey) drafts.delete(draftKey);
+  };
 
   /**
    * Files pasted, dropped or chosen for the entry, stored in the book right away: pictures as
@@ -96,6 +136,7 @@ export function EntryComposer({
     // A picture still being stored would land in the next entry.
     if (!text || sending || storing > 0) return;
     const done = () => {
+      if (draftKey) drafts.delete(draftKey);
       setEntry("");
       setImportant(false);
       for (const s of shots) if (s.preview) URL.revokeObjectURL(s.preview);
@@ -201,6 +242,11 @@ export function EntryComposer({
                 }}
               />
             </label>
+            {begun && (
+              <button type="button" className="incident-btn incident-discard" aria-label="Entwurf verwerfen" title="Entwurf verwerfen" disabled={sending} onClick={discard}>
+                <X size={15} />
+              </button>
+            )}
             <button type="button" className="incident-btn" disabled={(!entry.trim() && shots.length === 0 && attached.length === 0) || sending || storing > 0} onClick={() => void addEntry()}>
               <Plus size={15} />
               Eintragen

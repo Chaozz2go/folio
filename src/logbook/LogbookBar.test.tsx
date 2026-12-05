@@ -18,6 +18,10 @@ function setup(editable: boolean) {
   return ctx;
 }
 
+// Every test starts without a draft from the one before.
+import { forgetDrafts } from "../incident/EntryComposer";
+afterEach(() => forgetDrafts());
+
 describe("LogbookBar", () => {
   afterEach(() => {
     cleanup();

@@ -51,6 +51,10 @@ const lastFm = (ctx: PageHeaderContext) => {
   return calls[calls.length - 1][0];
 };
 
+// Every test starts without a draft from the one before.
+import { forgetDrafts } from "./EntryComposer";
+afterEach(() => forgetDrafts());
+
 describe("IncidentBar", () => {
   beforeEach(() => vi.resetAllMocks());
   afterEach(() => {

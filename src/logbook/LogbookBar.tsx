@@ -31,6 +31,7 @@ export function LogbookBar({ ctx, pageId, bookId, server, userName, onError }: P
     <div className="incident-bar logbook-bar">
       <EntryComposer
         bookId={bookId}
+        draftKey={`log:${pageId}`}
         kinds={LOG_KINDS}
         label={`Neuer Eintrag im Logbuch von ${server}`}
         placeholder="Was wurde gemacht? Enter trägt es mit Datum, Uhrzeit und Namen oben ins Logbuch ein. Strg+V fügt einen Screenshot an, Dateien per Büroklammer oder hineinziehen."

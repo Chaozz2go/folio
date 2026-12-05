@@ -450,7 +450,7 @@ export function IncidentBar({
       )}
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
       {!readOnly && (
-        <EntryComposer bookId={bookId} kinds={KINDS} withImportant submit={submitEntry} onError={onError} />
+        <EntryComposer bookId={bookId} draftKey={`incident:${bookId}`} kinds={KINDS} withImportant submit={submitEntry} onError={onError} />
       )}
 
       {review && <RunbookReview runbooks={review} onSkip={() => setReview(null)} onDone={(v) => void applyReview(v)} />}

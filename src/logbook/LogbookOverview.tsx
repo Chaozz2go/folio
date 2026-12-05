@@ -99,8 +99,9 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
         </div>
         {chosen ? (
           <EntryComposer
-            // (A draft stays when another server is chosen in the same logbook.)
-            key={chosen.bookId}
+            // Each server keeps its own draft.
+            key={chosen.pageId}
+            draftKey={`log:${chosen.pageId}`}
             bookId={chosen.bookId}
             kinds={LOG_KINDS}
             label={`Neuer Eintrag im Logbuch von ${chosen.title}`}
