@@ -11,10 +11,10 @@ const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
   fetchPdfBytes: vi.fn(),
   extractText: vi.fn(),
-  stampInfo: vi.fn(async () => null as unknown),
+  stampInfo: vi.fn(async () => ({ stamp: null, current: "f0" }) as unknown),
   stampOriginal: vi.fn(async () => new ArrayBuffer(8)),
-  saveStamped: vi.fn(async () => {}),
-  removeStamp: vi.fn(async () => {}),
+  saveStamped: vi.fn(async () => "f1"),
+  removeStamp: vi.fn(async () => "f2"),
   drawStamp: vi.fn(async () => new Uint8Array([1, 2, 3])),
   TextLayer: class {
     constructor(public o: { textContentSource: { items: { str: string }[] }; container: HTMLElement }) {}
@@ -328,7 +328,7 @@ describe("PdfView marks and comments", () => {
 });
 
 describe("PdfView Eingangsstempel", () => {
-  beforeEach(() => mocks.stampInfo.mockResolvedValue(null));
+  beforeEach(() => mocks.stampInfo.mockResolvedValue({ stamp: null, current: "f0" }));
   const today = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -355,14 +355,14 @@ describe("PdfView Eingangsstempel", () => {
     await waitFor(() => expect(mocks.saveStamped).toHaveBeenCalled());
     const want = { page: 1, x: 0.75, y: 0.1, date: today(), name: "Chris" };
     expect(mocks.drawStamp).toHaveBeenCalledWith(expect.any(Uint8Array), want);
-    expect(mocks.saveStamped).toHaveBeenCalledWith(ID, new Uint8Array([1, 2, 3]), want);
+    expect(mocks.saveStamped).toHaveBeenCalledWith(ID, new Uint8Array([1, 2, 3]), want, "f0");
     expect(mocks.stampOriginal).toHaveBeenCalledWith(ID);
     // The stamped file is shown: the PDF is read again.
     await waitFor(() => expect(mocks.fetchPdfBytes).toHaveBeenCalledTimes(2));
   });
 
   it("changes or takes off a stamp that is there", async () => {
-    mocks.stampInfo.mockResolvedValue({ page: 0, x: 0.8, y: 0.1, date: "2026-12-01", name: "Chris" });
+    mocks.stampInfo.mockResolvedValue({ stamp: { page: 0, x: 0.8, y: 0.1, date: "2026-12-01", name: "Chris" }, current: "f0" });
     render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} stamp={{ userName: "Alex" }} />);
     await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
     fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
@@ -371,10 +371,21 @@ describe("PdfView Eingangsstempel", () => {
     expect(date.value).toBe("2026-12-01");
     fireEvent.change(date, { target: { value: "2026-12-02" } });
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
-    await waitFor(() => expect(mocks.saveStamped).toHaveBeenCalledWith(ID, expect.any(Uint8Array), { page: 0, x: 0.8, y: 0.1, date: "2026-12-02", name: "Chris" }));
+    await waitFor(() => expect(mocks.saveStamped).toHaveBeenCalledWith(ID, expect.any(Uint8Array), { page: 0, x: 0.8, y: 0.1, date: "2026-12-02", name: "Chris" }, "f0"));
     fireEvent.click(screen.getByRole("button", { name: "Eingangsstempel" }));
     fireEvent.click(await screen.findByRole("button", { name: "Entfernen" }));
-    await waitFor(() => expect(mocks.removeStamp).toHaveBeenCalledWith(ID));
+    // The file as written last is the one taken off.
+    await waitFor(() => expect(mocks.removeStamp).toHaveBeenCalledWith(ID, "f1"));
+  });
+
+  it("placing a stamp and marking an area do not run at once", async () => {
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onMark={vi.fn()} onOpenComment={vi.fn()} stamp={{ userName: "Chris" }} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bereich markieren" }));
+    expect(screen.getByRole("button", { name: "Eingangsstempel" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Eingangsstempel" }));
+    expect(screen.getByRole("button", { name: "Bereich markieren" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("says why a stamp could not be set", async () => {

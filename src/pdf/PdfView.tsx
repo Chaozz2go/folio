@@ -459,11 +459,14 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
   // Eingangsstempel: the one there (if any), placing a new one, the dialog.
   const stampOn = !!stamp;
   const [stamped, setStamped] = useState<StampInfo | null>(null);
+  // The file's fingerprint as Folio saw it last: a write over a file changed since is refused.
+  const [seen, setSeen] = useState<string | null>(null);
   const [placing, setPlacing] = useState<{ date: string; name: string } | null>(null);
   const [stampEdit, setStampEdit] = useState<StampInfo | null>(null);
   const [stamping, setStamping] = useState(false);
   useEffect(() => {
     setStamped(null);
+    setSeen(null);
     setPlacing(null);
     setStampEdit(null);
     if (!stampOn) return;
@@ -471,7 +474,11 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
     Promise.resolve()
       .then(() => stampInfo(pageId))
       .then(
-        (s) => !gone && setStamped(s ?? null),
+        (s) => {
+          if (gone || !s) return;
+          setStamped(s.stamp ?? null);
+          setSeen(s.current);
+        },
         () => {},
       );
     return () => {
@@ -488,8 +495,9 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
-  const stampWritten = (s: StampInfo | null) => {
+  const stampWritten = (s: StampInfo | null, now: string) => {
     setStamped(s);
+    setSeen(now);
     setStampEdit(null);
     forget([pageId]);
     setWritten((n) => n + 1);
@@ -497,9 +505,9 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
   async function writeStamp(s: StampInfo) {
     setStamping(true);
     try {
+      if (seen === null) throw new Error("Das Dokument ist noch nicht geladen.");
       const out = await drawStamp(new Uint8Array(await stampOriginal(pageId)), s);
-      await saveStamped(pageId, out, s);
-      stampWritten(s);
+      stampWritten(s, await saveStamped(pageId, out, s, seen));
     } catch (e) {
       onError(`Stempel ging nicht: ${errText(e)}`);
     } finally {
@@ -509,8 +517,8 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
   async function takeOffStamp() {
     setStamping(true);
     try {
-      await removeStamp(pageId);
-      stampWritten(null);
+      if (seen === null) throw new Error("Das Dokument ist noch nicht geladen.");
+      stampWritten(null, await removeStamp(pageId, seen));
     } catch (e) {
       onError(`Stempel ließ sich nicht entfernen: ${errText(e)}`);
     } finally {
@@ -586,7 +594,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
               className={`tb-btn${placing ? " on" : ""}`}
               aria-pressed={!!placing}
               title={stamped ? "Eingangsstempel ändern, verschieben oder entfernen" : "Eingangsstempel setzen: danach auf die Stelle der Seite klicken"}
-              disabled={!doc || stamping}
+              disabled={!doc || stamping || seen === null}
               onClick={() => {
                 if (placing) return setPlacing(null);
                 if (stamped) return setStampEdit(stamped);
@@ -597,7 +605,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
               <Stamp size={15} />
               Eingangsstempel
             </button>
-            {placing && <span className="pdf-hint">Auf die Stelle klicken, wo der Stempel hin soll (Esc bricht ab)</span>}
+            {placing && <span className="pdf-hint">Stelle anklicken · Esc bricht ab</span>}
           </>
         )}
         {onMark && (
@@ -609,7 +617,10 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
               aria-pressed={drawing}
               title="Einen Bereich aufziehen und kommentieren (Text markieren geht auch direkt)"
               disabled={!doc}
-              onClick={() => setDrawing((d) => !d)}
+              onClick={() => {
+                setPlacing(null);
+                setDrawing((d) => !d);
+              }}
             >
               <SquareDashed size={15} />
               Bereich markieren
@@ -621,7 +632,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
         className="paper-bg"
         ref={scrollerRef}
         onMouseUp={() => {
-          if (onMark && !drawing) setTimeout(takeSelection, 0);
+          if (onMark && !drawing && !placing) setTimeout(takeSelection, 0);
         }}
       >
         {failed ? (

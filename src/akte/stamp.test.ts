@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, PDFName, degrees } from "pdf-lib";
-import { drawStamp, pdfPoint, stampDate, winAnsi } from "./stamp";
+import { STAMP_MARK, drawStamp, pdfPoint, stampDate, stampPlacement, winAnsi } from "./stamp";
 
 const box = { x: 0, y: 0, width: 600, height: 800 };
 
@@ -35,6 +35,28 @@ describe("pdfPoint", () => {
   });
 });
 
+describe("stampPlacement", () => {
+  it("keeps the whole stamp on the page, even clicked at the very corner", () => {
+    const at = stampPlacement(1, 0, { x: 0, y: 0, width: 595, height: 842 }, 0);
+    expect(at.scale).toBe(1);
+    expect(at.x).toBeLessThan(595 - 75);
+    expect(at.y).toBeLessThan(842 - 31);
+    const turned = stampPlacement(0, 0, { x: 0, y: 0, width: 595, height: 842 }, 90);
+    expect(turned.x).toBeGreaterThan(31);
+    expect(turned.y).toBeGreaterThan(75);
+  });
+
+  it("makes the stamp smaller on a small page (a receipt)", () => {
+    const at = stampPlacement(0.5, 0.5, { x: 0, y: 0, width: 200, height: 500 }, 0);
+    expect(at.scale).toBeLessThan(1);
+    expect(at.x).toBe(100);
+  });
+
+  it("uses the part of the page that is shown", () => {
+    expect(pdfPoint(0, 0, { x: 600, y: 800, width: -600, height: -800 }, 0)).toMatchObject({ x: 0, y: 800 });
+  });
+});
+
 describe("drawStamp", () => {
   it("writes the stamp into the PDF", async () => {
     const out = await drawStamp(await onePage(), { page: 0, x: 0.8, y: 0.1, date: "2026-12-05", name: "Chris" });
@@ -65,11 +87,27 @@ describe("drawStamp", () => {
   });
 });
 
+describe("refusing", () => {
+  it("does not stamp a PDF Folio stamped already (a copy whose record is missing)", async () => {
+    const out = await drawStamp(await onePage(), { page: 0, x: 0.5, y: 0.5, date: "2026-12-05", name: "" });
+    await expect(drawStamp(out, { page: 0, x: 0.5, y: 0.5, date: "2026-12-06", name: "" })).rejects.toThrow(/schon einen Eingangsstempel/);
+    expect(STAMP_MARK).toBe("FolioEingangsstempel");
+  });
+
+  it("does not break a signed PDF", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.catalog.set(PDFName.of("AcroForm"), doc.context.obj({ Fields: [], SigFlags: 3 }));
+    await expect(drawStamp(await doc.save(), { page: 0, x: 0.5, y: 0.5, date: "2026-12-05", name: "" })).rejects.toThrow(/signiert/);
+  });
+});
+
 describe("text", () => {
   it("writes the date the German way", () => {
     expect(stampDate("2026-12-05")).toBe("05.12.2026");
   });
   it("keeps umlauts, replaces what the font cannot write", () => {
     expect(winAnsi("Jörg Łukasz")).toBe("Jörg ?ukasz");
+    expect(winAnsi("Mu\u0308ller – O’Neil Šimek")).toBe("Müller – O’Neil Šimek");
   });
 });

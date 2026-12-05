@@ -1056,7 +1056,7 @@ export function BookView() {
                 title={page.title}
                 paged={fullscreen.on && paneActive}
                 shelf={shelfPath ?? undefined}
-                stamp={book?.summary.kind === "akte" ? { userName: team?.userName ?? "" } : undefined}
+                stamp={book?.summary.kind === "akte" && !readOnlyArea ? { userName: team?.userName ?? "" } : undefined}
                 onMark={(m) => {
                   setPdfMark({ ...m, n: Date.now() });
                   setPanelTab("comments");
