@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { Check, CornerDownRight, MessageSquarePlus, RotateCcw, Trash2 } from "lucide-react";
 import { addComment, deleteComment, listComments, resolveComment } from "../api/shelf";
 import { COMMENTS_CHANGED } from "./QuickComment";
+import { COMMENTS_SAVED, showPdfArea, type PdfArea } from "./pdfAreas";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Comment } from "../api/types";
 import { findMatches } from "../editor/FindReplace";
@@ -21,6 +22,8 @@ interface Props {
   active?: string | null;
   /** The comments changed (counts in the chapter tree). */
   onChanged?(): void;
+  /** A place just marked in the PDF, to comment on (a new `n` each time). */
+  pendingMark?: { quote: string; area: PdfArea; n: number } | null;
   onError(message: string): void;
 }
 
@@ -47,10 +50,19 @@ function showPassage(editor: Editor | null, quote: string) {
 }
 
 /** Comments in the margin: on a passage or the page, with answers; marking done keeps them. */
-export function CommentsPanel({ pageId, editor, userName, active = null, onChanged, onError }: Props) {
+export function CommentsPanel({ pageId, editor, userName, active = null, onChanged, pendingMark = null, onError }: Props) {
   const [askDelete, setAskDelete] = useState<{ id: string; answer: boolean } | null>(null);
   const [comments, setComments] = useState<Comment[] | null>(null);
-  const [quote, setQuote] = useState("");
+  const [quote, setQuote] = useState(pendingMark?.quote ?? "");
+  /** The place in the PDF the new comment is about. */
+  const [area, setArea] = useState<PdfArea | null>(pendingMark?.area ?? null);
+  const newBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!pendingMark) return;
+    setQuote(pendingMark.quote);
+    setArea(pendingMark.area);
+    newBox.current?.focus();
+  }, [pendingMark?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState("");
   const [answerTo, setAnswerTo] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
@@ -113,6 +125,7 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
       await op();
       load();
       onChanged?.();
+      window.dispatchEvent(new CustomEvent(COMMENTS_SAVED, { detail: pageId }));
     } catch (e) {
       onError(errText(e));
     }
@@ -121,10 +134,13 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
   const submit = () => {
     if (!text.trim()) return;
     const q = quote;
+    const a = area;
     void run(async () => {
-      await addComment(pageId, q, text);
+      if (a) await addComment(pageId, q, text, null, a);
+      else await addComment(pageId, q, text);
       setText("");
       setQuote("");
+      setArea(null);
     });
   };
 
@@ -144,10 +160,16 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
 
   const thread = (c: Comment) => (
     <article key={c.id} data-id={c.id} className={`comment${c.resolved ? " done" : ""}${active === c.id ? " active" : ""}`}>
-      {c.quote && (
-        <button type="button" className="comment-quote" title="Stelle im Text zeigen" onClick={() => showPassage(editor, c.quote)}>
-          „{clip(c.quote)}“
+      {c.area ? (
+        <button type="button" className="comment-quote" title="Stelle in der PDF zeigen" onClick={() => showPdfArea(pageId, c.area!)}>
+          {c.quote ? `„${clip(c.quote)}“` : `Markierter Bereich auf Seite ${c.area.page + 1}`}
         </button>
+      ) : (
+        c.quote && (
+          <button type="button" className="comment-quote" title="Stelle im Text zeigen" onClick={() => showPassage(editor, c.quote)}>
+            „{clip(c.quote)}“
+          </button>
+        )
       )}
       {[c, ...answers(c.id)].map((x) => (
         <div key={x.id} className={x === c ? "comment-body" : "comment-body answer"}>
@@ -216,17 +238,30 @@ export function CommentsPanel({ pageId, editor, userName, active = null, onChang
   return (
     <div className="comments" ref={listRef}>
       <div className="comment-new">
-        {quote ? (
+        {quote || area ? (
           <div className="comment-quote new">
-            <span>Zu „{clip(quote, 80)}“</span>
-            <button type="button" aria-label="Ohne Textstelle kommentieren" title="Zur ganzen Seite" onClick={() => setQuote("")}>
+            <span>{quote ? `Zu „${clip(quote, 80)}“` : `Zum markierten Bereich auf Seite ${(area?.page ?? 0) + 1}`}</span>
+            <button
+              type="button"
+              aria-label="Ohne Textstelle kommentieren"
+              title="Zur ganzen Seite"
+              onClick={() => {
+                setQuote("");
+                setArea(null);
+              }}
+            >
               ×
             </button>
           </div>
         ) : (
-          <p className="comment-hint">Text auf der Seite markieren, um eine Stelle zu kommentieren – oder zur ganzen Seite schreiben.</p>
+          <p className="comment-hint">
+            {editor
+              ? "Text auf der Seite markieren, um eine Stelle zu kommentieren – oder zur ganzen Seite schreiben."
+              : "In der PDF Text markieren oder „Bereich markieren“, um eine Stelle zu kommentieren – oder zur ganzen Seite schreiben."}
+          </p>
         )}
         <textarea
+          ref={newBox}
           aria-label="Neuer Kommentar"
           placeholder="Kommentar …"
           rows={3}

@@ -2330,3 +2330,82 @@ html.folio-fullscreen .book-pane:has(.book-fullscreen) {
     background: transparent;
   }
 }
+
+/* Comments in a PDF: their places as marker strokes over the page. */
+.pdf-area .paper-bg {
+  position: relative;
+}
+.paper-bg:has(.pdf-pages) {
+  position: relative;
+}
+.pdf-note {
+  position: absolute;
+  z-index: 3;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: rgba(255, 213, 0, 0.32);
+  mix-blend-mode: multiply;
+  cursor: pointer;
+}
+.pdf-note:hover,
+.pdf-note:focus-visible {
+  background: rgba(255, 190, 0, 0.5);
+  outline: 1px solid rgba(200, 140, 0, 0.8);
+}
+.pdf-note-flash {
+  position: absolute;
+  z-index: 4;
+  border-radius: 3px;
+  pointer-events: none;
+  animation: pdf-note-flash 2.4s ease-out;
+  box-shadow: 0 0 0 3px var(--accent, #2f5d4a);
+}
+@keyframes pdf-note-flash {
+  0%,
+  50% {
+    background: color-mix(in srgb, var(--accent, #2f5d4a) 25%, transparent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.pdf-note-drawing {
+  position: absolute;
+  z-index: 5;
+  border: 1.5px dashed var(--accent, #2f5d4a);
+  background: rgba(255, 213, 0, 0.18);
+  pointer-events: none;
+}
+.pdf-page.drawing {
+  cursor: crosshair;
+}
+.pdf-page.drawing .textLayer,
+.pdf-page.drawing .pdf-note {
+  pointer-events: none;
+}
+.pdf-comment-pick {
+  position: absolute;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--c-border, #ddd);
+  border-radius: 6px;
+  background: var(--c-surface, #fff);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  font-size: 12.5px;
+  transform: translateX(-100%);
+  cursor: pointer;
+}
+.toolbar .tb-btn.on {
+  background: var(--accent-soft, #e3ece7);
+  color: var(--c-text);
+}
+.toolbar .tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

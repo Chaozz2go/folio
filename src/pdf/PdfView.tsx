@@ -9,6 +9,12 @@ import { pdfToMarkdown } from "./pdfToMarkdown";
 import { findPage, takeJump } from "../search/jump";
 import { clearMarks, markTerms } from "./textMarks";
 import { loadPosition, savePosition } from "../hefte/readingState";
+import { listComments } from "../api/shelf";
+import type { Comment } from "../api/types";
+import { COMMENTS_SAVED, PDF_SHOW, areaRects, type PdfArea } from "../comments/pdfAreas";
+import { COMMENTS_CHANGED } from "../comments/QuickComment";
+import { COMMENTS_POLL_MS } from "../comments/CommentsPanel";
+import { MessageSquarePlus, SquareDashed } from "lucide-react";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
@@ -29,7 +35,20 @@ interface Props {
   onBeforeStart?(): void;
   /** The shelf's folder: where the reader stopped is kept (per person) and found again. */
   shelf?: string;
+  /** A place was marked (text or a drawn area) to comment on. */
+  onMark?(mark: { quote: string; area: PdfArea }): void;
+  /** A comment's mark was clicked. With it, the open comments' places are shown. */
+  onOpenComment?(id: string): void;
 }
+
+type Rect = [number, number, number, number];
+/** A comment's place on one page. */
+interface Note {
+  id: string;
+  title: string;
+  rects: Rect[];
+}
+const pct = (v: number) => `${Math.round(v * 10000) / 100}%`;
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -39,9 +58,17 @@ interface PageProps {
   zoom: number;
   /** Search words to mark on this page (from a search jump). */
   marks: string[] | null;
+  /** The open comments' places on this page. */
+  notes?: Note[];
+  onOpenNote?(id: string): void;
+  /** A place to light up for a moment (a comment was chosen). */
+  flash?: { rects: Rect[]; n: number } | null;
+  /** Drawing an area: the drawn rectangle (fractions of the page). */
+  drawing?: boolean;
+  onDrawn?(rect: Rect): void;
 }
 
-function PdfPage({ doc, num, zoom, marks }: PageProps) {
+function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing, onDrawn }: PageProps) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textBox = useRef<HTMLDivElement>(null);
@@ -151,16 +178,81 @@ function PdfPage({ doc, num, zoom, marks }: PageProps) {
     "--total-scale-factor": zoom,
   } as CSSProperties;
 
+  // Drawing an area: from where the mouse went down to where it goes up.
+  const [drag, setDrag] = useState<{ x: number; y: number; x2: number; y2: number } | null>(null);
+  const at = (e: { clientX: number; clientY: number }) => {
+    const b = holder.current!.getBoundingClientRect();
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    return { x: clamp((e.clientX - b.left) / (b.width || 1)), y: clamp((e.clientY - b.top) / (b.height || 1)) };
+  };
+  const dragRect = (d: NonNullable<typeof drag>): Rect => [Math.min(d.x, d.x2), Math.min(d.y, d.y2), Math.abs(d.x2 - d.x), Math.abs(d.y2 - d.y)];
+
+  // The place a comment asked for: into view (once per request).
+  const flashBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (flash) flashBox.current?.scrollIntoView?.({ block: "center" });
+  }, [flash]);
+
   return (
-    <div ref={holder} className="pdf-page" data-testid="pdf-page" style={style}>
+    <div
+      ref={holder}
+      className={`pdf-page${drawing ? " drawing" : ""}`}
+      data-testid="pdf-page"
+      style={style}
+      onMouseDown={(e) => {
+        if (!drawing || e.button !== 0) return;
+        e.preventDefault();
+        const p = at(e);
+        setDrag({ x: p.x, y: p.y, x2: p.x, y2: p.y });
+      }}
+      onMouseMove={(e) => {
+        if (!drag) return;
+        const p = at(e);
+        setDrag({ ...drag, x2: p.x, y2: p.y });
+      }}
+      onMouseUp={(e) => {
+        if (!drag) return;
+        const p = at(e);
+        const r = dragRect({ ...drag, x2: p.x, y2: p.y });
+        setDrag(null);
+        if (r[2] > 0.01 && r[3] > 0.005) onDrawn?.(r);
+      }}
+    >
       {visible && <canvas ref={canvas} />}
       {visible && <div ref={textBox} className="textLayer" />}
+      {notes.map((n) =>
+        n.rects.map((r, k) => (
+          <button
+            key={`${n.id}:${k}`}
+            type="button"
+            className="pdf-note"
+            title={n.title}
+            aria-label={`Kommentar: ${n.title}`}
+            style={{ left: pct(r[0]), top: pct(r[1]), width: pct(r[2]), height: pct(r[3]) }}
+            onClick={() => onOpenNote?.(n.id)}
+          />
+        )),
+      )}
+      {flash?.rects.map((r, k) => (
+        <div
+          key={`flash:${flash.n}:${k}`}
+          ref={k === 0 ? flashBox : undefined}
+          className="pdf-note-flash"
+          style={{ left: pct(r[0]), top: pct(r[1]), width: pct(r[2]), height: pct(r[3]) }}
+        />
+      ))}
+      {drag && (
+        <div
+          className="pdf-note-drawing"
+          style={{ left: pct(dragRect(drag)[0]), top: pct(dragRect(drag)[1]), width: pct(dragRect(drag)[2]), height: pct(dragRect(drag)[3]) }}
+        />
+      )}
     </div>
   );
 }
 
 /** A PDF page: all pages in a column on a gray background, rendered lazily. */
-export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf }: Props) {
+export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf, onMark, onOpenComment }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
@@ -278,6 +370,77 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
     return () => window.removeEventListener("keydown", onKey);
   }, [paged, doc]);
 
+  // Comments with a place: shown on their pages, kept up to date.
+  const [notes, setNotes] = useState<Comment[]>([]);
+  const withNotes = !!onOpenComment;
+  useEffect(() => {
+    if (!withNotes) return;
+    let gone = false;
+    const load = () =>
+      void Promise.resolve()
+        .then(() => listComments(pageId))
+        .then(
+          (list) => !gone && setNotes(Array.isArray(list) ? list : []),
+          () => {},
+        );
+    const mine = (e: Event) => (e as CustomEvent<string>).detail === pageId && load();
+    load();
+    window.addEventListener(COMMENTS_CHANGED, mine);
+    window.addEventListener(COMMENTS_SAVED, mine);
+    const t = setInterval(load, COMMENTS_POLL_MS);
+    return () => {
+      gone = true;
+      clearInterval(t);
+      window.removeEventListener(COMMENTS_CHANGED, mine);
+      window.removeEventListener(COMMENTS_SAVED, mine);
+    };
+  }, [pageId, withNotes]);
+  const notesOn = (page: number): Note[] =>
+    notes
+      .filter((c) => !c.parent && !c.resolved && c.area?.page === page)
+      .map((c) => ({ id: c.id, title: `${c.user}: ${c.text}`, rects: c.area!.rects }));
+
+  // A comment was chosen: its place lights up.
+  const [flash, setFlash] = useState<{ page: number; rects: Rect[]; n: number } | null>(null);
+  useEffect(() => {
+    const show = (e: Event) => {
+      const d = (e as CustomEvent<{ pageId: string; area: PdfArea }>).detail;
+      if (d.pageId !== pageId) return;
+      setFlash((f) => ({ page: d.area.page, rects: d.area.rects, n: (f?.n ?? 0) + 1 }));
+    };
+    window.addEventListener(PDF_SHOW, show);
+    return () => window.removeEventListener(PDF_SHOW, show);
+  }, [pageId]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2500);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  // Marking: an area drawn with the mouse, or text selected on a page.
+  const [drawing, setDrawing] = useState(false);
+  const [picked, setPicked] = useState<{ x: number; y: number; quote: string; area: PdfArea } | null>(null);
+  const takeSelection = () => {
+    const sel = window.getSelection();
+    const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
+    if (!sel || !text || sel.rangeCount === 0 || !pagesBox.current) return setPicked(null);
+    const range = sel.getRangeAt(0);
+    const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+    const pageEl = start?.closest(".pdf-page");
+    if (!pageEl || !pagesBox.current.contains(pageEl) || typeof range.getClientRects !== "function") return setPicked(null);
+    const page = Array.from(pagesBox.current.children).indexOf(pageEl);
+    const rects = areaRects(Array.from(range.getClientRects()), pageEl.getBoundingClientRect());
+    if (page < 0 || rects.length === 0) return setPicked(null);
+    const last = range.getBoundingClientRect();
+    const host = scrollerRef.current!.getBoundingClientRect();
+    setPicked({
+      x: last.right - host.left + scrollerRef.current!.scrollLeft,
+      y: last.bottom - host.top + scrollerRef.current!.scrollTop + 6,
+      quote: text.slice(0, 300),
+      area: { page, rects },
+    });
+  };
+
   async function convert() {
     setConverting(true);
     try {
@@ -338,8 +501,30 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
         >
           Als Text übernehmen
         </button>
+        {onMark && (
+          <>
+            <span className="tb-sep" />
+            <button
+              type="button"
+              className={`tb-btn${drawing ? " on" : ""}`}
+              aria-pressed={drawing}
+              title="Einen Bereich aufziehen und kommentieren (Text markieren geht auch direkt)"
+              disabled={!doc}
+              onClick={() => setDrawing((d) => !d)}
+            >
+              <SquareDashed size={15} />
+              Bereich markieren
+            </button>
+          </>
+        )}
       </div>
-      <div className="paper-bg" ref={scrollerRef}>
+      <div
+        className="paper-bg"
+        ref={scrollerRef}
+        onMouseUp={() => {
+          if (onMark && !drawing) setTimeout(takeSelection, 0);
+        }}
+      >
         {failed ? (
           <div className="pdf-error">PDF konnte nicht angezeigt werden.</div>
         ) : (
@@ -352,10 +537,33 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
                   num={i + 1}
                   zoom={zoom}
                   marks={marked?.page === i ? marked.terms : null}
+                  notes={withNotes ? notesOn(i) : undefined}
+                  onOpenNote={onOpenComment}
+                  flash={flash?.page === i ? flash : null}
+                  drawing={drawing}
+                  onDrawn={(r) => {
+                    setDrawing(false);
+                    onMark?.({ quote: "", area: { page: i, rects: [r] } });
+                  }}
                 />
               ))}
             </div>
           )
+        )}
+        {picked && (
+          <button
+            type="button"
+            className="pdf-comment-pick"
+            style={{ left: picked.x, top: picked.y }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onMark?.({ quote: picked.quote, area: picked.area });
+              setPicked(null);
+              window.getSelection()?.removeAllRanges();
+            }}
+          >
+            <MessageSquarePlus size={14} /> Kommentieren
+          </button>
         )}
       </div>
     </div>

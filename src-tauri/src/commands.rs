@@ -190,10 +190,11 @@ pub async fn add_comment(
     quote: String,
     text: String,
     parent: Option<String>,
+    area: Option<crate::comments::PdfArea>,
 ) -> Result<crate::comments::Comment, String> {
     let me = me_of(&state);
     let token = shelf::fsutil::temp_token();
-    let c = s(crate::comments::add(&root_of(&state)?, &page_id, &quote, &text, parent.as_deref(), &me.user, locks::now_ms(), &token))?;
+    let c = s(crate::comments::add_at(&root_of(&state)?, &page_id, &quote, area, &text, parent.as_deref(), &me.user, locks::now_ms(), &token))?;
     note_change(&state, &page_id, "kommentiert");
     Ok(c)
 }

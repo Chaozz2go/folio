@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PdfView } from "./PdfView";
+import { showPdfArea } from "../comments/pdfAreas";
 import * as shelfApi from "../api/shelf";
 import { requestJump } from "../search/jump";
 import { forgetAll } from "../book/pageCache";
 
 const mocks = vi.hoisted(() => ({
+  listComments: vi.fn(async () => [] as unknown[]),
   getDocument: vi.fn(),
   fetchPdfBytes: vi.fn(),
   extractText: vi.fn(),
@@ -22,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../api/shelf", () => ({ createPage: vi.fn() }));
+vi.mock("../api/shelf", () => ({ createPage: vi.fn(), listComments: mocks.listComments }));
 vi.mock("./pdfjs", () => ({ pdfjs: { getDocument: mocks.getDocument, TextLayer: mocks.TextLayer } }));
 vi.mock("./backgroundExtract", () => ({ fetchPdfBytes: mocks.fetchPdfBytes }));
 vi.mock("./extractText", () => ({ extractText: mocks.extractText }));
@@ -249,5 +251,65 @@ describe("PdfView zoom", () => {
     // Without Ctrl the wheel only scrolls.
     fireEvent.wheel(desk, { deltaY: 100 });
     expect(screen.getByText("80 %")).toBeInTheDocument();
+  });
+});
+
+describe("PdfView marks and comments", () => {
+  const note = (id: string, page: number, rects: number[][], extra = {}) => ({
+    id,
+    quote: "",
+    text: `Notiz ${id}`,
+    user: "Chris",
+    at: 1,
+    resolved: false,
+    area: { page, rects },
+    ...extra,
+  });
+
+  it("shows the open comments' places on their pages; a click opens the comment", async () => {
+    mocks.listComments.mockResolvedValue([note("a", 1, [[0.1, 0.2, 0.3, 0.05]]), note("b", 0, [[0, 0, 0.5, 0.5]], { resolved: true })]);
+    const onOpenComment = vi.fn();
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onOpenComment={onOpenComment} onMark={vi.fn()} />);
+    await waitFor(() => expect(document.querySelectorAll(".pdf-note")).toHaveLength(1));
+    const pages = screen.getAllByTestId("pdf-page");
+    const mark = pages[1].querySelector(".pdf-note") as HTMLElement;
+    expect(mark.style.left).toBe("10%");
+    expect(mark.style.top).toBe("20%");
+    expect(mark.style.width).toBe("30%");
+    expect(mark).toHaveAttribute("title", "Chris: Notiz a");
+    fireEvent.click(mark);
+    expect(onOpenComment).toHaveBeenCalledWith("a");
+  });
+
+  it("draws an area to comment on", async () => {
+    const onMark = vi.fn();
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onOpenComment={vi.fn()} onMark={onMark} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    const page = screen.getAllByTestId("pdf-page")[0];
+    page.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    fireEvent.click(screen.getByRole("button", { name: "Bereich markieren" }));
+    fireEvent.mouseDown(page, { clientX: 20, clientY: 40, button: 0 });
+    fireEvent.mouseMove(page, { clientX: 120, clientY: 80 });
+    fireEvent.mouseUp(page, { clientX: 120, clientY: 80 });
+    expect(onMark).toHaveBeenCalledTimes(1);
+    const { quote, area } = onMark.mock.calls[0][0];
+    expect(quote).toBe("");
+    expect(area.page).toBe(0);
+    expect(area.rects[0].map((v: number) => Math.round(v * 100) / 100)).toEqual([0.1, 0.1, 0.5, 0.1]);
+    // One area at a time: the mode ends.
+    expect(screen.getByRole("button", { name: "Bereich markieren" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("goes to a comment's place when asked", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onOpenComment={vi.fn()} onMark={vi.fn()} />);
+    await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    act(() => showPdfArea(ID, { page: 1, rects: [[0.1, 0.5, 0.2, 0.1]] }));
+    const flash = screen.getAllByTestId("pdf-page")[1].querySelector(".pdf-note-flash") as HTMLElement;
+    expect(flash).not.toBeNull();
+    expect(scrolled).toContain(flash);
   });
 });

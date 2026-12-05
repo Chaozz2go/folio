@@ -1,3 +1,4 @@
+import type { PdfArea } from "../comments/pdfAreas";
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
@@ -27,6 +28,8 @@ interface Props {
   /** For comments: who writes them, which one to show, and what happened. */
   userName?: string;
   activeComment?: string | null;
+  /** A place just marked in the PDF, to comment on. */
+  pendingMark?: { quote: string; area: PdfArea; n: number } | null;
   openComments?: number;
   onCommentsChanged?(): void;
   onError?(message: string): void;
@@ -102,6 +105,7 @@ export function PagePanel({
   onOpenBookmark,
   userName = "",
   activeComment = null,
+  pendingMark = null,
   openComments = 0,
   onCommentsChanged,
   onError = () => {},
@@ -163,6 +167,7 @@ export function PagePanel({
             editor={editor ?? null}
             userName={userName}
             active={activeComment}
+            pendingMark={pendingMark}
             onChanged={onCommentsChanged}
             onError={onError}
           />
