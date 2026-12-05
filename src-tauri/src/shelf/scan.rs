@@ -23,6 +23,8 @@ struct BuchJson {
     favorit: Option<bool>,
     /// `false`: kept out of the backups.
     sicherung: Option<bool>,
+    /// `true`: locked against changes by mistake.
+    gesperrt: Option<bool>,
     art: Option<String>,
     /// Page paths relative to the book, e.g. "01 Einstieg/02 Installation.md".
     lesezeichen: Option<Vec<String>>,
@@ -82,6 +84,7 @@ fn read_book(dir: &Path, name: &str) -> Result<Book> {
         modified: chapters.iter().flat_map(|c| &c.pages).filter_map(|p| p.modified).max(),
         favorite: meta.favorit.unwrap_or(false),
         backup: meta.sicherung.unwrap_or(true),
+        locked: meta.gesperrt.unwrap_or(false),
         open_incidents: (meta.art.as_deref() == Some(super::incident::KIND)).then(|| super::incident::count_open(dir, name, &chapters)),
         kind: meta.art.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
     };

@@ -513,6 +513,19 @@ pub fn set_book_backup(root: &Path, book_id: &str, on: bool) -> Result<BookSumma
     summary(root, book_id)
 }
 
+/// Locks a book against changes by mistake (`"gesperrt": true`) or unlocks it (key removed).
+pub fn set_book_locked(root: &Path, book_id: &str, on: bool) -> Result<BookSummary> {
+    let dir = existing_dir(root, book_id, 1)?;
+    let mut meta = read_meta(&dir)?;
+    if on {
+        meta.insert("gesperrt".into(), Value::Bool(true));
+    } else {
+        meta.remove("gesperrt");
+    }
+    atomic_write(&dir.join("buch.json"), &buch_json_bytes(&meta)?)?;
+    summary(root, book_id)
+}
+
 /// Adds or removes the bookmark of a page; returns the book's bookmarks (page ids).
 pub fn set_bookmark(root: &Path, page_id: &str, on: bool) -> Result<Vec<String>> {
     let book_id = regal::book_of_page(page_id);
@@ -2018,6 +2031,19 @@ mod tests {
         assert!(!set_favorite(tmp.path(), "Rust", false).unwrap().favorite);
         let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Rust/buch.json")).unwrap()).unwrap();
         assert!(v.get("favorit").is_none());
+    }
+
+    #[test]
+    fn a_book_can_be_locked_against_changes_by_mistake() {
+        let tmp = TempDir::new().unwrap();
+        create_book(tmp.path(), "Vorgaben").unwrap();
+        assert!(!scan_shelf(tmp.path()).unwrap()[0].locked);
+        assert!(set_book_locked(tmp.path(), "Vorgaben", true).unwrap().locked);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Vorgaben/buch.json")).unwrap()).unwrap();
+        assert_eq!(v["gesperrt"], true);
+        assert!(!set_book_locked(tmp.path(), "Vorgaben", false).unwrap().locked);
+        let v: Value = serde_json::from_str(&fs::read_to_string(tmp.path().join("Vorgaben/buch.json")).unwrap()).unwrap();
+        assert!(v.get("gesperrt").is_none());
     }
 
     #[test]

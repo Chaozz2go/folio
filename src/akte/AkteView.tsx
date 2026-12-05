@@ -1,3 +1,4 @@
+import { AKTE_CHANGED } from "./events";
 import { useCallback, useEffect, useState } from "react";
 import { CornerUpLeft, FileText, FolderOpen, Printer } from "lucide-react";
 import { akteAssign, akteImport, akteUnassign, akteView, createExampleList, listDocLists, setAkteList } from "../api/shelf";
@@ -50,7 +51,14 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
   };
 
   const load = useCallback(() => {
-    akteView(bookId).then(setView, (e) => onError(errText(e)));
+    akteView(bookId).then(
+      (v) => {
+        setView(v);
+        // The count beside the overview in the chapter tree follows.
+        window.dispatchEvent(new CustomEvent(AKTE_CHANGED, { detail: bookId }));
+      },
+      (e) => onError(errText(e)),
+    );
   }, [bookId, onError]);
   useEffect(load, [load]);
   /** All document lists, to choose the Akte's one. */

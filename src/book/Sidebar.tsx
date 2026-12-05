@@ -40,7 +40,7 @@ import {
 } from "../api/shelf";
 import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, BookOpenText, ChevronDown, FileText, FileType, FileUp, Layers, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Paperclip, Plus } from "lucide-react";
+import { BookOpen, BookOpenText, ChevronDown, FileText, FileType, FileUp, FolderOpen, Layers, Lock, LockOpen, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Paperclip, Plus } from "lucide-react";
 import {
   type Layout,
   idAtPosition,
@@ -89,6 +89,14 @@ interface Props {
   docListIds?: Set<string>;
   /** Marks a page as document list, or not; without it the menu offers neither. */
   onToggleDocList?(pageId: string, on: boolean): void;
+  /** A locked book: asks whether to unlock it for now; false = leave everything as it is. */
+  mayChange?(): Promise<boolean>;
+  /** "locked": locked; "open": locked but unlocked for now. */
+  lockState?: "locked" | "open" | null;
+  /** Locks the book, or takes the lock off (book menu). */
+  onToggleLock?(): void;
+  /** An Akte: its overview at the top of the tree, with how many files are left to file. */
+  overview?: { count: number; active: boolean; onOpen(): void };
 }
 
 type DragData = { type: "chapter" } | { type: "page"; chapterId: string };
@@ -456,6 +464,7 @@ export function Sidebar(props: Props) {
    * open (`pick` maps the open page to its id after the change).
    */
   async function change(op: () => Promise<Book>, pick: (fresh: Book) => string | null) {
+    if (props.mayChange && !(await props.mayChange())) return;
     try {
       await props.onBeforeChange();
       const fresh = await op();
@@ -642,6 +651,7 @@ export function Sidebar(props: Props) {
   /** Moves a page into another book; the open page follows it there. */
   async function moveToBook(entry: Entry, targetChapterId: string, area: Area | null) {
     setMoveFor(null);
+    if (props.mayChange && !(await props.mayChange())) return;
     try {
       await props.onBeforeChange();
       if (area) {
@@ -727,6 +737,16 @@ export function Sidebar(props: Props) {
       <div className="sb-book">
         <BookOpen size={18} strokeWidth={1.6} className="sb-book-icon" />
         <b title={book.summary.title}>{book.summary.title}</b>
+        {props.lockState === "locked" && (
+          <span className="sb-lock" role="img" aria-label="Buch gesperrt" title="Gesperrt: Änderungen nur nach Nachfrage">
+            <Lock size={14} />
+          </span>
+        )}
+        {props.lockState === "open" && (
+          <span className="sb-lock open" role="img" aria-label="Für diesmal entsperrt" title="Für diesmal entsperrt; beim Verlassen des Buchs wieder gesperrt">
+            <LockOpen size={14} />
+          </span>
+        )}
         {props.onHide && (
           <button
             type="button"
@@ -766,6 +786,11 @@ export function Sidebar(props: Props) {
             <button type="button" role="menuitem" onClick={() => setEditing({ kind: "newChapter" })}>
               Neues Kapitel
             </button>
+            {props.onToggleLock && (
+              <button type="button" role="menuitem" onClick={props.onToggleLock}>
+                {book.summary.locked ? "Sperre aufheben" : "Buch sperren"}
+              </button>
+            )}
             {props.onReveal && (
               <button type="button" role="menuitem" onClick={() => props.onReveal?.(book.summary.id)}>
                 Im Explorer öffnen
@@ -775,6 +800,18 @@ export function Sidebar(props: Props) {
         </>
       )}
       <div className="sb-tree">
+      {props.overview && (
+        <button
+          type="button"
+          className={`sb-overview${props.overview.active ? " active" : ""}`}
+          title={props.overview.count ? `${props.overview.count} ${props.overview.count === 1 ? "Datei" : "Dateien"} noch zuzuordnen` : "Übersicht der Akte"}
+          onClick={props.overview.onOpen}
+        >
+          <FolderOpen size={15} strokeWidth={1.7} />
+          <span>Übersicht</span>
+          {props.overview.count > 0 && <b className="sb-overview-count">{props.overview.count}</b>}
+        </button>
+      )}
       <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
         <SortableContext
           items={book.chapters.map((c) => c.id)}

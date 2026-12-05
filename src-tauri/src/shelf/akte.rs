@@ -221,7 +221,10 @@ pub fn example_list(root: &Path) -> Result<String> {
         },
         None => {
             let b = super::ops::create_book_standard(root, "Vorgaben")?;
-            first_chapter_as(root, &b.id, "Listen")?
+            let chapter = first_chapter_as(root, &b.id, "Listen")?;
+            // The lists say how every Akte is ordered: not to be changed by mistake.
+            super::ops::set_book_locked(root, &b.id, true)?;
+            chapter
         }
     };
     Ok(create_page(root, &chapter, "Dokumentliste BAföG", None, EXAMPLE)?.id)
@@ -682,6 +685,8 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].page_id, id);
         assert_eq!(all[0].types.len(), 3);
+        // The new Vorgaben book is locked: a list is not changed by mistake.
+        assert!(scan_shelf(r).unwrap().iter().find(|b| b.title == "Vorgaben").unwrap().locked);
     }
 
     const TWO: &str = "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 01 | Erstantrag |\n| 07 | Einkommensnachweis |\n";

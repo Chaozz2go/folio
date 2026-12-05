@@ -182,6 +182,8 @@ pub fn run() {
             commands::set_book_style,
             commands::set_favorite,
             commands::set_book_backup,
+            commands::set_book_locked,
+            commands::akte_loose_count,
             commands::create_guide_book,
             commands::restore_deleted,
             commands::quick_note,

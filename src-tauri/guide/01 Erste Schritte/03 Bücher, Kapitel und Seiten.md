@@ -24,6 +24,12 @@ Die Seiten **Incidents**, **Akten**, **Logbuch** und **Hefte** links zeigen nur 
 - **Umbenennen, Exportieren, Löschen:** Ebenfalls im Menü **…** oder mit einem Rechtsklick auf das Buch.
 - **Ansicht:** Oben rechts zwischen **Raster** (Bücher auf dem Regalbrett) und **Liste** wechseln.
 
+## Buch sperren
+
+Bücher, die sich selten ändern sollen, etwa die Dokumentlisten im Buch **Vorgaben**, lassen sich gegen Versehen sperren: im Menü **…** des Buchs (im Bücherregal oder oben in der Kapitelleiste) auf **Buch sperren**. Ein kleines Schloss zeigt die Sperre an.
+
+Lesen, Suchen, Kommentieren und Drucken gehen wie immer. Wer den Text bearbeiten, Seiten anlegen, umbenennen, verschieben oder löschen oder Dateien hineinziehen will, wird zuerst gefragt. **Für diesmal entsperren** gibt das Buch frei, bis du es verlässt; danach ist es wieder gesperrt. Ganz aufheben lässt sich die Sperre im selben Menü. Im Team gilt die Sperre für alle; sie schützt vor Versehen, ist aber keine Rechteverwaltung.
+
 ## Schnellnotiz
 
 Ein Gedanke, der schnell festgehalten werden muss? Oben in der Titelleiste auf **Notiz** klicken oder `Strg + Alt + N` drücken. Folio öffnet die Notizseite des Tages im Buch **Eingang** (zum Beispiel „Notizen 03.12.2026“) und setzt unten eine Überschrift mit der Uhrzeit, darunter schreibst du gleich los. Jeder weitere Klick am selben Tag kommt auf dieselbe Seite. Später verschiebst du Notizen in das passende Buch.

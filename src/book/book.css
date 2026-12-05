@@ -2427,3 +2427,49 @@ html.folio-fullscreen .book-pane:has(.book-fullscreen) {
   align-items: center;
   gap: 5px;
 }
+
+.sb-lock {
+  display: inline-flex;
+  color: var(--c-text-3, #777);
+  margin-left: 2px;
+}
+
+.sb-lock.open {
+  color: var(--c-warn, #b7791f);
+}
+
+.sb-overview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 12px);
+  margin: 4px 6px 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--c-border, #ddd);
+  border-radius: 8px;
+  background: var(--c-surface, #fff);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sb-overview > span {
+  flex: 1;
+}
+
+.sb-overview.active {
+  background: var(--c-accent-soft, #e3efe6);
+  border-color: var(--c-accent, #3d7a55);
+}
+
+.sb-overview-count {
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--c-warn, #d98a1c);
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}

@@ -40,6 +40,8 @@ pub struct BookSummary {
     pub favorite: bool,
     /// Part of the backups (`"sicherung": false` in buch.json takes it out).
     pub backup: bool,
+    /// Locked against changes by mistake (`"gesperrt": true` in buch.json); unlocked on request.
+    pub locked: bool,
     /// A special kind of book ("art" in buch.json), e.g. "incident".
     pub kind: Option<String>,
     /// Incident books: how many incidents are not solved yet.

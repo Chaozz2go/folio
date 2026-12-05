@@ -176,6 +176,46 @@ describe("Sidebar", () => {
     expect(p.onBookChanged).toHaveBeenCalledWith(book, created.id);
   });
 
+  it("a locked book asks first; without the go-ahead nothing changes", async () => {
+    api.renameEntry.mockResolvedValue("B/01 Einstieg/01 Setup.md");
+    api.loadBook.mockResolvedValue(book);
+    const mayChange = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const p = renderSidebar({ mayChange });
+    const renameTo = async (title: string) => {
+      fireEvent.doubleClick(screen.getByText("Installation"));
+      const input = screen.getByDisplayValue("Installation");
+      fireEvent.change(input, { target: { value: title } });
+      await act(async () => {
+        fireEvent.keyDown(input, { key: "Enter" });
+      });
+    };
+    await renameTo("Setup");
+    expect(mayChange).toHaveBeenCalledTimes(1);
+    expect(api.renameEntry).not.toHaveBeenCalled();
+    expect(p.onBeforeChange).not.toHaveBeenCalled();
+    await renameTo("Setup");
+    expect(api.renameEntry).toHaveBeenCalledWith("B/01 Einstieg/01 Installation.md", "Setup");
+  });
+
+  it("shows the lock and offers to lock or unlock in the book menu", () => {
+    const onToggleLock = vi.fn();
+    renderSidebar({ book: { ...book, summary: { ...book.summary, locked: true } }, lockState: "locked", onToggleLock });
+    expect(screen.getByLabelText("Buch gesperrt")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Buchmenü" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sperre aufheben" }));
+    expect(onToggleLock).toHaveBeenCalled();
+  });
+
+  it("an Akte keeps its overview at the top, with what is left to file", () => {
+    const onOpen = vi.fn();
+    renderSidebar({ overview: { count: 3, active: false, onOpen } });
+    const entry = screen.getByRole("button", { name: /Übersicht/ });
+    expect(entry).toHaveTextContent("3");
+    expect(entry).toHaveAttribute("title", "3 Dateien noch zuzuordnen");
+    fireEvent.click(entry);
+    expect(onOpen).toHaveBeenCalled();
+  });
+
   it("+ Kapitel creates a chapter", async () => {
     api.createChapter.mockResolvedValue({ id: "B/03 Neues Kapitel", title: "Neues Kapitel", pages: [] });
     api.loadBook.mockResolvedValue(book);

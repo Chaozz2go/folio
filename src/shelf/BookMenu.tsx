@@ -27,6 +27,9 @@ interface Props {
   /** The book is part of the backups: the entry takes it out, else puts it back. */
   backup?: boolean;
   onToggleBackup?(): void;
+  /** Locked against changes by mistake: the entry takes the lock off, else locks it. */
+  locked?: boolean;
+  onToggleLock?(): void;
   onRename(): void;
   onRegal(): void;
   /** Moves the book to the other area; its label says where. */
@@ -111,6 +114,19 @@ export function BookMenu(p: Props) {
           >
             <span className="book-menu-checkmark" aria-hidden="true">{p.backup !== false ? "✓" : ""}</span>
             In Sicherungen aufnehmen
+          </button>
+        )}
+        {p.onToggleLock && (
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!!p.locked}
+            className="book-menu-check"
+            title="Gesperrte Bücher ändern sich erst nach einer Nachfrage, damit nichts aus Versehen passiert."
+            onClick={act(p.onToggleLock)}
+          >
+            <span className="book-menu-checkmark" aria-hidden="true">{p.locked ? "✓" : ""}</span>
+            Buch sperren
           </button>
         )}
         <div className="book-menu-label">Farbe</div>
