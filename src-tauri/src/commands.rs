@@ -294,6 +294,7 @@ fn with_links<T>(
     let (result, log) = shelf::fsutil::track_renames(|| op(&root));
     crate::history::after_renames(&root, &log);
     crate::comments::after_renames(&root, &log);
+    crate::stamp::after_renames(&root, &log);
     shelf::ops::bookmarks_after_renames(&root, &log);
     shelf::akte::lists_after_renames(&root, &log);
     let rewritten = shelf::links::after_renames(&root, &log);
@@ -1656,6 +1657,7 @@ pub async fn quick_note(app: AppHandle, state: State<'_, AppState>, title: Strin
         let root = area_path(&app, Area::Privat)?;
         let (result, log) = shelf::fsutil::track_renames(|| shelf::ops::quick_note(&root, &title, &time));
         crate::history::after_renames(&root, &log);
+        crate::stamp::after_renames(&root, &log);
         shelf::ops::bookmarks_after_renames(&root, &log);
         shelf::links::after_renames(&root, &log);
         return Ok(QuickNote { page_id: s(result)?, area: Area::Privat });
@@ -2147,6 +2149,34 @@ pub async fn akte_import(state: State<'_, AppState>, request: Request<'_>) -> Re
     let (bytes, [book_id, name]) = raw_upload(request.body(), request.headers(), ["x-book-id", "x-file-name"])?;
     mark_own(&state, &book_id);
     s(shelf::akte::import_loose(&root_of(&state)?, &book_id, &name, bytes))
+}
+
+/// The Eingangsstempel of a PDF page, if it has one.
+#[tauri::command]
+pub async fn stamp_info(state: State<'_, AppState>, page_id: String) -> Result<Option<crate::stamp::Stamp>, String> {
+    s(crate::stamp::info(&root_of(&state)?, &page_id))
+}
+
+/// The PDF as it was before it was stamped (to draw the stamp on again).
+#[tauri::command]
+pub async fn stamp_original(state: State<'_, AppState>, page_id: String) -> Result<tauri::ipc::Response, String> {
+    Ok(tauri::ipc::Response::new(s(crate::stamp::original(&root_of(&state)?, &page_id))?))
+}
+
+/// The stamped PDF (raw body) for a page (`x-page-id`), the stamp as JSON in `x-stamp`.
+#[tauri::command]
+pub async fn save_stamped(state: State<'_, AppState>, request: Request<'_>) -> Result<(), String> {
+    let (bytes, [page_id, stamp]) = raw_upload(request.body(), request.headers(), ["x-page-id", "x-stamp"])?;
+    let stamp: crate::stamp::Stamp = serde_json::from_str(&stamp).map_err(|e| e.to_string())?;
+    mark_own(&state, &book_of(&state, &page_id));
+    s(crate::stamp::save(&root_of(&state)?, &page_id, bytes, stamp))
+}
+
+/// Takes the stamp off a PDF page (the original goes back).
+#[tauri::command]
+pub async fn remove_stamp(state: State<'_, AppState>, page_id: String) -> Result<(), String> {
+    mark_own(&state, &book_of(&state, &page_id));
+    s(crate::stamp::remove(&root_of(&state)?, &page_id))
 }
 
 /// Writes a merged Akte into the temp folder and opens it in the PDF program

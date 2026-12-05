@@ -12,6 +12,7 @@ pub mod settings;
 pub mod tasks;
 pub mod textcache;
 pub mod shelf;
+pub mod stamp;
 pub mod templates;
 pub mod watcher;
 
@@ -128,6 +129,10 @@ pub fn run() {
             commands::is_portable,
             commands::list_comments,
             commands::add_comment,
+            commands::stamp_info,
+            commands::stamp_original,
+            commands::save_stamped,
+            commands::remove_stamp,
             commands::resolve_comment,
             commands::delete_comment,
             commands::comment_counts,

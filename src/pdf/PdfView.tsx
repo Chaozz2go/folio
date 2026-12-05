@@ -4,17 +4,19 @@ import { createPage } from "../api/shelf";
 import { fetchPdfBytes } from "./backgroundExtract";
 import { extractText } from "./extractText";
 import { pdfjs } from "./pdfjs";
-import { openPdf } from "../book/pageCache";
+import { forget, openPdf } from "../book/pageCache";
 import { pdfToMarkdown } from "./pdfToMarkdown";
 import { findPage, takeJump } from "../search/jump";
 import { clearMarks, markTerms } from "./textMarks";
 import { loadPosition, savePosition } from "../hefte/readingState";
-import { listComments } from "../api/shelf";
+import { listComments, removeStamp, saveStamped, stampInfo, stampOriginal } from "../api/shelf";
+import { drawStamp, type StampInfo } from "../akte/stamp";
+import { StampDialog } from "../akte/StampDialog";
 import type { Comment } from "../api/types";
 import { COMMENTS_SAVED, PDF_SHOW, areaRects, type PdfArea } from "../comments/pdfAreas";
 import { COMMENTS_CHANGED } from "../comments/QuickComment";
 import { COMMENTS_POLL_MS } from "../comments/CommentsPanel";
-import { MessageSquarePlus, SquareDashed } from "lucide-react";
+import { MessageSquarePlus, SquareDashed, Stamp } from "lucide-react";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
@@ -39,6 +41,8 @@ interface Props {
   onMark?(mark: { quote: string; area: PdfArea }): void;
   /** A comment's mark was clicked. With it, the open comments' places are shown. */
   onOpenComment?(id: string): void;
+  /** Eingangsstempel can be set (Akten); the name the stamp suggests. */
+  stamp?: { userName: string };
 }
 
 type Rect = [number, number, number, number];
@@ -66,9 +70,12 @@ interface PageProps {
   /** Drawing an area: the drawn rectangle (fractions of the page). */
   drawing?: boolean;
   onDrawn?(rect: Rect): void;
+  /** Placing a stamp: the place clicked (fractions of the page as shown). */
+  placing?: boolean;
+  onPlaced?(x: number, y: number): void;
 }
 
-function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing, onDrawn }: PageProps) {
+function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing, onDrawn, placing, onPlaced }: PageProps) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textBox = useRef<HTMLDivElement>(null);
@@ -196,10 +203,16 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
   return (
     <div
       ref={holder}
-      className={`pdf-page${drawing ? " drawing" : ""}`}
+      className={`pdf-page${drawing || placing ? " drawing" : ""}`}
       data-testid="pdf-page"
       style={style}
       onMouseDown={(e) => {
+        if (placing && e.button === 0) {
+          e.preventDefault();
+          const p = at(e);
+          onPlaced?.(p.x, p.y);
+          return;
+        }
         if (!drawing || e.button !== 0) return;
         e.preventDefault();
         const p = at(e);
@@ -252,11 +265,13 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
 }
 
 /** A PDF page: all pages in a column on a gray background, rendered lazily. */
-export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf, onMark, onOpenComment }: Props) {
+export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf, onMark, onOpenComment, stamp }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [converting, setConverting] = useState(false);
+  // Counts writes of the file (a stamp): the PDF is opened again.
+  const [written, setWritten] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -277,7 +292,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
       cancelled = true;
       shown.release();
     };
-  }, [pageId]);
+  }, [pageId, written]);
 
   // Opened from the search: scroll to the PDF page with the match and mark the words there.
   const pagesBox = useRef<HTMLDivElement>(null);
@@ -441,6 +456,68 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
     });
   };
 
+  // Eingangsstempel: the one there (if any), placing a new one, the dialog.
+  const stampOn = !!stamp;
+  const [stamped, setStamped] = useState<StampInfo | null>(null);
+  const [placing, setPlacing] = useState<{ date: string; name: string } | null>(null);
+  const [stampEdit, setStampEdit] = useState<StampInfo | null>(null);
+  const [stamping, setStamping] = useState(false);
+  useEffect(() => {
+    setStamped(null);
+    setPlacing(null);
+    setStampEdit(null);
+    if (!stampOn) return;
+    let gone = false;
+    Promise.resolve()
+      .then(() => stampInfo(pageId))
+      .then(
+        (s) => !gone && setStamped(s ?? null),
+        () => {},
+      );
+    return () => {
+      gone = true;
+    };
+  }, [pageId, stampOn]);
+  useEffect(() => {
+    if (!placing) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPlacing(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [placing]);
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const stampWritten = (s: StampInfo | null) => {
+    setStamped(s);
+    setStampEdit(null);
+    forget([pageId]);
+    setWritten((n) => n + 1);
+  };
+  async function writeStamp(s: StampInfo) {
+    setStamping(true);
+    try {
+      const out = await drawStamp(new Uint8Array(await stampOriginal(pageId)), s);
+      await saveStamped(pageId, out, s);
+      stampWritten(s);
+    } catch (e) {
+      onError(`Stempel ging nicht: ${errText(e)}`);
+    } finally {
+      setStamping(false);
+    }
+  }
+  async function takeOffStamp() {
+    setStamping(true);
+    try {
+      await removeStamp(pageId);
+      stampWritten(null);
+    } catch (e) {
+      onError(`Stempel ließ sich nicht entfernen: ${errText(e)}`);
+    } finally {
+      setStamping(false);
+    }
+  }
+
   async function convert() {
     setConverting(true);
     try {
@@ -501,6 +578,28 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
         >
           Als Text übernehmen
         </button>
+        {stamp && (
+          <>
+            <span className="tb-sep" />
+            <button
+              type="button"
+              className={`tb-btn${placing ? " on" : ""}`}
+              aria-pressed={!!placing}
+              title={stamped ? "Eingangsstempel ändern, verschieben oder entfernen" : "Eingangsstempel setzen: danach auf die Stelle der Seite klicken"}
+              disabled={!doc || stamping}
+              onClick={() => {
+                if (placing) return setPlacing(null);
+                if (stamped) return setStampEdit(stamped);
+                setDrawing(false);
+                setPlacing({ date: today(), name: stamp.userName });
+              }}
+            >
+              <Stamp size={15} />
+              Eingangsstempel
+            </button>
+            {placing && <span className="pdf-hint">Auf die Stelle klicken, wo der Stempel hin soll (Esc bricht ab)</span>}
+          </>
+        )}
         {onMark && (
           <>
             <span className="tb-sep" />
@@ -545,6 +644,12 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
                     setDrawing(false);
                     onMark?.({ quote: "", area: { page: i, rects: [r] } });
                   }}
+                  placing={!!placing}
+                  onPlaced={(x, y) => {
+                    if (!placing) return;
+                    setStampEdit({ page: i, x, y, date: placing.date, name: placing.name });
+                    setPlacing(null);
+                  }}
                 />
               ))}
             </div>
@@ -566,6 +671,22 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
           </button>
         )}
       </div>
+      {stampEdit && (
+        <StampDialog
+          key={`${stampEdit.page}:${stampEdit.x}:${stampEdit.y}`}
+          date={stampEdit.date}
+          name={stampEdit.name}
+          existing={stampEdit === stamped}
+          busy={stamping}
+          onSave={(date, name) => void writeStamp({ ...stampEdit, date, name })}
+          onMove={(date, name) => {
+            setStampEdit(null);
+            setPlacing({ date, name });
+          }}
+          onRemove={() => void takeOffStamp()}
+          onCancel={() => setStampEdit(null)}
+        />
+      )}
     </div>
   );
 }

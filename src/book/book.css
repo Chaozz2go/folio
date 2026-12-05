@@ -569,6 +569,24 @@
   flex-direction: column;
 }
 
+.pdf-hint {
+  font-size: 12px;
+  color: var(--c-text-3, #666);
+  margin-left: 6px;
+}
+
+.stamp-dialog {
+  width: min(420px, 92vw);
+}
+
+.stamp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
 .pdf-zoom {
   min-width: 3.2em;
   text-align: center;
