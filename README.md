@@ -174,6 +174,8 @@ Alle Dateien findest du unter **[Releases](../../releases/latest)**.
 | Linux | `Folio_x.y.z_amd64.AppImage` | Läuft auf fast jedem Linux, ohne Installation. |
 | Linux | `Folio_x.y.z_amd64.deb` | Installation auf Ubuntu, Debian, Linux Mint usw. |
 
+**Ist der Download echt?** Neben den Dateien liegt `SHA256SUMS.txt` mit der Prüfsumme jeder Datei. In PowerShell zeigt `Get-FileHash .\Folio_x.y.z_x64-setup.exe` die Prüfsumme deiner Datei. Sie muss mit der Zeile in `SHA256SUMS.txt` übereinstimmen.
+
 ---
 
 ## Installation
