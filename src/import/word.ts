@@ -1,10 +1,8 @@
 import { htmlToMarkdown } from "../editor/markdown";
+import { splitAtLevel, type SplitPage } from "./split";
 
 /** One page made from a Word file. */
-export interface WordPage {
-  title: string;
-  markdown: string;
-}
+export type WordPage = SplitPage;
 
 /** Saves a picture of the document in the book; returns its src (`../bilder/…`). */
 export type SaveImage = (fileName: string, bytes: Uint8Array) => Promise<string>;
@@ -74,28 +72,7 @@ const safeName = (s: string) =>
     .slice(0, 40) || "bild";
 
 /** Splits Markdown into pages at every `# ` heading (text before the first one is a page of its own). */
-export function splitAtHeading1(md: string, fallbackTitle: string): WordPage[] {
-  const pages: WordPage[] = [];
-  let title = fallbackTitle;
-  let lines: string[] = [];
-  let inCode = false;
-  const flush = () => {
-    const text = lines.join("\n").trim();
-    if (text) pages.push({ title, markdown: `${text}\n` });
-  };
-  for (const line of md.split("\n")) {
-    if (line.startsWith("```")) inCode = !inCode;
-    if (!inCode && /^# \S/.test(line)) {
-      flush();
-      title = line.slice(2).trim();
-      lines = [line];
-    } else {
-      lines.push(line);
-    }
-  }
-  flush();
-  return pages.length > 0 ? pages : [{ title: fallbackTitle, markdown: md }];
-}
+export const splitAtHeading1 = (md: string, fallbackTitle: string): WordPage[] => splitAtLevel(md, 1, fallbackTitle);
 
 /** "Netzwerk Doku.docx" → "Netzwerk Doku". */
 export const titleFromFileName = (name: string) =>

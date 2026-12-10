@@ -25,6 +25,7 @@ import {
   renameEntry,
   reorderChapters,
   saveTemplate,
+  writePage,
 } from "../api/shelf";
 import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
@@ -54,7 +55,9 @@ import { TemplatePicker } from "./TemplatePicker";
 import { useOfferUndo } from "../ui/Undo";
 import { MoveToBookDialog } from "./MoveToBookDialog";
 import { extOf, fileIcon } from "../files/fileKinds";
-import { splitAtHeading1, titleFromFileName, wordToPages, type WordPage } from "../import/word";
+import { titleFromFileName, wordToPages, type WordPage } from "../import/word";
+import { splitAtLevel, splitIntoChapters, splitOptions, suggestedOption, type SplitOption } from "../import/split";
+import { SplitDialog } from "../import/SplitDialog";
 import { CommentCountsContext, OtherLocksContext } from "./usePageLock";
 import "../shelf/shelf.css";
 
@@ -378,8 +381,18 @@ export function Sidebar(props: Props) {
   const [confirmDelete, setConfirmDelete] = useState<Entry | null>(null);
   const [moveFor, setMoveFor] = useState<Entry | null>(null);
   const [docxDrop, setDocxDrop] = useState<{ chapterId: string; files: File[] } | null>(null);
-  /** A Word file with several "Überschrift 1": one page or one per heading? */
-  const [wordSplit, setWordSplit] = useState<{ chapterId: string; title: string; whole: WordPage; parts: WordPage[] } | null>(null);
+  /**
+   * A long text with headings: how to cut it into pages. Either a Word file being imported
+   * into `chapterId`, or the existing page `pageId` (its front matter stays on the first part).
+   */
+  const [splitAsk, setSplitAsk] = useState<{
+    chapterId: string;
+    title: string;
+    markdown: string;
+    options: SplitOption[];
+    initial: number;
+    page?: { id: string; frontMatter: string };
+  } | null>(null);
   // Page templates (`.buchapp/vorlagen`): saving a page as one, and new pages from one.
   const [templates, setTemplates] = useState<string[]>([]);
   const [pickFor, setPickFor] = useState<string | null>(null);
@@ -523,16 +536,100 @@ export function Sidebar(props: Props) {
     void convertWord(chapterId, titleFromFileName(file), () => readWordFile(file));
   }
 
-  /** Converts a Word file; with several "Überschrift 1" it asks whether each becomes a page. */
+  /** Converts a Word file; with headings to cut at, it asks whether (and how) it becomes several pages. */
   async function convertWord(chapterId: string, title: string, read: () => Promise<ArrayBuffer>) {
     try {
       const { pages } = await wordToPages(await read(), title, (name, bytes) => saveFile(bookId, name, bytes));
-      const parts = splitAtHeading1(pages[0].markdown, title);
-      if (parts.length > 1) setWordSplit({ chapterId, title, whole: pages[0], parts });
+      const markdown = pages[0].markdown;
+      const options = splitOptions(markdown, title);
+      if (options.length) setSplitAsk({ chapterId, title, markdown, options, initial: suggestedOption(markdown, options) });
       else createWordPages(chapterId, pages);
     } catch (e) {
       props.onError(`Word-Datei konnte nicht gelesen werden: ${errText(e)}`);
     }
+  }
+
+  /** Heading 1 → a new chapter at the end of the book, heading 2 → its pages; text before goes to `chapterId`. */
+  function createWordChapters(chapterId: string, markdown: string, title: string) {
+    const { intro, chapters } = splitIntoChapters(markdown, title);
+    let first: string | null = null;
+    void change(
+      async () => {
+        if (intro) first = (await createPage(chapterId, intro.title, null, intro.markdown)).id;
+        for (const c of chapters) {
+          const chapter = await createChapter(bookId, c.title);
+          for (const page of c.pages) {
+            const created = await createPage(chapter.id, page.title, null, page.markdown);
+            first ??= created.id;
+          }
+        }
+        return loadBook(bookId);
+      },
+      (fresh) => first ?? keepOpen(fresh),
+    );
+  }
+
+  /** "Seite aufteilen…": reads the page (with the latest edits) and asks how to cut it. */
+  async function askSplitPage(entry: Entry) {
+    const chapter = book.chapters.find((c) => c.pages.some((pg) => pg.id === entry.id));
+    if (!chapter) return;
+    let raw: string;
+    try {
+      await props.onBeforeChange(); // the page's latest text is on disk
+      raw = await readPage(entry.id);
+    } catch (e) {
+      props.onError(`Seite konnte nicht gelesen werden: ${errText(e)}`);
+      return;
+    }
+    const { frontMatter, body } = splitFrontMatter(raw.replace(/\r\n/g, "\n"));
+    const options = splitOptions(body, entry.title, false);
+    if (!options.length) {
+      props.onError(`„${entry.title}“ hat keine Überschriften, an denen sie sich aufteilen ließe.`);
+      return;
+    }
+    setSplitAsk({
+      chapterId: chapter.id,
+      title: entry.title,
+      markdown: body,
+      options,
+      initial: suggestedOption(body, options),
+      page: { id: entry.id, frontMatter },
+    });
+  }
+
+  /**
+   * Cuts an existing page: it keeps the first part (renamed after its heading, so its history and
+   * comments stay with it), the other parts become new pages right after it.
+   */
+  function splitPage(pageId: string, chapterId: string, title: string, frontMatter: string, parts: WordPage[]) {
+    // Where the open page will be: the new pages are inserted after the one cut.
+    const layout = layoutOf(book).map((c) => {
+      const at = c.pages.indexOf(pageId);
+      if (at < 0) return c;
+      const pages = [...c.pages];
+      pages.splice(at + 1, 0, ...parts.slice(1).map((_, i) => `\u0000neu-${i}`));
+      return { ...c, pages };
+    });
+    void change(async () => {
+      await writePage(pageId, frontMatter + parts[0].markdown);
+      let id = parts[0].title !== title ? await renameEntry(pageId, parts[0].title) : pageId;
+      for (const part of parts.slice(1)) id = (await createPage(chapterId, part.title, id, part.markdown)).id;
+      return loadBook(bookId);
+    }, atPosition(layout));
+  }
+
+  /** The choice in the split dialog. */
+  function applySplit(option: SplitOption) {
+    const ask = splitAsk;
+    setSplitAsk(null);
+    if (!ask) return;
+    if (option.mode.kind === "chapters") {
+      createWordChapters(ask.chapterId, ask.markdown, ask.title);
+      return;
+    }
+    const parts = splitAtLevel(ask.markdown, option.mode.level, ask.title);
+    if (ask.page) splitPage(ask.page.id, ask.chapterId, ask.title, ask.page.frontMatter, parts);
+    else createWordPages(ask.chapterId, parts);
   }
 
   function createWordPages(chapterId: string, pages: WordPage[]) {
@@ -903,6 +1000,18 @@ export function Sidebar(props: Props) {
                 Als Vorlage speichern…
               </button>
             )}
+            {menu.entry.id.toLowerCase().endsWith(".md") && book.chapters.some((c) => c.pages.some((pg) => pg.id === menu.entry.id)) && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  void askSplitPage(menu.entry);
+                  setMenu(null);
+                }}
+              >
+                An Überschriften aufteilen…
+              </button>
+            )}
             {onToggleRunbook && menu.entry.id.toLowerCase().endsWith(".md") && (
               <button
                 type="button"
@@ -1037,22 +1146,24 @@ export function Sidebar(props: Props) {
           onCancel={() => setDocxDrop(null)}
         />
       )}
-      {wordSplit && (
-        <ConfirmDialog
-          label="Word importieren"
-          message={`„${wordSplit.title}“ hat ${wordSplit.parts.length} Abschnitte mit Überschrift 1. Jeden als eigene Seite anlegen?`}
-          detail={wordSplit.parts.map((p) => p.title).join(" · ")}
-          confirmLabel={`${wordSplit.parts.length} Seiten`}
-          alternativeLabel="Alles auf eine Seite"
-          onAlternative={() => {
-            createWordPages(wordSplit.chapterId, [wordSplit.whole]);
-            setWordSplit(null);
+      {splitAsk && (
+        <SplitDialog
+          label={splitAsk.page ? "Seite aufteilen" : "Word importieren"}
+          message={
+            splitAsk.page
+              ? `„${splitAsk.title}“ an den Überschriften in mehrere Seiten aufteilen? Die neuen Seiten kommen direkt dahinter.`
+              : `„${splitAsk.title}“ hat Überschriften. Große Dokumente lesen und bearbeiten sich als mehrere Seiten leichter.`
+          }
+          options={splitAsk.options}
+          initial={splitAsk.initial}
+          wholeLabel={splitAsk.page ? undefined : "Alles auf eine Seite"}
+          onWhole={() => {
+            const ask = splitAsk;
+            setSplitAsk(null);
+            createWordPages(ask.chapterId, [{ title: ask.title, markdown: ask.markdown }]);
           }}
-          onCancel={() => setWordSplit(null)}
-          onConfirm={() => {
-            createWordPages(wordSplit.chapterId, wordSplit.parts);
-            setWordSplit(null);
-          }}
+          onSplit={applySplit}
+          onCancel={() => setSplitAsk(null)}
         />
       )}
       {moveFor && (

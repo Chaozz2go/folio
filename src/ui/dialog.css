@@ -255,3 +255,38 @@
 .dialog-actions .template-delete {
   margin-right: auto;
 }
+
+.dialog.split-dialog {
+  max-width: 520px;
+}
+
+.split-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+
+.split-options label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.split-options input[type="radio"] {
+  width: auto;
+  margin-top: 0.2rem;
+}
+
+.split-options small {
+  display: block;
+  color: var(--c-muted, #777);
+}
+
+.dialog .split-preview {
+  margin-top: 0.75rem;
+  color: var(--c-muted, #777);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
