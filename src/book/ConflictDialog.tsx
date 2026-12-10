@@ -1,4 +1,5 @@
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 /** Thrown by a flush while the conflict dialog waits for the user: nothing was written. */
 export class UnresolvedConflictError extends Error {
@@ -21,8 +22,9 @@ export const conflictOpen = () => document.querySelector(`[${CONFLICT_MARKER}]`)
 
 /** Modal choice when the open page changed on disk while it has unsaved edits. */
 export function ConflictDialog({ onKeepMine, onLoadOther }: Props) {
+  const overlay = useDialogOverlay();
   return (
-    <div className="dialog-overlay" {...{ [CONFLICT_MARKER]: "" }}>
+    <div {...overlay} {...{ [CONFLICT_MARKER]: "" }}>
       <div className="dialog" role="dialog" aria-label="Seite geändert">
         <p>Diese Seite wurde außerhalb der App geändert.</p>
         <div className="dialog-actions">

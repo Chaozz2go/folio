@@ -3,6 +3,7 @@ import { BookOpenText } from "lucide-react";
 import type { Runbook } from "../api/types";
 import "../ui/dialog.css";
 import "./runbook.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 export type Verdict = "ok" | "fix" | "unused";
 
@@ -21,8 +22,9 @@ const CHOICES: { id: Verdict; label: string }[] = [
 /** After an incident: did its runbooks work? */
 export function RunbookReview({ runbooks, onDone, onSkip }: Props) {
   const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
+  const overlay = useDialogOverlay(onSkip);
   return (
-    <div className="dialog-overlay" onClick={onSkip}>
+    <div {...overlay}>
       <div
         className="dialog"
         role="dialog"

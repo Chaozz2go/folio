@@ -5,6 +5,7 @@ import type { Filed } from "../api/types";
 import { mergeDocuments, printKind, type PrintFile } from "./merge";
 import { rasterizePdf } from "./rasterize";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   title: string;
@@ -114,8 +115,9 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
     }
   };
 
+  const overlay = useDialogOverlay(onClose);
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div {...overlay}>
       <div
         className="dialog akte-print"
         role="dialog"

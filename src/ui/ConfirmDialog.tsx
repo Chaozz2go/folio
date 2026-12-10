@@ -1,4 +1,5 @@
 import "./dialog.css";
+import { useDialogOverlay } from "./useDialogOverlay";
 
 interface Props {
   /** Accessible name of the dialog. */
@@ -28,15 +29,10 @@ export function ConfirmDialog({
   alternativeLabel,
   onAlternative,
 }: Props) {
+  const overlay = useDialogOverlay(onCancel, { isolate: true });
   return (
     // A question inside another dialog: a click beside it answers only the question.
-    <div
-      className="dialog-overlay"
-      onClick={(e) => {
-        e.stopPropagation();
-        onCancel();
-      }}
-    >
+    <div {...overlay}>
       <div
         className="dialog"
         role="dialog"

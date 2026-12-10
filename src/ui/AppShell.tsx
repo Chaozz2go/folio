@@ -62,6 +62,7 @@ import "./shell.css";
 import "./dialog.css";
 import "./dialogs.css";
 import "../search/search.css";
+import { useDialogOverlay } from "./useDialogOverlay";
 
 const NAV: { section: ShelfSection; label: string; Icon: typeof BookOpen }[] = [
   { section: "home", label: "Startseite", Icon: House },
@@ -492,6 +493,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     </button>
   );
 
+  const overlay = useDialogOverlay();
   return (
     <div className={`app-shell${collapsed ? " nav-collapsed" : ""}`}>
       <aside className="app-nav" aria-label="Navigation">
@@ -646,7 +648,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <AppTabs />
         {showSetup && team && (
-          <div className="dialog-overlay">
+          <div {...overlay}>
             <SetupWizard
               firstRun
               // A team folder named in team.txt next to Folio is taken over.

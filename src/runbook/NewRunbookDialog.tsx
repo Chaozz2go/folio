@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { loadBook, scanShelf } from "../api/shelf";
 import type { Book, BookSummary } from "../api/types";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   /** The system the runbook is for. */
@@ -52,8 +53,9 @@ export function NewRunbookDialog({ system, preferBookId, onCancel, onCreate }: P
   }, [bookId]);
 
   const ok = !!chapterId && !!title.trim();
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <div
         className="dialog move-dialog"
         role="dialog"

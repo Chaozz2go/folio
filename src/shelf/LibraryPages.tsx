@@ -43,6 +43,7 @@ import { TeamSettings } from "./TeamSettings";
 import { BackgroundSettings } from "./BackgroundSettings";
 import { APP_VERSION } from "../version";
 import { useApp } from "../state/AppState";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -565,10 +566,11 @@ export function SettingsPage({
   const { team } = useApp();
   const inTeam = team?.area === "team";
   const [setup, setSetup] = useState(false);
+  const overlay = useDialogOverlay();
   return (
     <div className="lib-page">
       {setup && (
-        <div className="dialog-overlay">
+        <div {...overlay}>
           <SetupWizard
             initial={{
               name: team?.userName ?? "",
@@ -783,8 +785,9 @@ function BackupBookPicker({
   const [q, setQ] = useState("");
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = books.filter((b) => words.every((w) => `${b.title} ${b.id}`.toLowerCase().includes(w)));
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <div
         className="dialog backup-book-picker"
         role="dialog"

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { readTemplate } from "../api/shelf";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   templates: string[];
@@ -49,8 +50,9 @@ export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props
   const canCreate = chosen !== null && text !== null && title.trim() !== "";
   const create = () => canCreate && onCreate(title.trim(), text!);
 
+  const overlay = useDialogOverlay(onClose);
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div {...overlay}>
       <div
         className="dialog history-dialog"
         role="dialog"
