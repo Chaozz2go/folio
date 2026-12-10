@@ -403,7 +403,8 @@
   font-size: 12.5px;
 }
 
-.home-book > span {
+/* The caption keeps to one line; the cover (also a span) may wrap its title. */
+.home-book > span:not(.home-cover) {
   overflow: hidden;
   max-width: 100%;
   text-overflow: ellipsis;
