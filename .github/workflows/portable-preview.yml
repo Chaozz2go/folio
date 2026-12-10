@@ -21,11 +21,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
@@ -45,7 +45,7 @@ jobs:
           Copy-Item src-tauri/target/release/Folio.exe portable/ -ErrorAction Stop
           New-Item -ItemType File -Force portable/portable.txt | Out-Null
           git rev-parse HEAD | Set-Content portable/build-commit.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Folio-Windows-Portable-Preview-${{ github.run_number }}
           path: portable/
