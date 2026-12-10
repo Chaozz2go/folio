@@ -81,7 +81,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Prüfdatum für Seiten:** Rechtsklick → „Prüfdatum festlegen…“ (alle 3, 6, 12 oder 24 Monate, mit Verantwortlichem). Fällige Seiten stehen unter „Meine Aufgaben“ und in der Glocke; **Geprüft** schiebt das nächste Datum weiter. So veralten Anleitungen nicht unbemerkt.
 - **Glocke:** Erwähnungen, fällige Aufgaben, zu prüfende Seiten und Hinweise zu den Sicherungen an einer Stelle.
 - **Schnellnotiz:** `Strg + Alt + N` – auch aus anderen Programmen – öffnet die Notizseite des Tages im Buch „Eingang“.
-- **Seitenvorlagen:** unter „Vorlagen“ anlegen oder eine Seite per Rechtsklick als Vorlage speichern.
+- **Seitenvorlagen:** unter „Vorlagen“ anlegen oder eine Seite per Rechtsklick als Vorlage speichern. **Platzhalter** wie `{{Server}}` oder `{{Ticket}}` fragt Folio beim Anlegen ab und setzt sie überall ein; `{{Datum}}`, `{{Uhrzeit}}`, `{{Ich}}` und `{{Titel}}` füllen sich selbst.
 - **Beliebige Dateien** (Excel, ZIP, Skripte …) auf ein Kapitel ziehen: Sie stehen in der Kapitelleiste wie Seiten, mit Vorschau.
 - **Import** von PDFs (lesbar, durchsuchbar, auf Wunsch als Textseite) und **Word-Dateien** (.docx).
 

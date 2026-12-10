@@ -4,6 +4,7 @@ import { appendTimeline, incidentChecklist, markRunbookChecked, readPage } from 
 import { EntryComposer } from "./EntryComposer";
 import type { Runbook } from "../api/types";
 import { hrefFor, runbookTasks, runbooksFor } from "../runbook/runbook";
+import { automaticValues, fill } from "../templates/placeholders";
 import { RunbookReview, type Verdict } from "../runbook/RunbookReview";
 import { runbooksChanged } from "../runbook/useRunbooks";
 import "../runbook/runbook.css";
@@ -151,7 +152,15 @@ export function IncidentBar({
   /** Copies the checklist of a runbook into "Maßnahmen" (what is there already is skipped). */
   const takeChecklist = async (r: Runbook) => {
     try {
-      const tasks = runbookTasks(await readPage(r.pageId));
+      // Placeholders in the runbook ({{System}}, {{Incident}}, {{Datum}} …) take this incident's values.
+      const tasks = runbookTasks(
+        fill(await readPage(r.pageId), {
+          ...automaticValues(userName, title),
+          system: f.systeme ?? "",
+          systeme: f.systeme ?? "",
+          incident: f.nummer ?? "",
+        }),
+      );
       if (tasks.length === 0) {
         setTaken(`Das Runbook „${r.title}“ hat keine Checkliste.`);
         return;

@@ -252,6 +252,29 @@
   flex: 1;
 }
 
+.template-fields {
+  margin: 0.75rem 0 0;
+  padding: 0.25rem 0.75rem 0.6rem;
+  border: 1px solid var(--c-border, #ccc);
+  border-radius: 8px;
+}
+
+.template-fields legend {
+  padding: 0 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.template-fields .template-title {
+  margin-top: 0.4rem;
+}
+
+.template-fields small {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--c-text-3, #888);
+}
+
 .dialog-actions .template-delete {
   margin-right: auto;
 }

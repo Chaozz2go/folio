@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { readTemplate } from "../api/shelf";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import "../ui/dialog.css";
 import { useDialogOverlay } from "../ui/useDialogOverlay";
+import { useAppMaybe } from "../state/AppState";
+import { automaticValues, fill, placeholders } from "../templates/placeholders";
 
 interface Props {
   templates: string[];
@@ -22,6 +24,10 @@ export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props
   const [title, setTitle] = useState(templates[0] ?? "");
   const [titleEdited, setTitleEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** What was typed for the template's placeholders (`{{Server}}` …), by name. */
+  const [values, setValues] = useState<Record<string, string>>({});
+  const asked = useMemo(() => (text ? placeholders(text) : []), [text]);
+  const user = useAppMaybe()?.team?.userName ?? "";
 
   // The list may shrink (a template was deleted): keep a valid choice.
   useEffect(() => {
@@ -48,7 +54,7 @@ export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props
   }
 
   const canCreate = chosen !== null && text !== null && title.trim() !== "";
-  const create = () => canCreate && onCreate(title.trim(), text!);
+  const create = () => canCreate && onCreate(title.trim(), fill(text!, { ...automaticValues(user, title), ...values }));
 
   const overlay = useDialogOverlay(onClose);
   return (
@@ -87,6 +93,23 @@ export function TemplatePicker({ templates, onCreate, onDelete, onClose }: Props
             onKeyDown={(e) => e.key === "Enter" && create()}
           />
         </label>
+        {asked.length > 0 && (
+          <fieldset className="template-fields">
+            <legend>Ausfüllen</legend>
+            {asked.map((name) => (
+              <label key={name} className="template-title">
+                {name}
+                <input
+                  value={values[name] ?? ""}
+                  placeholder={`{{${name}}}`}
+                  onChange={(e) => setValues((v) => ({ ...v, [name]: e.target.value }))}
+                  onKeyDown={(e) => e.key === "Enter" && create()}
+                />
+              </label>
+            ))}
+            <small>Leer gelassen bleibt der Platzhalter auf der Seite stehen.</small>
+          </fieldset>
+        )}
         <div className="dialog-actions">
           <button
             type="button"
