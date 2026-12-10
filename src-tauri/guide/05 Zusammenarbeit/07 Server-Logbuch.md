@@ -24,6 +24,21 @@ Oben in der Übersicht wählst du den **Server**, die **Art** und schreibst los:
 - **Später eingetragen?** Im Feld mit der Uhr neben **Eintragen** gibst du an, wann es passiert ist (leer: jetzt). Der Eintrag bekommt diese Zeit und den Hinweis „nachgetragen 09:25“.
 - **Angefangen und kurz weg?** Ein begonnener Eintrag bleibt für jeden Server erhalten, auch mit Screenshots und Dateien, bis du ihn einträgst oder mit **×** verwirfst.
 
+## Wiederkehrende Wartung
+
+Was regelmäßig ansteht, planst du mit **Wartung planen…** (oben auf der Server-Seite oder in der Übersicht neben der Auswahl des Servers): die **Aufgabe**, **wie oft**, wann **das nächste Mal** und auf Wunsch **wer**. Folio schreibt sie in den Abschnitt **Wartung** der Server-Seite, über dem Logbuch:
+
+```
+## Wartung
+
+- [ ] Windows-Updates einspielen @Chris monatlich bis 15.01.2027
+- [ ] Zertifikat erneuern jährlich bis 01.03.2027
+```
+
+Ist sie erledigt, hakst du sie ab: auf der Server-Seite, in **Meine Aufgaben** oder in der Übersicht unter **Fällige Wartung** mit **Erledigt**. Die Aufgabe bekommt dann den nächsten Termin, und oben im Logbuch steht „Wartung: Windows-Updates einspielen“ mit Datum, Uhrzeit und deinem Namen. Eine einmalige Wartung verschwindet nach dem Abhaken aus der Liste.
+
+**Fällige Wartung** in der Übersicht zeigt alles, was in den nächsten 14 Tagen ansteht, das Überfällige zuerst.
+
 ## Überblick
 
 - Die **Server-Karten** zeigen jeden Server mit seinem letzten Eintrag und der Zahl der Einträge; ein Klick öffnet seine Seite.

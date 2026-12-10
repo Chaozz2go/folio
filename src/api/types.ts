@@ -386,6 +386,19 @@ export interface LogbookOverview {
   books: { id: string; title: string }[];
   servers: ServerLog[];
   recent: LogEntry[];
+  /** The open tasks of every server's "Wartung", by server. */
+  maintenance: Maintenance[];
+}
+
+/** An open task in a server's "Wartung". */
+export interface Maintenance {
+  bookId: string;
+  pageId: string;
+  server: string;
+  /** Its line in the file (0-based). */
+  line: number;
+  /** As written, without "- [ ] ". */
+  text: string;
 }
 
 /** A task the user ticked off ("Erledigt" in Meine Aufgaben). */

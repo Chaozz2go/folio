@@ -23,6 +23,11 @@ export function insertLogEntries(editor: Editor, entries: string[]): boolean {
   );
 }
 
+/** Puts a maintenance task ("Updates monatlich bis …", without "- [ ] ") into the page's "Wartung", above the logbook. */
+export function insertPlanTask(editor: Editor, task: string): boolean {
+  return appendToSection(editor, "Wartung", [`- [ ] ${task}`], false, LOGBOOK);
+}
+
 /** Entries someone else put into the logbook while the page was open (see `timelineAdditions`). */
 export function logAdditions(base: string, theirs: string): string[] | null {
   return sectionAdditions(base, theirs, LOGBOOK);

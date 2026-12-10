@@ -40,6 +40,7 @@ describe("shelf api", () => {
       line: 2,
       text: "Logs prüfen wöchentlich bis 07.12.2099",
       next: "Logs prüfen wöchentlich bis 14.12.2099",
+      entry: "Logs prüfen",
     });
     await completeTask({ area: "privat", pageId: "B/01 K/01 S.md", line: 2, text: "Einmalig" });
     expect(invoke).toHaveBeenLastCalledWith("complete_task", expect.objectContaining({ next: null }));

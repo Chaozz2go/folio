@@ -18,7 +18,7 @@ Folio läuft unter **Windows** und **Linux**.
 - ✅ **Meine Aufgaben:** Was dich nennt (`@Chris`, `— Chris bis 15.12.`), aus allen Büchern, nach Fälligkeit sortiert. Auch wiederkehrend.
 - 👥 **Im Team:** ein gemeinsamer Ordner auf dem Netzlaufwerk, Sperren beim Bearbeiten, Kommentare und eine Team-Übersicht.
 - 🚨 **Incidents:** Störungen mit Phasen, Rollen, Zeitlinie, Runbooks und Bericht, dazu eine Übersicht über alle.
-- 🖥️ **Server-Logbuch:** pro Server festhalten, was wann gemacht wurde, mit Screenshots und Dateien, dazu eine Übersicht über alle Server.
+- 🖥️ **Server-Logbuch:** pro Server festhalten, was wann gemacht wurde, mit Screenshots und Dateien, dazu eine Übersicht über alle Server und wiederkehrende Wartung, die sich beim Abhaken selbst einträgt.
 - 🗂️ **Akten:** Scans hineinziehen, zuordnen, automatisch benennen und als eine PDF drucken.
 - 📰 **Hefte und E-Books:** Zeitschriften als PDF oder EPUB hineinziehen, nach Jahr mit Titelbildern, im Vollbild lesen.
 - 🛟 **Sicher:** tägliche Sicherungen, Verlauf jeder Seite und ein Papierkorb, der Gelöschtes 30 Tage aufhebt.
@@ -110,6 +110,7 @@ Folio läuft unter **Windows** und **Linux**.
 - Buchart **Server-Logbuch** mit eigenem Menüpunkt **Logbuch**: jeder Server hat eine Seite, der neueste Eintrag steht oben.
 - Einträge mit Datum, Uhrzeit, Name und Art (**Wartung**, **Änderung**, **Störung**, **Notiz**), dazu Screenshots, Dateien und Aufzählungen wie bei Incidents.
 - **Übersicht:** Server wählen und sofort eintragen, Karten mit dem letzten Eintrag je Server, die neuesten Einträge aller Server, filterbar nach Art.
+- **Wiederkehrende Wartung:** „Wartung planen…“ legt Aufgaben wie „Windows-Updates einspielen, monatlich“ im Abschnitt **Wartung** des Servers an. Abgehakt kommt die Aufgabe mit dem nächsten Termin wieder, und das Logbuch bekommt automatisch einen Wartungs-Eintrag. Fällige und überfällige Wartung steht oben in der Übersicht.
 
 ### Hefte und E-Books
 
