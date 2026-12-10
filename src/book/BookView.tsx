@@ -2,16 +2,7 @@ import { OPEN_COMMENT, takeComment } from "../comments/openComment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  commentCounts as fetchCommentCounts,
-  createPage,
-  loadBook,
-  openAttachment,
-  readPage,
-  resolveLink,
-  setBookmark,
-  setRunbook,
-} from "../api/shelf";
+import { createPage, loadBook, openAttachment, resolveLink, setRunbook } from "../api/shelf";
 import { neighbors } from "./flip";
 import { FlipBar, useFlip, type FlipDir } from "./useFlip";
 import { forget, forgetAll, keep, prefetch } from "./pageCache";
@@ -20,28 +11,24 @@ import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
 import { newRunbookMarkdown } from "../runbook/runbook";
 import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
 import { COMMENT_CLICKED } from "../comments/CommentMarks";
-import { COMMENTS_CHANGED } from "../comments/QuickComment";
-import type { Book, Page } from "../api/types";
+import type { Book } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import type { Editor } from "@tiptap/core";
-import { BookOpen, ChevronLeft, ChevronRight, Lock, Minimize2, PanelLeftOpen, PencilLine } from "lucide-react";
 import { useFullscreen } from "./useFullscreen";
 import { HefteView, type Incoming } from "../hefte/HefteView";
 import { EpubView } from "../epub/EpubView";
 import type { PdfArea } from "../comments/pdfAreas";
-import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
+import { IncidentBar } from "../incident/IncidentBar";
 import { FileView } from "../files/FileView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
 import { LogbookBar } from "../logbook/LogbookBar";
 import { extOf, groupOf } from "../files/fileKinds";
-import { readSystems } from "../incident/incident";
 import { IncidentBoard } from "../incident/IncidentBoard";
 import { AkteView } from "../akte/AkteView";
-import { akteAdopt, akteAdoptable, akteImport, akteLooseCount, closeToTray, listDocLists, setBookLocked, setDocList } from "../api/shelf";
-import { AKTE_CHANGED } from "../akte/events";
-import { CommentCountsContext, IDLE_MS, OtherLocksContext, lockMessage, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
+import { akteAdopt, akteImport, setBookLocked, setDocList } from "../api/shelf";
+import { CommentCountsContext, IDLE_MS, OtherLocksContext, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
 import { TabBar } from "./TabBar";
 import { readFlag, writeFlag } from "../ui/prefs";
@@ -56,11 +43,14 @@ import { PdfView } from "../pdf/PdfView";
 import { Sidebar } from "./Sidebar";
 import { ExportDialog } from "../export/ExportDialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { allPages, errText } from "./bookViewUtil";
+import { useBookmarks } from "./useBookmarks";
+import { useCloseGuard } from "./useCloseGuard";
+import { useAdoptable, useAkteLoose, useCommentCounts, useDocLists, useIncidentSystems } from "./useBookExtras";
+import { useArriveAtEnd, useFullscreenArrows } from "./usePageTurnKeys";
+import { BookCrumbs } from "./BookCrumbs";
+import { FullscreenBar, LockBanners } from "./BookBanners";
 import "./book.css";
-
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
@@ -177,7 +167,7 @@ export function BookView() {
   }, []);
   useShelfChanged((ids) => {
     if (!ids.some((id) => id === bookId || id.startsWith(`${bookId}/`))) return;
-    setAkteCountGen((g) => g + 1);
+    recountAkte();
     // What was read ahead of the changed pages is out of date; the neighbours are read again below.
     if (ids.includes(bookId)) forgetAll();
     else forget(ids);
@@ -218,49 +208,7 @@ export function BookView() {
     if (around.prev) prefetch(around.prev, "end");
   }, [page?.id, around.prev?.id, around.next?.id, aheadGen]);
 
-  // Bookmarks live in the book's buch.json and follow their pages through renames.
-  const bookmarks = book?.bookmarks ?? [];
-  const setBookmarks = (ids: string[]) => setBook((b) => (b && b.summary.id === bookIdRef.current ? { ...b, bookmarks: ids } : b));
-  function toggleBookmark(id: string) {
-    const on = !bookmarks.includes(id);
-    const before = bookmarks;
-    setBookmarks(on ? [...bookmarks, id] : bookmarks.filter((x) => x !== id));
-    setBookmark(id, on).then(setBookmarks, (e) => {
-      setBookmarks(before);
-      setError(`Lesezeichen konnte nicht gespeichert werden: ${errText(e)}`);
-    });
-  }
-  // Bookmarks used to be kept by the app window only: move them into the book once.
-  const legacyKey = "folio.bookmarks." + JSON.stringify([shelfPath, bookId]);
-  useEffect(() => {
-    if (!book) return;
-    let old: string[];
-    try {
-      const v: unknown = JSON.parse(localStorage.getItem(legacyKey) ?? "[]");
-      old = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-    } catch {
-      return;
-    }
-    if (old.length === 0) return;
-    const pages = new Set(allPages(book).map((p) => p.id));
-    const todo = old.filter((id) => pages.has(id) && !(book.bookmarks ?? []).includes(id));
-    void (async () => {
-      for (const id of todo) {
-        try {
-          setBookmarks(await setBookmark(id, true));
-        } catch {
-          return; // try again next time
-        }
-      }
-      try {
-        localStorage.removeItem(legacyKey);
-      } catch {
-        // only a convenience
-      }
-    })();
-    // Once per loaded book.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book?.summary.id, legacyKey]);
+  const { bookmarks, toggleBookmark } = useBookmarks(book, setBook, bookIdRef, shelfPath, bookId, setError);
   // Side by side each half is narrow: the page details (outline, backlinks …) start closed there.
   const [detailsOpen, setDetailsOpen] = useState(!paneSplit);
   useEffect(() => setDetailsOpen(!paneSplit), [paneSplit]);
@@ -276,27 +224,7 @@ export function BookView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page?.id, positionKey]);
 
-  /**
-   * A plain folder holding folders of files (old Akten): how many could become Akten;
-   * null while asking. Only folders without numbered chapters can be one.
-   */
-  const mayAdopt = !!book && !book.summary.kind && book.chapters.every((c) => !/^\d+ /.test(c.id.split("/").pop() ?? ""));
-  /** The answer, with the book it is for (a stale answer of another book counts as not known yet). */
-  const [adoptFor, setAdoptFor] = useState<{ bookId: string; n: number } | null>(null);
-  const adoptable: number | null = !mayAdopt ? 0 : adoptFor?.bookId === bookId ? adoptFor.n : null;
-  useEffect(() => {
-    if (!mayAdopt) return;
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => akteAdoptable(bookId))
-      .then(
-        (n) => !cancelled && setAdoptFor({ bookId, n: typeof n === "number" ? n : 0 }),
-        () => !cancelled && setAdoptFor({ bookId, n: 0 }),
-      );
-    return () => {
-      cancelled = true;
-    };
-  }, [mayAdopt, bookId]);
+  const adoptable = useAdoptable(book, bookId);
   // No (or a vanished) page selected: open the first page of the book.
   useEffect(() => {
     if (!book || page) return;
@@ -322,58 +250,7 @@ export function BookView() {
     else if (pageId !== null) openBook(bookId, null);
   }, [book, page, pageId, bookId, openBook, positionKey, adoptable]);
 
-  // Write pending edits before the window closes. Inside the app the app asks every open half
-  // (two books side by side close the window only when both saved); alone, this view decides.
-  useEffect(() => {
-    if (setCloser) {
-      setCloser(paneKey ?? "", async () => {
-        try {
-          await flushAll();
-          return true;
-        } catch (err) {
-          // The editor's conflict dialog is open: the user decides first, nothing is written.
-          if (!(err instanceof UnresolvedConflictError)) setCloseError(errText(err));
-          return false;
-        }
-      });
-      return () => setCloser(paneKey ?? "", null);
-    }
-    let disposed = false;
-    let unlisten: (() => void) | null = null;
-    const win = getCurrentWindow();
-    win
-      .onCloseRequested(async (e) => {
-        e.preventDefault();
-        try {
-          await flushAll();
-        } catch (err) {
-          // The editor's conflict dialog is open: the user decides first, nothing is written.
-          // (Visible again if it went to the notification area: the user has to answer.)
-          void Promise.resolve()
-            .then(() => win.show?.())
-            .catch(() => {});
-          if (err instanceof UnresolvedConflictError) return;
-          // Never lose edits silently: let the user decide (fix the cause or close anyway).
-          setCloseError(errText(err));
-          return;
-        }
-        // Folio keeps running in the notification area: the window is only hidden.
-        const toTray = await Promise.resolve()
-          .then(() => closeToTray())
-          .catch(() => false);
-        if (toTray) return;
-        await win.destroy();
-      })
-      .then((fn) => {
-        if (disposed) fn();
-        else unlisten = fn;
-      })
-      .catch(() => {});
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, [flushAll, setCloser, paneKey]);
+  useCloseGuard(flushAll, setCloser, paneKey, setCloseError);
 
   /** Ctrl+click on a link in the page: web links go to the browser, references open in the app. */
   async function followLink(href: string, from: string | null = page?.id ?? null, newTab = false) {
@@ -501,54 +378,8 @@ export function BookView() {
   }
   const turnRef = useRef(turnPage);
   turnRef.current = turnPage;
-  // Full screen: ← and → turn the pages of the book (a PDF turns its own pages first).
-  useEffect(() => {
-    if (!fullscreen.on || !paneActive || !page || page.kind === "pdf" || page.kind === "epub" || canEdit) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-      const t = e.target instanceof HTMLElement ? e.target : null;
-      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
-      if (document.querySelector(".dialog-overlay, [role=dialog]")) return;
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        turnRef.current(e.key === "ArrowRight" ? "next" : "prev");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen.on, paneActive, page?.id, page?.kind, canEdit]);
-  // Turned back: the previous page shows its end. PDF pages and pictures grow while they load,
-  // so it follows for a moment, until the reader scrolls.
-  useEffect(() => {
-    if (!arriveAtEnd.current) return;
-    arriveAtEnd.current = false;
-    const main = mainRef.current;
-    if (!main) return;
-    let follow = true;
-    const stop = (e: Event) => {
-      // The swallowed rest of the flick that turned the page, or a modifier key alone, is not the reader scrolling.
-      if (e.defaultPrevented) return;
-      if (e instanceof KeyboardEvent && ["Shift", "Control", "Alt", "Meta", "AltGraph"].includes(e.key)) return;
-      follow = false;
-    };
-    const toEnd = () => {
-      const el = main.querySelector<HTMLElement>(".paper-bg, .file-view");
-      if (follow && el) el.scrollTop = el.scrollHeight;
-    };
-    const timer = setInterval(toEnd, 100);
-    const done = setTimeout(() => clearInterval(timer), 2000);
-    toEnd();
-    main.addEventListener("wheel", stop, { passive: true });
-    main.addEventListener("pointerdown", stop);
-    window.addEventListener("keydown", stop);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(done);
-      main.removeEventListener("wheel", stop);
-      main.removeEventListener("pointerdown", stop);
-      window.removeEventListener("keydown", stop);
-    };
-  }, [page?.id]);
+  useFullscreenArrows(fullscreen.on, paneActive, page, canEdit, turnRef);
+  useArriveAtEnd(arriveAtEnd, mainRef, page?.id);
 
   /** Shows a page, chapter or the book itself in the Explorer. */
   const reveal = (id: string) => {
@@ -570,63 +401,12 @@ export function BookView() {
   const incidentBook = book?.summary.kind === "incident";
   const logbookBook = book?.summary.kind === "logbuch";
   const akteBook = book?.summary.kind === "akte";
-  /** Files of the Akte not filed yet: shown beside its overview in the chapter tree. */
-  const [akteLoose, setAkteLoose] = useState(0);
-  const [akteCountGen, setAkteCountGen] = useState(0);
-  useEffect(() => {
-    setAkteLoose(0);
-    if (!akteBook) return;
-    let gone = false;
-    const count = () =>
-      void Promise.resolve()
-        .then(() => akteLooseCount(bookId))
-        .then(
-          (n) => !gone && setAkteLoose(typeof n === "number" ? n : 0),
-          () => {},
-        );
-    count();
-    // Files copied into the folder by hand arrive without telling: looked for now and then.
-    const t = setInterval(count, 30_000);
-    window.addEventListener(AKTE_CHANGED, count);
-    return () => {
-      gone = true;
-      clearInterval(t);
-      window.removeEventListener(AKTE_CHANGED, count);
-    };
-  }, [akteBook, bookId, page?.id, akteCountGen]);
+  const { akteLoose, recount: recountAkte } = useAkteLoose(akteBook, bookId, page?.id);
   /** Magazines: the covers are the start; issues dropped anywhere on the book go there. */
   const hefteBook = book?.summary.kind === "hefte";
   const [heftDrop, setHeftDrop] = useState<Incoming[] | null>(null);
-  /** Pages marked as document list (for the page menu). */
-  const [docListIds, setDocListIds] = useState<Set<string>>(new Set());
-  const loadDocLists = useCallback(() => {
-    Promise.resolve()
-      .then(() => listDocLists())
-      .then(
-        (l) => setDocListIds(new Set((Array.isArray(l) ? l : []).map((x) => x.pageId))),
-        () => {},
-      );
-  }, []);
-  useEffect(loadDocLists, [loadDocLists, bookId]);
-  // Incident books: the systems (with their runbooks) from "Vorgaben / Systeme".
-  const systemsPageId =
-    (incidentBook && book?.chapters.find((c) => c.title === "Vorgaben")?.pages.find((p) => p.title === "Systeme")?.id) || null;
-  const [systems, setSystems] = useState<SystemEntry[]>([]);
-  useEffect(() => {
-    if (!systemsPageId) {
-      setSystems([]);
-      return;
-    }
-    let cancelled = false;
-    readPage(systemsPageId).then(
-      (md) => !cancelled && setSystems(readSystems(md)),
-      () => !cancelled && setSystems([]),
-    );
-    return () => {
-      cancelled = true;
-    };
-    // The page may change while the book is open (someone adds a system).
-  }, [systemsPageId, book]);
+  const { docListIds, loadDocLists } = useDocLists(bookId);
+  const { systemsPageId, systems } = useIncidentSystems(book, incidentBook);
   // Reading: a calm page without the tools that only serve editing.
   const reading = page?.kind === "markdown" && !canEdit;
   const showVersions = () => {
@@ -635,23 +415,7 @@ export function BookView() {
     setPanelTab("versions");
   };
   // Comments: counts for the tree, and a click on a marked passage opens its comment.
-  const [commentCounts, setCommentCounts] = useState<Map<string, number>>(new Map());
-  const loadCommentCounts = useCallback(() => {
-    if (!bookId) return;
-    try {
-      fetchCommentCounts(bookId).then(
-        (list) => setCommentCounts(new Map(list)),
-        () => {},
-      );
-    } catch {
-      // no backend (tests)
-    }
-  }, [bookId]);
-  useEffect(loadCommentCounts, [loadCommentCounts, book]);
-  useEffect(() => {
-    window.addEventListener(COMMENTS_CHANGED, loadCommentCounts);
-    return () => window.removeEventListener(COMMENTS_CHANGED, loadCommentCounts);
-  }, [loadCommentCounts]);
+  const { commentCounts, loadCommentCounts } = useCommentCounts(bookId, book);
   const [activeComment, setActiveComment] = useState<string | null>(null);
   /** A place just marked in a PDF: the comments panel opens to comment on it. */
   const [pdfMark, setPdfMark] = useState<{ quote: string; area: PdfArea; n: number } | null>(null);
@@ -738,83 +502,20 @@ export function BookView() {
 
   return (
     <div className={`book-view${focused ? " folio-focus" : ""}${fullscreen.on ? " book-fullscreen" : ""}${reading ? " reading" : ""}`}>
-      <nav className="crumbs" aria-label="Pfad">
-        {treeHidden && !focused && (
-          <button
-            type="button"
-            className="icon-btn crumbs-tree"
-            aria-label="Kapitelleiste einblenden"
-            title="Kapitelleiste einblenden"
-            onClick={() => setTreeHidden(false)}
-          >
-            <PanelLeftOpen size={17} />
-          </button>
-        )}
-        <BookOpen size={16} strokeWidth={1.6} />
-        <button type="button" onClick={() => void leave(() => openShelf("shelf"))} title="Zum Bücherregal">
-          Bücherregal
-        </button>
-        {/* The standard Regal says nothing: every book without its own Regal stands there. */}
-        {book?.summary.regal && book.summary.regal !== "Allgemein" && (
-          <>
-            <ChevronRight size={15} strokeWidth={1.6} />
-            <span className="crumb" title={`Regal „${book.summary.regal}“`}>
-              {book.summary.regal}
-            </span>
-          </>
-        )}
-        <ChevronRight size={15} strokeWidth={1.6} />
-        <button
-          type="button"
-          // Incident book and Akte start with their overview, any other book with its first page.
-          onClick={() =>
-            void leave(() => openBook(bookId, incidentBook || akteBook || hefteBook || !book ? null : (allPages(book)[0]?.id ?? null)))
-          }
-          title={`Buch „${book?.summary.title ?? ""}“: zum Anfang`}
-        >
-          {book?.summary.title ?? ""}
-        </button>
-        {(incidentBook || akteBook || hefteBook) && (
-          <>
-            <ChevronRight size={15} strokeWidth={1.6} />
-            {page ? (
-              <button
-                type="button"
-                onClick={() => void leave(() => openBook(bookId, null))}
-                title={akteBook ? "Zur Akte" : hefteBook ? "Alle Hefte" : "Alle Incidents"}
-              >
-                Übersicht
-              </button>
-            ) : (
-              <span className="crumb" aria-current="page">
-                Übersicht
-              </span>
-            )}
-          </>
-        )}
-        {/* A chapter named like its page ("Aufgaben" › "Aufgaben") would only say it twice. */}
-        {page &&
-          chapterOfPage &&
-          !incidentBook &&
-          !akteBook &&
-          !hefteBook &&
-          chapterOfPage.title.toLowerCase() !== page.title.toLowerCase() && (
-            <>
-              <ChevronRight size={15} strokeWidth={1.6} />
-              <span className="crumb" title={`Kapitel „${chapterOfPage.title}“`}>
-                {chapterOfPage.title}
-              </span>
-            </>
-          )}
-        {page && (
-          <>
-            <ChevronRight size={15} strokeWidth={1.6} />
-            <span className="crumb" aria-current="page">
-              {page.title}
-            </span>
-          </>
-        )}
-      </nav>
+      <BookCrumbs
+        book={book}
+        page={page}
+        chapterOfPage={chapterOfPage}
+        showTreeButton={treeHidden && !focused}
+        withOverview={incidentBook || akteBook || hefteBook}
+        overviewTitle={akteBook ? "Zur Akte" : hefteBook ? "Alle Hefte" : "Alle Incidents"}
+        onShowTree={() => setTreeHidden(false)}
+        onShelf={() => void leave(() => openShelf("shelf"))}
+        onBookStart={() =>
+          void leave(() => openBook(bookId, incidentBook || akteBook || hefteBook || !book ? null : (allPages(book)[0]?.id ?? null)))
+        }
+        onOverview={() => void leave(() => openBook(bookId, null))}
+      />
       <div
         className={`book-body${akteDropping ? " akte-dropping" : ""}`}
         // An Akte takes files dropped anywhere on it (also on an open document or the chapter
@@ -924,28 +625,16 @@ export function BookView() {
         <main className="book-main" ref={mainRef}>
           <FlipBar state={flip} prev={around.prev} next={around.next} />
           {fullscreen.on && book && (
-            <div className={`fullscreen-bar${barShown ? " shown" : ""}`} role="toolbar" aria-label="Vollbild">
-              <button type="button" className="icon-btn" aria-label="Vorige Seite" disabled={!around.prev} onClick={() => turnPage("prev")}>
-                <ChevronLeft size={18} />
-              </button>
-              <span className="fullscreen-title">
-                {book.summary.title}
-                {page && <> · {page.title}</>}
-              </span>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Nächste Seite"
-                disabled={!around.next}
-                onClick={() => turnPage("next")}
-              >
-                <ChevronRight size={18} />
-              </button>
-              <button type="button" className="fullscreen-exit" onClick={fullscreen.exit}>
-                <Minimize2 size={15} />
-                Vollbild beenden
-              </button>
-            </div>
+            <FullscreenBar
+              shown={barShown}
+              title={book.summary.title}
+              pageTitle={page?.title}
+              hasPrev={!!around.prev}
+              hasNext={!!around.next}
+              onPrev={() => turnPage("prev")}
+              onNext={() => turnPage("next")}
+              onExit={fullscreen.exit}
+            />
           )}
           <TabBar
             tabs={[]}
@@ -978,49 +667,18 @@ export function BookView() {
               </button>
             </div>
           )}
-          {shared && page?.kind === "markdown" && editing && lock.kind === "taken" && (
-            <div className="lock-banner" role="status">
-              <Lock size={16} />
-              <span>{lockMessage(lock.by)} Du kannst sie lesen; bearbeiten geht, sobald sie fertig ist.</span>
-              <button type="button" onClick={retryLock}>
-                Erneut versuchen
-              </button>
-              <button type="button" onClick={() => setConfirmTakeOver(true)}>
-                Sperre aufheben…
-              </button>
-              <button type="button" onClick={() => setEditing(false)}>
-                Nur lesen
-              </button>
-            </div>
-          )}
-          {idleNote && !editing && (
-            <div className="lock-banner info" role="status">
-              <Lock size={16} />
-              <span>Bearbeiten nach 15 Minuten ohne Eingabe beendet; alles ist gespeichert und die Seite für die anderen wieder frei.</span>
-              <button type="button" onClick={() => setIdleNote(false)}>
-                OK
-              </button>
-            </div>
-          )}
-          {shared && page?.kind === "markdown" && editing && (lock.kind === "lost" || lock.kind === "error") && (
-            <div className="lock-banner" role="alert">
-              <Lock size={16} />
-              <span>
-                {lock.kind === "lost"
-                  ? "Die Sperre dieser Seite ist abgelaufen und jemand anderes bearbeitet sie jetzt. Deine letzten Änderungen findest du im Verlauf."
-                  : `Die Seite konnte nicht gesperrt werden: ${lock.message}`}
-              </span>
-              <button type="button" onClick={retryLock}>
-                Erneut versuchen
-              </button>
-            </div>
-          )}
-          {shared && page?.kind === "markdown" && !editing && editedByOther && (
-            <div className="lock-banner info" role="status">
-              <PencilLine size={16} />
-              <span>{lockMessage(editedByOther)} Änderungen erscheinen hier von selbst.</span>
-            </div>
-          )}
+          <LockBanners
+            markdown={page?.kind === "markdown"}
+            shared={shared}
+            editing={editing}
+            lock={lock}
+            editedByOther={editedByOther}
+            idleNote={idleNote}
+            onRetry={retryLock}
+            onTakeOver={() => setConfirmTakeOver(true)}
+            onReadOnly={() => setEditing(false)}
+            onIdleNoteSeen={() => setIdleNote(false)}
+          />
           {page?.kind === "markdown" && (
             <PaperEditor
               key={page.id}
