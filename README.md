@@ -74,6 +74,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Bücherregal:** Einbände mit Symbol, Untertitel und Motiv oder eigenem Bild. **Regale** sind echte Ordner (z. B. eines pro Jahr) und erscheinen als Reiter; dazu Suche, Sortierung und **Favoriten** in der Seitenleiste.
 - **Kapitel und Seiten** anlegen, umbenennen, per Drag & Drop sortieren und samt Bildern in ein anderes Buch verschieben.
 - **Volltextsuche** (`Strg + K`) über alle Bücher, auch in PDFs: findet ganze Sätze, verzeiht Tippfehler und springt zur Fundstelle.
+- **Schlagwörter:** `#vpn` oder `#drucker` irgendwo im Text verbindet Seiten über Bücher hinweg. Ein Klick auf das Schlagwort oder `#vpn` in der Suche zeigt alle Seiten damit.
 - **Texterkennung für Scans:** Gescannte PDFs und Bilder (PNG, JPG) liest Folio im Hintergrund mit Tesseract, ganz ohne Internet. Danach findet die Suche auch „Bescheid vom 03.11.“ im Scan.
 - **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** aus Text, Zeitlinien und Kommentaren.
 - **Neue Aufgabe** per Formular (für wen, fällig am, Wiederholung), ohne ein Buch zu wählen; im Editor über `/` → „Aufgabe für jemanden …“. Aufgaben mit `@Name` verschwinden beim Abhaken aus dem Buch.

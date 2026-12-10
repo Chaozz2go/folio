@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { search, scanShelf } from "../api/shelf";
-import type { SearchHit, BookSummary } from "../api/types";
+import { listTags, search, scanShelf } from "../api/shelf";
+import type { SearchHit, BookSummary, TagCount } from "../api/types";
 import { useApp } from "../state/AppState";
 import { conflictOpen, UnresolvedConflictError } from "../book/ConflictDialog";
 import { highlight } from "./highlight";
@@ -16,16 +16,27 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Full-text search modal: opens on Ctrl/Cmd+K and on the `buchapp:open-search` window event. */
 export function SearchPalette() {
   const [open, setOpen] = useState(false);
+  /** What to search for right away (a click on a Schlagwort). */
+  const [initial, setInitial] = useState("");
+  /** Counts the openings: a tag clicked while the palette is open starts it afresh. */
+  const [opened, setOpened] = useState(0);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!conflictOpen()) setOpen(true);
+        if (!conflictOpen()) {
+          setInitial("");
+          setOpen(true);
+        }
       }
     };
-    const onOpen = () => {
-      if (!conflictOpen()) setOpen(true);
+    const onOpen = (e: Event) => {
+      if (conflictOpen()) return;
+      const q = (e as CustomEvent<{ query?: string } | undefined>).detail?.query;
+      setInitial(typeof q === "string" ? q : "");
+      setOpened((n) => n + 1);
+      setOpen(true);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("buchapp:open-search", onOpen);
@@ -36,7 +47,7 @@ export function SearchPalette() {
   }, []);
 
   const close = useCallback(() => setOpen(false), []);
-  return open ? <Palette onClose={close} /> : null;
+  return open ? <Palette key={opened} onClose={close} initialQuery={initial} /> : null;
 }
 
 type Mode = "content" | "akte" | "book" | "all";
@@ -51,9 +62,26 @@ function lastMode(): Mode {
   }
 }
 
-function Palette({ onClose }: { onClose(): void }) {
+/** How many Schlagwörter the palette offers at once. */
+const TAG_CHOICES = 12;
+
+function Palette({ onClose, initialQuery = "" }: { onClose(): void; initialQuery?: string }) {
   const { openBook } = useApp();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  /** Every Schlagwort of the shelf (offered while typing `#`). */
+  const [tags, setTags] = useState<TagCount[]>([]);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve()
+      .then(() => listTags())
+      .then(
+        (list) => live && setTags(Array.isArray(list) ? list : []),
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, []);
   const [mode, setModeState] = useState<Mode>(lastMode);
   const setMode = (m: Mode) => {
     setModeState(m);
@@ -102,6 +130,15 @@ function Palette({ onClose }: { onClose(): void }) {
   const listRef = useRef<HTMLUListElement>(null);
 
   const trimmed = query.trim();
+  /** `#vpn` always looks at the pages' content. */
+  const byTag = trimmed.startsWith("#");
+  const prefix = byTag ? trimmed.slice(1).toLowerCase() : null;
+  const tagChoices =
+    prefix === null
+      ? trimmed
+        ? []
+        : tags.slice(0, TAG_CHOICES)
+      : tags.filter((t) => t.tag.startsWith(prefix) && t.tag !== prefix).slice(0, TAG_CHOICES);
 
   useEffect(() => {
     const mine = ++seq.current;
@@ -113,7 +150,7 @@ function Palette({ onClose }: { onClose(): void }) {
     }
     const timer = setTimeout(() => {
       const pending =
-        mode === "content"
+        mode === "content" || byTag
           ? search(trimmed, LIMIT)
           : mode === "all"
             ? Promise.all([names(trimmed, mode), search(trimmed, LIMIT)]).then(([a, b]) => [...a, ...b])
@@ -135,7 +172,7 @@ function Palette({ onClose }: { onClose(): void }) {
       );
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [trimmed, mode, names]);
+  }, [trimmed, mode, names, byTag]);
 
   useEffect(() => {
     const el = listRef.current?.querySelectorAll('[role="option"]')[selected];
@@ -208,6 +245,21 @@ function Palette({ onClose }: { onClose(): void }) {
             </button>
           ))}
         </div>
+        {tagChoices.length > 0 && (
+          <div className="search-tags" role="group" aria-label="Schlagwörter">
+            {!trimmed && <span>Schlagwörter:</span>}
+            {tagChoices.map((t) => (
+              <button
+                key={t.tag}
+                type="button"
+                onClick={() => setQuery(`#${t.tag}`)}
+                title={`${t.pages} ${t.pages === 1 ? "Seite" : "Seiten"}`}
+              >
+                #{t.tag} <small>{t.pages}</small>
+              </button>
+            ))}
+          </div>
+        )}
         {error && (
           <p className="search-error" role="alert">
             {error}

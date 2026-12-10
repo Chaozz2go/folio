@@ -48,6 +48,8 @@ struct Entry {
     body_f: String,
     /// Distinct folded words of titles and body (for typo-tolerant matching).
     vocab: Vec<Vec<char>>,
+    /// Schlagwörter (`#vpn`) of a Markdown page, lower case.
+    tags: Vec<String>,
 }
 
 #[derive(Default)]
@@ -93,6 +95,10 @@ impl SearchIndex {
     }
 
     pub fn query(&self, q: &str, limit: usize) -> Vec<SearchHit> {
+        // `#vpn`: the pages with this Schlagwort, by book and title.
+        if let Some(tag) = crate::tags::normalize(q) {
+            return self.tagged(&tag, limit);
+        }
         let folded = fold(q);
         // Only words count: punctuation and quotes typed with a sentence
         // ("Ton.", „laut“) must not have to match the page's punctuation.
@@ -116,6 +122,37 @@ impl SearchIndex {
             .map(|(r, e)| hit(e, &terms, &term_chars, r.all_exact))
             .collect()
     }
+}
+
+impl SearchIndex {
+    /// Every Schlagwort of the shelf and on how many pages it stands, most used first.
+    pub fn tags(&self) -> Vec<TagCount> {
+        let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for e in &self.entries {
+            for t in &e.tags {
+                *counts.entry(t).or_default() += 1;
+            }
+        }
+        let mut out: Vec<TagCount> = counts.into_iter().map(|(tag, pages)| TagCount { tag: tag.to_string(), pages }).collect();
+        out.sort_by(|a, b| b.pages.cmp(&a.pages).then_with(|| a.tag.cmp(&b.tag)));
+        out
+    }
+
+    fn tagged(&self, tag: &str, limit: usize) -> Vec<SearchHit> {
+        let mut found: Vec<&Entry> = self.entries.iter().filter(|e| e.tags.iter().any(|t| t == tag)).collect();
+        found.sort_by(|a, b| a.book_title.cmp(&b.book_title).then_with(|| a.page_id.cmp(&b.page_id)));
+        let needle = format!("#{tag}");
+        let terms = [needle.as_str()];
+        let term_chars: Vec<Vec<char>> = vec![needle.chars().collect()];
+        found.into_iter().take(limit).map(|e| hit(e, &terms, &term_chars, true)).collect()
+    }
+}
+
+/// A Schlagwort and on how many pages it stands.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct TagCount {
+    pub tag: String,
+    pub pages: usize,
 }
 
 /// Sort key of a hit, best first (field order matters).
@@ -408,11 +445,15 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
                 && page.id != *prefix && !page.id.starts_with(&format!("{prefix}/")) {
                     continue;
                 }
+            let mut tags = Vec::new();
             let body = match page.kind {
                 PageKind::Markdown => resolve(root, &page.id)
                     .ok()
                     .and_then(|p| fs::read_to_string(p).ok())
-                    .map(|s| strip_markdown(&s)),
+                    .map(|s| {
+                        tags = crate::tags::tags_of(&s);
+                        strip_markdown(&s)
+                    }),
                 PageKind::Pdf | PageKind::Epub => read_pdf_text(root, &page.id),
                 // Files are found by their name (the title, below); scanned pictures also by
                 // their recognised text.
@@ -429,6 +470,7 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
             let vocab = vocabulary(&[&page.title, title, &chapter.title, &body]);
             out.push(Entry {
                 vocab,
+                tags,
                 page_id: page.id.clone(),
                 book_id: book.summary.id.clone(),
                 book_title: title.clone(),
@@ -825,6 +867,26 @@ mod tests {
             ]
         );
         assert_eq!(index(tmp.path()).query("wasm", 1).len(), 1);
+    }
+
+    #[test]
+    fn finds_pages_by_schlagwort() {
+        let tmp = TempDir::new().unwrap();
+        put(tmp.path(), "IT/01 Netz/01 VPN.md", "# VPN\n\nEinwahl für Außendienst #VPN #netz\n");
+        put(tmp.path(), "IT/01 Netz/02 WLAN.md", "# WLAN\n\nGäste-WLAN #netz\n\n```\n#vpn im Code\n```\n");
+        put(tmp.path(), "IT/01 Netz/03 Notiz.md", "Das VPN ist langsam\n");
+        let idx = index(tmp.path());
+        assert_eq!(
+            idx.tags(),
+            [TagCount { tag: "netz".into(), pages: 2 }, TagCount { tag: "vpn".into(), pages: 1 }]
+        );
+        let hits = idx.query("#vpn", 50);
+        assert_eq!(ids(&hits), ["IT/01 Netz/01 VPN.md"]);
+        assert!(hits[0].snippet.contains("#VPN"));
+        assert!(!hits[0].ranges.is_empty());
+        assert_eq!(ids(&idx.query("#Netz", 50)), ["IT/01 Netz/01 VPN.md", "IT/01 Netz/02 WLAN.md"]);
+        // Without "#" it is the ordinary search (also the code block).
+        assert_eq!(idx.query("vpn", 50).len(), 3);
     }
 
     #[test]

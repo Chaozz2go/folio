@@ -428,3 +428,9 @@ export interface ReviewPage {
   /** It names the user as responsible, or nobody. */
   mine: boolean;
 }
+
+/** A Schlagwort (`#vpn`) and on how many pages it stands. */
+export interface TagCount {
+  tag: string;
+  pages: number;
+}

@@ -34,6 +34,13 @@ pub async fn search(
     Ok(index.query(&q, limit.unwrap_or(50)))
 }
 
+/// Every Schlagwort (`#vpn`) of the open shelf and on how many pages it stands.
+#[tauri::command]
+pub async fn list_tags(state: State<'_, AppState>) -> Result<Vec<search::TagCount>, String> {
+    let index = state.index.lock().map_err(|e| e.to_string())?;
+    Ok(index.tags())
+}
+
 #[tauri::command]
 pub async fn store_pdf_text(
     state: State<'_, AppState>,
