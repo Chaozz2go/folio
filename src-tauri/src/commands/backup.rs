@@ -136,7 +136,7 @@ pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: St
     let root = root_of(&state)?;
     let me = me_of(&state);
     let busy = |root: &Path| -> Option<String> {
-        locks::others(root, &me, locks::now_ms()).into_iter().next().map(|l| {
+        locks::others(root, &me, locks::shelf_now(root)).into_iter().next().map(|l| {
             format!(
                 "{} bearbeitet gerade „{}“. Eine Sicherung lässt sich erst einspielen, wenn niemand im Regal schreibt.",
                 l.user,
@@ -158,7 +158,7 @@ pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: St
         return Err(RESTORING.to_string());
     }
     // Others do not start editing meanwhile (for up to two hours; the lock goes with the swap).
-    let _ = locks::hold_shelf(&root, &me, locks::now_ms(), 2 * 60 * 60 * 1000);
+    let _ = locks::hold_shelf(&root, &me, locks::shelf_now(&root), 2 * 60 * 60 * 1000);
     // Our own writes: the watcher stays quiet until the index is rebuilt below.
     for b in shelf::scan::scan_shelf(&root).unwrap_or_default() {
         mark_own(&state, &b.id);

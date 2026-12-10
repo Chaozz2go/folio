@@ -51,7 +51,7 @@ pub async fn move_page_to_area(
     }
     guard_after(&state, &page_id)?;
     let other = area_path(&app, area)?;
-    if let Some(l) = locks::held_inside(&other, &[&target_chapter_id], &me_of(&state), locks::now_ms()) {
+    if let Some(l) = locks::held_inside(&other, &[&target_chapter_id], &me_of(&state), locks::shelf_now(&other)) {
         return Err(format!("{} bearbeitet gerade „{}“ im Zielkapitel. Bitte gleich noch einmal.", l.user, title_of(&l.page_id)));
     }
     let book = book_of(&state, &page_id).to_string();

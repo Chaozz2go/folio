@@ -61,7 +61,7 @@ pub async fn complete_task(
     next: Option<String>,
 ) -> Result<(), String> {
     let root = area_path(&app, area)?;
-    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
+    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::shelf_now(&root)) {
         return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
     }
     let old = s(shelf::ops::read_page(&root, &page_id))?;
@@ -150,7 +150,7 @@ pub async fn reopen_done(app: AppHandle, state: State<'_, AppState>, area: Area,
     let root = area_path(&app, area)?;
     let user = me_of(&state).user;
     let done = crate::done::list(&root, &user).into_iter().find(|d| d.id == id).ok_or("Nicht mehr in der Liste.")?;
-    if let Some(l) = locks::holder(&root, &done.page_id, &me_of(&state), locks::now_ms()) {
+    if let Some(l) = locks::holder(&root, &done.page_id, &me_of(&state), locks::shelf_now(&root)) {
         return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
     }
     let old = s(shelf::ops::read_page(&root, &done.page_id))?;
@@ -188,7 +188,7 @@ pub async fn add_task(app: AppHandle, state: State<'_, AppState>, area: Area, li
     let root = area_path(&app, area)?;
     let book = if area == Area::Team { shelf::ops::TEAM_TASKS } else { shelf::ops::INBOX };
     let page_id = s(shelf::ops::task_page(&root, book))?;
-    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
+    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::shelf_now(&root)) {
         return Err(format!("{} bearbeitet die Aufgabenseite gerade; bitte gleich noch einmal.", l.user));
     }
     let new = s(shelf::ops::with_task(&s(shelf::ops::read_page(&root, &page_id))?, &line))?;
@@ -212,7 +212,7 @@ pub async fn finish_mention(
     text: String,
 ) -> Result<(), String> {
     let root = area_path(&app, area)?;
-    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::now_ms()) {
+    if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::shelf_now(&root)) {
         return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
     }
     let old = s(shelf::ops::read_page(&root, &page_id))?;

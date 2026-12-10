@@ -146,7 +146,7 @@ pub(crate) fn renamed_by_change_at(page_id: &str, other: &str) -> bool {
 fn guard_after(state: &AppState, page_id: &str) -> Result<(), String> {
     let root = root_of(state)?;
     let me = me_of(state);
-    match locks::others(&root, &me, locks::now_ms()).into_iter().find(|l| renamed_by_change_at(page_id, &l.page_id)) {
+    match locks::others(&root, &me, locks::shelf_now(&root)).into_iter().find(|l| renamed_by_change_at(page_id, &l.page_id)) {
         Some(l) => Err(format!(
             "{} bearbeitet gerade „{}“. Das geht erst, wenn die Seite fertig ist.",
             l.user,
@@ -195,7 +195,7 @@ fn note_change(state: &AppState, page_id: &str, kind: &str) {
 /// would rename the page under their hands.
 fn guard(state: &AppState, prefixes: &[&str]) -> Result<(), String> {
     let root = root_of(state)?;
-    match locks::held_inside(&root, prefixes, &me_of(state), locks::now_ms()) {
+    match locks::held_inside(&root, prefixes, &me_of(state), locks::shelf_now(&root)) {
         Some(l) => Err(format!(
             "{} bearbeitet gerade „{}“. Das geht erst, wenn die Seite fertig ist.",
             l.user,
