@@ -131,13 +131,13 @@ describe("TeamPage", () => {
     expect(api.teamMembers).not.toHaveBeenCalled();
   });
 
-  it("reads the locks again and leaves out stale ones, and finds names in any spelling", async () => {
+  it("reads the locks again, trusts the backend on stale ones (this clock may be off), and finds names in any spelling", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       api.teamMembers.mockResolvedValue(["patrick brunner", "Lisa Meier"]);
       api.pageLocks.mockResolvedValue([
-        { pageId: "Handbuch/01 PKI/02 CRL.md", user: "lisa meier", session: "s", since: now - 60_000, beat: Date.now() },
-        { pageId: "Handbuch/01 PKI/03 Alt.md", user: "Max", session: "m", since: now - 600_000, beat: Date.now() - 5 * 60_000 },
+        // by the file server's clock, which runs ten minutes behind this computer's
+        { pageId: "Handbuch/01 PKI/02 CRL.md", user: "lisa meier", session: "s", since: now - 660_000, beat: Date.now() - 600_000 },
         { pageId: "*", user: "Anna", session: "a", since: now, beat: Date.now() + 3_600_000 },
       ]);
       await show();
@@ -150,7 +150,6 @@ describe("TeamPage", () => {
       const members = within(region("Team-Mitglieder")).getAllByRole("listitem");
       expect(members[1].textContent).toContain("spielt gerade eine Sicherung ein");
       expect(members[2].textContent).toContain("bearbeitet gerade „CRL“");
-      expect(screen.queryByText(/Alt/)).toBeNull();
       api.pageLocks.mockResolvedValue([]);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(31_000);

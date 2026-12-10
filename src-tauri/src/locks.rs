@@ -46,6 +46,58 @@ pub fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// How long a measured difference to the file server's clock is used before it is measured again.
+const CLOCK_EVERY_MS: u64 = 60 * 1000;
+
+/// "Now" by the clock of the shelf's file server. Every lock's times are in this clock, so a
+/// computer whose own clock runs minutes ahead or behind neither takes over a live lock nor
+/// keeps a crashed one alive. The difference to our clock is measured by writing a small file
+/// and reading its modification time (set by the server), at most once a minute per shelf.
+/// Without a measurement (read-only share, error) our own clock counts.
+pub fn shelf_now(root: &Path) -> u64 {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static OFFSETS: Mutex<Option<HashMap<PathBuf, (i64, u64)>>> = Mutex::new(None);
+
+    let now = now_ms();
+    let cached = OFFSETS
+        .lock()
+        .ok()
+        .and_then(|m| m.as_ref()?.get(root).copied())
+        .filter(|&(_, at)| now.saturating_sub(at) < CLOCK_EVERY_MS);
+    let offset = match cached {
+        Some((offset, _)) => offset,
+        None => {
+            let offset = measure_offset(root).unwrap_or(0);
+            if let Ok(mut m) = OFFSETS.lock() {
+                m.get_or_insert_with(HashMap::new).insert(root.to_path_buf(), (offset, now));
+            }
+            offset
+        }
+    };
+    now.saturating_add_signed(offset)
+}
+
+/// The file server's clock minus ours, in ms.
+fn measure_offset(root: &Path) -> Option<i64> {
+    let dir = root.join(LOCK_DIR);
+    fs::create_dir_all(&dir).ok()?;
+    let probe = dir.join(format!(".uhr-{}", crate::shelf::fsutil::temp_token()));
+    let before = now_ms();
+    let written = fs::write(&probe, b"x");
+    let after = now_ms();
+    let modified = written
+        .ok()
+        .and_then(|_| fs::metadata(&probe).and_then(|m| m.modified()).ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64);
+    let _ = fs::remove_file(&probe);
+    let ours = (before / 2 + after / 2) as i64;
+    let offset = modified? - ours;
+    // Within a second it is the same clock (or file times are coarse): nothing to correct.
+    Some(if offset.abs() < 1000 { 0 } else { offset })
+}
+
 fn fnv1a(s: &str) -> u64 {
     s.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
 }
@@ -241,6 +293,18 @@ mod tests {
         Me { session: s.into(), user: format!("Nutzer {s}") }
     }
     const P: &str = "B/01 K/01 Seite.md";
+
+    #[test]
+    fn shelf_clock_on_a_local_disk_is_our_clock_and_leaves_no_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let before = now_ms();
+        let t = shelf_now(tmp.path());
+        assert!(t >= before && t <= now_ms() + 1000);
+        let left: Vec<_> = fs::read_dir(tmp.path().join(LOCK_DIR)).unwrap().collect();
+        assert!(left.is_empty());
+        // the probe is not taken for a lock
+        assert!(others(tmp.path(), &me("a"), t).is_empty());
+    }
 
     #[test]
     fn nobody_starts_editing_while_the_shelf_is_held() {

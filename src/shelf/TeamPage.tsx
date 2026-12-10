@@ -15,8 +15,6 @@ import "./team-page.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const WEEK = 7 * 86_400_000;
-/** A lock without a heartbeat for this long is gone (as in the backend). */
-const STALE_MS = 2 * 60_000;
 /** How often the locks are read again (they change without any page changing). */
 const LOCKS_EVERY_MS = 30_000;
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
@@ -158,18 +156,17 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
     };
   }, [inTeam]);
 
-  const now = Date.now();
-  const liveLocks = locks.filter((l) => l.beat > now - STALE_MS);
+  // The backend lists live locks only, judged by the file server's clock (this computer's may be off).
   const people = useMemo(() => {
     // Everybody once (names in any spelling), also who holds a lock but has no person file yet.
     const all: string[] = [];
-    for (const name of [...members, ...liveLocks.map((l) => l.user)]) {
+    for (const name of [...members, ...locks.map((l) => l.user)]) {
       if (name.trim() && !same(name, me) && !all.some((n) => same(n, name))) all.push(name);
     }
     all.sort((a, b) => a.localeCompare(b, "de"));
     return me ? [me, ...all] : all;
-  }, [members, me, liveLocks.map((l) => l.user).join("\n")]);
-  const editing = (name: string) => liveLocks.find((l) => same(l.user, name));
+  }, [members, me, locks]);
+  const editing = (name: string) => locks.find((l) => same(l.user, name));
 
   const open = (bookId: string, pageId?: string) => requestLeave(() => (pageId ? openBook(bookId, pageId) : openBook(bookId)));
 
@@ -196,6 +193,7 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
       </div>
     );
 
+  const now = Date.now();
   const changedWeek = books.filter((b) => (b.modified ?? 0) > now - WEEK).length;
   const urgent = tasks.filter((t) => ["late", "today"].includes(groupOf(t))).length;
   const incidents = books.reduce((n, b) => n + (b.kind === "incident" ? (b.openIncidents ?? 0) : 0), 0);

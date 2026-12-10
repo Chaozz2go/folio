@@ -35,7 +35,7 @@ pub async fn akte_loose_count(state: State<'_, AppState>, book_id: String) -> Re
 #[tauri::command]
 pub async fn akte_view(app: AppHandle, state: State<'_, AppState>, book_id: String) -> Result<shelf::akte::AkteView, String> {
     let root = root_of(&state)?;
-    let note = match locks::held_inside(&root, &[&book_id], &me_of(&state), locks::now_ms()) {
+    let note = match locks::held_inside(&root, &[&book_id], &me_of(&state), locks::shelf_now(&root)) {
         Some(l) => Some(format!("{} arbeitet gerade in dieser Akte; die Reihenfolge wird danach angepasst.", l.user)),
         None => {
             mark_own(&state, &book_id);

@@ -21,7 +21,7 @@ pub async fn write_page(
 /// autosave. The editor recognizes the echo of its own save by content instead.
 pub(super) fn write_page_in(state: &AppState, page_id: &str, content: &str) -> Result<(), String> {
     let root = root_of(state)?;
-    if let Some(l) = locks::holder(&root, page_id, &me_of(state), locks::now_ms()) {
+    if let Some(l) = locks::holder(&root, page_id, &me_of(state), locks::shelf_now(&root)) {
         return Err(format!("{} bearbeitet die Seite gerade, deine Änderung wurde nicht gespeichert.", l.user));
     }
     // The history is a safety net: a failure there must not block saving.
