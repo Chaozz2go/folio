@@ -8,6 +8,7 @@ pub mod done;
 pub mod history;
 pub mod lesekopie;
 pub mod locks;
+pub mod notes_import;
 pub mod search;
 pub mod settings;
 pub mod tags;
@@ -180,6 +181,7 @@ pub fn run() {
             commands::scan_shelf,
             commands::load_book,
             commands::create_book,
+            commands::import_notes,
             commands::update_book,
             commands::set_book_style,
             commands::set_favorite,

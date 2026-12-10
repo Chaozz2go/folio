@@ -212,6 +212,18 @@ export interface BackupInfo {
 }
 
 /** What a Lesekopie (Notfall-Export) holds. */
+/** Notes taken over from a folder (Obsidian, Joplin, Markdown). */
+export interface ImportReport {
+  bookId: string;
+  source: "Obsidian" | "Joplin" | "Markdown";
+  chapters: number;
+  pages: number;
+  /** Pictures and attachments copied into the book. */
+  files: number;
+  /** Links and attachments that point to nothing in the folder (the first few). */
+  missing: string[];
+}
+
 export interface Lesekopie {
   books: number;
   pages: number;

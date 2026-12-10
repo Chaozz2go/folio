@@ -27,6 +27,40 @@ pub async fn create_book(
     indexed(&state, &[&id], Ok(book))
 }
 
+/// A folder of Markdown notes (Obsidian, Joplin, …) as a new book; returns what came over.
+#[tauri::command]
+pub async fn import_notes(
+    state: State<'_, AppState>,
+    path: String,
+    title: String,
+    regal: Option<String>,
+) -> Result<crate::notes_import::ImportReport, String> {
+    let root = root_of(&state)?;
+    let src = std::path::PathBuf::from(&path);
+    if !src.is_dir() {
+        return Err("Bitte einen Ordner wählen.".into());
+    }
+    let title = if title.trim().is_empty() {
+        src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Notizen".into())
+    } else {
+        title
+    };
+    let book = s(shelf::ops::create_book(&root, &title))?;
+    mark_own(&state, &book.id);
+    let book = into_regal(&state, &root, book, regal.as_deref())?;
+    let id = book.id.clone();
+    let report = match crate::notes_import::import_folder(&root, &id, &src) {
+        Ok(r) => r,
+        Err(e) => {
+            // Nothing half-imported stays on the shelf.
+            let _ = std::fs::remove_dir_all(root.join(&id));
+            return Err(e.to_string());
+        }
+    };
+    log(&state, "angelegt", &id, "");
+    indexed(&state, &[&id], Ok(report))
+}
+
 #[tauri::command]
 pub async fn update_book(
     app: AppHandle,

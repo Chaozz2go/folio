@@ -1994,3 +1994,18 @@
 .backup-book-none {
   padding: 8px 10px;
 }
+
+/* Notizen übernehmen */
+.import-result p,
+.import-error {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.import-error {
+  color: var(--c-danger, #b42318);
+}
+
+.import-missing {
+  color: var(--c-text-2);
+}

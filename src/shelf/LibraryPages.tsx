@@ -46,6 +46,7 @@ import { NAV_CHOICES, navHidden, setNavShown, setSpellcheck, setUpdateCheck, spe
 import { TeamSettings } from "./TeamSettings";
 import { BackgroundSettings } from "./BackgroundSettings";
 import { APP_VERSION } from "../version";
+import { ImportNotesCard } from "../import/ImportNotesCard";
 import { useApp } from "../state/AppState";
 import { useDialogOverlay } from "../ui/useDialogOverlay";
 
@@ -602,6 +603,7 @@ export function SettingsPage({
   shelfPath,
   onChangeFolder,
   onCreateGuide,
+  onImported,
   initialTab = "allgemein",
   ...backups
 }: {
@@ -609,6 +611,8 @@ export function SettingsPage({
   onChangeFolder(): void;
   /** Puts the introduction book on the shelf and opens it. */
   onCreateGuide(): void;
+  /** A book came in from a folder of notes (the shelf reads its books again). */
+  onImported?(): void;
   initialTab?: SettingsTab;
 } & BackupProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -726,6 +730,7 @@ export function SettingsPage({
                   Einführungsbuch anlegen
                 </button>
               </section>
+              <ImportNotesCard onImported={onImported} />
             </div>
           )}
           {tab === "regale" && (
