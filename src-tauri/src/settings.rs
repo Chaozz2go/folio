@@ -325,7 +325,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         fs::write(file(tmp.path()), "{\"shelf_path\":\"C:/Alt\"}").unwrap();
         // A stale temp file from a crashed save must not break the next one.
-        fs::write(tmp.path().join("settings.json.buchapp-tmp"), "x").unwrap();
+        let stale = tmp.path().join("settings.json.buchapp-tmp");
+        fs::write(&stale, "x").unwrap();
+        let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        fs::File::options().write(true).open(&stale).unwrap().set_modified(long_ago).unwrap();
         let s = Settings { shelf_path: Some(PathBuf::from("C:/Neu")), ..Default::default() };
         save(tmp.path(), &s).unwrap();
         assert_eq!(load(tmp.path()), s);

@@ -67,13 +67,21 @@ pub fn resolve(root: &Path, id: &str) -> Result<PathBuf> {
     Ok(root.join(rel))
 }
 
-/// Writes `bytes` to `<path>.buchapp-tmp`, then renames it over `path`.
+/// Writes `bytes` to `<path>.<random>.buchapp-tmp`, then renames it over `path`.
+///
+/// The random part matters on shared shelves: two people saving the same file at the same
+/// moment (a book's settings, the team's) must not write into the same temporary file.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut tmp_name = path
         .file_name()
         .ok_or_else(|| ShelfError::Invalid(format!("path: {}", path.display())))?
         .to_os_string();
-    tmp_name.push(".buchapp-tmp");
+    let legacy = path.with_file_name({
+        let mut n = tmp_name.clone();
+        n.push(".buchapp-tmp");
+        n
+    });
+    tmp_name.push(format!(".{}.buchapp-tmp", temp_token()));
     let tmp = path.with_file_name(tmp_name);
 
     let result = (|| -> std::io::Result<()> {
@@ -87,7 +95,22 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
     }
+    remove_if_old(&legacy);
     Ok(())
+}
+
+/// A temporary file of a crashed save (older versions used one fixed name per file). Only once
+/// it is old, since an older Folio elsewhere may be writing it right now.
+fn remove_if_old(leftover: &Path) {
+    const OLD: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+    let old = fs::metadata(leftover)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age > OLD);
+    if old {
+        let _ = fs::remove_file(leftover);
+    }
 }
 
 /// Moves a file or folder to the system trash (recycle bin).
@@ -182,6 +205,30 @@ pub fn renumber(dir: &Path, ordered: &[String]) -> Result<Vec<String>> {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn atomic_write_never_meets_another_writer_and_clears_old_leftovers_only() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("buch.json");
+        // An older Folio elsewhere writes its fixed temp file right now: left alone.
+        let busy = dir.path().join("buch.json.buchapp-tmp");
+        fs::write(&busy, "halb").unwrap();
+        atomic_write(&path, b"eins").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "eins");
+        assert_eq!(fs::read_to_string(&busy).unwrap(), "halb");
+        // Left over from a crash long ago: removed with the next save.
+        let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        fs::File::options().write(true).open(&busy).unwrap().set_modified(long_ago).unwrap();
+        atomic_write(&path, b"zwei").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "zwei");
+        let names: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["buch.json"]);
+    }
+
+    #[test]
+    fn temporary_names_differ_each_time() {
+        assert_ne!(temp_token(), temp_token());
+    }
 
     #[test]
     fn resolve_accepts_plain_ids_only() {
