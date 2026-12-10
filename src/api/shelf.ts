@@ -27,6 +27,7 @@ import type {
   Version,
   Edit,
   BackupInfo,
+  Lesekopie,
   Runbook,
   ReviewPage,
   DocList,
@@ -38,6 +39,10 @@ export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
 /** Zips the shelf now; returns the zip's path. */
 export const backupNow = () => invoke<string>("backup_now");
 export const backupInfo = () => invoke<BackupInfo>("backup_info");
+/** Writes a Lesekopie (plain HTML pages, for reading without Folio) of the open shelf into `folder`. */
+export const exportLesekopie = (folder: string) => invoke<Lesekopie>("export_lesekopie", { folder });
+/** Opens a Lesekopie's start page in the browser. */
+export const openLesekopie = (path: string) => invoke<void>("open_lesekopie", { path });
 /** Sets the own backup folder; null puts the backups next to the shelf again. */
 export const setBackupPath = (path: string | null) => invoke<void>("set_backup_path", { path });
 /** Opens the backup folder in the file manager. */

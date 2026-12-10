@@ -129,6 +129,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Verlauf** jeder Seite: frühere Fassungen mit Autor ansehen, vergleichen und wiederherstellen.
 - **Protokoll:** wer wann was gemacht hat (bis 7 Tage zurück), filterbar nach Person, Zeitraum und Stichwort.
 - **Export** eines Buchs, Kapitels oder einer Seite als **PDF** oder **Word**.
+- **Lesekopie für den Notfall:** Bei jeder Sicherung legt Folio alle Bücher zusätzlich als einfache Webseiten neben die Backups (Ordner `Lesekopie`, Start mit `index.html`): lesbar in jedem Browser, ohne Folio und ohne Netzwerk, mit Suche, Bildern und Anhängen. Unter **Einstellungen → Sicherungen** öffnen oder auf einen USB-Stick speichern.
 - **Portabel:** Folio läuft auf Wunsch komplett aus einem Ordner, z. B. von einem USB-Stick, und hinterlässt nichts auf dem Rechner.
 
 ### Im Hintergrund (Windows)

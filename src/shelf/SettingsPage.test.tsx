@@ -32,6 +32,8 @@ vi.mock("../api/shelf", () => ({
   trayEnabled: vi.fn(),
   setTray: vi.fn(),
   isPortable: vi.fn(),
+  exportLesekopie: vi.fn(),
+  openLesekopie: vi.fn(),
 }));
 const autostart = vi.hoisted(() => ({ enable: vi.fn(), disable: vi.fn(), isEnabled: vi.fn() }));
 vi.mock("@tauri-apps/plugin-autostart", () => autostart);
@@ -357,6 +359,31 @@ describe("Einstellungen", () => {
       fireEvent.change(often, { target: { value: "0" } });
     });
     expect(screen.getByText(/nur noch, wenn du auf „Jetzt sichern“ klickst/)).toBeInTheDocument();
+  });
+
+  it("saves a Lesekopie on a stick and opens the one beside the backups", async () => {
+    api.backupInfo.mockResolvedValue({
+      dir: "C:/Regal Sicherungen",
+      custom: false,
+      reachable: true,
+      last: Date.now(),
+      count: 3,
+      team: false,
+      lesekopie: "C:/Regal Sicherungen/Lesekopie/index.html",
+    });
+    api.exportLesekopie.mockResolvedValue({ books: 4, pages: 37, index: "E:/Folio Lesekopie/index.html" });
+    api.openLesekopie.mockResolvedValue(undefined);
+    dialog.mockResolvedValue("E:/");
+    show({ initialTab: "sicherungen" });
+    fireEvent.click(await screen.findByRole("button", { name: "Lesekopie öffnen" }));
+    expect(api.openLesekopie).toHaveBeenLastCalledWith("C:/Regal Sicherungen/Lesekopie/index.html");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Auf USB-Stick speichern…" }));
+    });
+    expect(api.exportLesekopie).toHaveBeenCalledWith("E:/");
+    expect(screen.getByRole("status")).toHaveTextContent("Gespeichert: 4 Bücher mit 37 Seiten.");
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button", { name: "Öffnen" }));
+    expect(api.openLesekopie).toHaveBeenLastCalledWith("E:/Folio Lesekopie/index.html");
   });
 
   it("notes when the open shelf is the program folder", async () => {
