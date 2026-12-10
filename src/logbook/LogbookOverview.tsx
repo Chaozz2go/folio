@@ -99,7 +99,7 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
       <div className="lib-page logbook-page">
         <LibraryHeader
           icon={<NotebookPen size={30} strokeWidth={1.4} />}
-          title="Server-Logbuch"
+          title="Logbuch"
           subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien."
         />
         <section className="lib-card">
@@ -132,8 +132,13 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
     <div className="lib-page logbook-page">
       <LibraryHeader
         icon={<NotebookPen size={30} strokeWidth={1.4} />}
-        title="Server-Logbuch"
+        title="Logbuch"
         subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien."
+        action={
+          <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
+            <Plus size={15} /> Server hinzufügen
+          </button>
+        }
       />
 
       <section className="lib-card logbook-quick">
@@ -154,9 +159,6 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
               ))}
             </select>
           </label>
-          <button type="button" onClick={() => setAdding(true)}>
-            <Plus size={15} /> Server hinzufügen
-          </button>
         </div>
         {chosen ? (
           <EntryComposer

@@ -90,6 +90,14 @@ describe("IncidentsOverview", () => {
     expect(screen.getByRole("img", { name: "Status: 3 Untersuchen, 1 Beobachten, 1 Nachbereitung, 1 Abgeschlossen" })).toBeInTheDocument();
   });
 
+  it("leaves the charts away while there are only a few incidents", async () => {
+    api.listIncidents.mockResolvedValue([inc("INC-1", { priority: "P1" }), inc("INC-2", { priority: "P2" })]);
+    await show();
+    expect(numbers()).toEqual(["INC-1", "INC-2"]);
+    expect(screen.queryByRole("list", { name: "Nach Priorität" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Status-Übersicht" })).not.toBeInTheDocument();
+  });
+
   it("filters and searches the open incidents", async () => {
     await show();
     fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value: "untersuchen" } });

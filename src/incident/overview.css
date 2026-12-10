@@ -101,7 +101,7 @@
 
 .ov-lower {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 18px;
   align-items: start;
 }
@@ -198,7 +198,15 @@
 
 .ov-list td:first-child {
   border-left: 3px solid transparent;
-  font-weight: 600;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ov-list td.ov-start {
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
