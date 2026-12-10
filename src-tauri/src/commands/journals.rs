@@ -261,3 +261,57 @@ pub async fn mark_runbook_checked(state: State<'_, AppState>, page_id: String, i
     let new = shelf::runbook::set_fields(&old, &[("geprueft", &today), ("geprueft_bei", incident.trim())]);
     write_page_in(&state, &page_id, &new)
 }
+
+/// A page with a Prüfdatum and the area it is in.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AreaReview {
+    area: Area,
+    #[serde(flatten)]
+    page: shelf::review::ReviewPage,
+    /// It names the user as responsible, or nobody.
+    mine: bool,
+}
+
+/// Every page with a Prüfdatum, from the own books and the team's (soonest first per area).
+#[tauri::command]
+pub async fn review_pages(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<AreaReview>, String> {
+    let user = me_of(&state).user;
+    let mut out = Vec::new();
+    for area in [Area::Privat, Area::Team] {
+        let Ok(root) = area_path(&app, area) else { continue };
+        // A team folder that cannot be read does not hide the own pages.
+        let Ok(pages) = shelf::review::list(&root) else { continue };
+        out.extend(pages.into_iter().map(|page| AreaReview { area, mine: shelf::review::is_mine(&page.owner, &user), page }));
+    }
+    Ok(out)
+}
+
+/// Gives a page of the open shelf a check every `months` (or, with `None`, none any more).
+#[tauri::command]
+pub async fn set_review(state: State<'_, AppState>, page_id: String, months: Option<u32>, owner: Option<String>) -> Result<(), String> {
+    let root = root_of(&state)?;
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let today = chrono::Local::now().date_naive();
+    let new = shelf::review::set(&old, months, owner.as_deref().unwrap_or(""), today);
+    write_page_in(&state, &page_id, &new)
+}
+
+/// Notes that the user checked a page today (in whichever area it is).
+#[tauri::command]
+pub async fn mark_reviewed(app: AppHandle, state: State<'_, AppState>, area: Area, page_id: String) -> Result<(), String> {
+    let root = area_path(&app, area)?;
+    let me = me_of(&state);
+    if let Some(l) = locks::holder(&root, &page_id, &me, locks::shelf_now(&root)) {
+        return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
+    }
+    let old = s(shelf::ops::read_page(&root, &page_id))?;
+    let new = shelf::review::mark_checked(&old, &me.user, chrono::Local::now().date_naive());
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me.user);
+    s(shelf::ops::write_page(&root, &page_id, &new))?;
+    if area == area_of(&state) {
+        note_change(&state, &page_id, "geändert");
+        reindex(&state, &[page_id]);
+    }
+    Ok(())
+}

@@ -35,7 +35,8 @@ import {
   NotebookPen,
   Newspaper,
 } from "lucide-react";
-import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, scanShelf } from "../api/shelf";
+import { createGuideBook, finishSetup, myMentions, myTasks, quickNote, reviewPages, scanShelf } from "../api/shelf";
+import { REVIEWS_CHANGED, reviewState, toCheck } from "../review/review";
 import type { BookSummary, MyMention } from "../api/types";
 import { TASKS_CHANGED, groupOf } from "../shelf/TasksPage";
 import { noteTime, noteTitle } from "./recent";
@@ -91,8 +92,13 @@ const GUIDE_TITLE = "Willkommen bei Folio";
 const MENTIONS_EVERY_MS = 60_000;
 
 function useTaskCount(shelfPath: string | null, user: string | undefined, openPage: string | null) {
-  const [count, setCount] = useState({ total: 0, urgent: 0, mentions: 0, fresh: [] as MyMention[], open: [] as MyMention[] });
-  const last = useRef<{ tasks: number; urgent: number; mentions: MyMention[] }>({ tasks: 0, urgent: 0, mentions: [] });
+  const [count, setCount] = useState({ total: 0, urgent: 0, reviews: 0, mentions: 0, fresh: [] as MyMention[], open: [] as MyMention[] });
+  const last = useRef<{ tasks: number; urgent: number; reviews: number; mentions: MyMention[] }>({
+    tasks: 0,
+    urgent: 0,
+    reviews: 0,
+    mentions: [],
+  });
   const openRef = useRef(openPage);
   openRef.current = openPage;
   /** The badge from what was read last ("Gesehen" needs no new look through all books). */
@@ -101,6 +107,7 @@ function useTaskCount(shelfPath: string | null, user: string | undefined, openPa
     setCount((old) => ({
       total: last.current.tasks + open.length,
       urgent: last.current.urgent,
+      reviews: last.current.reviews,
       mentions: open.length,
       fresh: fresh.length ? fresh : old.fresh,
       open,
@@ -113,11 +120,15 @@ function useTaskCount(shelfPath: string | null, user: string | undefined, openPa
         Promise.resolve()
           .then(myMentions)
           .catch(() => [] as MyMention[]),
+        Promise.resolve()
+          .then(reviewPages)
+          .catch(() => []),
       ]).then(
-        ([tasks, mentions]) => {
+        ([tasks, mentions, reviews]) => {
           last.current = {
             tasks: tasks.length,
             urgent: tasks.filter((t) => ["late", "today"].includes(groupOf(t))).length,
+            reviews: toCheck(Array.isArray(reviews) ? reviews : []).filter((r) => reviewState(r.due) === "late").length,
             mentions: mentions ?? [],
           };
           // Not on the page being written right now (typing "@Chris …" there is no news).
@@ -144,9 +155,11 @@ function useTaskCount(shelfPath: string | null, user: string | undefined, openPa
   useEffect(() => {
     const seen = () => recount();
     window.addEventListener(TASKS_CHANGED, load);
+    window.addEventListener(REVIEWS_CHANGED, load);
     window.addEventListener(MENTIONS_SEEN, seen);
     return () => {
       window.removeEventListener(TASKS_CHANGED, load);
+      window.removeEventListener(REVIEWS_CHANGED, load);
       window.removeEventListener(MENTIONS_SEEN, seen);
       if (timer.current) clearTimeout(timer.current);
     };
@@ -598,6 +611,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Bell
               mentions={taskCount.open}
               urgent={taskCount.urgent}
+              reviews={taskCount.reviews}
               backup={backupWarning}
               update={update}
               onUpdate={() => update && void openUrl(update.url).catch(() => {})}

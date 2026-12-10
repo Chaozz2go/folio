@@ -46,6 +46,26 @@ Ist beim Start von Folio etwas heute fällig oder überfällig, erinnert dich un
 
 Ein Klick auf das Kästchen hakt die Aufgabe direkt auf ihrer Seite ab. Ein Klick auf den Text öffnet die Seite genau an dieser Zeile und hebt sie kurz hervor, auch wenn sie im anderen Bereich liegt.
 
+## Seiten prüfen
+
+Anleitungen veralten still: ein neuer Server, ein geändertes Menü, ein anderer Ansprechpartner. Damit das auffällt, bekommt eine Seite ein **Prüfdatum**: Rechtsklick auf die Seite links in der Kapitelleiste → **Prüfdatum festlegen…**. Dort wählst du, wie oft sie durchgesehen werden soll (alle 3 oder 6 Monate, jährlich, alle 2 Jahre), und wer dafür **verantwortlich** ist.
+
+Oben auf der Seite steht dann, bis wann sie geprüft werden sollte. Zwei Wochen vorher wird der Hinweis gelb, ab dem Tag selbst rot. Stimmt alles noch, klickst du auf **Geprüft**: Folio merkt sich Tag und Namen, und das nächste Prüfdatum rückt einen Rhythmus weiter.
+
+Unter **Meine Aufgaben** stehen oben unter **Seiten prüfen** alle Seiten, die bald oder schon fällig sind und für die du verantwortlich bist (oder niemand). Ist eine überfällig, meldet sich auch die Glocke. Im Team sieht so jeder nur seine eigenen Seiten.
+
+Gespeichert wird das oben in der Seite, lesbar auch ohne Folio:
+
+```markdown
+---
+pruefen_alle: 6 Monate
+pruefen_bis: 2027-06-10
+verantwortlich: Chris
+zuletzt_geprueft: 2026-12-10
+geprueft_von: Chris
+---
+```
+
 ## Wiederkehrende Aufgaben
 
 Steht am Ende der Aufgabe ein Rhythmus (dahinter darf nur noch das Datum oder die Person stehen), kommt sie nach dem Abhaken mit dem nächsten Termin direkt darunter wieder, egal ob du sie auf der Seite oder unter **Meine Aufgaben** abhakst:

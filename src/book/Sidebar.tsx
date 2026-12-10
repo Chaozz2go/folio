@@ -86,6 +86,8 @@ interface Props {
   runbookIds?: Set<string>;
   /** Marks a page as runbook, or makes it an ordinary page again; without it the menu offers neither. */
   onToggleRunbook?(pageId: string, on: boolean): void;
+  /** Opens the dialog for the page's Prüfdatum; without it the menu does not offer it. */
+  onSetReview?(pageId: string, title: string): void;
   /** Pages marked as document list (for Akten). */
   docListIds?: Set<string>;
   /** Marks a page as document list, or not; without it the menu offers neither. */
@@ -1024,6 +1026,18 @@ export function Sidebar(props: Props) {
                 }}
               >
                 {runbookIds?.has(menu.entry.id) ? "Kein Runbook mehr" : "Als Runbook markieren"}
+              </button>
+            )}
+            {props.onSetReview && menu.entry.id.toLowerCase().endsWith(".md") && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  props.onSetReview?.(menu.entry.id, menu.entry.title);
+                  setMenu(null);
+                }}
+              >
+                Prüfdatum festlegen…
               </button>
             )}
             {onToggleDocList && menu.entry.id.toLowerCase().endsWith(".md") && (

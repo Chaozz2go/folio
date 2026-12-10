@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Archive, AtSign, Bell as BellIcon, Download, ListChecks } from "lucide-react";
+import { Archive, AtSign, Bell as BellIcon, CalendarClock, Download, ListChecks } from "lucide-react";
 import type { MyMention } from "../api/types";
 import type { Update } from "./updateCheck";
 import { mentionKey } from "./mentions";
@@ -10,6 +10,8 @@ interface Props {
   mentions: MyMention[];
   /** Tasks due today or late. */
   urgent: number;
+  /** The user's pages whose Prüfdatum has come. */
+  reviews?: number;
   /** What is wrong with the backups, or null. */
   backup: string | null;
   onMention(m: MyMention): void;
@@ -21,12 +23,12 @@ interface Props {
 }
 
 /** The bell in the title bar: what wants attention, in one list. */
-export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups, update, onUpdate }: Props) {
+export function Bell({ mentions, urgent, reviews = 0, backup, onMention, onTasks, onBackups, update, onUpdate }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   // One per entry in the list (the due tasks are one entry).
-  const count = mentions.length + (urgent > 0 ? 1 : 0) + (backup ? 1 : 0) + (update ? 1 : 0);
+  const count = mentions.length + (urgent > 0 ? 1 : 0) + (reviews > 0 ? 1 : 0) + (backup ? 1 : 0) + (update ? 1 : 0);
 
   useEffect(() => {
     if (!open) return;
@@ -96,6 +98,15 @@ export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups, 
               <span>
                 <strong>{urgent === 1 ? "1 Aufgabe ist" : `${urgent} Aufgaben sind`} fällig oder überfällig</strong>
                 <small>Meine Aufgaben</small>
+              </span>
+            </button>
+          )}
+          {reviews > 0 && (
+            <button type="button" className="bell-item" onClick={go(onTasks)}>
+              <CalendarClock size={16} />
+              <span>
+                <strong>{reviews === 1 ? "1 Seite sollte" : `${reviews} Seiten sollten`} geprüft werden</strong>
+                <small>Meine Aufgaben › Seiten prüfen</small>
               </span>
             </button>
           )}

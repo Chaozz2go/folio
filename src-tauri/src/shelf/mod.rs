@@ -10,6 +10,7 @@ pub mod links;
 pub mod names;
 pub mod ops;
 pub mod regal;
+pub mod review;
 pub mod runbook;
 pub mod scan;
 

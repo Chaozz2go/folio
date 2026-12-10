@@ -22,6 +22,8 @@ vi.mock("../api/shelf", () => ({
   readPage: vi.fn(),
   reopenDone: vi.fn(),
   forgetDone: vi.fn(),
+  reviewPages: vi.fn(() => Promise.resolve([])),
+  markReviewed: vi.fn(),
 }));
 vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
@@ -354,5 +356,50 @@ describe("friendlyDue", () => {
   });
   it("leaves text it cannot read as it is", () => {
     expect(friendlyDue("bald", today)).toBe("bald");
+  });
+});
+
+describe("pages to check in Meine Aufgaben", () => {
+  const ymd = (n: number) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const review = (pageTitle: string, due: string, mine = true) => ({
+    area: "team" as const,
+    pageId: `IT/01 K/${pageTitle}.md`,
+    bookId: "IT",
+    bookTitle: "IT-Handbuch",
+    pageTitle,
+    due,
+    months: 6,
+    owner: mine ? "Chris" : "Anna",
+    checked: "",
+    checkedBy: "",
+    mine,
+  });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.myTasks.mockResolvedValue([]);
+    api.myMentions.mockResolvedValue([]);
+    api.doneTasks.mockResolvedValue([]);
+  });
+  afterEach(cleanup);
+
+  it("lists my due pages and moves one on when it is checked", async () => {
+    // Once checked, the page is no longer due.
+    api.reviewPages.mockResolvedValue([review("VPN", ymd(180))]);
+    api.reviewPages.mockResolvedValueOnce([review("VPN", ymd(-3)), review("WLAN", ymd(60)), review("Drucker", ymd(-1), false)]);
+    api.markReviewed.mockResolvedValue(undefined);
+    render(<TasksPage onError={vi.fn()} />);
+    const section = await screen.findByRole("region", { name: "Seiten prüfen" });
+    expect(within(section).getByText("VPN")).toBeInTheDocument();
+    expect(within(section).getByText("seit 3 Tagen fällig")).toBeInTheDocument();
+    expect(within(section).queryByText("WLAN")).toBeNull();
+    expect(within(section).queryByText("Drucker")).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(section).getByRole("button", { name: "Geprüft" }));
+    });
+    expect(api.markReviewed).toHaveBeenCalledWith("team", "IT/01 K/VPN.md");
+    expect(screen.queryByRole("region", { name: "Seiten prüfen" })).toBeNull();
   });
 });
