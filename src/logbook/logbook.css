@@ -30,11 +30,6 @@
   padding-top: 0;
   border-top: none;
 }
-.logbook-quick-head > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
 .logbook-empty {
   color: var(--c-text-3);
 }

@@ -68,6 +68,19 @@ function timeLabel(entries: Entry[], n: number): string {
   return n === 0 || dayOf(shown[n - 1].time) !== dayOf(e.time) ? e.time : (e.time.split(" ").pop() ?? e.time);
 }
 
+/**
+ * Below this many incidents the charts tell nothing the counters above do not,
+ * so they stay away until there is something to compare.
+ */
+const CHARTS_FROM = 5;
+
+/** "10.12. 09:02" in the current year, else the full date: the table stays one line high. */
+function shortStamp(s: string, now: number): string {
+  const full = showStamp(s);
+  const year = String(new Date(now).getFullYear());
+  return full.replace(new RegExp(`^(\\d{2}\\.\\d{2}\\.)${year}`), "$1");
+}
+
 function Kpi({ label, Icon, tone, value, note }: { label: string; Icon: typeof Clock; tone: string; value: ReactNode; note?: ReactNode }) {
   return (
     <div className={`ov-kpi ${tone}`} role="group" aria-label={label}>
@@ -425,7 +438,9 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
                         <span className={`ov-phase ${phaseOf(i.status)}`}>{phaseLabel(i.status)}</span>
                       </td>
                       <td>{i.lead || "–"}</td>
-                      <td>{i.start ? showStamp(i.start) : "–"}</td>
+                      <td className="ov-start" title={i.start ? showStamp(i.start) : undefined}>
+                        {i.start ? shortStamp(i.start, now) : "–"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -469,39 +484,43 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
       </div>
 
       <div className="ov-lower">
-        <section className="ov-card" aria-label="Status-Übersicht">
-          <header>
-            <h2>Status-Übersicht</h2>
-          </header>
-          <div className="ov-status">
-            <StatusRing counts={phaseCounts} total={found.length} />
-            <ul>
-              {phaseCounts.map(([id, n]) => (
-                <li key={id}>
-                  <span className="ov-dot" style={{ background: PHASE_COLOR[id] }} />
-                  {phaseLabel(id)}
+        {found.length >= CHARTS_FROM && (
+          <section className="ov-card" aria-label="Status-Übersicht">
+            <header>
+              <h2>Status-Übersicht</h2>
+            </header>
+            <div className="ov-status">
+              <StatusRing counts={phaseCounts} total={found.length} />
+              <ul>
+                {phaseCounts.map(([id, n]) => (
+                  <li key={id}>
+                    <span className="ov-dot" style={{ background: PHASE_COLOR[id] }} />
+                    {phaseLabel(id)}
+                    <b>{n}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+        {found.length >= CHARTS_FROM && (
+          <section className="ov-card" aria-label="Priorität der offenen">
+            <header>
+              <h2>Nach Priorität</h2>
+            </header>
+            <ul className="ov-bars" aria-label="Nach Priorität">
+              {prioCounts.map(([p, n]) => (
+                <li key={p}>
+                  <span>{p}</span>
+                  <span className="ov-bar">
+                    <span className={`prio-${p.toLowerCase()}`} style={{ width: `${(n / maxPrio) * 100}%` }} />
+                  </span>
                   <b>{n}</b>
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
-        <section className="ov-card" aria-label="Priorität der offenen">
-          <header>
-            <h2>Nach Priorität</h2>
-          </header>
-          <ul className="ov-bars" aria-label="Nach Priorität">
-            {prioCounts.map(([p, n]) => (
-              <li key={p}>
-                <span>{p}</span>
-                <span className="ov-bar">
-                  <span className={`prio-${p.toLowerCase()}`} style={{ width: `${(n / maxPrio) * 100}%` }} />
-                </span>
-                <b>{n}</b>
-              </li>
-            ))}
-          </ul>
-        </section>
+          </section>
+        )}
         {goodRunbooks.length > 0 && (
           <section className="ov-card" aria-label="Passende Runbooks">
             <header>
