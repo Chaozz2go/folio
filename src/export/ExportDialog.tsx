@@ -6,6 +6,7 @@ import { useApp } from "../state/AppState";
 import type { Scope } from "./collect";
 import { runExport, type Format } from "./runExport";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   book: Book;
@@ -49,8 +50,9 @@ export function ExportDialog({ book, current, onClose }: Props) {
     }
   }
 
+  const overlay = useDialogOverlay(onClose);
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div {...overlay}>
       <div
         className="dialog export-dialog"
         role="dialog"

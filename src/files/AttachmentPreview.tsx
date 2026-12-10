@@ -5,6 +5,7 @@ import { attachmentInfo, fileUrl, openAttachment } from "../api/shelf";
 import { fileIcon, fileSize } from "./fileKinds";
 import "../ui/dialog.css";
 import "./files.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   bookId: string;
@@ -109,8 +110,9 @@ export function AttachmentPreview({ bookId, href, onClose, onError }: Props) {
   const open = () => openAttachment(bookId, href).catch((e) => onError(`Datei konnte nicht geöffnet werden: ${errText(e)}`));
   const reveal = () => info && revealItemInDir(info.path).catch((e) => onError(errText(e)));
 
+  const overlay = useDialogOverlay(onClose);
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div {...overlay}>
       <div
         className={`dialog attachment-preview${text === null ? " small" : ""}`}
         role="dialog"

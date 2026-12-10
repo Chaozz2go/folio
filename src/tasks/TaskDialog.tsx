@@ -4,6 +4,7 @@ import type { Area } from "../api/types";
 import { REPEATS, taskLine } from "./taskLine";
 import "../ui/dialog.css";
 import "./taskDialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   /** The user: tasks are for them unless someone else is chosen. */
@@ -54,8 +55,9 @@ export function TaskDialog({
   const submit = () => ok && onSubmit(line, withTeam ? area : "privat");
   const names = [...new Set([me, ...people].filter(Boolean))];
 
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <div
         className="dialog task-dialog"
         role="dialog"

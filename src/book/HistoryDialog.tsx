@@ -3,6 +3,7 @@ import { listVersions, readPage, readVersion } from "../api/shelf";
 import { diffLines } from "./diff";
 import type { Version } from "../api/types";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   pageId: string;
@@ -77,8 +78,9 @@ export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Pr
     }
   }
 
+  const overlay = useDialogOverlay(onClose);
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div {...overlay}>
       <div
         className="dialog history-dialog"
         role="dialog"

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   date: string;
@@ -18,8 +19,9 @@ export function StampDialog({ date: d0, name: n0, existing, busy, onSave, onMove
   const [date, setDate] = useState(d0);
   const [name, setName] = useState(n0);
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <form
         className="dialog stamp-dialog"
         role="dialog"

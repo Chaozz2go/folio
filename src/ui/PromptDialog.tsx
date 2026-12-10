@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./dialog.css";
+import { useDialogOverlay } from "./useDialogOverlay";
 
 interface Props {
   heading: string;
@@ -22,8 +23,9 @@ export function PromptDialog({ heading, initialValue = "", placeholder, submitLa
   const submit = () => {
     if (canSubmit) onSubmit(trimmed);
   };
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <div className="dialog" role="dialog" aria-label={heading} onClick={(e) => e.stopPropagation()}>
         <h2>{heading}</h2>
         {detail && <p className="dialog-detail">{detail}</p>}

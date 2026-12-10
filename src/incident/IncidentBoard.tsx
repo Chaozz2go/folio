@@ -6,6 +6,7 @@ import { useShelfChanged } from "../state/AppState";
 import { readFlag, writeFlag } from "../ui/prefs";
 import { PHASES, PRIORITIES, PRIORITY_HINT, duration, isOpen, parseStamp, phaseOf, showStamp, type Phase } from "./incident";
 import "./incident.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 type Filter = "open" | "review" | "done" | "all";
 
@@ -351,8 +352,9 @@ export function NewIncidentDialog({
   const [priority, setPriority] = useState("P3");
   const [systems, setSystems] = useState("");
   const submit = () => title.trim() && onCreate(title.trim(), priority, systems.trim(), bookId || undefined);
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <div
         className="dialog incident-dialog"
         role="dialog"

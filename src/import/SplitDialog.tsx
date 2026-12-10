@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { SplitOption } from "./split";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   /** Accessible name and heading of the dialog. */
@@ -29,14 +30,9 @@ export function SplitDialog({ label, message, options, initial, wholeLabel, onWh
     option.mode.kind === "chapters"
       ? `${option.chapters} Kapitel, ${option.pages} ${option.pages === 1 ? "Seite" : "Seiten"}`
       : `${option.pages} Seiten`;
+  const overlay = useDialogOverlay(onCancel, { isolate: true });
   return (
-    <div
-      className="dialog-overlay"
-      onClick={(e) => {
-        e.stopPropagation();
-        onCancel();
-      }}
-    >
+    <div {...overlay}>
       <div
         className="dialog split-dialog"
         role="dialog"

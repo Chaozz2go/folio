@@ -30,6 +30,7 @@ import {
   type Phase,
 } from "./incident";
 import "./incident.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 export interface SystemEntry {
   name: string;
@@ -506,8 +507,9 @@ export function IncidentBar({
 function StatusMessageDialog({ text, canLog, onLog, onClose }: { text: string; canLog: boolean; onLog(): void; onClose(): void }) {
   const [value, setValue] = useState(text);
   const [copied, setCopied] = useState(false);
+  const overlay = useDialogOverlay(onClose);
   return (
-    <div className="dialog-overlay" onClick={onClose}>
+    <div {...overlay}>
       <div
         className="dialog incident-dialog"
         role="dialog"

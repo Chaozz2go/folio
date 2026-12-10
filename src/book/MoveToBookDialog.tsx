@@ -3,6 +3,7 @@ import { loadBook, loadBookIn, scanArea, scanShelf } from "../api/shelf";
 import type { Area, Book, BookSummary } from "../api/types";
 import { useAppMaybe } from "../state/AppState";
 import "../ui/dialog.css";
+import { useDialogOverlay } from "../ui/useDialogOverlay";
 
 interface Props {
   /** The book the page is in now (not offered). */
@@ -60,8 +61,9 @@ export function MoveToBookDialog({ fromBookId, pageTitle, onCancel, onMove }: Pr
     };
   }, [bookId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const overlay = useDialogOverlay(onCancel);
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div {...overlay}>
       <div
         className="dialog move-dialog"
         role="dialog"
