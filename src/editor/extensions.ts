@@ -1,5 +1,5 @@
 import { JumpFlash } from "./JumpFlash";
-import type { Extensions } from "@tiptap/core";
+import type { Editor, Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -36,6 +36,10 @@ export interface ExtensionOptions {
   keepTicked?: () => boolean;
   /** A task for someone ticked off in the page went from it (for "Erledigt"). */
   onTaskRemoved?: (line: string, before: string | null) => void;
+  /** A server's maintenance ticked off (logbook pages only): note it in the logbook. */
+  onMaintenanceDone?: (editor: Editor, line: string) => void;
+  /** The page is a server's in a logbook. */
+  maintenance?: () => boolean;
 }
 
 /** The single extension set used by the editor UI and by Markdown parse/serialize. */
@@ -57,7 +61,12 @@ export function createExtensions(opts: ExtensionOptions): Extensions {
     QuoteOrCallout,
     TaskList,
     TaskItem.configure({ nested: true }),
-    RecurringTasks.configure({ keepTicked: opts.keepTicked ?? (() => false), onTaskRemoved: opts.onTaskRemoved }),
+    RecurringTasks.configure({
+      keepTicked: opts.keepTicked ?? (() => false),
+      onTaskRemoved: opts.onTaskRemoved,
+      onMaintenanceDone: opts.onMaintenanceDone,
+      maintenance: opts.maintenance ?? (() => false),
+    }),
     GfmTable.configure({ resizable: false }),
     TableRow,
     TableHeader,

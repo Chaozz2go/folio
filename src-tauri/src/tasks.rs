@@ -377,11 +377,20 @@ pub fn finish_mention(md: &str, line: usize, text: &str) -> Result<String> {
 
 /// Whether the page lies in an incident book (its tasks stay on record when ticked off).
 pub fn in_incident_book(root: &Path, page_id: &str) -> bool {
+    in_book_of_kind(root, page_id, crate::shelf::incident::KIND)
+}
+
+/// The page is in a server logbook.
+pub fn in_logbook(root: &Path, page_id: &str) -> bool {
+    in_book_of_kind(root, page_id, crate::shelf::logbook::KIND)
+}
+
+fn in_book_of_kind(root: &Path, page_id: &str, kind: &str) -> bool {
     let Some(book) = crate::shelf::regal::book_of(root, page_id) else { return false };
     fs::read_to_string(root.join(book).join("buch.json"))
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .is_some_and(|v| v["art"].as_str().map(str::trim) == Some(crate::shelf::incident::KIND))
+        .is_some_and(|v| v["art"].as_str().map(str::trim) == Some(kind))
 }
 
 /// Ticks the task off: `- [ ]` at `line` becomes `- [x]`. When the page changed since,

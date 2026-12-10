@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core";
+import { Extension, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -72,15 +72,24 @@ export const RecurringTasks = Extension.create<{
   keepTicked: () => boolean;
   /** A task for someone ticked off here went from the page: its line (open) and the one above. */
   onTaskRemoved?: (line: string, before: string | null) => void;
+  /**
+   * A server's maintenance (a task under "## Wartung" on a logbook page) ticked off here: the
+   * next turn has taken its place; this notes it in the logbook. Without it, no such section.
+   */
+  onMaintenanceDone?: (editor: Editor, line: string) => void;
+  /** The page is a server's (its "Wartung" counts); asked when a task is ticked off. */
+  maintenance: () => boolean;
 }>({
   name: "recurringTasks",
   addOptions() {
-    return { keepTicked: () => false, onTaskRemoved: undefined };
+    return { keepTicked: () => false, onTaskRemoved: undefined, onMaintenanceDone: undefined, maintenance: () => false };
   },
   addProseMirrorPlugins() {
     const editor = this.editor;
     const keepTicked = this.options.keepTicked;
     const onTaskRemoved = this.options.onTaskRemoved;
+    const onMaintenanceDone = this.options.onMaintenanceDone;
+    const maintenance = this.options.maintenance;
     return [
       new Plugin({
         key: new PluginKey("recurringTasks"),
@@ -117,6 +126,13 @@ export const RecurringTasks = Extension.create<{
               next && !(following?.type.name === "taskItem" && lineOf(following) === next)
                 ? schema.nodes.taskItem.create({ checked: false }, schema.nodes.paragraph.create(null, schema.text(next)))
                 : null;
+            if (onMaintenanceDone && maintenance() && node.childCount === 1 && inSection(newState.doc, pos, MAINTENANCE)) {
+              // The plan stays short: the next turn in its place (or gone), the logbook says it was done.
+              if (nextItem) tr.replaceWith(pos, end, nextItem);
+              else tr.delete(pos, end);
+              queueMicrotask(() => onMaintenanceDone(editor, line));
+              continue;
+            }
             // A task for someone goes, unless it has subtasks of its own.
             if (!keepTicked() && hasMention(textOutsideCode(node)) && node.childCount === 1) {
               if (nextItem) tr.replaceWith(pos, end, nextItem);
@@ -135,6 +151,21 @@ export const RecurringTasks = Extension.create<{
     ];
   },
 });
+
+/** The section of a server's page with its recurring maintenance. */
+const MAINTENANCE = "Wartung";
+
+/** The item at `pos` is in a list of its own right below the heading `title` (level 2). */
+function inSection(doc: PmNode, pos: number, title: string): boolean {
+  const $pos = doc.resolve(pos);
+  if ($pos.depth !== 1) return false;
+  for (let i = $pos.index(0) - 1; i >= 0; i--) {
+    const block = doc.child(i);
+    if (block.type.name !== "heading") continue;
+    return block.attrs.level === 2 && block.textContent.trim().toLowerCase() === title.toLowerCase();
+  }
+  return false;
+}
 
 type Md = { serialize(doc: unknown): string };
 /**

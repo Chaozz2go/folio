@@ -307,8 +307,11 @@ function sectionTarget(editor: Editor, title: string, listType: string): { listS
   return { listStart, listEnd, headingEnd };
 }
 
-/** Appends list items (parsed from Markdown lines) to the list of a section, creating what is missing. */
-export function appendToSection(editor: Editor, title: string, lines: string[], atStart = false): boolean {
+/**
+ * Appends list items (parsed from Markdown lines) to the list of a section, creating what is
+ * missing: a new section goes at the end, or right above the section `before` when there is one.
+ */
+export function appendToSection(editor: Editor, title: string, lines: string[], atStart = false, before?: string): boolean {
   if (lines.length === 0 || editor.isDestroyed) return false;
   const parsed = parseMarkdown(lines.join("\n") + "\n") as JSONContent;
   const list = parsed.content?.find((n) => n.type === "bulletList" || n.type === "taskList");
@@ -318,12 +321,14 @@ export function appendToSection(editor: Editor, title: string, lines: string[], 
   const chain = editor.chain().setMeta("addToHistory", false);
   if (listEnd >= 0) return chain.insertContentAt(atStart ? listStart : listEnd, items).run();
   if (headingEnd >= 0) return chain.insertContentAt(headingEnd, list).run();
-  return chain
-    .insertContentAt(editor.state.doc.content.size, [
-      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: title }] },
-      list,
-    ])
-    .run();
+  let at = editor.state.doc.content.size;
+  if (before) {
+    editor.state.doc.forEach((node, offset) => {
+      if (at === editor.state.doc.content.size && node.type.name === "heading" && (node.attrs.level ?? 2) >= 2)
+        if (node.textContent.trim().toLowerCase() === before.toLowerCase()) at = offset;
+    });
+  }
+  return chain.insertContentAt(at, [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: title }] }, list]).run();
 }
 
 /** Adds entries (Markdown, without "- ") at the end of the timeline list in the editor. */

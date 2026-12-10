@@ -213,3 +213,84 @@
   color: var(--c-text-3);
   font-size: 13px;
 }
+
+/* Wartung planen */
+.maintenance-dialog {
+  width: min(440px, 92vw);
+}
+
+.maintenance-hint {
+  margin: 0 0 14px !important;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.maintenance-field {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.maintenance-field input,
+.maintenance-field select {
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  border: 1px solid var(--c-border, #ccc);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+/* Fällige Wartung in der Übersicht */
+.logbook-maintenance ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.logbook-maintenance li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--c-border-soft, var(--c-border, #e5e5e5));
+  font-size: 13px;
+}
+
+.logbook-maintenance li:first-child {
+  border-top: none;
+}
+
+.logbook-maintenance .maintenance-what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.logbook-maintenance .maintenance-due {
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.logbook-maintenance .maintenance-due.overdue {
+  color: var(--c-danger, #b42318);
+  font-weight: 600;
+}
+
+.logbook-bar-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}

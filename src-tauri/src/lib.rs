@@ -157,6 +157,7 @@ pub fn run() {
             commands::save_heft_cover,
             commands::add_server,
             commands::append_log,
+            commands::plan_maintenance,
             commands::logbook_overview,
             commands::create_incident,
             commands::list_incidents,

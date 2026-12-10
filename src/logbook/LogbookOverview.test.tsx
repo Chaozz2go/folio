@@ -21,6 +21,9 @@ vi.mock("../api/shelf", () => ({
   createLogbook: vi.fn(),
   addServer: vi.fn(),
   appendLog: vi.fn(),
+  completeTask: vi.fn(),
+  planMaintenance: vi.fn(),
+  teamMembers: vi.fn(() => Promise.resolve([])),
   saveImage: vi.fn(),
   saveFile: vi.fn(),
 }));
@@ -57,6 +60,7 @@ const DATA: Data = {
     entry("DC01", "02.12.2026 10:15", null, "Neustart"),
     entry("DC01", "01.12.2026 09:00", "Wartung", "Updates"),
   ],
+  maintenance: [],
 };
 
 // Every test starts without a draft from the one before.
@@ -163,7 +167,7 @@ describe("LogbookOverview", () => {
   });
 
   it("offers to set up a logbook when there is none", async () => {
-    api.logbookOverview.mockResolvedValue({ books: [], servers: [], recent: [] });
+    api.logbookOverview.mockResolvedValue({ books: [], servers: [], recent: [], maintenance: [] });
     api.createLogbook.mockResolvedValue({ id: "Server-Logbuch" } as never);
     render(<LogbookOverview onError={vi.fn()} />);
     const create = await screen.findByRole("button", { name: "Server-Logbuch anlegen" });
@@ -214,5 +218,61 @@ describe("LogbookOverview", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("LogbookOverview: maintenance", () => {
+  const day = (offset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+  };
+  const plan = (server: string, line: number, text: string) => ({ bookId: "L", pageId: `L/01 Server/${server}.md`, server, line, text });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.logbookOverview.mockResolvedValue({
+      ...DATA,
+      maintenance: [
+        plan("DC01", 4, `Windows-Updates einspielen @Chris monatlich bis ${day(3)}`),
+        plan("FS01", 4, `Backup prüfen wöchentlich bis ${day(-2)}`),
+        plan("FS01", 5, `Zertifikat erneuern jährlich bis ${day(200)}`),
+      ],
+    });
+  });
+  afterEach(cleanup);
+
+  it("shows what is due soon, the overdue first, and ticks it off", async () => {
+    api.completeTask.mockResolvedValue(undefined);
+    render(<LogbookOverview onError={vi.fn()} />);
+    const card = await screen.findByRole("region", { name: "Fällige Wartung" });
+    const rows = within(card).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Backup prüfen"),
+      expect.stringContaining("Windows-Updates einspielen"),
+    ]);
+    expect(rows[0].textContent).toContain("seit 2 Tagen überfällig");
+    expect(rows[1].textContent).toContain("in 3 Tagen fällig");
+    expect(card.textContent).not.toContain("Zertifikat");
+    await act(async () => fireEvent.click(within(rows[0]).getByRole("button", { name: /erledigt/ })));
+    expect(api.completeTask).toHaveBeenCalledWith({
+      area: "privat",
+      pageId: "L/01 Server/FS01.md",
+      line: 4,
+      text: `Backup prüfen wöchentlich bis ${day(-2)}`,
+    });
+    expect(api.logbookOverview).toHaveBeenCalledTimes(2);
+  });
+
+  it("plans a maintenance for the chosen server", async () => {
+    api.planMaintenance.mockResolvedValue(undefined);
+    render(<LogbookOverview onError={vi.fn()} />);
+    const planBtn = await screen.findByRole("button", { name: /Wartung planen/ });
+    await act(async () => fireEvent.click(planBtn));
+    const dialog = screen.getByRole("dialog", { name: "Wartung planen" });
+    fireEvent.change(within(dialog).getByPlaceholderText(/Windows-Updates/), { target: { value: "Updates einspielen" } });
+    fireEvent.change(within(dialog).getByDisplayValue(/^\d{4}-\d{2}-\d{2}$/), { target: { value: "2027-01-15" } });
+    fireEvent.change(within(dialog).getByPlaceholderText("niemand bestimmtes"), { target: { value: "Anna" } });
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Planen" })));
+    expect(api.planMaintenance).toHaveBeenCalledWith("L/01 Server/DC01.md", "Updates einspielen @Anna monatlich bis 15.01.2027");
   });
 });

@@ -18,6 +18,8 @@ pub const KIND: &str = "logbuch";
 pub const SERVERS: &str = "Server";
 /// The section of a server page with its entries.
 pub const SECTION: &str = "Logbuch";
+/// The section of a server page with its recurring maintenance ("- [ ] Updates monatlich bis …").
+pub const PLAN: &str = "Wartung";
 
 /// A new server logbook: a chapter "Server", no pages yet.
 pub fn create_logbook(root: &Path, title: &str) -> Result<BookSummary> {
@@ -77,7 +79,88 @@ fn is_heading(line: &str) -> bool {
 }
 
 fn is_section(line: &str) -> bool {
-    line.starts_with("##") && line.trim_start_matches('#').trim().eq_ignore_ascii_case(SECTION)
+    is_titled(line, SECTION)
+}
+
+fn is_titled(line: &str, title: &str) -> bool {
+    line.starts_with("##") && line.trim_start_matches('#').trim().eq_ignore_ascii_case(title)
+}
+
+/// The lines (indices) of the page's "Wartung" section, without its heading.
+fn plan_range(lines: &[&str]) -> Option<std::ops::Range<usize>> {
+    let head = lines.iter().position(|l| is_titled(l.trim_end_matches('\r'), PLAN))?;
+    let end = lines[head + 1..].iter().position(|l| is_heading(l.trim_end_matches('\r'))).map_or(lines.len(), |i| head + 1 + i);
+    Some(head + 1..end)
+}
+
+/// The open task of a "- [ ] text" line (top level only), or None.
+fn open_task(line: &str) -> Option<&str> {
+    let l = line.trim_end_matches('\r');
+    l.strip_prefix("- [ ] ").or_else(|| l.strip_prefix("* [ ] ")).map(str::trim)
+}
+
+/// The line of the open maintenance task `text` (at `line` or, if the page changed, looked up).
+pub fn plan_task_at(md: &str, line: usize, text: &str) -> Option<usize> {
+    let lines: Vec<&str> = md.split('\n').collect();
+    let range = plan_range(&lines)?;
+    let is_it = |i: usize| open_task(lines[i]) == Some(text.trim());
+    if range.contains(&line) && is_it(line) {
+        return Some(line);
+    }
+    range.clone().find(|&i| is_it(i))
+}
+
+/// A maintenance task done: its line takes the next turn (or goes, if it does not recur), so
+/// the plan stays short, and `log` goes at the top of the logbook. None if the task is not
+/// (any longer) in the section "Wartung".
+pub fn maintenance_done(md: &str, line: usize, text: &str, next: Option<&str>, log: &str) -> Option<String> {
+    let crlf = md.contains("\r\n");
+    let md = md.replace("\r\n", "\n");
+    let at = plan_task_at(&md, line, text)?;
+    let mut lines: Vec<String> = md.split('\n').map(str::to_string).collect();
+    let bullet = &lines[at][..1];
+    match next.map(str::trim).filter(|n| !n.is_empty() && !n.contains('\n')) {
+        Some(n) => lines[at] = format!("{bullet} [ ] {n}"),
+        None => {
+            lines.remove(at);
+        }
+    }
+    let out = add_log_line(&lines.join("\n"), log);
+    Some(if crlf { out.replace('\n', "\r\n") } else { out })
+}
+
+/// Puts a maintenance task at the end of the page's "Wartung" list (the section goes above the
+/// logbook, or at the end, when there is none yet).
+pub fn add_plan_task(md: &str, task: &str) -> String {
+    let item = format!("- [ ] {}", task.split_whitespace().collect::<Vec<_>>().join(" "));
+    let lines: Vec<&str> = md.split('\n').collect();
+    let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
+    match plan_range(&lines) {
+        Some(range) => {
+            let last = range.clone().rev().find(|&i| !lines[i].trim().is_empty());
+            match last {
+                Some(i) => out.insert(i + 1, item),
+                None => {
+                    let at = range.start;
+                    out.splice(at..range.end, [String::new(), item, String::new()]);
+                }
+            }
+        }
+        None => {
+            let block = [format!("## {PLAN}"), String::new(), item, String::new()];
+            match lines.iter().position(|l| is_section(l.trim_end_matches('\r'))) {
+                Some(head) => {
+                    out.splice(head..head, block);
+                }
+                None => {
+                    let mut text = md.trim_end_matches('\n').to_string();
+                    text.push_str(&format!("\n\n{}\n", block[..3].join("\n")));
+                    return text;
+                }
+            }
+        }
+    }
+    out.join("\n")
 }
 
 /// Puts `line` as the first entry of the page's "Logbuch" (creating the section at the end).
@@ -166,6 +249,37 @@ pub struct Overview {
     pub servers: Vec<ServerLog>,
     /// The newest entries of all servers, newest first.
     pub recent: Vec<LogEntry>,
+    /// The open tasks of all servers' "Wartung", by server.
+    pub maintenance: Vec<Maintenance>,
+}
+
+/// An open task in a server's "Wartung".
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Maintenance {
+    pub book_id: String,
+    pub page_id: String,
+    pub server: String,
+    /// Its line in the file (0-based).
+    pub line: usize,
+    /// As written, without "- [ ] ".
+    pub text: String,
+}
+
+fn plan_of(md: &str, book_id: &str, page_id: &str, server: &str) -> Vec<Maintenance> {
+    let lines: Vec<&str> = md.split('\n').collect();
+    let Some(range) = plan_range(&lines) else { return Vec::new() };
+    range
+        .filter_map(|i| {
+            open_task(lines[i]).filter(|t| !t.is_empty()).map(|t| Maintenance {
+                book_id: book_id.to_string(),
+                page_id: page_id.to_string(),
+                server: server.to_string(),
+                line: i,
+                text: t.to_string(),
+            })
+        })
+        .collect()
 }
 
 /// How many entries the overview lists.
@@ -260,11 +374,13 @@ pub fn overview_since(root: &Path, since: Option<&str>) -> Overview {
     let mut books = Vec::new();
     let mut servers = Vec::new();
     let mut recent = Vec::new();
+    let mut maintenance = Vec::new();
     for summary in scan_shelf(root).unwrap_or_default().into_iter().filter(|b| b.kind.as_deref() == Some(KIND)) {
         let Ok(book) = load_book(root, &summary.id) else { continue };
         books.push(LogbookRef { id: summary.id.clone(), title: summary.title.clone() });
         for page in book.chapters.iter().flat_map(|c| &c.pages).filter(|p| p.id.ends_with(".md")) {
             let md = read_page(root, &page.id).unwrap_or_default();
+            maintenance.extend(plan_of(&md, &summary.id, &page.id, &page.title));
             let mut entries = entries_of(&md, &summary.id, &page.id, &page.title);
             entries.sort_by(|a, b| b.at.cmp(&a.at));
             servers.push(ServerLog {
@@ -286,7 +402,8 @@ pub fn overview_since(root: &Path, since: Option<&str>) -> Overview {
         }
         None => recent.truncate(RECENT),
     }
-    Overview { books, servers, recent }
+    maintenance.sort_by_key(|m| m.server.to_lowercase());
+    Overview { books, servers, recent, maintenance }
 }
 
 #[cfg(test)]
@@ -385,6 +502,56 @@ mod tests {
         assert_eq!(day.recent.len(), 150);
         assert!(day.recent.iter().all(|e| e.at.as_str() >= "2026-12-04 00:00"));
         assert_eq!(overview_since(root, Some("0000")).recent.len(), 151);
+    }
+
+    #[test]
+    fn maintenance_is_planned_above_the_logbook_and_done_into_it() {
+        let md = "# DC01\n\nWindows Server 2022\n\n## Logbuch\n\n- **01.12.2026 09:00** Chris: alt\n";
+        let one = add_plan_task(md, "Updates einspielen  monatlich bis 15.12.2026");
+        assert_eq!(
+            one,
+            "# DC01\n\nWindows Server 2022\n\n## Wartung\n\n- [ ] Updates einspielen monatlich bis 15.12.2026\n\n## Logbuch\n\n- **01.12.2026 09:00** Chris: alt\n"
+        );
+        let two = add_plan_task(&one, "Zertifikat erneuern jährlich bis 01.03.2027");
+        assert!(two.contains("- [ ] Updates einspielen monatlich bis 15.12.2026\n- [ ] Zertifikat erneuern jährlich bis 01.03.2027\n\n## Logbuch"), "{two}");
+        // No logbook section: at the end.
+        assert_eq!(add_plan_task("# FS01", "Backup prüfen"), "# FS01\n\n## Wartung\n\n- [ ] Backup prüfen\n");
+        // An empty section gets its list.
+        assert_eq!(add_plan_task("# A\n\n## Wartung\n\n## Logbuch\n", "x"), "# A\n\n## Wartung\n\n- [ ] x\n\n## Logbuch\n");
+
+        let line = two.split('\n').position(|l| l.contains("Updates")).unwrap();
+        let done = maintenance_done(
+            &two,
+            line,
+            "Updates einspielen monatlich bis 15.12.2026",
+            Some("Updates einspielen monatlich bis 15.01.2027"),
+            &log_line("Anna", "Updates einspielen", Some("Wartung"), "15.12.2026 10:00"),
+        )
+        .unwrap();
+        assert_eq!(
+            done,
+            "# DC01\n\nWindows Server 2022\n\n## Wartung\n\n- [ ] Updates einspielen monatlich bis 15.01.2027\n- [ ] Zertifikat erneuern jährlich bis 01.03.2027\n\n## Logbuch\n\n- **15.12.2026 10:00** Anna · Wartung: Updates einspielen\n- **01.12.2026 09:00** Chris: alt\n"
+        );
+        // Looked up by its text when the line moved; a task elsewhere is no maintenance.
+        assert!(maintenance_done(&two, 0, "Zertifikat erneuern jährlich bis 01.03.2027", None, "**x** y: z").unwrap().contains("## Wartung\n\n- [ ] Updates"));
+        assert!(maintenance_done("# A\n\n- [ ] x\n", 2, "x", None, "**x** y: z").is_none());
+        assert!(plan_task_at(&two, 0, "gibt es nicht").is_none());
+    }
+
+    #[test]
+    fn the_overview_lists_the_open_maintenance() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let book = create_logbook(root, "Server-Logbuch").unwrap();
+        let dc = add_server(root, &book.id, "DC01").unwrap();
+        let md = add_plan_task(&read_page(root, &dc).unwrap(), "Updates monatlich bis 15.12.2026");
+        let md = md.replace("## Wartung\n\n", "## Wartung\n\n- [x] schon erledigt\n");
+        crate::shelf::ops::write_page(root, &dc, &md).unwrap();
+        let o = overview(root);
+        assert_eq!(o.maintenance.len(), 1);
+        let m = &o.maintenance[0];
+        assert_eq!((m.server.as_str(), m.text.as_str()), ("DC01", "Updates monatlich bis 15.12.2026"));
+        assert_eq!(md.split('\n').nth(m.line), Some("- [ ] Updates monatlich bis 15.12.2026"));
     }
 
     #[test]

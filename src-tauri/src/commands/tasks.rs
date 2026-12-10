@@ -51,6 +51,7 @@ pub async fn my_mentions(app: AppHandle, state: State<'_, AppState>) -> Result<V
 
 /// Ticks a task of "Meine Aufgaben" off (in whichever area it is).
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn complete_task(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -59,13 +60,23 @@ pub async fn complete_task(
     line: usize,
     text: String,
     next: Option<String>,
+    entry: Option<String>,
 ) -> Result<(), String> {
     let root = area_path(&app, area)?;
     if let Some(l) = locks::holder(&root, &page_id, &me_of(&state), locks::shelf_now(&root)) {
         return Err(format!("{} bearbeitet die Seite gerade; bitte gleich noch einmal.", l.user));
     }
     let old = s(shelf::ops::read_page(&root, &page_id))?;
-    let new = s(crate::tasks::complete(&old, line, &text, next.as_deref(), crate::tasks::in_incident_book(&root, &page_id)))?;
+    // A server's maintenance: the next turn takes the line's place and the logbook notes it.
+    let maintenance = entry.as_deref().map(str::trim).filter(|e| !e.is_empty()).filter(|_| crate::tasks::in_logbook(&root, &page_id)).and_then(|e| {
+        let now = chrono::Local::now().format("%d.%m.%Y %H:%M").to_string();
+        let log = shelf::logbook::log_line(&me_of(&state).user, e, Some("Wartung"), &now);
+        shelf::logbook::maintenance_done(&old, line, &text, next.as_deref(), &log)
+    });
+    let new = match maintenance {
+        Some(new) => new,
+        None => s(crate::tasks::complete(&old, line, &text, next.as_deref(), crate::tasks::in_incident_book(&root, &page_id)))?,
+    };
     let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
     s(shelf::ops::write_page(&root, &page_id, &new))?;
     note_done(&root, &me_of(&state).user, &page_id, &text, &old, &new, next.is_some());

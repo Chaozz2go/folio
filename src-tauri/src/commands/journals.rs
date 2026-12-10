@@ -159,6 +159,23 @@ pub async fn append_log(
     indexed(&state, &[&page_id], result)
 }
 
+/// Puts a recurring task into a server's "Wartung" (straight into the file, as `append_log`).
+#[tauri::command]
+pub async fn plan_maintenance(state: State<'_, AppState>, page_id: String, task: String) -> Result<(), String> {
+    if task.trim().is_empty() || task.contains(['\n', '\r']) {
+        return Err("Bitte die Aufgabe in einer Zeile angeben.".into());
+    }
+    let root = root_of(&state)?;
+    let old = s(shelf::ops::read_page(&root, &page_id))?.replace("\r\n", "\n");
+    let new = shelf::logbook::add_plan_task(&old, &task);
+    let _ = crate::history::before_write(&root, &page_id, &new, crate::history::now_ms(), &me_of(&state).user);
+    let result = s(shelf::ops::write_page(&root, &page_id, &new));
+    if result.is_ok() {
+        note_change(&state, &page_id, "geändert");
+    }
+    indexed(&state, &[&page_id], result)
+}
+
 /// All server logbooks of the open shelf: each server with its last entry, and the newest entries.
 #[tauri::command]
 pub async fn logbook_overview(state: State<'_, AppState>, since: Option<String>) -> Result<shelf::logbook::Overview, String> {

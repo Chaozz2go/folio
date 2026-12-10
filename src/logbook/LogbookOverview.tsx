@@ -1,13 +1,15 @@
 import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { NotebookPen, Paperclip, Plus } from "lucide-react";
-import { addServer, appendLog, createLogbook, logbookOverview } from "../api/shelf";
+import { CalendarClock, Check, NotebookPen, Paperclip, Plus } from "lucide-react";
+import { addServer, appendLog, completeTask, createLogbook, logbookOverview, planMaintenance, teamMembers } from "../api/shelf";
 import type { LogEntry, LogbookOverview as Data } from "../api/types";
 import { EntryComposer } from "../incident/EntryComposer";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { PromptDialog } from "../ui/PromptDialog";
 import { LibraryHeader } from "../shelf/LibraryPages";
 import { LOG_KINDS } from "./logbook";
+import { MaintenanceDialog } from "./MaintenanceDialog";
+import { daysUntil, dueOf, dueText, maintenanceLabel } from "./maintenance";
 import "../incident/incident.css";
 import "./logbook.css";
 
@@ -34,12 +36,15 @@ export function periodStart(period: Period, now = new Date()): string | null {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** Maintenance due within this many days shows in the overview. */
+const SOON = 14;
+
 /**
  * Logbuch: enter something for a server right away, see every server with its last entry,
  * and the newest entries of all servers.
  */
 export function LogbookOverview({ onError }: { onError(message: string): void }) {
-  const { openBook, requestLeave, shelfPath } = useApp();
+  const { openBook, requestLeave, shelfPath, team } = useApp();
   const [data, setData] = useState<Data | null>(null);
   const [server, setServer] = useState<string>("");
   const [filter, setFilter] = useState<string | null>(null);
@@ -49,6 +54,21 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
   /** The servers whose entries the history shows (none chosen: all). */
   const [onlyServers, setOnlyServers] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [people, setPeople] = useState<string[]>([]);
+  useEffect(() => {
+    if (!planning) return;
+    let live = true;
+    Promise.resolve()
+      .then(teamMembers)
+      .then(
+        (p) => live && setPeople(p ?? []),
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [planning]);
 
   // Only the newest answer counts (on a team folder an older one may come back later).
   const asked = useRef(0);
@@ -119,6 +139,19 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
     );
   }
 
+  // Due soon or overdue, the most urgent first.
+  const due = (data?.maintenance ?? [])
+    .map((m) => {
+      const d = dueOf(m.text);
+      return { ...m, days: d ? daysUntil(d) : null };
+    })
+    .filter((m): m is typeof m & { days: number } => m.days !== null && m.days <= SOON)
+    .sort((a, b) => a.days - b.days || a.server.localeCompare(b.server));
+  const done = (m: (typeof due)[number]) =>
+    void completeTask({ area: team?.area ?? "privat", pageId: m.pageId, line: m.line, text: m.text }).then(load, (e) =>
+      onError(`Nicht abgehakt: ${errText(e)}`),
+    );
+
   const shown = (data?.recent ?? []).filter((e) => (!filter || e.kind === filter) && (onlyServers.size === 0 || onlyServers.has(e.pageId)));
   const toggleServer = (pageId: string) =>
     setOnlyServers((s) => {
@@ -159,6 +192,11 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
               ))}
             </select>
           </label>
+          {chosen && (
+            <button type="button" className="btn-secondary" onClick={() => setPlanning(true)}>
+              <CalendarClock size={15} /> Wartung planen…
+            </button>
+          )}
         </div>
         {chosen ? (
           <EntryComposer
@@ -179,6 +217,31 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
           <p className="logbook-empty">Noch keine Server. „Server hinzufügen“ legt für jeden eine Seite an.</p>
         )}
       </section>
+
+      {due.length > 0 && (
+        <section className="lib-card logbook-maintenance" aria-label="Fällige Wartung">
+          <h2>Fällige Wartung</h2>
+          <ul>
+            {due.map((m) => (
+              <li key={`${m.pageId}|${m.line}|${m.text}`}>
+                <strong>{m.server}</strong>
+                <button type="button" className="maintenance-what" title={m.text} onClick={() => open(m.bookId, m.pageId)}>
+                  {maintenanceLabel(m.text) || m.text}
+                </button>
+                <span className={`maintenance-due${m.days < 0 ? " overdue" : ""}`}>{dueText(m.days)}</span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  aria-label={`${maintenanceLabel(m.text)} an ${m.server} erledigt`}
+                  onClick={() => done(m)}
+                >
+                  <Check size={14} /> Erledigt
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {servers.length > 0 && (
         <section className="logbook-servers" aria-label="Alle Server">
@@ -273,6 +336,18 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
             ))}
           </ul>
         </section>
+      )}
+
+      {planning && chosen && (
+        <MaintenanceDialog
+          server={chosen.title}
+          people={people}
+          onCancel={() => setPlanning(false)}
+          onSubmit={(task) => {
+            setPlanning(false);
+            void planMaintenance(chosen.pageId, task).then(load, (e) => onError(`Wartung nicht geplant: ${errText(e)}`));
+          }}
+        />
       )}
 
       {adding && (

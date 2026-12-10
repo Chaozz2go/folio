@@ -3,6 +3,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { attachmentName, isProgram } from "../files/programs";
 import type { StampInfo } from "../akte/stamp";
 import { renewed } from "../tasks/recur";
+import { maintenanceLabel } from "../logbook/maintenance";
 import type {
   DeletedEntry,
   LogbookOverview,
@@ -272,9 +273,19 @@ export const readWordFile = (path: string) => invoke<ArrayBuffer>("read_word_fil
 export const myTasks = () => invoke<MyTask[]>("my_tasks");
 /** Where someone mentions the user (`@Name`) in text, timelines and open comments, both areas. */
 export const myMentions = () => invoke<MyMention[]>("my_mentions");
-/** Ticks a task off; a recurring one ("… jeden Montag bis …") comes back below with its next date. */
+/**
+ * Ticks a task off; a recurring one ("… jeden Montag bis …") comes back below with its next date.
+ * A server's maintenance (in its "Wartung") takes the next date in place and goes into its logbook.
+ */
 export const completeTask = (t: Pick<MyTask, "area" | "pageId" | "line" | "text">) =>
-  invoke<void>("complete_task", { area: t.area, pageId: t.pageId, line: t.line, text: t.text, next: renewed(t.text) });
+  invoke<void>("complete_task", {
+    area: t.area,
+    pageId: t.pageId,
+    line: t.line,
+    text: t.text,
+    next: renewed(t.text),
+    entry: maintenanceLabel(t.text) || t.text,
+  });
 /** A task in no particular book: at the end of the page "Aufgaben" (Eingang, or the team's book "Aufgaben"). */
 export const addTask = (area: Area, line: string) => invoke<string>("add_task", { area, line });
 /** A line that mentions the user is done: it leaves the page. */
@@ -325,6 +336,8 @@ export const appendLog = (pageId: string, text: string, kind: string | null, at:
   invoke<void>("append_log", { pageId, text, kind, at: at ? at.getTime() : null });
 /** All server logbooks of the open shelf: each server with its last entry, and the newest entries. */
 /** `since` ("yyyy-mm-dd HH:MM"): every entry from then on, else the newest hundred. */
+/** Puts a recurring task into a server's "Wartung" (straight into the file). */
+export const planMaintenance = (pageId: string, task: string) => invoke<void>("plan_maintenance", { pageId, task });
 export const logbookOverview = (since: string | null = null) => invoke<LogbookOverview>("logbook_overview", { since });
 
 /** What the user ticked off, in both areas, newest first. */

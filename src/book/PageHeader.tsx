@@ -72,7 +72,16 @@ export function PageHeader({
   }
   if (kind === "logbook") {
     return (
-      <LogbookBar ctx={ctx} pageId={page.id} shelf={shelf} bookId={bookId} server={page.title} userName={userName} onError={onError} />
+      <LogbookBar
+        ctx={ctx}
+        pageId={page.id}
+        shelf={shelf}
+        bookId={bookId}
+        server={page.title}
+        userName={userName}
+        people={people}
+        onError={onError}
+      />
     );
   }
   return (

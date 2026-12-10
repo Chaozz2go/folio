@@ -37,11 +37,12 @@ import { SlashMenu } from "./SlashMenu";
 import { FindReplace } from "../editor/FindReplace";
 import { FindBar } from "./FindBar";
 import { insertTimelineEntries, timelineAdditions } from "../incident/incident";
-import { insertLogEntries, logAdditions } from "../logbook/logbook";
+import { insertLogEntries, logAdditions, logLine } from "../logbook/logbook";
 import { TimelineView } from "../incident/TimelineView";
 import { CommentMarks } from "../comments/CommentMarks";
 import { findSecrets, type Secret } from "../team/secrets";
 import { ShieldAlert } from "lucide-react";
+import { maintenanceLabel } from "../logbook/maintenance";
 
 export interface PaperEditorHandle {
   /**
@@ -93,6 +94,8 @@ interface Props {
   people?: string[];
   /** Ticked-off tasks stay even when they name someone (an incident book's record). */
   keepTicked?: boolean;
+  /** A server's page in a logbook: its maintenance, ticked off, goes into its logbook. */
+  logbook?: boolean;
   /** Warns when the text looks like it holds a password or key (shared shelf). */
   warnSecrets?: boolean;
   /** Drawn on the paper above the text (e.g. the fields of an incident). */
@@ -150,6 +153,7 @@ export function PaperEditor({
   warnSecrets = false,
   people = [],
   keepTicked = false,
+  logbook = false,
   ref,
 }: Props) {
   const { shelfPath, paneActive = true, team } = useApp();
@@ -253,6 +257,10 @@ export function PaperEditor({
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const keepTickedRef = useRef(keepTicked);
   keepTickedRef.current = keepTicked;
+  const logbookRef = useRef(logbook);
+  logbookRef.current = logbook;
+  const userNameRef = useRef(userName);
+  userNameRef.current = userName;
   const pageIdRef = useRef(pageId);
   pageIdRef.current = pageId;
   const peopleRef = useRef(people);
@@ -275,6 +283,10 @@ export function PaperEditor({
         keepTicked: () => keepTickedRef.current,
         // Ticked off here and gone: "Erledigt" in Meine Aufgaben remembers it.
         onTaskRemoved: (line, before) => void Promise.resolve(noteDoneLine(pageIdRef.current, line, before)).catch(() => {}),
+        maintenance: () => logbookRef.current,
+        // A server's maintenance done here: "Wartung: …" at the top of its logbook.
+        onMaintenanceDone: (editor, line) =>
+          void insertLogEntries(editor, [logLine(userNameRef.current, maintenanceLabel(line) || line, new Date(), "wartung")]),
       }),
       FindReplace,
       TimelineView,
