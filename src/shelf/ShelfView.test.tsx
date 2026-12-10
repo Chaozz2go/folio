@@ -157,7 +157,8 @@ describe("ShelfView", () => {
     mockView = { kind: "shelf", section: "incidents" };
     render(<ShelfView />);
     expect(await screen.findByRole("group", { name: "Aktiv" })).toBeInTheDocument();
-    expect(api.listIncidents).toHaveBeenCalledWith("Störungen");
+    // The overview asks for the incidents a moment after it shows up.
+    await waitFor(() => expect(api.listIncidents).toHaveBeenCalledWith("Störungen"));
     cleanup();
     mockView = { kind: "shelf", section: "akten" };
     render(<ShelfView />);
