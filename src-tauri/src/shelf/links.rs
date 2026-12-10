@@ -40,13 +40,12 @@ pub(crate) fn decode(s: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         let hex = |j: usize| bytes.get(j).and_then(|b| (*b as char).to_digit(16));
-        if bytes[i] == b'%' {
-            if let (Some(h), Some(l)) = (hex(i + 1), hex(i + 2)) {
+        if bytes[i] == b'%'
+            && let (Some(h), Some(l)) = (hex(i + 1), hex(i + 2)) {
                 out.push((h * 16 + l) as u8);
                 i += 3;
                 continue;
             }
-        }
         out.push(bytes[i]);
         i += 1;
     }
@@ -311,11 +310,10 @@ pub fn markdown_pages(root: &Path) -> Vec<(String, PathBuf)> {
             for e in rd.flatten() {
                 let p = e.path();
                 let is_md = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("md"));
-                if is_md && p.is_file() {
-                    if let Some(id) = id_of(root, &p) {
+                if is_md && p.is_file()
+                    && let Some(id) = id_of(root, &p) {
                         pages.push((id, p));
                     }
-                }
             }
         }
     }
@@ -332,11 +330,10 @@ pub fn rewrite_shelf(root: &Path, map: &IdMap) -> Vec<String> {
     for (id, path) in markdown_pages(root) {
         let Ok(md) = std::fs::read_to_string(&path) else { continue };
         let old = map.backward(&id).unwrap_or_else(|| id.clone());
-        if let Some(new_md) = rewrite(&md, &old, &id, map) {
-            if super::fsutil::atomic_write(&path, new_md.as_bytes()).is_ok() {
+        if let Some(new_md) = rewrite(&md, &old, &id, map)
+            && super::fsutil::atomic_write(&path, new_md.as_bytes()).is_ok() {
                 written.push(id);
             }
-        }
     }
     written
 }
@@ -657,7 +654,7 @@ mod tests {
             let src = referrer(root, &target);
             let (res, log) = track_renames(|| ops::create_page(root, &chapter, "Seite 100", None, ""));
             res.unwrap();
-            assert_eq!(after_renames(root, &log), [src.clone()]);
+            assert_eq!(after_renames(root, &log), std::slice::from_ref(&src));
             assert_ne!(first_page(root, &ziel.id), target, "numbering should have widened");
             assert_eq!(link_target(root, &src), first_page(root, &ziel.id));
         }

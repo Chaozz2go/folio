@@ -612,11 +612,10 @@ pub fn set_book_style(
 ) -> Result<BookSummary> {
     let dir = existing_dir(root, book_id, 1)?;
     let icon = icon.map(str::trim).filter(|i| !i.is_empty());
-    if let Some(i) = icon {
-        if !super::scan::valid_icon(i) {
+    if let Some(i) = icon
+        && !super::scan::valid_icon(i) {
             return Err(invalid("icon", i));
         }
-    }
     let subtitle = subtitle.map(str::trim).filter(|s| !s.is_empty());
     if subtitle.is_some_and(|s| s.chars().count() > 120) {
         return Err(ShelfError::Invalid("Untertitel: höchstens 120 Zeichen".into()));

@@ -108,9 +108,9 @@ export async function drawStamp(bytes: Uint8Array, s: StampInfo): Promise<Uint8A
     doc = await PDFDocument.load(bytes);
   } catch (e) {
     if (e instanceof Error && /encrypt/i.test(e.message)) {
-      throw new Error("Diese PDF ist geschützt; ein Stempel lässt sich nicht hineinschreiben.");
+      throw new Error("Diese PDF ist geschützt; ein Stempel lässt sich nicht hineinschreiben.", { cause: e });
     }
-    throw new Error("Diese PDF lässt sich nicht lesen; ein Stempel ist nicht möglich.");
+    throw new Error("Diese PDF lässt sich nicht lesen; ein Stempel ist nicht möglich.", { cause: e });
   }
   const info = (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
   if (info.has(PDFName.of(STAMP_MARK))) {

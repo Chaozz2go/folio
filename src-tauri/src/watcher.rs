@@ -151,11 +151,10 @@ impl ShelfWatcher {
                             continue;
                         }
                         for path in &ev.paths {
-                            if let Some(id) = shelf_id(&root, path) {
-                                if !is_own_write(&own, &id) && !pending.contains(&id) {
+                            if let Some(id) = shelf_id(&root, path)
+                                && !is_own_write(&own, &id) && !pending.contains(&id) {
                                     pending.push(id);
                                 }
-                            }
                         }
                     }
                     Err(RecvTimeoutError::Timeout) => {

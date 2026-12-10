@@ -404,11 +404,10 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
     let mut out = Vec::new();
     for chapter in &book.chapters {
         for page in &chapter.pages {
-            if let Some(prefix) = only {
-                if page.id != *prefix && !page.id.starts_with(&format!("{prefix}/")) {
+            if let Some(prefix) = only
+                && page.id != *prefix && !page.id.starts_with(&format!("{prefix}/")) {
                     continue;
                 }
-            }
             let body = match page.kind {
                 PageKind::Markdown => resolve(root, &page.id)
                     .ok()
@@ -472,11 +471,10 @@ fn strip_line(line: &str) -> String {
         l = rest;
     } else {
         let digits = l.chars().take_while(char::is_ascii_digit).count();
-        if digits > 0 {
-            if let Some(rest) = l[digits..].strip_prefix(". ") {
+        if digits > 0
+            && let Some(rest) = l[digits..].strip_prefix(". ") {
                 l = rest;
             }
-        }
     }
     if let Some(rest) = ["[ ] ", "[x] ", "[X] "]
         .iter()
@@ -504,14 +502,13 @@ fn strip_links(s: &str) -> String {
         } else {
             i
         };
-        if chars[open] == '[' {
-            if let Some(close) = chars[open..]
+        if chars[open] == '['
+            && let Some(close) = chars[open..]
                 .iter()
                 .position(|&c| c == ']')
                 .map(|p| p + open)
-            {
-                if chars.get(close + 1) == Some(&'(') {
-                    if let Some(end) = chars[close + 2..]
+                && chars.get(close + 1) == Some(&'(')
+                    && let Some(end) = chars[close + 2..]
                         .iter()
                         .position(|&c| c == ')')
                         .map(|p| p + close + 2)
@@ -520,9 +517,6 @@ fn strip_links(s: &str) -> String {
                         i = end + 1;
                         continue;
                     }
-                }
-            }
-        }
         out.push(chars[i]);
         i += 1;
     }
