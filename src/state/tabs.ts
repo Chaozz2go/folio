@@ -48,6 +48,17 @@ export function openIn(t: Tabs, bookId: string, pageId: string | null, newTab: b
 }
 
 /**
+ * Opens a book (page) in a new tab right after the one in front and shows it beside that one.
+ * A pair already side by side keeps its tabs; the new one takes the other half's place.
+ * Without a tab in front, it simply becomes the first.
+ */
+export function openBeside(t: Tabs, bookId: string, pageId: string | null, key = newKey): Tabs {
+  if (!t.tabs.some((x) => x.key === t.active)) return openIn(t, bookId, pageId, true, key);
+  const opened = openIn({ ...t, split: null }, bookId, pageId, true, key);
+  return { ...opened, active: t.active, split: opened.active };
+}
+
+/**
  * Opens a book (page) in the tab `key` without bringing it to the front (a half that navigates
  * on its own). Nothing happens when that tab is closed meanwhile.
  */

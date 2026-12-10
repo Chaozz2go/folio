@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cancelQuit, closeToTray, getShelfPath, setShelfPath as saveShelfPath, switchArea as openArea, teamInfo } from "../api/shelf";
 import type { Area, TeamInfo } from "../api/types";
-import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
+import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openBeside, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
 export type ShelfSection =
@@ -27,6 +27,11 @@ export type ShelfSection =
 export type View = { kind: "shelf"; section?: ShelfSection } | { kind: "book"; bookId: string; pageId: string | null };
 
 /** Runs `next` once the open page is saved (or keeps the user there if it cannot be). */
+export interface OpenOpts {
+  newTab?: boolean;
+  beside?: boolean;
+}
+
 export type LeaveGuard = (next: () => void) => void;
 
 interface AppContextValue {
@@ -36,8 +41,11 @@ interface AppContextValue {
   loaded: boolean;
   view: View;
   openShelf(section?: ShelfSection): void;
-  /** Opens a book (page) in the tab in front, or with `newTab` in a new tab. */
-  openBook(bookId: string, pageId?: string | null, opts?: { newTab?: boolean }): void;
+  /**
+   * Opens a book (page) in the tab in front, with `newTab` in a new tab, with `beside` in a new tab
+   * shown beside the one in front.
+   */
+  openBook(bookId: string, pageId?: string | null, opts?: OpenOpts): void;
   /** The open tabs (books kept open side by side like in a browser). */
   tabs?: Tabs;
   /** Brings a tab to the front (side by side: focuses its half). */
@@ -145,8 +153,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const chain = [...guards.current.values()].reduceRight<() => void>((then, g) => () => g(then), next);
     chain();
   }, []);
-  const openBook = useCallback((bookId: string, pageId: string | null = null, opts?: { newTab?: boolean }) => {
-    setTabs((t) => openIn(t, bookId, pageId, !!opts?.newTab));
+  const openBook = useCallback((bookId: string, pageId: string | null = null, opts?: OpenOpts) => {
+    setTabs((t) => (opts?.beside ? openBeside(t, bookId, pageId) : openIn(t, bookId, pageId, !!opts?.newTab)));
     setOnShelf(null);
   }, []);
   const selectTab = useCallback((key: string) => {
@@ -326,7 +334,7 @@ export function Pane({ tabKey, active, children }: { tabKey: string; active: boo
       ...app,
       view: tab ? { kind: "book", bookId: tab.bookId, pageId: tab.pageId } : app.view,
       openBook: (bookId, pageId = null, opts) => {
-        if (opts?.newTab) openBook(bookId, pageId, opts);
+        if (opts?.newTab || opts?.beside) openBook(bookId, pageId, opts);
         // In this half's own tab: nothing else comes to the front, and a closed tab stays closed.
         else openInHalf?.(tabKey, bookId, pageId);
       },

@@ -958,6 +958,7 @@ export function ShelfView() {
           onToggleLock={() => void run(async () => replaceBook(menuBook.id, await setBookLocked(menuBook.id, !menuBook.locked)))}
           onStyle={() => setDialog({ kind: "style", book: menuBook })}
           onOpenInNewTab={() => openBook(menuBook.id, null, { newTab: true })}
+          onOpenBeside={() => openBook(menuBook.id, null, { beside: true })}
           onClose={() => setMenu(null)}
           onRename={() => setDialog({ kind: "rename", book: menuBook })}
           onRegal={() => setDialog({ kind: "regal", book: menuBook })}
