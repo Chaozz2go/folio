@@ -53,7 +53,7 @@ Folio läuft unter **Windows** und **Linux**.
 
 ## Was Folio kann
 
-> Beim ersten Start legt Folio sein Bücherregal selbst an und stellt das Buch **„Willkommen bei Folio“** hinein: jede Funktion mit einer Seite zum Ausprobieren. Der **Einrichtungsassistent** fragt nach Name, Speicherort, Backup-Ordner und Team-Ordner. Mit **Später** geht es sofort los.
+> Beim ersten Start legt Folio sein Bücherregal selbst an und stellt das Buch **„Willkommen bei Folio“** hinein: jede Funktion mit einer Seite zum Ausprobieren. Daneben steht das **„Beispiel-Handbuch“**, ein kleines IT-Handbuch, in dem Verweise, Aufgaben mit `@Name`, Tabellen, Code, Diagramme, Anhänge, Schlagwörter und ein Runbook schon zusammenspielen. Beide lassen sich unter **Einstellungen → Allgemein → Einführung** jederzeit neu anlegen. Der **Einrichtungsassistent** fragt nach Name, Speicherort, Backup-Ordner und Team-Ordner. Mit **Später** geht es sofort los.
 
 ### Lesen und Schreiben
 
@@ -125,6 +125,7 @@ Folio läuft unter **Windows** und **Linux**.
 - Buchart **Akte**, z. B. für BAföG-Akten: Dateien aus Scanner oder Mail hineinziehen oder in den Akten-Ordner kopieren.
 - **Zuordnen** mit Vorschau; Folio benennt die Datei nach der **Dokumentliste** (eine Tabelle auf einer Folio-Seite) und sortiert sie an ihren Platz.
 - **Akte drucken:** die gewählten Dokumente als eine PDF in fester Reihenfolge.
+- Die Dokumentlisten stehen im Buch **Akten-Vorgaben** (in älteren Versionen „Vorgaben“; Folio benennt es einmal um, Ordner und Akten bleiben unverändert).
 
 ### Sicherheit und Daten
 
