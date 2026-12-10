@@ -27,6 +27,7 @@ vi.mock("../api/shelf", () => ({
   readTemplate: vi.fn(),
   saveTemplate: vi.fn(),
   deleteTemplate: vi.fn(),
+  writePage: vi.fn(),
   fileUrl: (p: string) => `asset://${p}`,
 }));
 
@@ -367,14 +368,111 @@ describe("Sidebar", () => {
     });
     expect(api.readWordFile).toHaveBeenCalledWith("C:\\Ablage\\IT Doku.docx");
     const dialog = await screen.findByRole("dialog", { name: "Word importieren" });
-    expect(dialog).toHaveTextContent("„IT Doku“ hat 2 Abschnitte");
+    expect(dialog).toHaveTextContent("„IT Doku“ hat Überschriften");
+    expect(within(dialog).getByRole("radio", { name: /Eine Seite je Überschrift 1/ })).toBeChecked();
+    expect(within(dialog).getByLabelText("Vorschau")).toHaveTextContent("Netz · Server");
     await act(async () => {
-      fireEvent.click(within(dialog).getByText("2 Seiten"));
+      fireEvent.click(within(dialog).getByText("Aufteilen (2 Seiten)"));
     });
     expect(api.createPage).toHaveBeenCalledTimes(2);
     expect(api.createPage).toHaveBeenNthCalledWith(1, "B/01 Einstieg", "Netz", null, "# Netz\n\na\n");
     expect(api.createPage).toHaveBeenNthCalledWith(2, "B/01 Einstieg", "Server", null, "# Server\n\nb\n");
     expect(p.onBookChanged).toHaveBeenCalledWith(book, "B/01 Einstieg/0 Netz.md");
+  });
+
+  it("imports a Word file as chapters (heading 1) with pages (heading 2)", async () => {
+    const { Document, HeadingLevel, Packer, Paragraph } = await import("docx");
+    const h = (text: string, heading: (typeof HeadingLevel)[keyof typeof HeadingLevel]) => new Paragraph({ text, heading });
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            h("Netz", HeadingLevel.HEADING_1),
+            h("Router", HeadingLevel.HEADING_2),
+            new Paragraph("a"),
+            h("Server", HeadingLevel.HEADING_1),
+            h("Hosts", HeadingLevel.HEADING_2),
+            new Paragraph("b"),
+          ],
+        },
+      ],
+    });
+    vi.mocked(openDialog).mockResolvedValue("C:\\Ablage\\IT Doku.docx");
+    api.readWordFile.mockResolvedValue(await (await Packer.toBlob(doc)).arrayBuffer());
+    api.createChapter.mockImplementation(async (_b, title) => ({ id: `B/0 ${title}`, title, pages: [] }));
+    api.createPage.mockImplementation(async (chapterId, title) => ({ id: `${chapterId}/0 ${title}.md`, title, kind: "markdown" }));
+    api.loadBook.mockResolvedValue(book);
+    const p = renderSidebar();
+    await act(async () => {
+      fireEvent.click(screen.getAllByText("Word importieren…")[0]);
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Word importieren" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Kapitel je Überschrift 1/ }));
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Aufteilen (2 Kapitel, 2 Seiten)"));
+    });
+    expect(api.createChapter.mock.calls).toEqual([
+      ["B", "Netz"],
+      ["B", "Server"],
+    ]);
+    expect(api.createPage.mock.calls).toEqual([
+      ["B/0 Netz", "Router", null, "## Router\n\na\n"],
+      ["B/0 Server", "Hosts", null, "## Hosts\n\nb\n"],
+    ]);
+    expect(p.onBookChanged).toHaveBeenCalledWith(book, "B/0 Netz/0 Router.md");
+  });
+
+  it("splits an existing page at its headings, the new pages right after it", async () => {
+    api.readPage.mockResolvedValue("---\ntags: x\n---\nVorwort\n\n# Teil A\n\na\n\n# Teil B\n\nb\n");
+    api.writePage.mockResolvedValue(undefined);
+    api.renameEntry.mockResolvedValue("B/01 Einstieg/01 Einführung.md");
+    api.createPage.mockImplementation(async (chapterId, title) => ({ id: `${chapterId}/0 ${title}.md`, title, kind: "markdown" }));
+    const fresh: Book = {
+      ...book,
+      chapters: [
+        {
+          ...book.chapters[0],
+          pages: [
+            { id: "B/01 Einstieg/01 Installation.md", title: "Installation", kind: "markdown" },
+            { id: "B/01 Einstieg/02 Teil A.md", title: "Teil A", kind: "markdown" },
+            { id: "B/01 Einstieg/03 Teil B.md", title: "Teil B", kind: "markdown" },
+            { id: "B/01 Einstieg/04 Erstes Programm.md", title: "Erstes Programm", kind: "markdown" },
+          ],
+        },
+        book.chapters[1],
+      ],
+    };
+    api.loadBook.mockResolvedValue(fresh);
+    const p = renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Installation"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "An Überschriften aufteilen…" }));
+    });
+    expect(p.onBeforeChange).toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "Seite aufteilen" });
+    expect(within(dialog).queryByText("Alles auf eine Seite")).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Aufteilen (3 Seiten)"));
+    });
+    // The page keeps the text before the first heading (and its front matter), the parts follow it.
+    expect(api.writePage).toHaveBeenCalledWith("B/01 Einstieg/01 Installation.md", "---\ntags: x\n---\nVorwort\n");
+    expect(api.renameEntry).not.toHaveBeenCalled();
+    expect(api.createPage.mock.calls).toEqual([
+      ["B/01 Einstieg", "Teil A", "B/01 Einstieg/01 Installation.md", "# Teil A\n\na\n"],
+      ["B/01 Einstieg", "Teil B", "B/01 Einstieg/0 Teil A.md", "# Teil B\n\nb\n"],
+    ]);
+    expect(p.onBookChanged).toHaveBeenCalledWith(fresh, "B/01 Einstieg/01 Installation.md");
+  });
+
+  it("says so when a page has no headings to split at", async () => {
+    api.readPage.mockResolvedValue("Nur Text.\n");
+    const p = renderSidebar();
+    fireEvent.contextMenu(screen.getByText("Erstes Programm"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "An Überschriften aufteilen…" }));
+    });
+    expect(p.onError).toHaveBeenCalledWith("„Erstes Programm“ hat keine Überschriften, an denen sie sich aufteilen ließe.");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("asks before replacing a template with the same name", async () => {
