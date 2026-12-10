@@ -73,7 +73,7 @@ export async function renderDiagram(code: string, look: "dark" | "light" = scree
     // Mermaid leaves a broken element behind on errors.
     document.getElementById(id)?.remove();
     document.getElementById(`d${id}`)?.remove();
-    throw new Error(e instanceof Error ? e.message : String(e));
+    throw new Error(e instanceof Error ? e.message : String(e), { cause: e });
   }
 }
 

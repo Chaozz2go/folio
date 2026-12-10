@@ -86,7 +86,7 @@ pub fn list(root: &Path, page_id: &str) -> Result<Vec<Version>> {
             Some(Version { id, time, author })
         })
         .collect();
-    out.sort_by(|a, b| b.time.cmp(&a.time));
+    out.sort_by_key(|v| std::cmp::Reverse(v.time));
     Ok(out)
 }
 

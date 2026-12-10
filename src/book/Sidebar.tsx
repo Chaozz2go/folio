@@ -548,7 +548,7 @@ export function Sidebar(props: Props) {
   }
 
   async function pickWord(chapterId: string) {
-    let path: string | null = null;
+    let path: string | null;
     try {
       const chosen = await open({ multiple: false, filters: [{ name: "Word", extensions: ["docx"] }] });
       path = typeof chosen === "string" ? chosen : null;

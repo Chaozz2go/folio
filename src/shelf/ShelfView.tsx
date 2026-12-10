@@ -362,7 +362,7 @@ export function ShelfView() {
     } catch (e) {
       setError(errText(e));
     }
-  }, [shelfPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shelfPath]);
 
   useEffect(() => {
     void refresh();

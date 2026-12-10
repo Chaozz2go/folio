@@ -29,6 +29,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx tsc --noEmit
+      - run: npm run lint
       - run: npm test
 
   rust:
@@ -51,5 +52,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - run: cargo clippy --lib --all-targets -- -D warnings
+        working-directory: src-tauri
       - run: cargo test --lib
         working-directory: src-tauri

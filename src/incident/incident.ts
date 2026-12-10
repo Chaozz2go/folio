@@ -71,7 +71,7 @@ export const isOpen = (status: string | undefined) => phaseOf(status) === "unter
 /** The `key: value` lines of a front matter block (`---\n…\n---\n`). */
 export function readFields(frontMatter: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const inner = frontMatter.replace(/^﻿/, "").replace(/^---\n/, "").replace(/\n---\n?$/, "");
+  const inner = frontMatter.replace(/^\uFEFF/, "").replace(/^---\n/, "").replace(/\n---\n?$/, "");
   for (const line of inner.split("\n")) {
     const i = line.indexOf(":");
     if (i <= 0) continue;

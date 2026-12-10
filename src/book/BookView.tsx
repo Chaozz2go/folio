@@ -211,7 +211,7 @@ export function BookView() {
   const legacyKey = "folio.bookmarks." + JSON.stringify([shelfPath, bookId]);
   useEffect(() => {
     if (!book) return;
-    let old: string[] = [];
+    let old: string[];
     try {
       const v: unknown = JSON.parse(localStorage.getItem(legacyKey) ?? "[]");
       old = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
@@ -244,7 +244,7 @@ export function BookView() {
   const positionKey = lastPageKey(shelfPath, bookId);
   useEffect(() => {
     if (!page || !book) return;
-    try { localStorage.setItem(positionKey, page.id); } catch {}
+    try { localStorage.setItem(positionKey, page.id); } catch { /* storage full or off: not remembered */ }
     rememberPage(shelfPath, { pageId: page.id, bookId, title: page.title, bookTitle: book.summary.title });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page?.id, positionKey]);
@@ -285,7 +285,7 @@ export function BookView() {
       return;
     }
     let remembered: string | null = null;
-    try { remembered = localStorage.getItem(positionKey); } catch {}
+    try { remembered = localStorage.getItem(positionKey); } catch { /* storage off */ }
     const first = allPages(book).find(p => p.id === remembered) ?? allPages(book)[0];
     if (first) openBook(bookId, first.id);
     else if (pageId !== null) openBook(bookId, null);

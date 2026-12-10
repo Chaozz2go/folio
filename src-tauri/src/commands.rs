@@ -308,20 +308,18 @@ fn with_links<T>(
 /// Builds a fresh index for `root` without holding the lock while reading.
 pub fn rebuild_index(state: &AppState, root: &Path) {
     let mut fresh = SearchIndex::default();
-    if fresh.rebuild(root).is_ok() {
-        if let Ok(mut index) = state.index.lock() {
+    if fresh.rebuild(root).is_ok()
+        && let Ok(mut index) = state.index.lock() {
             *index = fresh;
         }
-    }
 }
 
 /// Tells the watcher that the app itself is about to change `prefix`.
 fn mark_own(state: &AppState, prefix: &str) {
-    if let Ok(slot) = state.watcher.lock() {
-        if let Some(w) = slot.as_ref() {
+    if let Ok(slot) = state.watcher.lock()
+        && let Some(w) = slot.as_ref() {
             w.mark_own_write(prefix);
         }
-    }
 }
 
 /// Marks `prefix` again after the work finished (the TTL counts from the last

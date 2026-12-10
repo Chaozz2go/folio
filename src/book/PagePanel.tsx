@@ -78,7 +78,7 @@ function Versions({ pageId, onShow }: { pageId: string; onShow(id: string): void
 
 /** Words of a text: runs of letters or digits (code and punctuation alone do not count). */
 export function countWords(text: string): number {
-  return text.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu)?.length ?? 0;
+  return text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0;
 }
 
 function WordCount({ editor }: { editor: Editor }) {

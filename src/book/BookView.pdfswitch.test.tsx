@@ -69,7 +69,9 @@ describe("going from one PDF to the next", () => {
   it("shows exactly one PDF, the new one, with the side panel open", async () => {
     try {
       localStorage.clear();
-    } catch {}
+    } catch {
+      // no storage: nothing to clear
+    }
     const ui = render(<BookView />);
     state.rerender = () => ui.rerender(<BookView />);
     await settle();
