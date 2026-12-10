@@ -157,3 +157,13 @@ fn any_file_can_live_in_a_chapter() {
     let renamed = rename_entry(root, &page.id, "Angebot 2027").unwrap();
     assert!(renamed.ends_with("/02 Angebot 2027.xlsx"));
 }
+
+#[test]
+fn programs_are_recognized_also_with_odd_spelling() {
+    for name in ["setup.exe", "SETUP.EXE", "run.bat", "x.ps1", "Link.lnk", "x.exe.", "x.exe . ", "a.b.vbs"] {
+        assert!(is_program(Path::new(name)), "{name}");
+    }
+    for name in ["handbuch.pdf", "core.pcap", "notes.txt", "exe", "archiv.zip", "bild.png", "x.exe.txt"] {
+        assert!(!is_program(Path::new(name)), "{name}");
+    }
+}

@@ -73,6 +73,24 @@ pub fn import_file(root: &Path, book_id: &str, src: &Path) -> Result<String> {
     Ok(dest)
 }
 
+/// File types Windows runs as a program (or that run one) when opened. Opening such an
+/// attachment needs the user's yes first: in a team folder anybody can put one there.
+pub const PROGRAM_EXTENSIONS: &[&str] = &[
+    "exe", "com", "scr", "pif", "cpl", "msi", "msp", "msix", "appx", "appinstaller", "application",
+    "appref-ms", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta",
+    "jar", "lnk", "url", "scf", "reg", "inf", "msc", "chm", "gadget", "xll", "iso", "img", "vhd", "vhdx",
+    "sh", "py", "pyw",
+];
+
+/// Whether opening `path` would start a program (see [`PROGRAM_EXTENSIONS`]).
+pub fn is_program(path: &Path) -> bool {
+    // Windows ignores dots and spaces at the end of a name: "x.exe. " runs as "x.exe".
+    let name = path.file_name().map(|n| n.to_string_lossy().trim_end_matches(['.', ' ']).to_ascii_lowercase());
+    name.as_deref()
+        .and_then(|n| n.rsplit_once('.'))
+        .is_some_and(|(_, ext)| PROGRAM_EXTENSIONS.contains(&ext))
+}
+
 /// The file a page destination like `../dateien/x.zip` refers to. Only files
 /// directly in the book's own `bilder/` or `dateien/` folder qualify.
 pub fn attachment_path(root: &Path, book_id: &str, dest: &str) -> Result<PathBuf> {

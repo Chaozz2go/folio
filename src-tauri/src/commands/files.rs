@@ -214,9 +214,13 @@ pub async fn open_attachment(
     state: State<'_, AppState>,
     book_id: String,
     dest: String,
+    allow_program: Option<bool>,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let path = s(shelf::ops::attachment_path(&root_of(&state)?, &book_id, &dest))?;
+    if shelf::ops::is_program(&path) && allow_program != Some(true) {
+        return Err("Diese Datei ist ein Programm und wurde ohne Rückfrage nicht gestartet.".into());
+    }
     app.opener()
         .open_path(path.to_string_lossy(), None::<&str>)
         .map_err(|e| e.to_string())

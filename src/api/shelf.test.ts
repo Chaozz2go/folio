@@ -6,10 +6,32 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (p: string) => `asset://${p}`,
 }));
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({ ask: vi.fn() }));
+
 import { invoke } from "@tauri-apps/api/core";
-import { completeTask, createPage, importPdfBytes, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { openAttachment, completeTask, createPage, importPdfBytes, pageAbsPath, bookAbsPath, saveImage, search } from "./shelf";
 
 describe("shelf api", () => {
+  it("openAttachment asks before it starts a program, and not for other files", async () => {
+    const asked = vi.mocked(ask);
+    asked.mockResolvedValueOnce(false);
+    vi.mocked(invoke).mockClear();
+    await openAttachment("B", "../dateien/setup.exe");
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls[0][0]).toContain("„setup.exe“ ist ein Programm");
+    expect(invoke).not.toHaveBeenCalled();
+
+    asked.mockResolvedValueOnce(true);
+    await openAttachment("B", "../dateien/setup.exe");
+    expect(invoke).toHaveBeenLastCalledWith("open_attachment", { bookId: "B", dest: "../dateien/setup.exe", allowProgram: true });
+
+    asked.mockClear();
+    await openAttachment("B", "../dateien/handbuch.pdf");
+    expect(asked).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenLastCalledWith("open_attachment", { bookId: "B", dest: "../dateien/handbuch.pdf" });
+  });
+
   it("completeTask hands a recurring task's next turn along", async () => {
     await completeTask({ area: "privat", pageId: "B/01 K/01 S.md", line: 2, text: "Logs prüfen wöchentlich bis 07.12.2099" });
     expect(invoke).toHaveBeenCalledWith("complete_task", {
