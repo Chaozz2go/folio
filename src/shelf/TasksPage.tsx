@@ -19,7 +19,7 @@ import {
 import { TaskDialog } from "../tasks/TaskDialog";
 import { rhythmOf } from "../tasks/taskLine";
 import type { DoneTask, MyMention, MyTask, ReviewPage } from "../api/types";
-import { REVIEWS_CHANGED, dueText, reviewState, toCheck } from "../review/review";
+import { REVIEWS_CHANGED, dueText, myReviews, reviewState } from "../review/review";
 import { showDate } from "../runbook/runbook";
 import { markSeen, mentionKey, unseen } from "../ui/mentions";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -96,14 +96,14 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       .then((list) => setPeople(Array.isArray(list) ? list : []))
       .catch(() => {});
   }, [creating]);
-  /** Pages the user should look over again (Prüfdatum due or soon). */
+  /** Pages the user is to look over again: due ones first, later ones with their date. */
   const [reviews, setReviews] = useState<ReviewPage[]>([]);
   const load = useCallback(() => {
     myTasks().then(setTasks, (e) => onError(errText(e)));
     Promise.resolve()
       .then(reviewPages)
       .then(
-        (list) => setReviews(toCheck(Array.isArray(list) ? list : [])),
+        (list) => setReviews(myReviews(Array.isArray(list) ? list : [])),
         () => setReviews([]),
       );
     Promise.resolve()
@@ -336,18 +336,26 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
                     {r.checked && ` · zuletzt geprüft ${showDate(r.checked)}`}
                   </small>
                 </button>
-                <span className={`task-review-due${reviewState(r.due) === "late" ? " late" : ""}`} title={showDate(r.due)}>
-                  {dueText(r.due)}
-                </span>
-                <button
-                  type="button"
-                  className="task-seen"
-                  disabled={busy === reviewKey(r)}
-                  title="Die Seite stimmt noch: das nächste Prüfdatum rückt einen Rhythmus weiter"
-                  onClick={() => void checked(r)}
-                >
-                  Geprüft
-                </button>
+                {reviewState(r.due) === "ok" ? (
+                  <span className="task-review-due planned" title={dueText(r.due)}>
+                    fällig am {showDate(r.due)}
+                  </span>
+                ) : (
+                  <>
+                    <span className={`task-review-due${reviewState(r.due) === "late" ? " late" : ""}`} title={showDate(r.due)}>
+                      {dueText(r.due)}
+                    </span>
+                    <button
+                      type="button"
+                      className="task-seen"
+                      disabled={busy === reviewKey(r)}
+                      title="Die Seite stimmt noch: das nächste Prüfdatum rückt einen Rhythmus weiter"
+                      onClick={() => void checked(r)}
+                    >
+                      Geprüft
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>

@@ -4,6 +4,7 @@ import { createExtensions } from "../editor/extensions";
 import { parseMarkdown, serializeEditor } from "../editor/markdown";
 import {
   addMissingTasks,
+  addMissingTasksToMarkdown,
   duration,
   entryHead,
   insertTimelineEntries,
@@ -210,5 +211,26 @@ describe("texts made from an incident", () => {
       { name: "VPN", href: null },
       { name: "Firewall", href: "../../IT/x y.md" },
     ]);
+  });
+});
+
+describe("addMissingTasksToMarkdown", () => {
+  it("adds what is missing below the measures' tasks", () => {
+    const md = "# T\n\n## Maßnahmen\n\n- [x] **Betroffene** informieren\n\n## Folgeaufgaben\n\n- [ ] x\n";
+    const r = addMissingTasksToMarkdown(md, ["- [ ] Betroffene informieren", "- [ ] Logs sichern", "- [ ] Logs sichern"]);
+    expect(r.added).toBe(1);
+    expect(r.md).toBe("# T\n\n## Maßnahmen\n\n- [x] **Betroffene** informieren\n- [ ] Logs sichern\n\n## Folgeaufgaben\n\n- [ ] x\n");
+  });
+
+  it("starts a list in an empty section, and makes a missing one", () => {
+    expect(addMissingTasksToMarkdown("# T\n\n## Maßnahmen\n\n## Folgeaufgaben\n", ["- [ ] a"]).md).toBe(
+      "# T\n\n## Maßnahmen\n\n- [ ] a\n\n## Folgeaufgaben\n",
+    );
+    expect(addMissingTasksToMarkdown("# T\n\nText\n", ["- [ ] a"]).md).toBe("# T\n\nText\n\n## Maßnahmen\n\n- [ ] a\n");
+  });
+
+  it("changes nothing when all tasks are there", () => {
+    const md = "# T\n\n## Maßnahmen\n\n- [ ] a\n";
+    expect(addMissingTasksToMarkdown(md, ["- [ ] A"])).toEqual({ md, added: 0 });
   });
 });

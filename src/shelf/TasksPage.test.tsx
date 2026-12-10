@@ -386,20 +386,33 @@ describe("pages to check in Meine Aufgaben", () => {
   afterEach(cleanup);
 
   it("lists my due pages and moves one on when it is checked", async () => {
-    // Once checked, the page is no longer due.
+    // Once checked, the page is due again in half a year: it stays, with its new date.
     api.reviewPages.mockResolvedValue([review("VPN", ymd(180))]);
-    api.reviewPages.mockResolvedValueOnce([review("VPN", ymd(-3)), review("WLAN", ymd(60)), review("Drucker", ymd(-1), false)]);
+    api.reviewPages.mockResolvedValueOnce([review("VPN", ymd(-3)), review("Drucker", ymd(-1), false)]);
     api.markReviewed.mockResolvedValue(undefined);
     render(<TasksPage onError={vi.fn()} />);
     const section = await screen.findByRole("region", { name: "Seiten prüfen" });
     expect(within(section).getByText("VPN")).toBeInTheDocument();
     expect(within(section).getByText("seit 3 Tagen fällig")).toBeInTheDocument();
-    expect(within(section).queryByText("WLAN")).toBeNull();
     expect(within(section).queryByText("Drucker")).toBeNull();
     await act(async () => {
       fireEvent.click(within(section).getByRole("button", { name: "Geprüft" }));
     });
     expect(api.markReviewed).toHaveBeenCalledWith("team", "IT/01 K/VPN.md");
-    expect(screen.queryByRole("region", { name: "Seiten prüfen" })).toBeNull();
+    const after = await screen.findByRole("region", { name: "Seiten prüfen" });
+    expect(await within(after).findByText(/^fällig am /)).toBeInTheDocument();
+    expect(within(after).queryByRole("button", { name: "Geprüft" })).toBeNull();
+  });
+
+  it("shows a page as soon as it gets a Prüfdatum, with its date", async () => {
+    const due = ymd(90);
+    api.reviewPages.mockResolvedValue([review("WLAN", due), review("Drucker", ymd(30), false)]);
+    render(<TasksPage onError={vi.fn()} />);
+    const section = await screen.findByRole("region", { name: "Seiten prüfen" });
+    expect(within(section).getByText("WLAN")).toBeInTheDocument();
+    expect(within(section).getByText(`fällig am ${due.slice(8, 10)}.${due.slice(5, 7)}.${due.slice(0, 4)}`)).toBeInTheDocument();
+    expect(within(section).queryByText("Drucker")).toBeNull();
+    // Not due yet: nothing to tick off.
+    expect(within(section).queryByRole("button", { name: "Geprüft" })).toBeNull();
   });
 });
