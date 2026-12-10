@@ -1,0 +1,244 @@
+/* Folio Lesekopie: plain pages for reading without Folio. */
+:root {
+  color-scheme: light dark;
+  --bg: #faf8f4;
+  --paper: #fff;
+  --text: #22201c;
+  --muted: #6b665d;
+  --line: #e4dfd5;
+  --accent: #2f6f9f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a18;
+    --paper: #24221f;
+    --text: #ebe7df;
+    --muted: #a39d92;
+    --line: #3a3732;
+    --accent: #7fb3dc;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 "Segoe UI", system-ui, sans-serif;
+}
+a {
+  color: var(--accent);
+}
+nav.side {
+  width: 290px;
+  flex: none;
+  padding: 20px 18px;
+  border-right: 1px solid var(--line);
+  font-size: 14px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+nav.side h2 {
+  font-size: 17px;
+  margin: 14px 0 8px;
+}
+nav.side h2 a {
+  color: var(--text);
+  text-decoration: none;
+}
+.home {
+  font-size: 13px;
+}
+.toc,
+.toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.toc ol {
+  margin: 2px 0 10px 10px;
+}
+.toc .chapter {
+  display: block;
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.toc a {
+  text-decoration: none;
+}
+.toc a.here {
+  font-weight: 700;
+  color: var(--text);
+}
+.toc small,
+.books small {
+  color: var(--muted);
+}
+main {
+  flex: 1;
+  min-width: 0;
+  max-width: 860px;
+  align-self: flex-start;
+  margin: 24px auto;
+  padding: 28px 40px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+main.wide {
+  max-width: 900px;
+}
+.crumbs,
+.subtitle,
+footer {
+  color: var(--muted);
+  font-size: 14px;
+}
+footer {
+  margin-top: 40px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.page-title {
+  margin-top: 0;
+}
+.page-title + h1 {
+  display: none;
+}
+img {
+  max-width: 100%;
+}
+pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: rgb(127 127 127 / 0.12);
+  font-size: 14px;
+}
+code {
+  font-family: Consolas, "Cascadia Mono", monospace;
+}
+table {
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+th,
+td {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+table.fields {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+blockquote {
+  margin: 12px 0;
+  padding: 6px 14px;
+  border-left: 4px solid var(--line);
+  color: var(--muted);
+}
+blockquote[class^="markdown-alert"] {
+  color: var(--text);
+  border-radius: 6px;
+  background: rgb(127 127 127 / 0.08);
+}
+blockquote[class^="markdown-alert"]::before {
+  display: block;
+  font-weight: 700;
+}
+.markdown-alert-note {
+  border-color: #4a7fb5;
+}
+.markdown-alert-note::before {
+  content: "Hinweis";
+}
+.markdown-alert-tip {
+  border-color: #2e8b57;
+}
+.markdown-alert-tip::before {
+  content: "Tipp";
+}
+.markdown-alert-important {
+  border-color: #7b5cc4;
+}
+.markdown-alert-important::before {
+  content: "Wichtig";
+}
+.markdown-alert-warning {
+  border-color: #c48c20;
+}
+.markdown-alert-warning::before {
+  content: "Warnung";
+}
+.markdown-alert-caution {
+  border-color: #c0392b;
+}
+.markdown-alert-caution::before {
+  content: "Achtung";
+}
+li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.3em;
+}
+.turn {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 32px;
+}
+.turn .next {
+  margin-left: auto;
+}
+.start {
+  font-weight: 600;
+}
+#q {
+  width: 100%;
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.hits {
+  padding-left: 1.2em;
+}
+.hits li {
+  margin: 8px 0;
+}
+.hits small {
+  display: block;
+  color: var(--muted);
+}
+.hits mark {
+  background: rgb(255 210 0 / 0.45);
+  color: inherit;
+}
+@media (max-width: 800px) {
+  body {
+    display: block;
+  }
+  nav.side {
+    width: auto;
+    height: auto;
+    position: static;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  main {
+    margin: 0;
+    padding: 20px;
+    border-radius: 0;
+  }
+}

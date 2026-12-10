@@ -207,6 +207,16 @@ export interface BackupInfo {
   keep?: number;
   /** Books kept out of the backups, with their size. */
   notBackedUp?: { title: string; bytes: number }[];
+  /** The start page of the Lesekopie beside the backups, once there is one. */
+  lesekopie?: string | null;
+}
+
+/** What a Lesekopie (Notfall-Export) holds. */
+export interface Lesekopie {
+  books: number;
+  pages: number;
+  /** Its start page (`index.html`). */
+  index: string;
 }
 
 /** Someone edits a page. */

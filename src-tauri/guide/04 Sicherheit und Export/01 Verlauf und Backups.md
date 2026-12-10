@@ -48,3 +48,12 @@ Ist die letzte Sicherung älter als drei Tage oder der Backup-Ordner nicht errei
 > Liegen die Sicherungen neben deinem Bücherregal, sind sie auf demselben Rechner. Wähle besser einen Ordner auf einem anderen Laufwerk, damit sie auch einen Festplattenschaden überstehen.
 
 Für den **Team-Ordner** gilt eine gemeinsame Einstellung: Wechsle in den Team-Bereich und öffne **Einstellungen → Sicherungen**. Ordner, Rhythmus und Anzahl stellst du dort für alle ein; Folio speichert sie im Team-Ordner. Von Haus aus liegen die Sicherungen neben dem Team-Ordner; besser ist ein Ordner auf einem anderen Server oder NAS. Gesichert wird von dem Folio, das gerade läuft und zuerst dran ist, und unter **Letzte Sicherung** steht, wer es war.
+
+## Lesekopie für den Notfall
+
+Was nützt die beste Anleitung, wenn der PC mit Folio oder das Netzlaufwerk gerade ausgefallen ist? Dafür legt Folio bei jeder Sicherung eine **Lesekopie** neben die Backups: alle Bücher als einfache Webseiten, die jeder Browser öffnet, ohne Folio und ohne Netzwerk. Die Startseite `index.html` listet die Bücher und durchsucht alle Seiten; Bilder, PDFs und Anhänge sind dabei, Verweise zwischen Seiten funktionieren.
+
+- **Einstellungen → Sicherungen → Lesekopie öffnen** zeigt sie im Browser.
+- **Auf USB-Stick speichern…** legt eine eigene Lesekopie in einen Ordner deiner Wahl, z. B. für den Notfallordner im Serverraum.
+- Bücher, die nicht gesichert werden (etwa Hefte), fehlen auch in der Lesekopie.
+- Geändert wird nur in Folio: Die Lesekopie wird bei der nächsten Sicherung einfach ersetzt.

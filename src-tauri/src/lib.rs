@@ -6,6 +6,7 @@ pub mod comments;
 pub mod commands;
 pub mod done;
 pub mod history;
+pub mod lesekopie;
 pub mod locks;
 pub mod search;
 pub mod settings;
@@ -224,6 +225,8 @@ pub fn run() {
             commands::store_pdf_text,
             commands::pdfs_missing_text,
             commands::backup_now,
+            commands::export_lesekopie,
+            commands::open_lesekopie,
             commands::restore_backup,
             commands::list_backup_books,
             commands::open_backup_book,

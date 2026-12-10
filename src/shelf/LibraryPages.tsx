@@ -9,6 +9,7 @@ import {
   FileText,
   FolderInput,
   FolderOpen,
+  Globe,
   Layers,
   Lightbulb,
   Monitor,
@@ -20,9 +21,11 @@ import {
 } from "lucide-react";
 import {
   deleteTemplate,
+  exportLesekopie,
   listBackupBooks,
   listTemplates,
   openBackupBook,
+  openLesekopie,
   readTemplate,
   renameTemplate,
   restoreBackup,
@@ -31,6 +34,7 @@ import {
   setBackupSchedule,
 } from "../api/shelf";
 import { ActivityLog } from "./ActivityLog";
+import type { Lesekopie } from "../api/types";
 import { SetupWizard } from "../setup/SetupWizard";
 import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
 import { dayAndTime } from "../ui/time";
@@ -354,6 +358,21 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
         },
       );
     });
+  /** A Lesekopie written just now (on a stick or in a folder), or being written. */
+  const [copy, setCopy] = useState<Lesekopie | "busy" | null>(null);
+  const writeCopy = async () => {
+    setError(null);
+    try {
+      const folder = await openDialog({ directory: true, title: "Wohin mit der Lesekopie? (z. B. ein USB-Stick)" });
+      if (typeof folder !== "string") return;
+      setCopy("busy");
+      setCopy(await exportLesekopie(folder));
+    } catch (e) {
+      setCopy(null);
+      setError(`Lesekopie nicht gespeichert: ${errText(e)}`);
+    }
+  };
+  const showCopy = (path: string) => void openLesekopie(path).catch((e) => setError(errText(e)));
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
   // What was chosen here wins over the (slower) answer of the backend.
   const [chosen, setChosen] = useState<{ every: number; keep: number } | null>(null);
@@ -486,6 +505,39 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
             <BookCopy size={16} />
             Ein Buch daraus öffnen…
           </button>
+        </section>
+        <section className="lib-card">
+          <h2>Lesekopie für den Notfall</h2>
+          <p>
+            Alle Bücher als einfache Webseiten, die jeder Browser öffnet: ohne Folio, ohne Netzwerk, mit Suche, Bildern und Anhängen. Für
+            den Tag, an dem der PC, das Netzlaufwerk oder Folio selbst nicht will.
+          </p>
+          <p>
+            {info?.lesekopie
+              ? "Folio legt sie bei jeder Sicherung neben die Backups und hält sie aktuell."
+              : "Folio legt sie bei jeder Sicherung neben die Backups. Nach der nächsten Sicherung ist sie da."}
+          </p>
+          <div className="lib-card-actions">
+            {info?.lesekopie && (
+              <button type="button" onClick={() => showCopy(info.lesekopie!)}>
+                <Globe size={16} />
+                Lesekopie öffnen
+              </button>
+            )}
+            <button type="button" disabled={copy === "busy"} onClick={() => void writeCopy()}>
+              <FolderInput size={16} />
+              {copy === "busy" ? "Speichere…" : "Auf USB-Stick speichern…"}
+            </button>
+          </div>
+          {copy && copy !== "busy" && (
+            <p role="status">
+              Gespeichert: {copy.books === 1 ? "1 Buch" : `${copy.books} Bücher`} mit{" "}
+              {copy.pages === 1 ? "1 Seite" : `${copy.pages} Seiten`}.{" "}
+              <button type="button" onClick={() => showCopy(copy.index)}>
+                Öffnen
+              </button>
+            </p>
+          )}
         </section>
       </div>
       {busy &&

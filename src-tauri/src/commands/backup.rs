@@ -24,10 +24,13 @@ pub fn backup_if_due(app: &AppHandle) {
                 continue;
             }
             match crate::backup::due_changed(&target.root, &target.dir, &now_stamp(), target.schedule, &by) {
-                Ok(crate::backup::Due::Made(_)) if area == Area::Team => {
-                    if let Some(last) = crate::backup::last_backup(&target.dir) {
+                Ok(crate::backup::Due::Made(_)) => {
+                    if area == Area::Team
+                        && let Some(last) = crate::backup::last_backup(&target.dir)
+                    {
                         let _ = crate::backup::note_team_backup(&target.root, &last);
                     }
+                    renew_lesekopie(&target.root, &target.dir, area);
                 }
                 Ok(_) => {}
                 Err(e) => eprintln!("Sicherung von {} fehlgeschlagen: {e}", target.root.display()),
@@ -74,6 +77,25 @@ fn area_backup(app: &AppHandle, area: Area) -> Result<AreaBackup, String> {
 }
 
 /// Local time as `YYYY-MM-DD HH-MM-SS` (for backup names).
+/// Brings the Lesekopie beside the backups up to date (a failure only loses the copy).
+fn renew_lesekopie(root: &Path, dir: &Path, area: Area) {
+    let out = dir.join(crate::lesekopie::IN_BACKUPS);
+    if let Err(e) = crate::lesekopie::export(root, &out, area_title(area), &shown_now()) {
+        eprintln!("Lesekopie in {} nicht erneuert: {e}", out.display());
+    }
+}
+
+fn area_title(area: Area) -> &'static str {
+    match area {
+        Area::Privat => "Meine Bücher",
+        Area::Team => "Team",
+    }
+}
+
+fn shown_now() -> String {
+    chrono::Local::now().format("%d.%m.%Y %H:%M").to_string()
+}
+
 fn now_stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string()
 }
@@ -109,6 +131,7 @@ pub async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Result<St
     {
         let _ = crate::backup::note_team_backup(&root, &last);
     }
+    renew_lesekopie(&root, &dir, area);
     Ok(zip.to_string_lossy().into_owned())
 }
 
@@ -197,6 +220,8 @@ pub struct BackupInfo {
     last_by: Option<String>,
     /// Books kept out of the backups, with their size.
     not_backed_up: Vec<KeptOut>,
+    /// The start page of the Lesekopie beside the backups, once there is one.
+    lesekopie: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -230,6 +255,10 @@ pub async fn backup_info(app: AppHandle, state: State<'_, AppState>) -> Result<B
             .into_iter()
             .map(|(title, bytes)| KeptOut { title, bytes })
             .collect(),
+        lesekopie: reachable
+            .then(|| dir.join(crate::lesekopie::IN_BACKUPS).join("index.html"))
+            .filter(|p| p.is_file())
+            .map(|p| p.to_string_lossy().into_owned()),
     })
 }
 
@@ -295,4 +324,36 @@ pub async fn open_backups(app: AppHandle, state: State<'_, AppState>) -> Result<
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+/// Writes a Lesekopie of the open shelf into `folder` (in a subfolder "Folio Lesekopie"), e.g. on
+/// a USB stick. Returns what was written.
+#[tauri::command]
+pub async fn export_lesekopie(state: State<'_, AppState>, folder: String) -> Result<crate::lesekopie::Made, String> {
+    let folder = PathBuf::from(folder.trim());
+    if !folder.is_absolute() {
+        return Err(format!("Kein gültiger Ordner: {}", folder.display()));
+    }
+    let area = area_of(&state);
+    let name = match area {
+        Area::Privat => "Folio Lesekopie",
+        Area::Team => "Folio Lesekopie Team",
+    };
+    let root = root_of(&state)?;
+    let made = crate::lesekopie::export(&root, &folder.join(name), area_title(area), &shown_now()).map_err(|e| e.to_string())?;
+    log(&state, "Lesekopie erstellt", "", &folder.join(name).to_string_lossy());
+    Ok(made)
+}
+
+/// Opens the start page of a Lesekopie in the browser (only a Lesekopie's `index.html`).
+#[tauri::command]
+pub async fn open_lesekopie(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = PathBuf::from(path);
+    let ok = path.file_name().is_some_and(|n| n == "index.html")
+        && path.parent().is_some_and(|d| d.join(crate::lesekopie::MARKER).is_file());
+    if !ok {
+        return Err(format!("Keine Lesekopie: {}", path.display()));
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
