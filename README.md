@@ -259,6 +259,7 @@ npm ci
 npm run tauri dev      # Entwicklungsmodus
 npm test               # Tests der Oberfläche
 npm run lint           # ESLint (Fehler brechen CI ab, Hook-Hinweise sind Warnungen)
+npm run format         # Prettier: formatiert src/ (CI prüft mit npm run format:check)
 cd src-tauri && cargo test --lib   # Tests des Rust-Teils
 cd src-tauri && cargo clippy --lib --all-targets -- -D warnings   # Lint des Rust-Teils
 npx tauri build        # Installer und Programm bauen
