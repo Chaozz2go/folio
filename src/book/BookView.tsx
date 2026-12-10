@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { createPage, loadBook, openAttachment, resolveLink, setRunbook } from "../api/shelf";
+import { createPage, loadBook, setRunbook } from "../api/shelf";
 import { neighbors } from "./flip";
-import { FlipBar, useFlip, type FlipDir } from "./useFlip";
+import { FlipBar } from "./useFlip";
 import { forget, forgetAll, keep, prefetch } from "./pageCache";
 import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
 import { newRunbookMarkdown } from "../runbook/runbook";
 import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
 import type { Book } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import type { Editor } from "@tiptap/core";
 import { useFullscreen } from "./useFullscreen";
 import type { Incoming } from "../hefte/HefteView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
-import { extOf, groupOf } from "../files/fileKinds";
 import { akteAdopt, akteImport, setBookLocked, setDocList } from "../api/shelf";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
@@ -28,7 +26,6 @@ import { usePeople } from "../team/people";
 
 const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
-import { UnresolvedConflictError } from "./ConflictDialog";
 import { Sidebar } from "./Sidebar";
 import { ExportDialog } from "../export/ExportDialog";
 import { CloseAnywayDialog, TakeOverDialog, UnlockBookDialog } from "./BookDialogs";
@@ -37,13 +34,13 @@ import { allPages, errText } from "./bookViewUtil";
 import { useBookmarks } from "./useBookmarks";
 import { useCloseGuard } from "./useCloseGuard";
 import { useAdoptable, useAkteLoose, useCommentCounts, useDocLists, useIncidentSystems } from "./useBookExtras";
-import { useArriveAtEnd, useFullscreenArrows } from "./usePageTurnKeys";
 import { BookCrumbs } from "./BookCrumbs";
 import { FullscreenBar, LockBanners } from "./BookBanners";
 import { PageHeader } from "./PageHeader";
 import { MediaPage } from "./MediaPage";
 import { BookOverview } from "./BookOverview";
 import { useCommentFocus } from "./useCommentFocus";
+import { useLeave, usePageTurns } from "./useBookNavigation";
 import "./book.css";
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
@@ -221,33 +218,6 @@ export function BookView() {
 
   useCloseGuard(flushAll, setCloser, paneKey, setCloseError);
 
-  /** Ctrl+click on a link in the page: web links go to the browser, references open in the app. */
-  async function followLink(href: string, from: string | null = page?.id ?? null, newTab = false) {
-    if (/^(https?|mailto):/i.test(href)) {
-      openUrl(href).catch((e) => setError(`Link konnte nicht geöffnet werden: ${errText(e)}`));
-      return;
-    }
-    if (/^<?\.\.\/dateien\//.test(href) && ["text", "other"].includes(groupOf(extOf(href.replace(/>$/, ""))))) {
-      // A log, a config, a capture …: a look in the preview first (no program needed).
-      setPreview(href);
-      return;
-    }
-    if (/^<?\.\.\/(bilder|dateien)\//.test(href)) {
-      // A file of this book (music, video, document …): open it with its Windows program.
-      openAttachment(bookId, href).catch((e) => setError(`Datei konnte nicht geöffnet werden: ${errText(e)}`));
-      return;
-    }
-    if (!from) return;
-    try {
-      const target = await resolveLink(from, href);
-      if (!target) setError("Verweis-Ziel gibt es nicht mehr.");
-      // Another book (or a runbook from an incident) opens in a tab of its own: this one stays.
-      else await leave(() => openBook(target.bookId, target.pageId, { newTab: newTab || target.bookId !== bookId }));
-    } catch (e) {
-      setError(`Verweis konnte nicht geöffnet werden: ${errText(e)}`);
-    }
-  }
-
   /** Marks a page as runbook (or not); the open page is saved first and then reloads. */
   async function toggleRunbook(id: string, on: boolean) {
     try {
@@ -274,23 +244,16 @@ export function BookView() {
     }
   }
 
-  /** Flushes, then runs `next`; a failed save keeps the user where they are. */
-  async function leave(next: () => void) {
-    try {
-      await flushAll();
-      next();
-    } catch (e) {
-      setError(e instanceof UnresolvedConflictError ? e.message : `Speichern fehlgeschlagen: ${errText(e)}`);
-    }
-  }
-
-  // The navigation on the left saves the open page before it leaves the book.
-  const leaveRef = useRef(leave);
-  leaveRef.current = leave;
-  useEffect(() => {
-    setLeaveGuard((next) => void leaveRef.current(next));
-    return () => setLeaveGuard(null);
-  }, [setLeaveGuard]);
+  // Every way out of the page (links, page turns, the navigation on the left) saves it first.
+  const { leave, followLink } = useLeave({
+    flushAll,
+    setLeaveGuard,
+    bookId,
+    pageId: page?.id ?? null,
+    openBook,
+    onPreview: setPreview,
+    onError: setError,
+  });
 
   // "Lokal gespeichert · Heute, 14:27": when the page's file last changed, or
   // our own save in this session if that is newer.
@@ -319,36 +282,17 @@ export function BookView() {
   const otherLocks = useOtherLocks(shared);
   const canEdit = editing && !readOnlyArea && (!shared || lock.kind === "mine");
 
-  // Scrolling on past the end (or the top) of a page turns to the next (previous) one, in the same tab.
-  const mainRef = useRef<HTMLElement>(null);
-  const arriveAtEnd = useRef(false);
-  const turning = useRef(false);
-  const flip = useFlip(mainRef, {
-    // An e-book turns its own pages (and its frame does not scroll).
-    enabled: !!page && !editing && page.kind !== "epub",
-    keys: paneActive,
-    prev: around.prev,
-    next: around.next,
-    page: page?.id ?? null,
-    onFlip: (dir: FlipDir) => turnPage(dir),
+  const { mainRef, flip, turnPage } = usePageTurns({
+    page,
+    around,
+    editing,
+    canEdit,
+    paneActive,
+    fullscreen: fullscreen.on,
+    bookId,
+    openBook,
+    leave,
   });
-  function turnPage(dir: FlipDir) {
-    const target = dir === "next" ? around.next : around.prev;
-    // One turn at a time, even when saving the page takes a while.
-    if (!target || !page || turning.current) return;
-    turning.current = true;
-    void leave(() => {
-      // Only a turn that happens says where to arrive (a refused save leaves it alone).
-      arriveAtEnd.current = dir === "prev";
-      openBook(bookId, target.id);
-    }).finally(() => {
-      turning.current = false;
-    });
-  }
-  const turnRef = useRef(turnPage);
-  turnRef.current = turnPage;
-  useFullscreenArrows(fullscreen.on, paneActive, page, canEdit, turnRef);
-  useArriveAtEnd(arriveAtEnd, mainRef, page?.id);
 
   /** Shows a page, chapter or the book itself in the Explorer. */
   const reveal = (id: string) => {
