@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { hrefFor, newRunbookMarkdown, runbookTasks, runbooksFor } from "./runbook";
 import type { Runbook } from "../api/types";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { PDFDocument, PDFName, degrees } from "pdf-lib";
 import { STAMP_MARK, drawStamp, pdfPoint, stampDate, stampPlacement, winAnsi } from "./stamp";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { closeTab, dropBook, focus, forwardBook, openBeside, openIn, openInTab, retitle, type Tab, type Tabs } from "./tabs";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { collect } from "./collect";
 import type { Book } from "../api/types";
