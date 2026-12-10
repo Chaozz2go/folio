@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { Book } from "../api/types";
 import { idAtPosition, layoutOf, moveInLayout, removeFromLayout, reorderLayout } from "./openPosition";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { REPEATS, rhythmOf, taskLine } from "./taskLine";
 import { renewed } from "./recur";
