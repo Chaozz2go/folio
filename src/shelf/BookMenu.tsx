@@ -9,6 +9,8 @@ interface Props {
   y: number;
   /** Opens the book in a tab of its own (next to the ones already open). */
   onOpenInNewTab?(): void;
+  /** Opens the book in a new tab beside the one in front. */
+  onOpenBeside?(): void;
   hasCover: boolean;
   /** Offers "Einband gestalten…" (symbol and subtitle). */
   onStyle?(): void;
@@ -63,6 +65,11 @@ export function BookMenu(p: Props) {
         {p.onOpenInNewTab && (
           <button type="button" role="menuitem" onClick={act(p.onOpenInNewTab)}>
             In neuem Tab öffnen
+          </button>
+        )}
+        {p.onOpenBeside && (
+          <button type="button" role="menuitem" onClick={act(p.onOpenBeside)}>
+            Nebeneinander öffnen
           </button>
         )}
         <button type="button" role="menuitem" onClick={act(p.onRename)}>

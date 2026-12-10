@@ -87,6 +87,29 @@
   background: var(--c-hover, rgb(128 128 128 / 0.15));
 }
 
+/* Shown on hover: puts this tab beside the one in front. */
+.app-tab-beside {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+}
+.app-tab:hover .app-tab-beside,
+.app-tab-beside:focus-visible {
+  display: grid;
+}
+.app-tab-beside:hover {
+  opacity: 1;
+  background: var(--c-hover, rgb(128 128 128 / 0.15));
+}
+
 .app-tab-unsplit {
   display: flex;
   align-items: center;

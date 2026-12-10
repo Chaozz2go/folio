@@ -73,7 +73,7 @@ interface Props {
   /** Shows the book (its id), a chapter or a page in the Explorer. */
   onReveal?(id: string): void;
   /** `newTab`: in a tab of its own (Ctrl+click, middle click, "In neuem Tab öffnen"). */
-  onOpenPage(pageId: string, opts?: { newTab?: boolean }): void;
+  onOpenPage(pageId: string, opts?: { newTab?: boolean; beside?: boolean }): void;
   /** Runs before every structural change (flushes the editor); a rejection aborts the change. */
   onBeforeChange(): Promise<void>;
   /** The book after a change, and the (possibly renamed) page to keep open; null = none. */
@@ -233,7 +233,7 @@ interface ChapterBlockProps {
   activeDirty: boolean;
   editing: Editing | null;
   setEditing(e: Editing | null): void;
-  onOpenPage(id: string, opts?: { newTab?: boolean }): void;
+  onOpenPage(id: string, opts?: { newTab?: boolean; beside?: boolean }): void;
   onRename(entry: Entry, title: string): void;
   onCreatePage(chapterId: string, title: string): void;
   onImportPdf(chapterId: string): void;
@@ -858,16 +858,28 @@ export function Sidebar(props: Props) {
           />
           <FitMenu x={menu.x} y={menu.y}>
             {book.chapters.some((c) => c.pages.some((pg) => pg.id === menu.entry.id)) && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  props.onOpenPage(menu.entry.id, { newTab: true });
-                  setMenu(null);
-                }}
-              >
-                In neuem Tab öffnen
-              </button>
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    props.onOpenPage(menu.entry.id, { newTab: true });
+                    setMenu(null);
+                  }}
+                >
+                  In neuem Tab öffnen
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    props.onOpenPage(menu.entry.id, { beside: true });
+                    setMenu(null);
+                  }}
+                >
+                  Nebeneinander öffnen
+                </button>
+              </>
             )}
             <button
               type="button"

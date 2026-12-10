@@ -6,7 +6,7 @@ import "./tabs.css";
 
 /**
  * The open tabs, like in a browser: a click brings one to the front, the middle button or × closes it,
- * right-click shows it beside the one in front. Shown as soon as a tab is open, also over the shelf.
+ * the split icon (or right-click) shows it beside the one in front. Shown as soon as a tab is open, also over the shelf.
  */
 export function AppTabs() {
   const { tabs, view, selectTab, closeTab, splitWith, requestLeave } = useApp();
@@ -71,6 +71,17 @@ export function AppTabs() {
               </span>
               <span className="app-tab-title">{name}</span>
             </button>
+            {!shown(t) && t.key !== tabs.active && (
+              <button
+                type="button"
+                className="app-tab-beside"
+                aria-label={`„${name}“ nebeneinander anzeigen`}
+                title="Nebeneinander anzeigen"
+                onClick={() => requestLeave(() => splitWith?.(t.key))}
+              >
+                <Columns2 size={13} />
+              </button>
+            )}
             <button type="button" className="app-tab-close" aria-label={`Tab „${name}“ schließen`} onClick={() => close(t.key)}>
               <X size={13} />
             </button>

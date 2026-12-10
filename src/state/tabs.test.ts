@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeTab, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tab, type Tabs } from "./tabs";
+import { closeTab, dropBook, focus, forwardBook, openBeside, openIn, openInTab, retitle, type Tab, type Tabs } from "./tabs";
 
 const empty: Tabs = { tabs: [], active: null, split: null };
 let n = 0;
@@ -136,6 +136,35 @@ describe("tabs", () => {
     const t = openIn(empty, "A", null, false, key);
     expect(retitle(t, t.active!, "Netzwerk", "#123").tabs[0]).toMatchObject({ title: "Netzwerk", color: "#123" });
     expect(retitle(t, "weg", "x", null)).toBe(t);
+  });
+
+  it("opens a book beside the one in front, in a new tab right after it", () => {
+    let t = openIn(empty, "A", null, false, key);
+    t = openIn(t, "C", null, true, key);
+    t = { ...t, active: t.tabs[0].key };
+    const a = t.active;
+    t = openBeside(t, "B", "B/1.md", key);
+    expect(t.tabs.map((x) => x.bookId)).toEqual(["A", "B", "C"]);
+    expect(t.active).toBe(a);
+    expect(t.tabs.find((x) => x.key === t.split)).toMatchObject({ bookId: "B", pageId: "B/1.md" });
+  });
+
+  it("replaces the other half when opening beside a pair, keeping its tab", () => {
+    let t = openIn(empty, "A", null, false, key);
+    t = openBeside(t, "B", null, key);
+    const b = t.split;
+    t = openBeside(t, "C", null, key);
+    expect(t.tabs).toHaveLength(3);
+    expect(t.split).not.toBe(b);
+    expect(t.tabs.find((x) => x.key === t.split)?.bookId).toBe("C");
+    expect(t.tabs.find((x) => x.key === t.active)?.bookId).toBe("A");
+  });
+
+  it("opens beside nothing as the first tab", () => {
+    const t = openBeside(empty, "A", null, key);
+    expect(t.tabs).toHaveLength(1);
+    expect(t.active).toBe(t.tabs[0].key);
+    expect(t.split).toBeNull();
   });
 });
 

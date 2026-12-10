@@ -65,7 +65,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Diagramme aus Text** (Mermaid): Abläufe, Netzwerkpläne, Zeitleisten.
 - **Bilder** einfügen (auch per `Strg + V`) und verkleinern, **Audio und Video** abspielen, **Dateien** anhängen.
 - **Verweise** mit `[[` auf andere Seiten; jede Seite zeigt, wo sie erwähnt wird (Backlinks).
-- **Tabs nur auf Wunsch** (Strg-Klick oder mittlere Maustaste), zwei Tabs auch nebeneinander.
+- **Tabs nur auf Wunsch** (Strg-Klick oder mittlere Maustaste), zwei Tabs auch nebeneinander: „Nebeneinander öffnen“ im Rechtsklickmenü von Büchern und Seiten oder das Spalten-Symbol auf einem Tab.
 - **Suchen und Ersetzen** in der Seite, **Rechtschreibprüfung**, Schriftgröße mit `Strg + Mausrad`, Fokusmodus, Vollbild (`F11`), heller und dunkler Modus.
 
 ### Ordnen und Finden

@@ -864,7 +864,8 @@ export function BookView() {
                 // Save first, so the export has the latest text.
                 onExport={() => void leave(() => setShowExport(true))}
                 onOpenPage={(id, opts) => {
-                  if (opts?.newTab) void leave(() => openBook(bookId, id, { newTab: true }));
+                  if (opts?.beside) void leave(() => openBook(bookId, id, { beside: true }));
+                  else if (opts?.newTab) void leave(() => openBook(bookId, id, { newTab: true }));
                   else if (id !== pageId) void leave(() => openBook(bookId, id));
                 }}
                 onReveal={reveal}

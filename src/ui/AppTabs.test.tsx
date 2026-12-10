@@ -150,6 +150,25 @@ describe("tabs of the app", () => {
     expect(screen.queryByTestId("half-B")).toBeNull();
   });
 
+  it("puts a tab beside the one in front with its split icon, or opens a book right beside", async () => {
+    await setup();
+    act(() => app.openBook("A"));
+    act(() => app.openBook("B", null, { newTab: true }));
+    const [a, b] = app.tabs!.tabs.map((t) => t.key);
+    act(() => app.setTabTitle?.(a, "Buch A", null));
+    act(() => app.setTabTitle?.(b, "Buch B", null));
+    // only tabs that are not shown offer it
+    expect(screen.queryByRole("button", { name: "„Buch B“ nebeneinander anzeigen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "„Buch A“ nebeneinander anzeigen" }));
+    expect(app.tabs).toMatchObject({ active: b, split: a });
+    expect(screen.queryByRole("button", { name: /nebeneinander anzeigen/ })).toBeNull();
+
+    act(() => app.openBook("C", "C/1.md", { beside: true }));
+    expect(app.tabs!.tabs.map((t) => t.bookId)).toEqual(["A", "B", "C"]);
+    expect(app.tabs!.active).toBe(b);
+    expect(app.tabs!.tabs.find((t) => t.key === app.tabs!.split)).toMatchObject({ bookId: "C", pageId: "C/1.md" });
+  });
+
   it("closes the window only when every open half saved", async () => {
     await setup();
     let leftOk = false;
