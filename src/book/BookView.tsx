@@ -1,4 +1,3 @@
-import { OPEN_COMMENT, takeComment } from "../comments/openComment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -6,27 +5,18 @@ import { createPage, loadBook, openAttachment, resolveLink, setRunbook } from ".
 import { neighbors } from "./flip";
 import { FlipBar, useFlip, type FlipDir } from "./useFlip";
 import { forget, forgetAll, keep, prefetch } from "./pageCache";
-import { RunbookBar } from "../runbook/RunbookBar";
 import { NewRunbookDialog } from "../runbook/NewRunbookDialog";
 import { newRunbookMarkdown } from "../runbook/runbook";
 import { runbooksChanged, useRunbooks } from "../runbook/useRunbooks";
-import { COMMENT_CLICKED } from "../comments/CommentMarks";
 import type { Book } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import type { Editor } from "@tiptap/core";
 import { useFullscreen } from "./useFullscreen";
-import { HefteView, type Incoming } from "../hefte/HefteView";
-import { EpubView } from "../epub/EpubView";
-import type { PdfArea } from "../comments/pdfAreas";
-import { IncidentBar } from "../incident/IncidentBar";
-import { FileView } from "../files/FileView";
+import type { Incoming } from "../hefte/HefteView";
 import { AttachmentPreview } from "../files/AttachmentPreview";
-import { LogbookBar } from "../logbook/LogbookBar";
 import { extOf, groupOf } from "../files/fileKinds";
-import { IncidentBoard } from "../incident/IncidentBoard";
-import { AkteView } from "../akte/AkteView";
 import { akteAdopt, akteImport, setBookLocked, setDocList } from "../api/shelf";
 import { CommentCountsContext, IDLE_MS, OtherLocksContext, useIdle, useOtherLocks, usePageLock } from "./usePageLock";
 import { PagePanel, type PanelTab } from "./PagePanel";
@@ -39,7 +29,6 @@ import { usePeople } from "../team/people";
 const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
 import { UnresolvedConflictError } from "./ConflictDialog";
-import { PdfView } from "../pdf/PdfView";
 import { Sidebar } from "./Sidebar";
 import { ExportDialog } from "../export/ExportDialog";
 import { CloseAnywayDialog, TakeOverDialog, UnlockBookDialog } from "./BookDialogs";
@@ -51,6 +40,10 @@ import { useAdoptable, useAkteLoose, useCommentCounts, useDocLists, useIncidentS
 import { useArriveAtEnd, useFullscreenArrows } from "./usePageTurnKeys";
 import { BookCrumbs } from "./BookCrumbs";
 import { FullscreenBar, LockBanners } from "./BookBanners";
+import { PageHeader } from "./PageHeader";
+import { MediaPage } from "./MediaPage";
+import { BookOverview } from "./BookOverview";
+import { useCommentFocus } from "./useCommentFocus";
 import "./book.css";
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
@@ -392,41 +385,13 @@ export function BookView() {
   };
   // Comments: counts for the tree, and a click on a marked passage opens its comment.
   const { commentCounts, loadCommentCounts } = useCommentCounts(bookId, book);
-  const [activeComment, setActiveComment] = useState<string | null>(null);
-  /** A place just marked in a PDF: the comments panel opens to comment on it. */
-  const [pdfMark, setPdfMark] = useState<{ quote: string; area: PdfArea; n: number } | null>(null);
-  useEffect(() => {
-    setActiveComment(null);
-    setPdfMark(null);
-    if (!page) return;
-    // Opened at a comment (a question to me): the comments show it, ready to answer.
-    const show = () => {
-      const asked = takeComment(page.id);
-      if (!asked) return;
-      setActiveComment(asked);
-      setDetailsOpen(true);
-      setFocusMode(false);
-      setPanelTab("comments");
-    };
-    show();
-    const mine = (e: Event) => (e as CustomEvent<string>).detail === page.id && show();
-    window.addEventListener(OPEN_COMMENT, mine);
-    return () => window.removeEventListener(OPEN_COMMENT, mine);
-    // Only when another page is shown.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page?.id]);
-  useEffect(() => {
-    const onClick = (e: Event) => {
-      // Two books side by side: the comment was clicked in the half in front.
-      if (!paneActiveRef.current) return;
-      setActiveComment((e as CustomEvent<string>).detail);
-      setDetailsOpen(true);
-      setFocusMode(false);
-      setPanelTab("comments");
-    };
-    window.addEventListener(COMMENT_CLICKED, onClick);
-    return () => window.removeEventListener(COMMENT_CLICKED, onClick);
-  }, []);
+  /** The comments panel comes up (focus mode ends for it). */
+  const showComments = () => {
+    setDetailsOpen(true);
+    setFocusMode(false);
+    setPanelTab("comments");
+  };
+  const { activeComment, setActiveComment, pdfMark, setPdfMark } = useCommentFocus(page?.id, paneActiveRef, showComments);
 
   const panelFor = (editor: Editor | null) =>
     book && page && detailsOpen && !focused ? (
@@ -673,49 +638,25 @@ export function BookView() {
               onEditingChange={setEditing}
               onFollowLink={(href) => void followLink(href)}
               panel={panelFor}
-              header={
-                incidentBook
-                  ? (ctx) => (
-                      <IncidentBar
-                        ctx={ctx}
-                        pageId={page.id}
-                        shelf={shelfPath ?? ""}
-                        bookId={bookId}
-                        title={page.title}
-                        systems={systems}
-                        onOpenRunbook={(href) => void followLink(href, systemsPageId, true)}
-                        runbooks={runbooks}
-                        onOpenPage={(id) => void leave(() => openBook(bookOfPage(id), id, { newTab: true }))}
-                        onCreateRunbook={setNewRunbookFor}
-                        userName={team?.userName ?? ""}
-                        blockedBy={editedByOther?.user}
-                        readOnly={readOnlyArea}
-                        people={people}
-                        onError={setError}
-                      />
-                    )
-                  : logbookBook
-                    ? (ctx) => (
-                        <LogbookBar
-                          ctx={ctx}
-                          pageId={page.id}
-                          shelf={shelfPath ?? ""}
-                          bookId={bookId}
-                          server={page.title}
-                          userName={team?.userName ?? ""}
-                          onError={setError}
-                        />
-                      )
-                    : (ctx) => (
-                        <RunbookBar
-                          ctx={ctx}
-                          info={runbooks.find((r) => r.pageId === page.id)}
-                          people={people}
-                          knownSystems={[...new Set(runbooks.flatMap((r) => r.systems))]}
-                          readOnly={readOnlyArea || !!editedByOther}
-                        />
-                      )
-              }
+              header={(ctx) => (
+                <PageHeader
+                  ctx={ctx}
+                  kind={incidentBook ? "incident" : logbookBook ? "logbook" : "other"}
+                  page={page}
+                  bookId={bookId}
+                  shelf={shelfPath ?? ""}
+                  systems={systems}
+                  runbooks={runbooks}
+                  people={people}
+                  userName={team?.userName ?? ""}
+                  editedByOther={editedByOther}
+                  readOnlyArea={readOnlyArea}
+                  onOpenRunbook={(href) => void followLink(href, systemsPageId, true)}
+                  onOpenPage={(id) => void leave(() => openBook(bookOfPage(id), id, { newTab: true }))}
+                  onCreateRunbook={setNewRunbookFor}
+                  onError={setError}
+                />
+              )}
             />
           )}
           {newRunbookFor && (
@@ -726,113 +667,58 @@ export function BookView() {
               onCreate={(chapterId, title) => void createRunbook(newRunbookFor, chapterId, title)}
             />
           )}
-          {akteBook && !page && book && (
-            <AkteView
-              key={`${bookId}|${akteRev}`}
-              bookId={bookId}
-              title={book.summary.title}
-              stack={akteNew}
-              onOpenPage={(id) => openBook(bookId, id)}
-              onError={setError}
-            />
-          )}
-          {hefteBook && !page && book && (
-            <HefteView
+          {!page && (
+            <BookOverview
               book={book}
+              bookId={bookId}
+              adoptable={adoptable}
+              akteRev={akteRev}
+              akteNew={akteNew}
+              heftDrop={heftDrop}
               shelf={shelfPath ?? ""}
               onOpenPage={(id) => openBook(bookId, id)}
-              onChanged={reload}
-              onError={setError}
-              incoming={heftDrop}
-              onIncomingTaken={() => setHeftDrop(null)}
-            />
-          )}
-          {(adoptable ?? 0) > 0 && !page && (
-            <div className="book-placeholder book-adopt">
-              <p>
-                Dieser Ordner enthält {adoptable} Unterordner mit Dateien. Sollen daraus Akten werden? Die Dateien bleiben, wo sie sind, und
-                stehen danach unter „Noch zuzuordnen“.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  void akteAdopt(bookId, null).then(
-                    () => openShelf(),
-                    (e) => setError(errText(e)),
-                  )
-                }
-              >
-                Als Akten übernehmen
-              </button>
-            </div>
-          )}
-          {incidentBook && !page && (
-            <IncidentBoard
-              bookId={bookId}
-              title={book.summary.title}
-              onOpen={(id) => openBook(bookId, id)}
-              onCreated={(id) => {
+              onIncidentCreated={(id) => {
                 void reload().then(() => {
                   openBook(bookId, id);
                   setEditing(true);
                 });
               }}
+              onAdopt={() =>
+                void akteAdopt(bookId, null).then(
+                  () => openShelf(),
+                  (e) => setError(errText(e)),
+                )
+              }
+              onReload={reload}
+              onHeftDropTaken={() => setHeftDrop(null)}
               onError={setError}
             />
           )}
-          {page?.kind === "file" && (
-            <div className="pdf-area">
-              <FileView key={page.id} pageId={page.id} title={page.title} modified={page.modified} onError={setError} />
-              {panelFor(null)}
-            </div>
-          )}
-          {page?.kind === "epub" && (
-            <div className="pdf-area">
-              <EpubView
-                key={page.id}
-                pageId={page.id}
-                title={page.title}
-                shelf={shelfPath ?? undefined}
-                active={paneActive}
-                onPastEnd={() => turnPage("next")}
-                onBeforeStart={() => turnPage("prev")}
-                onError={setError}
-              />
-              {panelFor(null)}
-            </div>
-          )}
-          {page?.kind === "pdf" && (
-            <div className="pdf-area">
-              <PdfView
-                key={page.id}
-                pageId={page.id}
-                title={page.title}
-                paged={fullscreen.on && paneActive}
-                shelf={shelfPath ?? undefined}
-                stamp={book?.summary.kind === "akte" && !readOnlyArea ? { userName: team?.userName ?? "" } : undefined}
-                mayChange={mayChange}
-                onMark={(m) => {
-                  setPdfMark({ ...m, n: Date.now() });
-                  setPanelTab("comments");
-                  setDetailsOpen(true);
-                }}
-                onOpenComment={(id) => {
-                  setActiveComment(id);
-                  setPanelTab("comments");
-                  setDetailsOpen(true);
-                }}
-                onPastEnd={() => turnPage("next")}
-                onBeforeStart={() => turnPage("prev")}
-                onError={setError}
-                onConverted={(id) => {
-                  void reload().then(() => openBook(bookId, id));
-                }}
-              />
-              {panelFor(null)}
-            </div>
-          )}
-          {book && !page && !incidentBook && !akteBook && !hefteBook && adoptable === 0 && allPages(book).length === 0 && (
-            <div className="book-placeholder">Dieses Buch hat noch keine Seiten.</div>
+          {page && page.kind !== "markdown" && (
+            <MediaPage
+              page={page}
+              panel={panelFor(null)}
+              shelf={shelfPath ?? undefined}
+              active={paneActive}
+              paged={fullscreen.on && paneActive}
+              stamp={book?.summary.kind === "akte" && !readOnlyArea ? { userName: team?.userName ?? "" } : undefined}
+              mayChange={mayChange}
+              onMark={(m) => {
+                setPdfMark({ ...m, n: Date.now() });
+                setPanelTab("comments");
+                setDetailsOpen(true);
+              }}
+              onOpenComment={(id) => {
+                setActiveComment(id);
+                setPanelTab("comments");
+                setDetailsOpen(true);
+              }}
+              onTurn={turnPage}
+              onConverted={(id) => {
+                void reload().then(() => openBook(bookId, id));
+              }}
+              onError={setError}
+            />
           )}
         </main>
       </div>

@@ -1,0 +1,81 @@
+import type { LockInfo, Page, Runbook } from "../api/types";
+import { IncidentBar, type SystemEntry } from "../incident/IncidentBar";
+import { LogbookBar } from "../logbook/LogbookBar";
+import { RunbookBar } from "../runbook/RunbookBar";
+import type { PageHeaderContext } from "./PaperEditor";
+
+/**
+ * The bar above a Markdown page, by the kind of book: an incident's status and timeline,
+ * a server's logbook, or (any other book) the fields of a runbook.
+ */
+export function PageHeader({
+  ctx,
+  kind,
+  page,
+  bookId,
+  shelf,
+  systems,
+  runbooks,
+  people,
+  userName,
+  editedByOther,
+  readOnlyArea,
+  onOpenRunbook,
+  onOpenPage,
+  onCreateRunbook,
+  onError,
+}: {
+  ctx: PageHeaderContext;
+  kind: "incident" | "logbook" | "other";
+  page: Page;
+  bookId: string;
+  shelf: string;
+  /** Incident books: the systems (with their runbooks) from "Vorgaben / Systeme". */
+  systems: SystemEntry[];
+  runbooks: Runbook[];
+  people: string[];
+  userName: string;
+  /** Someone else edits the page. */
+  editedByOther: LockInfo | undefined;
+  readOnlyArea: boolean;
+  onOpenRunbook: (href: string) => void;
+  onOpenPage: (id: string) => void;
+  onCreateRunbook: (system: string) => void;
+  onError: (message: string) => void;
+}) {
+  if (kind === "incident") {
+    return (
+      <IncidentBar
+        ctx={ctx}
+        pageId={page.id}
+        shelf={shelf}
+        bookId={bookId}
+        title={page.title}
+        systems={systems}
+        onOpenRunbook={onOpenRunbook}
+        runbooks={runbooks}
+        onOpenPage={onOpenPage}
+        onCreateRunbook={onCreateRunbook}
+        userName={userName}
+        blockedBy={editedByOther?.user}
+        readOnly={readOnlyArea}
+        people={people}
+        onError={onError}
+      />
+    );
+  }
+  if (kind === "logbook") {
+    return (
+      <LogbookBar ctx={ctx} pageId={page.id} shelf={shelf} bookId={bookId} server={page.title} userName={userName} onError={onError} />
+    );
+  }
+  return (
+    <RunbookBar
+      ctx={ctx}
+      info={runbooks.find((r) => r.pageId === page.id)}
+      people={people}
+      knownSystems={[...new Set(runbooks.flatMap((r) => r.systems))]}
+      readOnly={readOnlyArea || !!editedByOther}
+    />
+  );
+}
