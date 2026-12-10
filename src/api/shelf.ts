@@ -29,6 +29,7 @@ import type {
   Version,
   Edit,
   BackupInfo,
+  ImportReport,
   Lesekopie,
   Runbook,
   ReviewPage,
@@ -42,6 +43,9 @@ export const scanShelf = () => invoke<BookSummary[]>("scan_shelf");
 export const backupNow = () => invoke<string>("backup_now");
 export const backupInfo = () => invoke<BackupInfo>("backup_info");
 /** Writes a Lesekopie (plain HTML pages, for reading without Folio) of the open shelf into `folder`. */
+/** A folder of Markdown notes (Obsidian vault, Joplin export, …) as a new book. */
+export const importNotes = (path: string, title = "", regal: string | null = null) =>
+  invoke<ImportReport>("import_notes", { path, title, regal });
 export const exportLesekopie = (folder: string) => invoke<Lesekopie>("export_lesekopie", { folder });
 /** Opens a Lesekopie's start page in the browser. */
 export const openLesekopie = (path: string) => invoke<void>("open_lesekopie", { path });

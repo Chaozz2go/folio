@@ -549,6 +549,7 @@ export function ShelfView() {
             onBackup={() => void backup()}
             onOpenBackups={() => void run(() => openBackups())}
             onRestored={restored}
+            onImported={() => void refresh()}
             onCreateGuide={() =>
               void run(async () => {
                 const guide = await createGuideBook();

@@ -85,6 +85,7 @@ Folio läuft unter **Windows** und **Linux**.
 - **Seitenvorlagen:** unter „Vorlagen“ anlegen oder eine Seite per Rechtsklick als Vorlage speichern. **Platzhalter** wie `{{Server}}` oder `{{Ticket}}` fragt Folio beim Anlegen ab und setzt sie überall ein; `{{Datum}}`, `{{Uhrzeit}}`, `{{Ich}}` und `{{Titel}}` füllen sich selbst.
 - **Beliebige Dateien** (Excel, ZIP, Skripte …) auf ein Kapitel ziehen: Sie stehen in der Kapitelleiste wie Seiten, mit Vorschau.
 - **Import** von PDFs (lesbar, durchsuchbar, auf Wunsch als Textseite) und **Word-Dateien** (.docx).
+- **Notizen übernehmen** aus Obsidian, Joplin oder jedem Ordner mit Markdown-Dateien: ein neues Buch mit einem Kapitel je Ordner, Verweisen, Bildern, Anhängen und Schlagwörtern.
 
 ### Im Team
 
