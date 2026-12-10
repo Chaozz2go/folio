@@ -9,6 +9,8 @@ import { LibraryHeader } from "./LibraryPages";
 
 /** How long the Papierkorb keeps an entry (as in the backend). */
 export const KEEP_DAYS = 30;
+/** From this many days left, the countdown is marked: soon gone for good. */
+const SOON_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -112,10 +114,13 @@ export function BinPage({ onError }: { onError(message: string): void }) {
                   <span className="bin-meta">
                     {KIND[e.level] ?? "Eintrag"}
                     {e.place && ` aus ${e.place}`} · gelöscht {lowerFirst(relativeDay(e.deletedMs))}
-                    {e.by && ` von ${e.by}`} · noch {left} {left === 1 ? "Tag" : "Tage"}
+                    {e.by && ` von ${e.by}`}
                   </span>
                 </div>
-                <button type="button" className="btn-secondary" onClick={() => void restore(e)}>
+                <span className={`bin-left${left <= SOON_DAYS ? " soon" : ""}`} title="Danach entfernt Folio den Eintrag endgültig.">
+                  noch {left} {left === 1 ? "Tag" : "Tage"}
+                </span>
+                <button type="button" className="bin-restore" onClick={() => void restore(e)}>
                   <RotateCcw size={15} /> Zurückholen
                 </button>
                 <button

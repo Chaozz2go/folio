@@ -29,6 +29,26 @@ export function parseDue(s: string): Date | null {
   return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
 }
 
+const WEEKDAY = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const MONTH = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
+
+/**
+ * The due date as people say it: "Heute", "Morgen", "Gestern", the weekday within the
+ * coming week, else "3. Dez." (with the year when it is another year).
+ */
+export function friendlyDue(s: string, today = new Date()): string {
+  const due = parseDue(s);
+  if (!due) return s;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((due.getTime() - start.getTime()) / 86_400_000);
+  if (days === 0) return "Heute";
+  if (days === 1) return "Morgen";
+  if (days === -1) return "Gestern";
+  if (days > 1 && days < 7) return WEEKDAY[due.getDay()];
+  const day = `${due.getDate()}. ${MONTH[due.getMonth()]}`;
+  return due.getFullYear() === today.getFullYear() ? day : `${day} ${due.getFullYear()}`;
+}
+
 type Group = "late" | "today" | "week" | "later" | "none";
 const GROUPS: { id: Group; title: string }[] = [
   { id: "late", title: "Überfällig" },
@@ -294,7 +314,11 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
                     <Repeat size={13} aria-hidden /> {rhythmOf(t.text)}
                   </span>
                 )}
-                {t.due && <span className="task-due">{t.due}</span>}
+                {t.due && (
+                  <span className="task-due" title={t.due}>
+                    {friendlyDue(t.due)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

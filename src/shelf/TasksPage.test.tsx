@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import * as shelfApi from "../api/shelf";
 import type { MyTask } from "../api/types";
-import { TasksPage, groupOf } from "./TasksPage";
+import { TasksPage, friendlyDue, groupOf } from "./TasksPage";
 
 const app = vi.hoisted(() => ({
   openBook: vi.fn(),
@@ -332,5 +332,27 @@ describe("Erledigt in Meine Aufgaben", () => {
     });
     expect(api.forgetDone).toHaveBeenCalledWith("privat", "1");
     expect(screen.getByRole("button", { name: /Erledigt \(1\)/ })).toBeInTheDocument();
+  });
+});
+
+describe("friendlyDue", () => {
+  // Thursday, 10 December 2026
+  const today = new Date(2026, 11, 10, 15, 0);
+  it("says today, tomorrow and yesterday", () => {
+    expect(friendlyDue("10.12.2026", today)).toBe("Heute");
+    expect(friendlyDue("11.12.2026", today)).toBe("Morgen");
+    expect(friendlyDue("09.12.2026", today)).toBe("Gestern");
+  });
+  it("names the weekday within the coming week", () => {
+    expect(friendlyDue("12.12.2026", today)).toBe("Samstag");
+    expect(friendlyDue("16.12.2026", today)).toBe("Mittwoch");
+  });
+  it("gives day and month further out, the year only when it differs", () => {
+    expect(friendlyDue("17.12.2026", today)).toBe("17. Dez.");
+    expect(friendlyDue("03.12.2026", today)).toBe("3. Dez.");
+    expect(friendlyDue("05.01.2027", today)).toBe("5. Jan. 2027");
+  });
+  it("leaves text it cannot read as it is", () => {
+    expect(friendlyDue("bald", today)).toBe("bald");
   });
 });
