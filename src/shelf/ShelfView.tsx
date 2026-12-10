@@ -669,9 +669,12 @@ export function ShelfView() {
               <List size={17} />
             </button>
           </div>
-          <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: "createRegal" })}>
-            <Plus size={18} /> Regal erstellen
-          </button>
+          {/* Only where the Regale are shown; in Favoriten, Akten … it would lead elsewhere. */}
+          {sec === "shelf" && (
+            <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: "createRegal" })}>
+              <Plus size={18} /> Regal erstellen
+            </button>
+          )}
           <button
             type="button"
             className="btn-primary"

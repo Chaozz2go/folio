@@ -72,6 +72,9 @@ function MotifArt({ motif, ink }: { motif: Motif; ink: string }) {
   }
 }
 
+/** Letters of the title's longest word: the cover sets its title small enough that it fits whole. */
+export const longestWord = (title: string) => Math.max(1, ...title.split(/[\s/–-]+/).map((w) => [...w].length));
+
 const kapitel = (n: number) => `${n} Kapitel`;
 const seiten = (n: number) => (n === 1 ? "1 Seite" : `${n} Seiten`);
 
@@ -103,7 +106,9 @@ export function BookCover({ book, size, version, favorite }: Props) {
             <Icon size={22} strokeWidth={1.5} />
           </span>
         )}
-        <span className="book-cover-title">{book.title}</span>
+        <span className="book-cover-title" style={{ ["--longest" as string]: longestWord(book.title) }}>
+          {book.title}
+        </span>
         {size === "large" && book.subtitle && <span className="cover-subtitle">{book.subtitle}</span>}
         {size === "large" && src && <small>{`${kapitel(book.chapterCount)} · ${seiten(book.pageCount)}`}</small>}
       </div>

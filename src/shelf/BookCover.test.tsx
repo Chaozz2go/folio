@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { BookCover, motifFor } from "./BookCover";
+import { BookCover, longestWord, motifFor } from "./BookCover";
 import type { BookSummary } from "../api/types";
 
 vi.mock("../api/shelf", () => ({ fileUrl: (p: string) => `asset://${p}` }));
@@ -66,5 +66,14 @@ describe("BookCover", () => {
   it("appends a cache-busting version", () => {
     const { container } = render(<BookCover book={{ ...book, cover: "C:/R/Kochen/cover.png" }} size="mini" version={5} />);
     expect(container.querySelector("img")!.getAttribute("src")).toBe("asset://C:/R/Kochen/cover.png?v=5");
+  });
+});
+
+describe("longestWord", () => {
+  it("counts the letters of the longest word, also across hyphens and slashes", () => {
+    expect(longestWord("Betriebshandbuch")).toBe(16);
+    expect(longestWord("Persönliche Notizen")).toBe(11);
+    expect(longestWord("IT-Handbuch")).toBe(8);
+    expect(longestWord("")).toBe(1);
   });
 });
