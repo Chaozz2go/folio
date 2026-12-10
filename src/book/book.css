@@ -2486,7 +2486,7 @@ html.folio-fullscreen .book-pane:has(.book-fullscreen) {
 }
 
 .sb-lock.open {
-  color: var(--c-warn, #b7791f);
+  color: var(--c-warn-text);
 }
 
 .sb-overview {
@@ -2511,8 +2511,8 @@ html.folio-fullscreen .book-pane:has(.book-fullscreen) {
 }
 
 .sb-overview.active {
-  background: var(--c-accent-soft, #e3efe6);
-  border-color: var(--c-accent, #3d7a55);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .sb-overview-count {
