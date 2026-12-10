@@ -1,25 +1,30 @@
 import { requestComment } from "../comments/openComment";
 import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AtSign, Check, ChevronDown, ChevronRight, ListChecks, Plus, Repeat, Users, X } from "lucide-react";
+import { AtSign, CalendarClock, Check, ChevronDown, ChevronRight, ListChecks, Plus, Repeat, Users, X } from "lucide-react";
 import {
   addTask,
   completeTask,
   doneTasks,
   finishMention,
   forgetDone,
+  markReviewed,
   myMentions,
   myTasks,
   readPage,
   reopenDone,
+  reviewPages,
   teamMembers,
 } from "../api/shelf";
 import { TaskDialog } from "../tasks/TaskDialog";
 import { rhythmOf } from "../tasks/taskLine";
-import type { DoneTask, MyMention, MyTask } from "../api/types";
+import type { DoneTask, MyMention, MyTask, ReviewPage } from "../api/types";
+import { REVIEWS_CHANGED, dueText, reviewState, toCheck } from "../review/review";
+import { showDate } from "../runbook/runbook";
 import { markSeen, mentionKey, unseen } from "../ui/mentions";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { LibraryHeader } from "./LibraryPages";
+import "../review/review.css";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -91,8 +96,16 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       .then((list) => setPeople(Array.isArray(list) ? list : []))
       .catch(() => {});
   }, [creating]);
+  /** Pages the user should look over again (Prüfdatum due or soon). */
+  const [reviews, setReviews] = useState<ReviewPage[]>([]);
   const load = useCallback(() => {
     myTasks().then(setTasks, (e) => onError(errText(e)));
+    Promise.resolve()
+      .then(reviewPages)
+      .then(
+        (list) => setReviews(toCheck(Array.isArray(list) ? list : [])),
+        () => setReviews([]),
+      );
     Promise.resolve()
       .then(myMentions)
       .then(
@@ -113,6 +126,25 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
   };
   useEffect(load, [load]);
   useShelfChanged(() => load());
+  useEffect(() => {
+    window.addEventListener(REVIEWS_CHANGED, load);
+    return () => window.removeEventListener(REVIEWS_CHANGED, load);
+  }, [load]);
+
+  const reviewKey = (r: ReviewPage) => `${r.area}:${r.pageId}`;
+  /** The page still holds: its next Prüfdatum moves on. */
+  const checked = async (r: ReviewPage) => {
+    setBusy(reviewKey(r));
+    try {
+      await markReviewed(r.area, r.pageId);
+      setReviews((old) => old.filter((x) => reviewKey(x) !== reviewKey(r)));
+      window.dispatchEvent(new Event(REVIEWS_CHANGED));
+    } catch (e) {
+      onError(`Nicht als geprüft vermerkt: ${errText(e)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const grouped = useMemo(() => {
     const map = new Map<Group, MyTask[]>();
@@ -223,7 +255,7 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       <LibraryHeader
         icon={<ListChecks size={30} strokeWidth={1.4} />}
         title="Meine Aufgaben"
-        subtitle="Erwähnungen, Aufgaben für dich (@Name) und Aufgaben mit Datum aus deinen eigenen Büchern."
+        subtitle="Erwähnungen, Aufgaben für dich (@Name), Aufgaben mit Datum aus deinen eigenen Büchern und Seiten, die geprüft werden sollten."
         action={
           <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
             <Plus size={16} /> Neue Aufgabe
@@ -277,6 +309,44 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
                 </button>
                 <button type="button" className="task-seen" onClick={() => seen(m)}>
                   Gesehen
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {reviews.length > 0 && (
+        <section className="task-group task-reviews" aria-label="Seiten prüfen">
+          <h2>
+            Seiten prüfen <small>{reviews.length}</small>
+          </h2>
+          <ul>
+            {reviews.map((r) => (
+              <li key={reviewKey(r)}>
+                <CalendarClock size={15} className="task-mention-icon" aria-hidden="true" />
+                <button type="button" className="task-text" onClick={() => open(r)} title="Seite öffnen">
+                  <span>{r.pageTitle}</span>
+                  <small>
+                    {r.area === "team" && (
+                      <span className="task-team">
+                        <Users size={12} /> Team
+                      </span>
+                    )}
+                    {r.bookTitle}
+                    {r.checked && ` · zuletzt geprüft ${showDate(r.checked)}`}
+                  </small>
+                </button>
+                <span className={`task-review-due${reviewState(r.due) === "late" ? " late" : ""}`} title={showDate(r.due)}>
+                  {dueText(r.due)}
+                </span>
+                <button
+                  type="button"
+                  className="task-seen"
+                  disabled={busy === reviewKey(r)}
+                  title="Die Seite stimmt noch: das nächste Prüfdatum rückt einen Rhythmus weiter"
+                  onClick={() => void checked(r)}
+                >
+                  Geprüft
                 </button>
               </li>
             ))}

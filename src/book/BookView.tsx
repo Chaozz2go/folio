@@ -23,6 +23,7 @@ import { readFlag, writeFlag } from "../ui/prefs";
 import { lastPageKey, rememberPage } from "../ui/recent";
 import { markVisited } from "../team/visits";
 import { usePeople } from "../team/people";
+import { useReview } from "../review/useReview";
 
 const TREE_KEY = "folio.treeHidden";
 import { PaperEditor, type PaperEditorHandle } from "./PaperEditor";
@@ -247,6 +248,15 @@ export function BookView() {
       setError(`Runbook nicht angelegt: ${errText(e)}`);
     }
   }
+
+  const review = useReview({
+    area: team?.area ?? "privat",
+    openPageId: page?.id ?? null,
+    flush: flushAll,
+    reloadEditor: () => editorRef.current?.reload?.(),
+    people,
+    onError: setError,
+  });
 
   // Every way out of the page (links, page turns, the navigation on the left) saves it first.
   const { leave, followLink } = useLeave({
@@ -504,6 +514,7 @@ export function BookView() {
                         })()
                 }
                 onToggleRunbook={incidentBook ? undefined : (id, on) => void toggleRunbook(id, on)}
+                onSetReview={incidentBook || akteBook ? undefined : review.edit}
               />
             </OtherLocksContext.Provider>
           </CommentCountsContext.Provider>
@@ -602,11 +613,14 @@ export function BookView() {
                   onOpenRunbook={(href) => void followLink(href, systemsPageId, true)}
                   onOpenPage={(id) => void leave(() => openBook(bookOfPage(id), id, { newTab: true }))}
                   onCreateRunbook={setNewRunbookFor}
+                  onReviewEdit={() => review.edit(page.id, page.title)}
+                  onReviewChecked={() => review.checked(page.id)}
                   onError={setError}
                 />
               )}
             />
           )}
+          {review.dialog}
           {newRunbookFor && (
             <NewRunbookDialog
               system={newRunbookFor}

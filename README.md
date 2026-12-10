@@ -77,7 +77,8 @@ Folio läuft unter **Windows** und **Linux**.
 - **Meine Aufgaben:** alle offenen Checkboxen, die dich nennen (`@Name` oder `— Name bis 15.12.2026`), nach Fälligkeit sortiert und direkt abhakbar. Dazu **Erwähnungen** aus Text, Zeitlinien und Kommentaren.
 - **Neue Aufgabe** per Formular (für wen, fällig am, Wiederholung), ohne ein Buch zu wählen; im Editor über `/` → „Aufgabe für jemanden …“. Aufgaben mit `@Name` verschwinden beim Abhaken aus dem Buch.
 - **Wiederkehrende Aufgaben** (mit 🔁 gekennzeichnet): `- [ ] Backup-Band wechseln jeden Montag bis 07.12.2026` kommt nach dem Abhaken mit dem nächsten Termin wieder (`täglich`, `wöchentlich`, `monatlich`, `jährlich`, `jeden Montag`, `alle 3 Monate` …).
-- **Glocke:** Erwähnungen, fällige Aufgaben und Hinweise zu den Sicherungen an einer Stelle.
+- **Prüfdatum für Seiten:** Rechtsklick → „Prüfdatum festlegen…“ (alle 3, 6, 12 oder 24 Monate, mit Verantwortlichem). Fällige Seiten stehen unter „Meine Aufgaben“ und in der Glocke; **Geprüft** schiebt das nächste Datum weiter. So veralten Anleitungen nicht unbemerkt.
+- **Glocke:** Erwähnungen, fällige Aufgaben, zu prüfende Seiten und Hinweise zu den Sicherungen an einer Stelle.
 - **Schnellnotiz:** `Strg + Alt + N` – auch aus anderen Programmen – öffnet die Notizseite des Tages im Buch „Eingang“.
 - **Seitenvorlagen:** unter „Vorlagen“ anlegen oder eine Seite per Rechtsklick als Vorlage speichern.
 - **Beliebige Dateien** (Excel, ZIP, Skripte …) auf ein Kapitel ziehen: Sie stehen in der Kapitelleiste wie Seiten, mit Vorschau.

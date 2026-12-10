@@ -37,6 +37,7 @@ vi.mock("../api/shelf", () => ({
   quickNote: vi.fn(),
   myTasks: vi.fn(),
   myMentions: vi.fn(() => Promise.resolve([])),
+  reviewPages: vi.fn(() => Promise.resolve([])),
   createGuideBook: vi.fn(),
   finishSetup: vi.fn(),
 }));

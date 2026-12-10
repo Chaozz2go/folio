@@ -28,6 +28,7 @@ import type {
   Edit,
   BackupInfo,
   Runbook,
+  ReviewPage,
   DocList,
   AkteView,
   MigrateResult,
@@ -346,3 +347,10 @@ export const saveStamped = (pageId: string, bytes: Uint8Array, stamp: StampInfo,
   upload<string>("save_stamped", bytes, { "x-page-id": pageId, "x-stamp": JSON.stringify(stamp), "x-base": base });
 /** Takes the stamp off the file with the fingerprint `base` (the original goes back). Returns the new fingerprint. */
 export const removeStamp = (pageId: string, base: string) => invoke<string>("remove_stamp", { pageId, base });
+
+/** Every page with a Prüfdatum, from the own books and the team's. */
+export const reviewPages = () => invoke<ReviewPage[]>("review_pages");
+/** Gives a page of the open shelf a check every `months` (`null`: none any more). */
+export const setReview = (pageId: string, months: number | null, owner: string) => invoke<void>("set_review", { pageId, months, owner });
+/** Notes that the user checked the page today; the next check moves on by its rhythm. */
+export const markReviewed = (area: Area, pageId: string) => invoke<void>("mark_reviewed", { area, pageId });

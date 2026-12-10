@@ -398,3 +398,23 @@ export interface DoneTask {
   /** When (ms). */
   done: number;
 }
+
+/** A page with a Prüfdatum ("pruefen_bis" in its front matter). */
+export interface ReviewPage {
+  area: Area;
+  pageId: string;
+  bookId: string;
+  bookTitle: string;
+  pageTitle: string;
+  /** `YYYY-MM-DD`. */
+  due: string;
+  /** Months between two checks. */
+  months: number;
+  /** Who looks after the page, or empty. */
+  owner: string;
+  /** Last checked (`YYYY-MM-DD`), or empty. */
+  checked: string;
+  checkedBy: string;
+  /** It names the user as responsible, or nobody. */
+  mine: boolean;
+}
