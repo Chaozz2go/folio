@@ -142,12 +142,15 @@ function StatusRing({ counts, total }: { counts: [string, number][]; total: numb
   );
 }
 
+/** Stays the same object while loading, so what is computed from it is not redone every render. */
+const NOTHING_FOUND: Found[] = [];
+
 /** All incident books of the area at a glance: what runs, what was fixed, where to look. */
 export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; onNewBook(): void }) {
   const { openBook, requestLeave } = useApp();
   // null while loading: no all-clear before anything was read.
   const [loaded, setLoaded] = useState<Found[] | null>(null);
-  const found = loaded ?? [];
+  const found = loaded ?? NOTHING_FOUND;
   const [failed, setFailed] = useState<string[]>([]);
   const [runbooks, setRunbooks] = useState<Runbook[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -261,6 +264,8 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
     return () => {
       live = false;
     };
+    // By page: the list is rebuilt on every search keystroke, the chosen incident stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.incident.pageId, reload]);
 
   const phaseCounts: [string, number][] = PHASES.map((p) => [p.id, found.filter((f) => phaseOf(f.incident.status) === p.id).length]);

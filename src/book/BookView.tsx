@@ -148,7 +148,7 @@ export function BookView() {
   const page = book ? (allPages(book).find((p) => p.id === pageId) ?? null) : null;
 
   // What this half read ahead is let go when it shows another book or closes.
-  useEffect(() => () => keep(cacheOwner, []), [bookId]);
+  useEffect(() => () => keep(cacheOwner, []), [bookId, cacheOwner]);
   // "Was ist neu?": what the others changed counts as seen once the book was open.
   useEffect(() => {
     if (!bookId) return;
@@ -159,6 +159,8 @@ export function BookView() {
   useEffect(() => {
     if (!paneKey || !book) return;
     setTabTitle?.(paneKey, page?.title ?? book.summary.title, book.summary.color, book.summary.title);
+    // Only when a shown name or colour changes, not with every reload of the book.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paneKey, bookId, book?.summary.title, book?.summary.color, page?.title]);
 
   // Turning pages in the order of the sidebar; the pages before and after are read ahead.
@@ -172,7 +174,9 @@ export function BookView() {
     );
     if (around.next) prefetch(around.next, "start");
     if (around.prev) prefetch(around.prev, "end");
-  }, [page?.id, around.prev?.id, around.next?.id, aheadGen]);
+    // By id: a reload of the book (new objects, same pages) reads nothing ahead again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page?.id, around.prev?.id, around.next?.id, aheadGen, cacheOwner]);
 
   const { bookmarks, toggleBookmark } = useBookmarks(book, setBook, bookIdRef, shelfPath, bookId, setError);
   // Side by side each half is narrow: the page details (outline, backlinks …) start closed there.

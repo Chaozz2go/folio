@@ -64,7 +64,7 @@ function Palette({ onClose }: { onClose(): void }) {
     }
   };
   const catalog = useRef<Promise<BookSummary[]> | null>(null);
-  const names = async (q: string, scope: typeof mode): Promise<SearchHit[]> => {
+  const names = useCallback(async (q: string, scope: Mode): Promise<SearchHit[]> => {
     catalog.current ??= scanShelf().catch((e) => {
       catalog.current = null;
       throw e;
@@ -92,7 +92,7 @@ function Palette({ onClose }: { onClose(): void }) {
         exact: true,
         words: [],
       }));
-  };
+  }, []);
   const [hits, setHits] = useState<SearchHit[]>([]);
   /** The trimmed query `hits` belong to (null: no result yet). */
   const [answered, setAnswered] = useState<string | null>(null);
@@ -135,7 +135,7 @@ function Palette({ onClose }: { onClose(): void }) {
       );
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [trimmed, mode]);
+  }, [trimmed, mode, names]);
 
   useEffect(() => {
     const el = listRef.current?.querySelectorAll('[role="option"]')[selected];

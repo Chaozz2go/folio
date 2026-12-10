@@ -28,9 +28,12 @@ function headingElement(editor: Editor, pos: number): HTMLElement | null {
   return dom instanceof HTMLElement ? dom : null;
 }
 
+/** Stays the same object, so an empty page does not restart the scroll watch on every render. */
+const NO_HEADINGS: ReturnType<typeof headingsOf> = [];
+
 /** The headings of the page in the side panel: click to jump, the current section is highlighted. */
 export function Outline({ editor }: { editor: Editor }) {
-  const headings = useEditorState({ editor, selector: ({ editor: e }) => headingsOf(e) }) ?? [];
+  const headings = useEditorState({ editor, selector: ({ editor: e }) => headingsOf(e) }) ?? NO_HEADINGS;
   const [active, setActive] = useState(0);
 
   // Highlight the section in view while the page scrolls.

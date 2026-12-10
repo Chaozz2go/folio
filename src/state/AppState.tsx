@@ -96,12 +96,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [onShelf, setOnShelf] = useState<{ section?: ShelfSection } | null>({ section: startSection() });
   const [tabs, setTabs] = useState<Tabs>(NO_TABS);
   const front = tabs.tabs.find((t) => t.key === tabs.active) ?? null;
+  const frontBookId = front?.bookId ?? null;
+  const frontPageId = front?.pageId ?? null;
   const view: View = useMemo(
     () =>
-      onShelf || !front
+      onShelf || frontBookId === null
         ? { kind: "shelf", ...(onShelf?.section ? { section: onShelf.section } : {}) }
-        : { kind: "book", bookId: front.bookId, pageId: front.pageId },
-    [onShelf, front?.bookId, front?.pageId],
+        : { kind: "book", bookId: frontBookId, pageId: frontPageId },
+    [onShelf, frontBookId, frontPageId],
   );
   const [team, setTeam] = useState<TeamInfo | null>(null);
   const refreshTeam = useCallback(async () => {
@@ -328,11 +330,13 @@ export function useShelfChanged(cb: (ids: string[]) => void) {
 export function Pane({ tabKey, active, children }: { tabKey: string; active: boolean; children: ReactNode }) {
   const app = useApp();
   const tab = app.tabs?.tabs.find((t) => t.key === tabKey);
+  const tabBookId = tab?.bookId ?? null;
+  const tabPageId = tab?.pageId ?? null;
   const { openBook, openInHalf, setGuardOf, setCloser, requestLeave, openShelf } = app;
   const value = useMemo<AppContextValue>(
     () => ({
       ...app,
-      view: tab ? { kind: "book", bookId: tab.bookId, pageId: tab.pageId } : app.view,
+      view: tabBookId !== null ? { kind: "book", bookId: tabBookId, pageId: tabPageId } : app.view,
       openBook: (bookId, pageId = null, opts) => {
         if (opts?.newTab || opts?.beside) openBook(bookId, pageId, opts);
         // In this half's own tab: nothing else comes to the front, and a closed tab stays closed.
@@ -346,7 +350,7 @@ export function Pane({ tabKey, active, children }: { tabKey: string; active: boo
       paneActive: active,
       paneSplit: !!app.tabs?.split,
     }),
-    [app, tab?.bookId, tab?.pageId, tabKey, active, openBook, openInHalf, setGuardOf, setCloser, requestLeave, openShelf],
+    [app, tabBookId, tabPageId, tabKey, active, openBook, openInHalf, setGuardOf, setCloser, requestLeave, openShelf],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

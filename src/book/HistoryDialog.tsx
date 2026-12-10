@@ -49,6 +49,8 @@ export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Pr
       },
       (e) => setError(errText(e)),
     );
+    // `initial` only picks the version shown first; choosing another must not be undone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId]);
 
   useEffect(() => {

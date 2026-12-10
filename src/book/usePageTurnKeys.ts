@@ -24,6 +24,8 @@ export function useFullscreenArrows(
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // `turnRef` is a ref (always the same); of the page only which one and its kind count.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, paneActive, page?.id, page?.kind, canEdit]);
 }
 

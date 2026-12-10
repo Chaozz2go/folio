@@ -36,7 +36,7 @@ export function LinkPicker({ fromPageId, onPick, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fromPageId]);
 
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
