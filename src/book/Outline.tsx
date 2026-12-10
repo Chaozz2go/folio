@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
+import { scrollBehavior } from "../ui/motion";
 
 interface Heading {
   level: number;
@@ -62,7 +63,7 @@ export function Outline({ editor }: { editor: Editor }) {
               title={h.text}
               className={i === active ? "on" : undefined}
               onClick={() => {
-                headingElement(editor, h.pos)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                headingElement(editor, h.pos)?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
                 setActive(i);
               }}
             >
