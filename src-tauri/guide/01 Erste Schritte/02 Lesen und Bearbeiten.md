@@ -24,6 +24,7 @@ Im **Team-Bereich** sperrt Bearbeiten die Seite für die anderen, bis du **Ferti
 - **Fokusmodus:** Über **…** oben rechts. Nur noch die Seite, nichts lenkt ab.
 - **Vollbild:** `F11` oder das Pfeil-Symbol oben rechts neben **Exportieren**, in jedem Buch. Das Fenster füllt den ganzen Bildschirm, zu sehen ist nur die Seite. `←` und `→` blättern, in PDFs und E-Books Seite für Seite; am Ende geht es zur nächsten Seite des Buchs. Fährst du mit der Maus an den oberen Rand, erscheint eine Leiste mit Titel, Blättern und **Vollbild beenden**. `Esc` oder noch einmal `F11` beendet es.
 - **Hell oder dunkel:** Das Symbol oben rechts in der Titelleiste wechselt zwischen Automatisch, Hell und Dunkel.
+- **Weniger Bewegung:** Sind in Windows die **Animationseffekte** ausgeschaltet (Einstellungen → Barrierefreiheit → Visuelle Effekte), lässt auch Folio Umblättern, Einblenden und weiches Scrollen weg.
 
 ## Blättern
 
@@ -45,9 +46,15 @@ Einen **neuen Tab** gibt es nur, wenn du ihn willst – oder wenn du sonst dein 
 
 Die Tabs stehen oben über allem und wechseln wie im Browser, auch zurück aus dem Bücherregal. Mausrad-Klick oder × schließt einen Tab.
 
-### Zwei Bücher nebeneinander
+### Zwei Seiten nebeneinander
 
-Rechtsklick auf einen Tab → **Nebeneinander anzeigen** zeigt ihn rechts neben dem aktuellen, zum Beispiel ein Runbook neben dem Incident. Ein Klick in eine Hälfte macht sie aktiv: Tastenkürzel, Suchen in der Seite und Blättern wirken nur dort. **Nebeneinander beenden** steht oben rechts in der Tab-Leiste.
+Manchmal brauchst du zwei Dinge gleichzeitig vor Augen, zum Beispiel ein Runbook neben dem Incident oder eine Anleitung neben dem Server-Logbuch. Dafür gibt es **Nebeneinander**:
+
+- **Aus der Kapitelleiste:** Rechtsklick auf eine Seite → **Nebeneinander öffnen**. Sie erscheint rechts neben der Seite, die du gerade liest.
+- **Aus dem Bücherregal oder von der Startseite:** Rechtsklick auf ein Buch → **Nebeneinander öffnen**.
+- **Aus der Tab-Leiste:** Fährst du mit der Maus über einen Tab, der gerade nicht zu sehen ist, erscheint ein kleines Spalten-Symbol; ein Klick holt ihn neben den vorderen. Oder Rechtsklick auf den Tab → **Nebeneinander anzeigen**.
+
+Ein Klick in eine Hälfte macht sie aktiv: Tastenkürzel, Suchen in der Seite und Blättern wirken nur dort. **Nebeneinander beenden** steht oben rechts in der Tab-Leiste.
 
 ## Im Explorer öffnen
 

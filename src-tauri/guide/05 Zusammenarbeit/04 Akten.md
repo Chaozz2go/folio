@@ -14,9 +14,12 @@ Welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen, 
 
 - Die Reihenfolge der Zeilen ist die Reihenfolge in jeder Akte. Verschiebst du eine Zeile, sortiert Folio die Akten beim nächsten Öffnen neu.
 - Eine Seite wird zur Dokumentliste über die rechte Maustaste in der Kapitelleiste: **Als Dokumentliste markieren**.
-- Gibt es noch keine Liste, legt **Beispiel-Liste anlegen** in einer Akte eine im Buch „Vorgaben“ an.
+- Gibt es noch keine Liste, legt **Beispiel-Liste anlegen** in einer Akte eine im Buch **Akten-Vorgaben** an.
 
-Legt Folio das Buch **Vorgaben** mit der Beispiel-Liste an, ist es gleich gesperrt, damit niemand aus Versehen eine Liste ändert. Zum Ändern einfach bearbeiten und **Für diesmal entsperren** bestätigen.
+Das Buch **Akten-Vorgaben** gehört zu den Akten: Es hält die Dokumentlisten, nach denen jede Akte sortiert wird. Legt Folio es mit der Beispiel-Liste an, ist es gleich gesperrt, damit niemand aus Versehen eine Liste ändert. Zum Ändern einfach bearbeiten und **Für diesmal entsperren** bestätigen. In älteren Versionen hieß es nur „Vorgaben“; Folio benennt es beim Öffnen des Regals einmal um, der Ordner auf der Festplatte und alle Akten bleiben dabei, wie sie sind.
+
+> [!NOTE]
+> **Akten-Vorgaben** sind etwas anderes als die [Vorlagen](../03%20Finden%20und%20Ordnen/03%20Vorlagen.md): Vorlagen sind Muster für neue Seiten, die Akten-Vorgaben legen fest, welche Dokumente in eine Akte gehören.
 
 ## Eine Akte anlegen
 

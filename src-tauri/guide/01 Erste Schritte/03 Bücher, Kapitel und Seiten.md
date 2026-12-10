@@ -26,7 +26,7 @@ Die Seiten **Incidents**, **Akten**, **Logbuch** und **Hefte** links zeigen nur 
 
 ## Buch sperren
 
-Bücher, die sich selten ändern sollen, etwa die Dokumentlisten im Buch **Vorgaben**, lassen sich gegen Versehen sperren: im Menü **…** des Buchs (im Bücherregal oder oben in der Kapitelleiste) auf **Buch sperren**. Ein kleines Schloss zeigt die Sperre an.
+Bücher, die sich selten ändern sollen, etwa die Dokumentlisten im Buch **Akten-Vorgaben**, lassen sich gegen Versehen sperren: im Menü **…** des Buchs (im Bücherregal oder oben in der Kapitelleiste) auf **Buch sperren**. Ein kleines Schloss zeigt die Sperre an.
 
 Lesen, Suchen, Kommentieren und Drucken gehen wie immer. Wer den Text bearbeiten, Seiten anlegen, umbenennen, verschieben oder löschen oder Dateien hineinziehen will, wird zuerst gefragt. **Für diesmal entsperren** gibt das Buch frei, bis du es verlässt; danach ist es wieder gesperrt. Ganz aufheben lässt sich die Sperre im selben Menü. Im Team gilt die Sperre für alle; sie schützt vor Versehen, ist aber keine Rechteverwaltung.
 
@@ -52,7 +52,7 @@ Mehrere Bücher lassen sich zu einem **Regal** zusammenfassen, zum Beispiel „A
 - **Word-Datei übernehmen:** Beim Bearbeiten unter einem Kapitel auf **Word importieren…**. Überschriften, Listen, Tabellen und Bilder kommen mit; der Text wird bearbeitbar und durchsuchbar. Hat das Dokument Überschriften, bietet Folio an, es aufzuteilen: eine Seite je Überschrift 1 (oder feiner, je Überschrift 2 oder 3), oder ein Kapitel je Überschrift 1 mit einer Seite je Überschrift 2. Eine Vorschau zeigt die Titel der neuen Seiten; **Alles auf eine Seite** lässt es beisammen. Ziehst du eine .docx-Datei auf ein Kapitel, fragt Folio, ob sie eine Seite werden oder als Datei liegen bleiben soll.
 - **Lange Seite aufteilen:** Rechtsklick auf eine Seite, **An Überschriften aufteilen…**. Die Seite behält den Teil bis zur ersten Überschrift (oder heißt danach), die übrigen Abschnitte werden neue Seiten direkt dahinter. Große Dokumente lesen und bearbeiten sich so leichter.
 - **Beliebige Dateien ablegen:** Excel-Tabellen, ZIP-Archive, Bilder, Skripte und alles andere einfach auf ein Kapitel ziehen oder beim Bearbeiten unter einem Kapitel auf **Datei ablegen…** klicken. Die Datei liegt dann im Ordner des Kapitels und steht in der Kapitelleiste wie eine Seite, mit ihrer Endung dahinter. Ein Klick zeigt sie an (Bilder, Musik, Videos und Textdateien sogar mit Vorschau), **Öffnen** startet sie mit dem passenden Programm. Sortieren, Umbenennen, Verschieben und Löschen gehen wie bei Seiten.
-- **PDF als Seite:** Beim Bearbeiten unter einem Kapitel auf **PDF importieren…**. PDFs lassen sich direkt im Buch lesen und durchsuchen.
+- **PDF als Seite:** Beim Bearbeiten unter einem Kapitel auf **PDF importieren…**. PDFs lassen sich direkt im Buch lesen und durchsuchen. Willst du den Text bearbeiten, legt **Als Text übernehmen** oben in der PDF-Ansicht eine neue Seite „… (Text)“ direkt dahinter an; die PDF bleibt, wie sie ist.
 - **Notizen aus Obsidian, Joplin und anderen Programmen:** Unter **Einstellungen → Allgemein → Notizen übernehmen** wählst du einen Ordner mit Markdown-Notizen, etwa einen Obsidian-Vault oder einen Joplin-Export („Markdown + Front Matter“). Folio legt daraus ein neues Buch an: Jeder Unterordner wird ein Kapitel, jede Notiz eine Seite. `[[Verweise]]` zwischen Notizen werden Folio-Verweise, Bilder und Anhänge kommen mit, Tags werden Schlagwörter. Der Ordner selbst bleibt unverändert.
 
 > [!NOTE]

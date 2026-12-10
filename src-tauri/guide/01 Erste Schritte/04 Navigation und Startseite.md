@@ -15,6 +15,9 @@ Links steht die **Navigation**, oben die **Kopfzeile**. Von hier aus erreichst d
 | **Hefte**          | Zeitschriften und E-Books (gibt es nur ein Hefte-Buch, öffnet es sich direkt)            |
 | **Team-Übersicht** | Nur im Team-Bereich: wer dabei ist, was sich getan hat, was offen ist                    |
 | **Favoriten**      | Deine markierten Bücher; der Pfeil klappt die Liste auf und zu                           |
+| **Vorlagen**       | Seitenvorlagen ansehen, anlegen und bearbeiten                                           |
+| **Papierkorb**     | Gelöschtes der letzten 30 Tage, zum Zurückholen                                          |
+| **Einstellungen**  | Name, Ordner, Sicherungen, Protokoll, Tastenkürzel und die installierte Version          |
 
 Ganz oben wechselst du zwischen **Privat** und **Team**. Der Doppelpfeil klappt die Navigation schmal, dann bleiben nur die Symbole.
 
@@ -38,12 +41,12 @@ Folio startet hier. Sie zeigt nur, was es gerade wirklich gibt; leere Karten ble
 
 - **Suche** (`Strg + K`): in allen Büchern, auch in PDFs
 - **Schnellnotiz** (`Strg + Alt + N`): ein Gedanke, sofort festgehalten. Die Tasten gehen auch in anderen Programmen, etwa mitten in Outlook: Folio kommt nach vorn und öffnet die Notizseite.
-- **Glocke:** Erwähnungen, fällige Aufgaben und Hinweise zu den Sicherungen. Ein Punkt zeigt, dass es etwas Neues gibt. Ein Klick auf einen Eintrag führt direkt dorthin.
-- **Hilfe:** öffnet dieses Buch
+- **Glocke:** Erwähnungen, fällige Aufgaben, Seiten, die geprüft werden sollten, Hinweise zu den Sicherungen und neue Folio-Versionen. Ein Punkt zeigt, dass es etwas Neues gibt. Ein Klick auf einen Eintrag führt direkt dorthin.
+- **Hilfe:** öffnet dieses Buch (gibt es keins mehr, legt Folio es neu an)
 
 ## Tabs
 
-Ein Buch öffnet sich normalerweise im selben Tab. Mit `Strg` + Klick (oder über das Menü **In neuem Tab öffnen**) bekommst du einen zweiten Tab, zum Beispiel für ein Runbook neben dem Incident. Ein Rechtsklick auf einen Tab zeigt **Nebeneinander anzeigen**.
+Ein Buch öffnet sich normalerweise im selben Tab. Mit `Strg` + Klick (oder über das Menü **In neuem Tab öffnen**) bekommst du einen zweiten Tab, zum Beispiel für ein Runbook neben dem Incident. Zwei Seiten oder Bücher gleichzeitig zeigt **Nebeneinander öffnen** im Rechtsklick-Menü einer Seite oder eines Buchs; mehr unter [Lesen und Bearbeiten](../01%20Erste%20Schritte/02%20Lesen%20und%20Bearbeiten.md).
 
 ## Einrichtung
 
