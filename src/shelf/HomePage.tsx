@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, BookOpen, Clock, FileText, ListChecks, Plus, TriangleAlert, Users } from "lucide-react";
+import { ArrowRight, Clock, FileText, ListChecks, Plus, TriangleAlert, Users } from "lucide-react";
 import { activityLog, completeTask, listIncidents, myTasks, teamChanges } from "../api/shelf";
 import type { ActivityEntry, BookSummary, Incident, MyTask, TeamChange } from "../api/types";
 import { useApp, useShelfChanged, type ShelfSection } from "../state/AppState";
@@ -61,18 +61,24 @@ function Card({
   Icon,
   more,
   wide,
+  plain,
+  className,
   children,
 }: {
   title: string;
-  Icon: typeof Clock;
+  Icon?: typeof Clock;
   more?: [string, () => void];
   wide?: boolean;
+  /** Without a frame: for areas whose content (covers, tiles) brings its own shape. */
+  plain?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
+  const cls = ["home-card", wide && "wide", plain && "plain", className].filter(Boolean).join(" ");
   return (
-    <section className={`home-card${wide ? " wide" : ""}`} aria-label={title}>
+    <section className={cls} aria-label={title}>
       <header>
-        <Icon size={20} strokeWidth={1.6} />
+        {Icon && <Icon size={20} strokeWidth={1.6} />}
         <h2>{title}</h2>
         {more && (
           <button type="button" className="home-more" onClick={more[1]}>
@@ -237,8 +243,8 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
             {area === "team" ? "Euer gemeinsames Regal: was ansteht und was sich getan hat." : "Dein Wissens- und Dokumentationsportal."}
           </p>
         </div>
-        <button type="button" className="btn-primary" onClick={onNewBook}>
-          <Plus size={18} />
+        <button type="button" className="home-new-book" onClick={onNewBook}>
+          <Plus size={16} />
           Neues Buch
         </button>
       </div>
@@ -252,23 +258,30 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
       )}
       <div className="home-grid">
         {reading.length > 0 && (
-          <Card title="Weiterlesen" Icon={BookOpen} wide>
+          <Card title="Weiterlesen" wide plain>
             <div className="home-reading">
-              {reading.map((p) => {
+              {reading.map((p, i) => {
                 const b = bookOf(p.bookId);
+                const chapter = placeOf(p.pageId).crumb.split(" › ")[1];
                 return (
-                  <button type="button" key={p.pageId} className="home-read" onClick={() => open(p.bookId, p.pageId)}>
+                  <button
+                    type="button"
+                    key={p.pageId}
+                    className={`home-read${i === 0 ? " first" : ""}`}
+                    title={`${b?.title ?? p.bookTitle} › ${chapter} › ${p.title}`}
+                    onClick={() => open(p.bookId, p.pageId)}
+                  >
                     {b && (
                       <span className="home-cover small">
                         <BookCover book={b} size="large" />
                       </span>
                     )}
                     <span className="home-text">
-                      <strong>{b?.title ?? p.bookTitle}</strong>
-                      <small>
-                        {placeOf(p.pageId).crumb.split(" › ")[1]} › {p.title}
-                      </small>
+                      <small className="home-read-book">{b?.title ?? p.bookTitle} ›</small>
+                      <strong>{p.title}</strong>
+                      {chapter && <small>{chapter}</small>}
                     </span>
+                    <ArrowRight className="home-read-go" size={20} strokeWidth={1.6} />
                   </button>
                 );
               })}
@@ -276,7 +289,7 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
           </Card>
         )}
         {dueTasks.length > 0 && (
-          <Card title="Meine Aufgaben" Icon={ListChecks} more={["Alle Aufgaben", () => go("tasks")]}>
+          <Card title="Meine Aufgaben" Icon={ListChecks} more={["Alle Aufgaben", () => go("tasks")]} className="home-tasks">
             <ul className="home-list">
               {dueTasks.map((t) => {
                 const g = groupOf(t);
@@ -289,7 +302,7 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
                       disabled={busy !== null}
                       onChange={() => void tick(t)}
                     />
-                    <button type="button" onClick={() => openTask(t)}>
+                    <button type="button" title={t.text} onClick={() => openTask(t)}>
                       <span className="home-text">
                         <strong>{t.text}</strong>
                         <small>{t.bookTitle}</small>
@@ -374,7 +387,7 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
           </Card>
         )}
         {books.length > 0 && (
-          <Card title="Meine Bücher" Icon={BookOpen} more={["Bücherregal öffnen", () => go("shelf")]} wide>
+          <Card title="Meine Bücher" more={["Bücherregal öffnen", () => go("shelf")]} wide plain>
             <div className="home-books">
               {myBooks.map((b) => (
                 <button
@@ -396,10 +409,6 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
                   <span>{b.title}</span>
                 </button>
               ))}
-              <button type="button" className="home-book home-book-new" aria-label="Buch anlegen" onClick={onNewBook}>
-                <Plus size={22} />
-                <span>Buch anlegen</span>
-              </button>
             </div>
           </Card>
         )}

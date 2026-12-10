@@ -184,7 +184,7 @@ describe("HomePage", () => {
     expect(team.textContent).toContain("Lisa Meier hat „CRL“ geändert");
   });
 
-  it("shows my books, favourites first, and a tile for a new one", async () => {
+  it("shows my books, favourites first, and no extra tile for a new one", async () => {
     const now = Date.now();
     const onNewBook = await show([
       book("Alt", { modified: now - 9e6 }),
@@ -196,7 +196,9 @@ describe("HomePage", () => {
     expect(covers.map((b) => b.getAttribute("aria-label"))).toEqual(["Lieb", "Neu", "Alt"]);
     fireEvent.click(covers[1]);
     expect(app.openBook).toHaveBeenCalledWith("Neu");
-    fireEvent.click(within(shelf).getByRole("button", { name: "Buch anlegen" }));
+    // A new book is the quiet action next to the greeting, not a tile among the books.
+    expect(within(shelf).queryByRole("button", { name: "Buch anlegen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Neues Buch" }));
     expect(onNewBook).toHaveBeenCalled();
   });
 
