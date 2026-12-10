@@ -276,7 +276,7 @@ pub fn set_cover(root: &Path, book_id: &str, src: &Path) -> Result<BookSummary> 
         return Err(invalid("cover image", &src.to_string_lossy()));
     }
     // Copy first, so a failing copy never costs the existing cover.
-    let tmp = dir.join(format!("{target}.buchapp-tmp"));
+    let tmp = dir.join(format!("{target}.{}.buchapp-tmp", crate::shelf::fsutil::temp_token()));
     if let Err(e) = fs::copy(src, &tmp) {
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
