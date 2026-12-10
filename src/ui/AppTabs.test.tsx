@@ -46,7 +46,7 @@ function Half({ name, log }: { name: string; log: string[] }) {
       next();
     });
     return () => setLeaveGuard(null);
-  }, [setLeaveGuard]);
+  }, [setLeaveGuard, log, name]);
   return (
     <section data-testid={`half-${name}`} data-active={paneActive ? "ja" : "nein"}>
       {view.kind === "book" ? view.bookId : ""}
