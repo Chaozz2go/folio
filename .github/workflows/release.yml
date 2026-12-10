@@ -120,3 +120,21 @@ jobs:
           $zip = "Folio_${version}_portable.zip"
           Compress-Archive -Path "$dir/*" -DestinationPath $zip -Force
           gh release upload "$env:TAG" $zip --clobber
+
+  # Prüfsummen aller Downloads: Da Folio nicht signiert ist, kann so jeder nachsehen,
+  # ob sein Download unverändert ist (PowerShell: Get-FileHash .\Datei).
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir dl && cd dl
+          gh release download "$TAG" --clobber
+          rm -f SHA256SUMS.txt
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
