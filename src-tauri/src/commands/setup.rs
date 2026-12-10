@@ -212,6 +212,8 @@ pub fn open_shelf(app: &AppHandle, state: &AppState, path: PathBuf) {
     if let Ok(mut root) = state.root.lock() {
         *root = Some(path.clone());
     }
+    // Older shelves: the book with the Akten's document lists gets its clearer name.
+    shelf::akte::rename_old_presets(&path);
     rebuild_index(state, &path);
     // The Papierkorb forgets what is older than 30 days.
     shelf::ops::purge_old_deleted(&path, locks::now_ms());

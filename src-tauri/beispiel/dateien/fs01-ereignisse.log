@@ -1,0 +1,15 @@
+2026-12-01 22:00:04  Information  Sicherung gestartet (Auftrag "FS01 täglich")
+2026-12-01 22:41:17  Information  Sicherung beendet, 184 GB, Dauer 41 Minuten
+2026-12-02 07:58:31  Information  Benutzeranmeldungen: 23 Sitzungen
+2026-12-02 11:12:09  Warnung      Laufwerk D: nur noch 12 % frei
+2026-12-02 22:00:03  Information  Sicherung gestartet (Auftrag "FS01 täglich")
+2026-12-02 22:43:50  Information  Sicherung beendet, 186 GB, Dauer 43 Minuten
+2026-12-03 09:30:44  Warnung      Antwortzeit der Freigabe \\fs01\daten über 2 Sekunden
+2026-12-03 09:31:02  Information  Dienst "LanmanServer" läuft
+2026-12-03 14:05:19  Fehler       Anmeldung von 10.0.99.23 fehlgeschlagen (VPN)
+2026-12-03 22:00:05  Information  Sicherung gestartet (Auftrag "FS01 täglich")
+2026-12-03 22:44:12  Information  Sicherung beendet, 187 GB, Dauer 44 Minuten
+2026-12-04 08:15:00  Information  Windows-Updates installiert, Neustart geplant
+2026-12-04 19:00:12  Information  Neustart abgeschlossen
+2026-12-04 22:00:04  Information  Sicherung gestartet (Auftrag "FS01 täglich")
+2026-12-04 22:39:58  Information  Sicherung beendet, 187 GB, Dauer 39 Minuten

@@ -379,6 +379,17 @@ pub async fn create_guide_book(state: State<'_, AppState>) -> Result<BookSummary
     indexed(&state, &[&id], Ok(book))
 }
 
+/// Puts the sample book "Beispiel-Handbuch" on the shelf.
+#[tauri::command]
+pub async fn create_sample_book(state: State<'_, AppState>) -> Result<BookSummary, String> {
+    let root = root_of(&state)?;
+    let book = s(shelf::guide::create_sample(&root))?;
+    mark_own(&state, &book.id);
+    let book = into_regal(&state, &root, book, None)?;
+    let id = book.id.clone();
+    indexed(&state, &[&id], Ok(book))
+}
+
 #[tauri::command]
 pub async fn set_favorite(
     state: State<'_, AppState>,

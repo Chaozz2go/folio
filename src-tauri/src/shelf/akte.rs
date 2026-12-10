@@ -20,6 +20,12 @@ use super::{BookSummary, Result, ShelfError};
 pub const KIND: &str = "akte";
 pub const LIST_KIND: &str = "dokumentliste";
 pub const CHAPTER: &str = "Akte";
+/// The book that holds the document lists (made with the example list).
+pub const PRESETS: &str = "Akten-Vorgaben";
+/// Its name before 1.4: too general to tell it belongs to the Akten.
+pub const OLD_PRESETS: &str = "Vorgaben";
+/// Marks a shelf whose old "Vorgaben" book was looked at (renamed or not), once.
+const PRESETS_RENAMED: &str = ".buchapp/akten-vorgaben";
 
 /// One kind of document of a list.
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -211,16 +217,22 @@ pub fn create(root: &Path, title: &str, list_page: Option<&str>) -> Result<BookS
 
 const EXAMPLE: &str = "---\nart: dokumentliste\n---\n# Dokumentliste BAföG\n\nDie Reihenfolge der Zeilen ist die Reihenfolge in jeder Akte und beim Drucken. Zeilen verschieben, ergänzen oder umbenennen: Folio sortiert die Akten beim nächsten Öffnen neu.\n\n| Nr | Bezeichnung |\n| --- | --- |\n| 01 | Erstantrag |\n| 02 | Immatrikulationsbescheinigung |\n| 03 | Einkommensnachweis |\n";
 
-/// Puts an example document list into the book "Vorgaben" (made when missing); returns its page id.
+/// Puts an example document list into the book "Akten-Vorgaben" (made when missing; an older
+/// "Vorgaben" with lists counts too); returns its page id.
 pub fn example_list(root: &Path) -> Result<String> {
-    let existing = scan_shelf(root)?.into_iter().find(|b| b.title == "Vorgaben" && b.kind.is_none());
+    let books: Vec<BookSummary> = scan_shelf(root)?.into_iter().filter(|b| b.kind.is_none()).collect();
+    let existing = books
+        .iter()
+        .find(|b| b.title == PRESETS)
+        .or_else(|| books.iter().find(|b| b.title == OLD_PRESETS && holds_lists(root, &b.id)))
+        .cloned();
     let chapter = match existing {
         Some(b) => match load_book(root, &b.id)?.chapters.first() {
             Some(c) => c.id.clone(),
             None => create_chapter(root, &b.id, "Listen")?.id,
         },
         None => {
-            let b = super::ops::create_book_standard(root, "Vorgaben")?;
+            let b = super::ops::create_book_standard(root, PRESETS)?;
             let chapter = first_chapter_as(root, &b.id, "Listen")?;
             // The lists say how every Akte is ordered: not to be changed by mistake.
             super::ops::set_book_locked(root, &b.id, true)?;
@@ -228,6 +240,41 @@ pub fn example_list(root: &Path) -> Result<String> {
         }
     };
     Ok(create_page(root, &chapter, "Dokumentliste BAföG", None, EXAMPLE)?.id)
+}
+
+/// Whether a page of the book is a document list.
+fn holds_lists(root: &Path, book_id: &str) -> bool {
+    let prefix = format!("{book_id}/");
+    lists(root).iter().any(|l| l.page_id.starts_with(&prefix))
+}
+
+/// Older versions called the book with the document lists just "Vorgaben", which does not
+/// say that it belongs to the Akten. Once per shelf, such a book (a plain book with a
+/// document list in it) gets the title "Akten-Vorgaben". Only the title in buch.json
+/// changes: the folder, and with it every Akte's link to its list, stays as it is.
+/// Nothing happens when there is an "Akten-Vorgaben" already, or the folder is read-only.
+/// Returns the ids of the renamed books.
+pub fn rename_old_presets(root: &Path) -> Vec<String> {
+    let marker = root.join(PRESETS_RENAMED);
+    if marker.exists() || !root.is_dir() {
+        return Vec::new();
+    }
+    let Ok(books) = scan_shelf(root) else { return Vec::new() };
+    let mut renamed = Vec::new();
+    if !books.iter().any(|b| b.title == PRESETS) {
+        for b in books.iter().filter(|b| b.title == OLD_PRESETS && b.kind.is_none()) {
+            if holds_lists(root, &b.id) && set_meta_key(root, &b.id, "titel", Value::String(PRESETS.into())).is_ok() {
+                renamed.push(b.id.clone());
+                // One is enough: two books with the same new name would not help.
+                break;
+            }
+        }
+    }
+    if let Some(dir) = marker.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::write(&marker, "");
+    renamed
 }
 
 /// A file in an Akte that is not filed yet.
@@ -685,8 +732,60 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].page_id, id);
         assert_eq!(all[0].types.len(), 3);
-        // The new Vorgaben book is locked: a list is not changed by mistake.
-        assert!(scan_shelf(r).unwrap().iter().find(|b| b.title == "Vorgaben").unwrap().locked);
+        // The new Akten-Vorgaben book is locked: a list is not changed by mistake.
+        let presets = scan_shelf(r).unwrap().into_iter().find(|b| b.title == PRESETS).unwrap();
+        assert!(presets.locked);
+        assert!(id.starts_with(&format!("{}/", presets.id)), "{id}");
+        // A second example goes into the same book.
+        let again = example_list(r).unwrap();
+        assert!(again.starts_with(&format!("{}/", presets.id)), "{again}");
+        assert_eq!(scan_shelf(r).unwrap().iter().filter(|b| b.title == PRESETS).count(), 1);
+    }
+
+    #[test]
+    fn example_list_goes_into_an_older_vorgaben_book() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        write(r, "Vorgaben/01 Listen/01 BAföG.md", TWO);
+        let id = example_list(r).unwrap();
+        assert!(id.starts_with("Vorgaben/01 Listen/"), "{id}");
+        assert!(!scan_shelf(r).unwrap().iter().any(|b| b.title == PRESETS));
+    }
+
+    #[test]
+    fn an_older_vorgaben_book_gets_its_clear_name_once_and_akten_keep_their_list() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        write(r, "Vorgaben/buch.json", "{\"titel\":\"Vorgaben\",\"farbe\":\"#123456\",\"gesperrt\":true}");
+        write(r, "Vorgaben/01 Listen/01 BAföG.md", TWO);
+        let akte = create(r, "Anna", Some("Vorgaben/01 Listen/01 BAföG.md")).unwrap();
+        // A book that only happens to be called "Vorgaben" (no list in it) is left alone.
+        write(r, "Andere/Vorgaben/buch.json", "{}");
+        write(r, "Andere/Vorgaben/01 K/01 Seite.md", "# Nur Text\n");
+
+        assert_eq!(rename_old_presets(r), vec!["Vorgaben".to_string()]);
+        let books = scan_shelf(r).unwrap();
+        let presets = books.iter().find(|b| b.id == "Vorgaben").unwrap();
+        assert_eq!(presets.title, PRESETS);
+        assert!(presets.locked, "other keys of buch.json stay");
+        assert_eq!(books.iter().find(|b| b.id == "Andere/Vorgaben").unwrap().title, OLD_PRESETS);
+        // Folder and list stay: the Akte still finds its list.
+        assert_eq!(list_of(r, &akte.id).unwrap().page_id, "Vorgaben/01 Listen/01 BAföG.md");
+
+        // Once only: renamed back by hand, it stays as the user wants it.
+        set_meta_key(r, "Vorgaben", "titel", Value::String(OLD_PRESETS.into())).unwrap();
+        assert!(rename_old_presets(r).is_empty());
+        assert_eq!(scan_shelf(r).unwrap().iter().find(|b| b.id == "Vorgaben").unwrap().title, OLD_PRESETS);
+    }
+
+    #[test]
+    fn no_rename_when_akten_vorgaben_exists_already() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        write(r, "Vorgaben/01 Listen/01 BAföG.md", TWO);
+        write(r, "Akten-Vorgaben/01 Listen/01 Andere.md", TWO);
+        assert!(rename_old_presets(r).is_empty());
+        assert_eq!(scan_shelf(r).unwrap().iter().filter(|b| b.title == PRESETS).count(), 1);
     }
 
     const TWO: &str = "---\nart: dokumentliste\n---\n| Nr | Bezeichnung |\n|--|--|\n| 01 | Erstantrag |\n| 07 | Einkommensnachweis |\n";
