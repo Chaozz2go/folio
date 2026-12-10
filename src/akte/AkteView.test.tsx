@@ -27,9 +27,31 @@ vi.mock("../state/AppState", () => ({ useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
 const merge = vi.mocked(mergeMod);
 
-const LIST = { pageId: "V/01 K/01 L.md", title: "L", types: [{ nr: "01", name: "Erstantrag" }, { nr: "07", name: "Einkommensnachweis" }] };
-const loose = (name: string, extra: object = {}) => ({ name, path: `/r/2025/Max/${name}`, size: 10, settling: false, printable: true, suggested: null, ...extra });
-const filed = (n: string, t: string) => ({ pageId: `2025/Max/01 Akte/${n}`, name: n, docType: t, known: true, printable: true, path: `/r/2025/Max/01 Akte/${n}` });
+const LIST = {
+  pageId: "V/01 K/01 L.md",
+  title: "L",
+  types: [
+    { nr: "01", name: "Erstantrag" },
+    { nr: "07", name: "Einkommensnachweis" },
+  ],
+};
+const loose = (name: string, extra: object = {}) => ({
+  name,
+  path: `/r/2025/Max/${name}`,
+  size: 10,
+  settling: false,
+  printable: true,
+  suggested: null,
+  ...extra,
+});
+const filed = (n: string, t: string) => ({
+  pageId: `2025/Max/01 Akte/${n}`,
+  name: n,
+  docType: t,
+  known: true,
+  printable: true,
+  path: `/r/2025/Max/01 Akte/${n}`,
+});
 const VIEW: View = {
   list: LIST,
   loose: [loose("07_gehalt.pdf", { suggested: "Einkommensnachweis" }), loose("neu.pdf", { settling: true }), loose("scan.pdf")],
@@ -40,7 +62,10 @@ describe("AkteView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     api.akteView.mockResolvedValue(VIEW);
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) })),
+    );
   });
   afterEach(() => {
     cleanup();
@@ -147,8 +172,11 @@ describe("AkteView", () => {
   });
 
   it("names a document that is gone meanwhile", async () => {
-    merge.mergeDocuments.mockImplementation(async (files) => ({ pdf: new Uint8Array([1]), skipped: [] , files }) as never);
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: !url.includes("01 Erstantrag"), arrayBuffer: async () => new ArrayBuffer(4) })));
+    merge.mergeDocuments.mockImplementation(async (files) => ({ pdf: new Uint8Array([1]), skipped: [], files }) as never);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({ ok: !url.includes("01 Erstantrag"), arrayBuffer: async () => new ArrayBuffer(4) })),
+    );
     await show();
     fireEvent.click(screen.getByRole("button", { name: /Akte drucken/ }));
     const dialog = screen.getByRole("dialog", { name: "Akte drucken" });
@@ -174,7 +202,10 @@ describe("AkteView", () => {
 
   it("asks before saving an incomplete PDF too, and saves where chosen", async () => {
     merge.mergeDocuments.mockImplementation(async () => ({ pdf: new Uint8Array([1]), skipped: [] }));
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: !url.includes("01 Erstantrag"), arrayBuffer: async () => new ArrayBuffer(4) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({ ok: !url.includes("01 Erstantrag"), arrayBuffer: async () => new ArrayBuffer(4) })),
+    );
     const dialogApi = await import("@tauri-apps/plugin-dialog");
     vi.mocked(dialogApi.save).mockResolvedValue("C:/out.pdf");
     await show();
@@ -196,7 +227,11 @@ describe("AkteView", () => {
     const dialog = screen.getByRole("dialog", { name: "Akte drucken" });
     expect(within(dialog).getByText("2 von 2 ausgewählt")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Keine" }));
-    expect(within(dialog).getAllByRole("checkbox").some((b) => (b as HTMLInputElement).checked)).toBe(false);
+    expect(
+      within(dialog)
+        .getAllByRole("checkbox")
+        .some((b) => (b as HTMLInputElement).checked),
+    ).toBe(false);
     expect(within(dialog).getByText("0 von 2 ausgewählt")).toBeInTheDocument();
     fireEvent.click(within(dialog).getAllByRole("checkbox")[1]);
     expect(within(dialog).getByText("1 von 2 ausgewählt")).toBeInTheDocument();
@@ -210,4 +245,3 @@ describe("AkteView", () => {
     expect(screen.getByText(/Anna arbeitet gerade in dieser Akte/)).toBeInTheDocument();
   });
 });
-

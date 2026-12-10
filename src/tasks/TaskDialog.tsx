@@ -82,7 +82,13 @@ export function TaskDialog({
         <div className="task-row">
           <label className="task-field">
             <span>Für</span>
-            <input aria-label="Für" list={`${id}-people`} value={who} onChange={(e) => setWho(e.target.value)} placeholder="niemand bestimmtes" />
+            <input
+              aria-label="Für"
+              list={`${id}-people`}
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              placeholder="niemand bestimmtes"
+            />
             <datalist id={`${id}-people`}>
               {names.map((n) => (
                 <option key={n} value={n} />

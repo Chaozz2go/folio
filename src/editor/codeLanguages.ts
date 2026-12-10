@@ -134,8 +134,7 @@ export function highlightSegments(code: string, language: string | null | undefi
   return out;
 }
 
-const esc = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** The code as escaped HTML with `<span class="hljs-…">` tokens. */
 export function highlightHtml(code: string, language: string | null | undefined): string {

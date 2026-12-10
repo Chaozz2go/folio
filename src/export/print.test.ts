@@ -58,7 +58,11 @@ describe("renderHtml", () => {
             doc: {
               type: "doc",
               content: [
-                { type: "blockquote", attrs: { callout: "tip" }, content: [{ type: "paragraph", content: [{ type: "text", text: "So geht's" }] }] },
+                {
+                  type: "blockquote",
+                  attrs: { callout: "tip" },
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "So geht's" }] }],
+                },
               ],
             },
           },
@@ -74,8 +78,7 @@ describe("renderHtml", () => {
 
   it("draws diagrams for printing and keeps broken ones as code", async () => {
     const root = document.createElement("div");
-    root.innerHTML =
-      '<pre><code class="language-mermaid">flowchart LR</code></pre><pre><code class="language-mermaid">kaputt</code></pre>';
+    root.innerHTML = '<pre><code class="language-mermaid">flowchart LR</code></pre><pre><code class="language-mermaid">kaputt</code></pre>';
     await drawDiagrams(root);
     expect(root.querySelector(".ex-diagram [data-testid=bild]")).not.toBeNull();
     expect(root.querySelectorAll("pre")).toHaveLength(1);

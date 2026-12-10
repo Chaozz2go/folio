@@ -2,16 +2,7 @@ import { useFitMenu } from "../ui/useFitMenu";
 import { useEffect } from "react";
 
 /** Muted book colors, the same as new books get (see names.rs). */
-export const PALETTE = [
-  "#2f5d4a",
-  "#2b3442",
-  "#e8e1d3",
-  "#7a2e3a",
-  "#24555e",
-  "#b5853f",
-  "#4b3d5e",
-  "#8fa58a",
-];
+export const PALETTE = ["#2f5d4a", "#2b3442", "#e8e1d3", "#7a2e3a", "#24555e", "#b5853f", "#4b3d5e", "#8fa58a"];
 
 interface Props {
   x: number;
@@ -112,7 +103,9 @@ export function BookMenu(p: Props) {
             title="Große Bücher (z. B. Hefte) lassen sich aus den Sicherungen nehmen."
             onClick={act(p.onToggleBackup)}
           >
-            <span className="book-menu-checkmark" aria-hidden="true">{p.backup !== false ? "✓" : ""}</span>
+            <span className="book-menu-checkmark" aria-hidden="true">
+              {p.backup !== false ? "✓" : ""}
+            </span>
             In Sicherungen aufnehmen
           </button>
         )}
@@ -125,7 +118,9 @@ export function BookMenu(p: Props) {
             title="Gesperrte Bücher ändern sich erst nach einer Nachfrage, damit nichts aus Versehen passiert."
             onClick={act(p.onToggleLock)}
           >
-            <span className="book-menu-checkmark" aria-hidden="true">{p.locked ? "✓" : ""}</span>
+            <span className="book-menu-checkmark" aria-hidden="true">
+              {p.locked ? "✓" : ""}
+            </span>
             Buch sperren
           </button>
         )}

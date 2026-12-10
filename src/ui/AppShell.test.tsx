@@ -52,11 +52,23 @@ vi.mock("../setup/SetupWizard", () => ({
   ),
 }));
 vi.mock("../state/AppState", () => ({
-  useApp: () => ({ view: app.view, shelfPath: "C:/R", openShelf: app.openShelf, openBook: app.openBook, requestLeave: app.requestLeave, team: app.team, switchArea: app.switchArea, refreshTeam: app.refreshTeam }),
+  useApp: () => ({
+    view: app.view,
+    shelfPath: "C:/R",
+    openShelf: app.openShelf,
+    openBook: app.openBook,
+    requestLeave: app.requestLeave,
+    team: app.team,
+    switchArea: app.switchArea,
+    refreshTeam: app.refreshTeam,
+  }),
   useShelfChanged: () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => app.win }));
-const upd = vi.hoisted(() => ({ newer: vi.fn(() => Promise.resolve(null as null | { version: string; url: string })), openUrl: vi.fn(() => Promise.resolve()) }));
+const upd = vi.hoisted(() => ({
+  newer: vi.fn(() => Promise.resolve(null as null | { version: string; url: string })),
+  openUrl: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: () => Promise.resolve("0.20.0") }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: upd.openUrl }));
 vi.mock("./updateCheck", () => ({ newerRelease: upd.newer }));
@@ -225,7 +237,15 @@ describe("AppShell", () => {
   });
 
   it("warns about a read-only team folder and a newer Folio there", async () => {
-    app.team = { userName: "Chris", loginName: "chris", teamPath: "T", teamReachable: true, area: "team", readOnly: true, newerVersion: "0.9.0" } as typeof app.team;
+    app.team = {
+      userName: "Chris",
+      loginName: "chris",
+      teamPath: "T",
+      teamReachable: true,
+      area: "team",
+      readOnly: true,
+      newerVersion: "0.9.0",
+    } as typeof app.team;
     render(<AppShell>x</AppShell>);
     await act(async () => {});
     expect(screen.getByText(/keine Schreibrechte/)).toBeInTheDocument();
@@ -233,7 +253,17 @@ describe("AppShell", () => {
   });
 
   it("counts my tasks in the navigation, urgent ones in red", async () => {
-    const t = (due: string) => ({ area: "privat" as const, pageId: "B/01 K/01 S.md", bookId: "B", bookTitle: "B", pageTitle: "S", line: 1, text: "x", due, mine: true });
+    const t = (due: string) => ({
+      area: "privat" as const,
+      pageId: "B/01 K/01 S.md",
+      bookId: "B",
+      bookTitle: "B",
+      pageTitle: "S",
+      line: 1,
+      text: "x",
+      due,
+      mine: true,
+    });
     api.myTasks.mockResolvedValue([t("01.01.2020"), t(""), t("01.01.2999")]);
     render(<AppShell>x</AppShell>);
     await act(async () => {});
@@ -242,7 +272,16 @@ describe("AppShell", () => {
     expect(badge).toHaveClass("urgent");
   });
 
-  const book = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: id, color: "#336699", cover: null, chapterCount: 1, pageCount: 1, regal: null, ...extra });
+  const book = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    title: id,
+    color: "#336699",
+    cover: null,
+    chapterCount: 1,
+    pageCount: 1,
+    regal: null,
+    ...extra,
+  });
   const clickNav = async (name: string) => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name }));
@@ -277,7 +316,8 @@ describe("AppShell", () => {
     render(<AppShell>x</AppShell>);
     const nav = screen.getByRole("complementary", { name: "Navigation" });
     await waitFor(() => expect(within(nav).getByRole("button", { name: /Hefte/ })).toBeInTheDocument());
-    for (const gone of ["Incidents", "Akten", "Logbuch", "Papierkorb"]) expect(within(nav).queryByRole("button", { name: new RegExp(gone) })).toBeNull();
+    for (const gone of ["Incidents", "Akten", "Logbuch", "Papierkorb"])
+      expect(within(nav).queryByRole("button", { name: new RegExp(gone) })).toBeNull();
     expect(within(nav).queryByText("Favoriten")).toBeNull();
     expect(within(nav).getByRole("button", { name: /Bücherregal/ })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Einstellungen/ })).toBeInTheDocument();
@@ -341,7 +381,18 @@ describe("AppShell", () => {
   });
 
   it("has the bell, which opens a mentioned page and marks it seen", async () => {
-    const m = { area: "privat", pageId: "B/01 K/01 Netz.md", bookId: "B", bookTitle: "Handbuch", pageTitle: "Netz", line: 0, text: "@Ich hallo", comment: "c1", by: "Lisa", at: 1 };
+    const m = {
+      area: "privat",
+      pageId: "B/01 K/01 Netz.md",
+      bookId: "B",
+      bookTitle: "Handbuch",
+      pageTitle: "Netz",
+      line: 0,
+      text: "@Ich hallo",
+      comment: "c1",
+      by: "Lisa",
+      at: 1,
+    };
     api.myTasks.mockResolvedValue([]);
     api.myMentions.mockResolvedValue([m] as never);
     render(<AppShell>x</AppShell>);
@@ -369,7 +420,18 @@ describe("AppShell", () => {
   });
 
   it("goes over to the other area for a mention there, and marks it seen only when it leaves", async () => {
-    const m = { area: "team", pageId: "T/01 K/01 CRL.md", bookId: "T", bookTitle: "PKI", pageTitle: "CRL", line: 0, text: "@Ich", comment: "c9", by: "Lisa", at: 1 };
+    const m = {
+      area: "team",
+      pageId: "T/01 K/01 CRL.md",
+      bookId: "T",
+      bookTitle: "PKI",
+      pageTitle: "CRL",
+      line: 0,
+      text: "@Ich",
+      comment: "c9",
+      by: "Lisa",
+      at: 1,
+    };
     api.myTasks.mockResolvedValue([]);
     api.myMentions.mockResolvedValue([m] as never);
     app.switchArea.mockResolvedValue(undefined);
@@ -504,7 +566,15 @@ describe("AppShell", () => {
   });
 
   it("takes the team folder from team.txt into the first setup", async () => {
-    app.team = { userName: "Chris", loginName: "chris", teamPath: null, teamReachable: false, area: "privat", showSetup: true, presetTeam: "//server/it/Folio-Team" };
+    app.team = {
+      userName: "Chris",
+      loginName: "chris",
+      teamPath: null,
+      teamReachable: false,
+      area: "privat",
+      showSetup: true,
+      presetTeam: "//server/it/Folio-Team",
+    };
     render(<AppShell>x</AppShell>);
     expect(screen.getByRole("dialog", { name: "Einrichtung" }).textContent).toContain("Team: //server/it/Folio-Team");
   });

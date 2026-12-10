@@ -219,12 +219,7 @@ async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
           runs.push(new TextRun({ text: part, font: "Consolas", size: 19, color, break: i > 0 ? 1 : 0 }));
         });
       }
-      return [
-        para(
-          runs,
-          { shading: { type: ShadingType.CLEAR, fill: "F3F3F3", color: "auto" } },
-        ),
-      ];
+      return [para(runs, { shading: { type: ShadingType.CLEAR, fill: "F3F3F3", color: "auto" } })];
     }
     case "horizontalRule":
       return [
@@ -244,9 +239,7 @@ async function block(n: JSONContent, ctx: Ctx, w: Where): Promise<Block[]> {
         out.push(
           ...(await blocks(item.content, ctx, {
             quote: w.quote,
-            numbering: task
-              ? undefined
-              : { reference: n.type === "orderedList" ? "numbers" : "bullets", level, instance },
+            numbering: task ? undefined : { reference: n.type === "orderedList" ? "numbers" : "bullets", level, instance },
             prefix: task ? (item.attrs?.checked ? "☑ " : "☐ ") : undefined,
             indent: 360 * (level + 1),
           })),
@@ -299,9 +292,7 @@ export async function buildDocx(doc: ExportDoc, load: LoadImage): Promise<Uint8A
   }
   for (const b of doc.blocks) {
     if (b.kind === "chapter") {
-      children.push(
-        new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_1, pageBreakBefore: children.length > 0 }),
-      );
+      children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_1, pageBreakBefore: children.length > 0 }));
     } else if (b.kind === "page") {
       children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_2 }));
     } else if (b.kind === "doc") {
@@ -310,7 +301,13 @@ export async function buildDocx(doc: ExportDoc, load: LoadImage): Promise<Uint8A
       for (const img of b.images) {
         children.push(
           new Paragraph({
-            children: [new ImageRun({ type: img.src.startsWith("data:image/png") ? "png" : "jpg", data: dataUrlBytes(img.src), transformation: fit(img.width * 1.33, img.height * 1.33) })],
+            children: [
+              new ImageRun({
+                type: img.src.startsWith("data:image/png") ? "png" : "jpg",
+                data: dataUrlBytes(img.src),
+                transformation: fit(img.width * 1.33, img.height * 1.33),
+              }),
+            ],
           }),
         );
       }

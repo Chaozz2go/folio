@@ -56,7 +56,7 @@ function shownBox(crop: Box, media: Box): Box {
  * (counter-clockwise) that makes the stamp stand upright there.
  */
 export function pdfPoint(u: number, v: number, box: Box, rotation: number): { x: number; y: number; angle: number } {
-  const r = ((Math.round(rotation / 90) * 90) % 360 + 360) % 360;
+  const r = (((Math.round(rotation / 90) * 90) % 360) + 360) % 360;
   const { x: x0, y: y0, width: w, height: h } = normal(box);
   const at =
     r === 90

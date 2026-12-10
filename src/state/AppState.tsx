@@ -8,11 +8,23 @@ import type { Area, TeamInfo } from "../api/types";
 import { NO_TABS, closeTab as closeIn, dropBook, focus, forwardBook, openIn, openInTab, retitle, type Tabs } from "./tabs";
 
 /** The areas of the library in the navigation. */
-export type ShelfSection = "home" | "team" | "shelf" | "tasks" | "incidents" | "akten" | "logbuch" | "hefte" | "recent" | "favorites" | "templates" | "papierkorb" | "backups" | "settings";
+export type ShelfSection =
+  | "home"
+  | "team"
+  | "shelf"
+  | "tasks"
+  | "incidents"
+  | "akten"
+  | "logbuch"
+  | "hefte"
+  | "recent"
+  | "favorites"
+  | "templates"
+  | "papierkorb"
+  | "backups"
+  | "settings";
 
-export type View =
-  | { kind: "shelf"; section?: ShelfSection }
-  | { kind: "book"; bookId: string; pageId: string | null };
+export type View = { kind: "shelf"; section?: ShelfSection } | { kind: "book"; bookId: string; pageId: string | null };
 
 /** Runs `next` once the open page is saved (or keeps the user there if it cannot be). */
 export type LeaveGuard = (next: () => void) => void;
@@ -209,22 +221,65 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const setTabTitle = useCallback((key: string, title: string, color: string | null, book?: string) => {
     setTabs((t) => retitle(t, key, title, color, book));
   }, []);
-  const setShelfPath = useCallback(async (path: string) => {
-    await saveShelfPath(path);
-    setShelfPathState(path);
-    setTabs(NO_TABS);
-    setOnShelf({});
-    void refreshTeam();
-  }, [refreshTeam]);
+  const setShelfPath = useCallback(
+    async (path: string) => {
+      await saveShelfPath(path);
+      setShelfPathState(path);
+      setTabs(NO_TABS);
+      setOnShelf({});
+      void refreshTeam();
+    },
+    [refreshTeam],
+  );
 
   const value = useMemo(
     () => ({
-      shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea,
-      tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf, paneActive: true,
-      forwardTabs, closeBookTabs, setCloser, openInHalf,
+      shelfPath,
+      loaded,
+      view,
+      openShelf,
+      openBook,
+      setShelfPath,
+      setLeaveGuard,
+      requestLeave,
+      team,
+      refreshTeam,
+      switchArea,
+      tabs,
+      selectTab,
+      closeTab,
+      splitWith,
+      setTabTitle,
+      setGuardOf,
+      paneActive: true,
+      forwardTabs,
+      closeBookTabs,
+      setCloser,
+      openInHalf,
     }),
-    [shelfPath, loaded, view, openShelf, openBook, setShelfPath, setLeaveGuard, requestLeave, team, refreshTeam, switchArea,
-      tabs, selectTab, closeTab, splitWith, setTabTitle, setGuardOf, forwardTabs, closeBookTabs, setCloser, openInHalf],
+    [
+      shelfPath,
+      loaded,
+      view,
+      openShelf,
+      openBook,
+      setShelfPath,
+      setLeaveGuard,
+      requestLeave,
+      team,
+      refreshTeam,
+      switchArea,
+      tabs,
+      selectTab,
+      closeTab,
+      splitWith,
+      setTabTitle,
+      setGuardOf,
+      forwardTabs,
+      closeBookTabs,
+      setCloser,
+      openInHalf,
+    ],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -18,7 +18,18 @@ import {
   Sun,
   WandSparkles,
 } from "lucide-react";
-import { deleteTemplate, listBackupBooks, listTemplates, openBackupBook, readTemplate, renameTemplate, restoreBackup, saveTemplate, setBackupPath, setBackupSchedule } from "../api/shelf";
+import {
+  deleteTemplate,
+  listBackupBooks,
+  listTemplates,
+  openBackupBook,
+  readTemplate,
+  renameTemplate,
+  restoreBackup,
+  saveTemplate,
+  setBackupPath,
+  setBackupSchedule,
+} from "../api/shelf";
 import { ActivityLog } from "./ActivityLog";
 import { SetupWizard } from "../setup/SetupWizard";
 import { backupChanged, backupProblem, useBackupInfo } from "../ui/backupWatch";
@@ -109,7 +120,10 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
       {names && names.length === 0 && !creating && (
         <div className="lib-empty">
           <Layers size={28} strokeWidth={1.3} />
-          <p>Noch keine Vorlagen. Lege eine an, oder öffne eine Seite, die du öfter brauchst, und wähle im Seitenmenü „Als Vorlage speichern…“.</p>
+          <p>
+            Noch keine Vorlagen. Lege eine an, oder öffne eine Seite, die du öfter brauchst, und wähle im Seitenmenü „Als Vorlage
+            speichern…“.
+          </p>
           <button type="button" className="primary" onClick={() => setCreating(true)}>
             <Plus size={15} /> Neue Vorlage
           </button>
@@ -175,8 +189,8 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
                 onSave={save(chosen)}
                 onDelete={() => setConfirm(chosen)}
                 onDirty={(d) => {
-                dirty.current = d;
-              }}
+                  dirty.current = d;
+                }}
               />
             )
           )}
@@ -194,7 +208,10 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
             const n = confirm;
             setConfirm(null);
             dirty.current = false;
-            deleteTemplate(n).then(() => load(), (e) => onError(errText(e)));
+            deleteTemplate(n).then(
+              () => load(),
+              (e) => onError(errText(e)),
+            );
           }}
         />
       )}
@@ -375,7 +392,12 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           <div className="backup-schedule">
             <label>
               <span>Wie oft</span>
-              <select aria-label="Automatisch sichern" value={String(every)} disabled={!info} onChange={(e) => void schedule(Number(e.target.value), keep)}>
+              <select
+                aria-label="Automatisch sichern"
+                value={String(every)}
+                disabled={!info}
+                onChange={(e) => void schedule(Number(e.target.value), keep)}
+              >
                 {EVERY.map(([h, label]) => (
                   <option key={h} value={h}>
                     {label}
@@ -385,7 +407,12 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
             </label>
             <label>
               <span>Aufbewahren</span>
-              <select aria-label="Aufbewahren" value={String(keep)} disabled={!info} onChange={(e) => void schedule(every, Number(e.target.value))}>
+              <select
+                aria-label="Aufbewahren"
+                value={String(keep)}
+                disabled={!info}
+                onChange={(e) => void schedule(every, Number(e.target.value))}
+              >
                 {KEEP.map((k) => (
                   <option key={k} value={k}>
                     {k} Sicherungen
@@ -406,11 +433,14 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           <p className="lib-path">{info?.dir ?? "…"}</p>
           {info?.team ? (
             <p>
-              {info.custom ? "Ein eigener Ordner" : "Neben dem Team-Ordner"}; gilt für alle im Team. Am sichersten auf einem anderen Server oder
-              NAS als der Team-Ordner selbst.
+              {info.custom ? "Ein eigener Ordner" : "Neben dem Team-Ordner"}; gilt für alle im Team. Am sichersten auf einem anderen Server
+              oder NAS als der Team-Ordner selbst.
             </p>
           ) : (
-            <p>{info?.custom ? "Ein eigener Ordner." : "Neben deinem Bücherregal."} Am sichersten auf einem anderen Laufwerk, einem USB-Stick oder in OneDrive.</p>
+            <p>
+              {info?.custom ? "Ein eigener Ordner." : "Neben deinem Bücherregal."} Am sichersten auf einem anderen Laufwerk, einem USB-Stick
+              oder in OneDrive.
+            </p>
           )}
           <div className="lib-card-actions">
             <button type="button" onClick={onOpenBackups} disabled={!!info && !info.reachable}>
@@ -431,16 +461,16 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
         <section className="lib-card">
           <h2>Sicherung einspielen</h2>
           <p>
-            Holt das ganze {team?.area === "team" ? "Team-Regal" : "Bücherregal"} auf den Stand einer Sicherung zurück. Der jetzige Stand wird
-            vorher selbst als Sicherung abgelegt, so lässt sich das Einspielen rückgängig machen.
+            Holt das ganze {team?.area === "team" ? "Team-Regal" : "Bücherregal"} auf den Stand einer Sicherung zurück. Der jetzige Stand
+            wird vorher selbst als Sicherung abgelegt, so lässt sich das Einspielen rückgängig machen.
           </p>
           <button type="button" disabled={busy} onClick={() => void pickBackup()}>
             <ArchiveRestore size={16} />
             {busy ? "Spiele ein…" : "Sicherung einspielen…"}
           </button>
           <p>
-            Nur nachsehen, was in einem Buch oder einer Akte stand? Das öffnet ein einzelnes Buch der Sicherung als Kopie neben dem jetzigen, samt
-            Anhängen; alles andere bleibt, wie es ist.
+            Nur nachsehen, was in einem Buch oder einer Akte stand? Das öffnet ein einzelnes Buch der Sicherung als Kopie neben dem
+            jetzigen, samt Anhängen; alles andere bleibt, wie es ist.
           </p>
           <button type="button" disabled={busy} onClick={() => void pickBookOf()}>
             <BookCopy size={16} />
@@ -460,7 +490,14 @@ function BackupsPanel({ backingUp, onBackup, onOpenBackups, onRestored }: Backup
           </div>,
           document.body,
         )}
-      {opening && <BackupBookPicker file={fileName(opening.path)} books={opening.books} onPick={(id) => void openCopy(opening.path, id)} onCancel={() => setOpening(null)} />}
+      {opening && (
+        <BackupBookPicker
+          file={fileName(opening.path)}
+          books={opening.books}
+          onPick={(id) => void openCopy(opening.path, id)}
+          onCancel={() => setOpening(null)}
+        />
+      )}
       {restoring && (
         <ConfirmDialog
           label="Sicherung einspielen"
@@ -546,7 +583,13 @@ export function SettingsPage({
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Bereiche der Einstellungen">
           {TABS.map((t) => (
-            <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+            <button
+              key={t.id}
+              type="button"
+              aria-current={tab === t.id ? "page" : undefined}
+              className={tab === t.id ? "active" : ""}
+              onClick={() => setTab(t.id)}
+            >
               {t.label}
             </button>
           ))}
@@ -589,8 +632,8 @@ export function SettingsPage({
                   Installiert ist <strong>Folio {APP_VERSION}</strong>.
                 </p>
                 <p>
-                  Fragt beim Start und einmal am Tag bei GitHub nach, ob es eine neuere Folio-Version gibt, und meldet sie in der
-                  Glocke. Dabei wird nur die Versionsnummer abgefragt, nichts aus deinen Büchern verschickt.
+                  Fragt beim Start und einmal am Tag bei GitHub nach, ob es eine neuere Folio-Version gibt, und meldet sie in der Glocke.
+                  Dabei wird nur die Versionsnummer abgefragt, nichts aus deinen Büchern verschickt.
                 </p>
                 <label className="switch-row">
                   <input
@@ -717,16 +760,33 @@ function NavSettings() {
 }
 
 /** Which book of a backup to open as a copy (with a filter: an Akten-Regal holds hundreds). */
-function BackupBookPicker({ file, books, onPick, onCancel }: { file: string; books: { id: string; title: string }[]; onPick(id: string): void; onCancel(): void }) {
+function BackupBookPicker({
+  file,
+  books,
+  onPick,
+  onCancel,
+}: {
+  file: string;
+  books: { id: string; title: string }[];
+  onPick(id: string): void;
+  onCancel(): void;
+}) {
   const [q, setQ] = useState("");
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = books.filter((b) => words.every((w) => `${b.title} ${b.id}`.toLowerCase().includes(w)));
   return (
     <div className="dialog-overlay" onClick={onCancel}>
-      <div className="dialog backup-book-picker" role="dialog" aria-label="Buch aus der Sicherung öffnen" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
+      <div
+        className="dialog backup-book-picker"
+        role="dialog"
+        aria-label="Buch aus der Sicherung öffnen"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+      >
         <h2>Buch aus der Sicherung öffnen</h2>
         <p className="dialog-hint">
-          Aus „{file}“. Das Buch kommt als Kopie mit dem Stand der Sicherung neben das jetzige; es wird selbst nicht gesichert und lässt sich danach einfach löschen.
+          Aus „{file}“. Das Buch kommt als Kopie mit dem Stand der Sicherung neben das jetzige; es wird selbst nicht gesichert und lässt
+          sich danach einfach löschen.
         </p>
         <input type="search" autoFocus placeholder="Buch oder Akte suchen …" value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="backup-book-list">
@@ -738,7 +798,9 @@ function BackupBookPicker({ file, books, onPick, onCancel }: { file: string; boo
               </button>
             </li>
           ))}
-          {shown.length === 0 && <li className="backup-book-none">{books.length ? "Nichts gefunden." : "In dieser Sicherung ist kein Buch."}</li>}
+          {shown.length === 0 && (
+            <li className="backup-book-none">{books.length ? "Nichts gefunden." : "In dieser Sicherung ist kein Buch."}</li>
+          )}
         </ul>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>

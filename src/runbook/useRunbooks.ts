@@ -32,8 +32,11 @@ export function useRunbooks(): Runbook[] {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(load, 1500);
   });
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   return runbooks;
 }

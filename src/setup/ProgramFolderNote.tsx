@@ -33,8 +33,8 @@ export function ProgramFolderNote({ path, onUse }: Props) {
     <div className="program-folder-note" role="alert">
       <TriangleAlert size={17} />
       <div>
-        <strong>Das ist der Programmordner von Folio.</strong>{" "}
-        Bücher und Programmdateien mischen sich dort. Besser ist ein eigener Unterordner:
+        <strong>Das ist der Programmordner von Folio.</strong> Bücher und Programmdateien mischen sich dort. Besser ist ein eigener
+        Unterordner:
         <code>{sub}</code>
         {onUse && (
           <button type="button" className="btn-secondary" onClick={() => onUse(sub)}>

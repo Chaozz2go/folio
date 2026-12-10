@@ -15,7 +15,12 @@ export function logLine(user: string, text: string, d = new Date(), kind: string
 
 /** Puts entries (Markdown, without "- ") at the top of the page's logbook, newest first. */
 export function insertLogEntries(editor: Editor, entries: string[]): boolean {
-  return appendToSection(editor, LOGBOOK, entries.map((e) => `- ${e}`), true);
+  return appendToSection(
+    editor,
+    LOGBOOK,
+    entries.map((e) => `- ${e}`),
+    true,
+  );
 }
 
 /** Entries someone else put into the logbook while the page was open (see `timelineAdditions`). */

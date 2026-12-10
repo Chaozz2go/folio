@@ -76,7 +76,8 @@ export const FindReplace = Extension.create({
   name: "findReplace",
 
   addCommands() {
-    const go = (step: 1 | -1) =>
+    const go =
+      (step: 1 | -1) =>
       ({ state, tr, dispatch }: { state: EditorState; tr: Transaction; dispatch?: (tr: Transaction) => void }) => {
         const s = getState(state);
         if (s.matches.length === 0) return false;
@@ -159,9 +160,7 @@ export const FindReplace = Extension.create({
             if (!s.matches.length) return null;
             return DecorationSet.create(
               state.doc,
-              s.matches.map((m, i) =>
-                Decoration.inline(m.from, m.to, { class: i === s.current ? "find-match current" : "find-match" }),
-              ),
+              s.matches.map((m, i) => Decoration.inline(m.from, m.to, { class: i === s.current ? "find-match current" : "find-match" })),
             );
           },
         },

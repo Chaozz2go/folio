@@ -176,7 +176,13 @@ describe("IncidentBar", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
     });
-    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", "Mitschnitt vom Core-Switch\n[📎 capture.pcap](../dateien/capture.pcap)", null, false, expect.any(Date));
+    expect(api.appendTimeline).toHaveBeenCalledWith(
+      "I/02 2026/01 X.md",
+      "Mitschnitt vom Core-Switch\n[📎 capture.pcap](../dateien/capture.pcap)",
+      null,
+      false,
+      expect.any(Date),
+    );
     expect(screen.queryByText("capture.pcap")).toBeNull();
   });
 
@@ -188,7 +194,12 @@ describe("IncidentBar", () => {
     const html = "<ul><li>Firewall<ul><li>Regel 12</li></ul></li><li>DNS</li></ul>";
     await act(async () => {
       fireEvent.paste(input, {
-        clipboardData: { files: [], items: [], types: ["text/html", "text/plain"], getData: (t: string) => (t === "text/html" ? html : "Firewall\nRegel 12\nDNS") },
+        clipboardData: {
+          files: [],
+          items: [],
+          types: ["text/html", "text/plain"],
+          getData: (t: string) => (t === "text/html" ? html : "Firewall\nRegel 12\nDNS"),
+        },
       });
     });
     expect(input.value).toBe("Geprüft: \n- Firewall\n  - Regel 12\n- DNS");
@@ -199,7 +210,14 @@ describe("IncidentBar", () => {
     const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
     const bitmap = new File([new Uint8Array([1])], "image.png", { type: "image/png" });
     await act(async () => {
-      fireEvent.paste(input, { clipboardData: { files: [bitmap], items: [], types: ["text/plain", "Files"], getData: (t: string) => (t === "text/plain" ? "A1\tB1" : "") } });
+      fireEvent.paste(input, {
+        clipboardData: {
+          files: [bitmap],
+          items: [],
+          types: ["text/plain", "Files"],
+          getData: (t: string) => (t === "text/plain" ? "A1\tB1" : ""),
+        },
+      });
     });
     expect(api.saveImage).not.toHaveBeenCalled();
   });
@@ -212,7 +230,14 @@ describe("IncidentBar", () => {
     const input = screen.getByLabelText("Neuer Eintrag in der Zeitlinie");
     fireEvent.change(input, { target: { value: "Fehlerbild" } });
     await act(async () => {
-      fireEvent.paste(input, { clipboardData: { files: [new File([new Uint8Array([1])], "x.png", { type: "image/png" })], items: [], types: ["Files"], getData: () => "" } });
+      fireEvent.paste(input, {
+        clipboardData: {
+          files: [new File([new Uint8Array([1])], "x.png", { type: "image/png" })],
+          items: [],
+          types: ["Files"],
+          getData: () => "",
+        },
+      });
     });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(api.appendTimeline).not.toHaveBeenCalled();
@@ -237,7 +262,13 @@ describe("IncidentBar", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Eintragen/ }));
     });
-    expect(api.appendTimeline).toHaveBeenCalledWith("I/02 2026/01 X.md", expect.stringMatching(/^!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/b\.png\)$/), null, false, expect.any(Date));
+    expect(api.appendTimeline).toHaveBeenCalledWith(
+      "I/02 2026/01 X.md",
+      expect.stringMatching(/^!\[Screenshot \d\d:\d\d\]\(\.\.\/bilder\/b\.png\)$/),
+      null,
+      false,
+      expect.any(Date),
+    );
   });
 
   it("while someone else edits: fields stay, entries go to the file", async () => {

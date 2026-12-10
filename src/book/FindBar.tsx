@@ -101,10 +101,24 @@ export function FindBar({ editor, replace, canReplace, onToggleReplace, onClose,
         >
           <CaseSensitive size={16} />
         </button>
-        <button type="button" className="icon-btn" aria-label="Vorheriger Treffer" title="Vorheriger (Umschalt+Enter)" disabled={!found.count} onClick={() => editor.commands.findPrevious()}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Vorheriger Treffer"
+          title="Vorheriger (Umschalt+Enter)"
+          disabled={!found.count}
+          onClick={() => editor.commands.findPrevious()}
+        >
           <ChevronUp size={16} />
         </button>
-        <button type="button" className="icon-btn" aria-label="Nächster Treffer" title="Nächster (Enter)" disabled={!found.count} onClick={() => editor.commands.findNext()}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Nächster Treffer"
+          title="Nächster (Enter)"
+          disabled={!found.count}
+          onClick={() => editor.commands.findNext()}
+        >
           <ChevronDown size={16} />
         </button>
         <button type="button" className="icon-btn" aria-label="Suche schließen" title="Schließen (Esc)" onClick={onClose}>
@@ -121,7 +135,12 @@ export function FindBar({ editor, replace, canReplace, onToggleReplace, onClose,
             value={replacement}
             onChange={(e) => setReplacement(e.target.value)}
           />
-          <button type="button" className="find-text-btn" disabled={!found.count} onClick={() => editor.commands.replaceCurrent(replacement)}>
+          <button
+            type="button"
+            className="find-text-btn"
+            disabled={!found.count}
+            onClick={() => editor.commands.replaceCurrent(replacement)}
+          >
             Ersetzen
           </button>
           <button type="button" className="find-text-btn" disabled={!found.count} onClick={() => editor.commands.replaceAll(replacement)}>

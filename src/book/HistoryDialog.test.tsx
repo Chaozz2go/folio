@@ -42,9 +42,7 @@ describe("HistoryDialog", () => {
     api.listVersions.mockResolvedValue([{ id: "1", time: 1 }]);
     api.readVersion.mockResolvedValue("Text");
     const onClose = vi.fn();
-    render(
-      <HistoryDialog pageId={PAGE} onRestore={() => Promise.reject("kaputt")} onClose={onClose} />,
-    );
+    render(<HistoryDialog pageId={PAGE} onRestore={() => Promise.reject("kaputt")} onClose={onClose} />);
     await screen.findByText("Text");
     fireEvent.click(screen.getByRole("button", { name: "Diese Fassung wiederherstellen" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("kaputt");

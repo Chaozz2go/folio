@@ -24,11 +24,24 @@ describe("areaRects", () => {
 
   it("works with the browser's own boxes (their sizes are getters)", () => {
     class R {
-      constructor(private l: number, private t: number, private w: number, private h: number) {}
-      get left() { return this.l; }
-      get top() { return this.t; }
-      get width() { return this.w; }
-      get height() { return this.h; }
+      constructor(
+        private l: number,
+        private t: number,
+        private w: number,
+        private h: number,
+      ) {}
+      get left() {
+        return this.l;
+      }
+      get top() {
+        return this.t;
+      }
+      get width() {
+        return this.w;
+      }
+      get height() {
+        return this.h;
+      }
     }
     const [r] = areaRects([new R(140, 240, 100, 16)], new R(100, 200, 400, 800));
     expect(r.every((v) => Number.isFinite(v))).toBe(true);

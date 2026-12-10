@@ -42,12 +42,7 @@ const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Expo
  * Exports `scope` of `book`. PDF opens the print preview (print or "Als PDF
  * speichern"); Word asks where to save and returns the path (null: cancelled).
  */
-export async function runExport(
-  format: Format,
-  book: Book,
-  scope: Scope,
-  shelfPath: string,
-): Promise<string | null> {
+export async function runExport(format: Format, book: Book, scope: Scope, shelfPath: string): Promise<string | null> {
   const resolve = (src: string) => resolveImageUrl(shelfPath, book.summary.id, src);
   const doc = await collect(book, scope, { readPage, pdfPages: renderPdfPages });
   if (format === "pdf") {

@@ -21,7 +21,17 @@ interface Props {
 }
 
 export function NewBookDialog({
-  initialKind, heading, initialValue = "", submitLabel, offerKinds = false, onSubmit, onCancel, docLists = [], regale = [], initialRegal = null }: Props) {
+  initialKind,
+  heading,
+  initialValue = "",
+  submitLabel,
+  offerKinds = false,
+  onSubmit,
+  onCancel,
+  docLists = [],
+  regale = [],
+  initialRegal = null,
+}: Props) {
   const [title, setTitle] = useState(initialValue);
   const [kind, setKind] = useState<NewBookKind>(initialKind ?? "book");
   const [list, setList] = useState<string>("");
@@ -29,16 +39,12 @@ export function NewBookDialog({
   const selectedList = list || (docLists.length === 1 ? docLists[0].pageId : "");
   const trimmed = title.trim();
   const submit = () => {
-    if (trimmed && !(kind === "akte" && docLists.length > 1 && !selectedList)) onSubmit(trimmed, kind, kind === "akte" ? selectedList || null : null, regal && regal !== "Allgemein" ? regal : null);
+    if (trimmed && !(kind === "akte" && docLists.length > 1 && !selectedList))
+      onSubmit(trimmed, kind, kind === "akte" ? selectedList || null : null, regal && regal !== "Allgemein" ? regal : null);
   };
   return (
     <div className="shelf-overlay" onClick={onCancel}>
-      <div
-        className="shelf-dialog"
-        role="dialog"
-        aria-label={heading}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="shelf-dialog" role="dialog" aria-label={heading} onClick={(e) => e.stopPropagation()}>
         <h2>{heading}</h2>
         <input
           autoFocus

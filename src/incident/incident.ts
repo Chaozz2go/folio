@@ -71,11 +71,17 @@ export const isOpen = (status: string | undefined) => phaseOf(status) === "unter
 /** The `key: value` lines of a front matter block (`---\n…\n---\n`). */
 export function readFields(frontMatter: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const inner = frontMatter.replace(/^\uFEFF/, "").replace(/^---\n/, "").replace(/\n---\n?$/, "");
+  const inner = frontMatter
+    .replace(/^\uFEFF/, "")
+    .replace(/^---\n/, "")
+    .replace(/\n---\n?$/, "");
   for (const line of inner.split("\n")) {
     const i = line.indexOf(":");
     if (i <= 0) continue;
-    out[line.slice(0, i).trim()] = line.slice(i + 1).trim().replace(/^"(.*)"$/, "$1");
+    out[line.slice(0, i).trim()] = line
+      .slice(i + 1)
+      .trim()
+      .replace(/^"(.*)"$/, "$1");
   }
   // Older incidents: one person "verantwortlich", the end "ende".
   if (!out.leitung && out.verantwortlich) out.leitung = out.verantwortlich;
@@ -289,7 +295,8 @@ function sectionTarget(editor: Editor, title: string, listType: string): { listS
         return;
       }
       // A section is a "## …" (the page's "# title" may read the same, e.g. a server "Logbuch").
-      if ((node.attrs.level ?? 2) >= 2 && node.textContent.trim().toLowerCase() === title.toLowerCase()) headingEnd = offset + node.nodeSize;
+      if ((node.attrs.level ?? 2) >= 2 && node.textContent.trim().toLowerCase() === title.toLowerCase())
+        headingEnd = offset + node.nodeSize;
       return;
     }
     if (headingEnd >= 0 && node.type.name === listType) {
@@ -321,7 +328,11 @@ export function appendToSection(editor: Editor, title: string, lines: string[], 
 
 /** Adds entries (Markdown, without "- ") at the end of the timeline list in the editor. */
 export function insertTimelineEntries(editor: Editor, entries: string[]): boolean {
-  return appendToSection(editor, TIMELINE, entries.map((e) => `- ${e}`));
+  return appendToSection(
+    editor,
+    TIMELINE,
+    entries.map((e) => `- ${e}`),
+  );
 }
 
 /** Adds the checklist tasks (`- [ ] …`) to "Maßnahmen" that are not there yet; returns how many. */
@@ -330,7 +341,15 @@ export function addMissingTasks(editor: Editor, tasks: string[]): number {
   editor.state.doc.descendants((node) => {
     if (node.type.name === "taskItem") have.add(node.textContent.trim().toLowerCase());
   });
-  const missing = tasks.filter((t) => !have.has(t.replace(/^- \[[ xX]\] /, "").trim().toLowerCase()));
+  const missing = tasks.filter(
+    (t) =>
+      !have.has(
+        t
+          .replace(/^- \[[ xX]\] /, "")
+          .trim()
+          .toLowerCase(),
+      ),
+  );
   if (missing.length > 0) appendToSection(editor, "Maßnahmen", missing);
   return missing.length;
 }

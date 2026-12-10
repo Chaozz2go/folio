@@ -84,7 +84,12 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
       openBook(bookId, pageId);
       // Right at the entry: its time, who, and the first words say which one.
       if (entry) {
-        const words = entry.text.replace(/[[\]()!*_`]/g, " ").split(/\s+/).filter(Boolean).slice(0, 10).join(" ");
+        const words = entry.text
+          .replace(/[[\]()!*_`]/g, " ")
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 10)
+          .join(" ");
         requestJump(pageId, `${entry.time} ${entry.user} ${words}`);
       }
     });
@@ -92,9 +97,16 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
   if (data && data.books.length === 0) {
     return (
       <div className="lib-page logbook-page">
-        <LibraryHeader icon={<NotebookPen size={30} strokeWidth={1.4} />} title="Server-Logbuch" subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien." />
+        <LibraryHeader
+          icon={<NotebookPen size={30} strokeWidth={1.4} />}
+          title="Server-Logbuch"
+          subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien."
+        />
         <section className="lib-card">
-          <p>Noch kein Server-Logbuch. Es bekommt für jeden Server eine Seite; Einträge stehen dort mit Datum, Uhrzeit und Namen, der neueste oben.</p>
+          <p>
+            Noch kein Server-Logbuch. Es bekommt für jeden Server eine Seite; Einträge stehen dort mit Datum, Uhrzeit und Namen, der neueste
+            oben.
+          </p>
           <button
             type="button"
             className="btn-primary"
@@ -118,13 +130,22 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
 
   return (
     <div className="lib-page logbook-page">
-      <LibraryHeader icon={<NotebookPen size={30} strokeWidth={1.4} />} title="Server-Logbuch" subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien." />
+      <LibraryHeader
+        icon={<NotebookPen size={30} strokeWidth={1.4} />}
+        title="Server-Logbuch"
+        subtitle="Was an welchem Server wann gemacht wurde, mit Screenshots und Dateien."
+      />
 
       <section className="lib-card logbook-quick">
         <div className="logbook-quick-head">
           <label>
             <span>Server</span>
-            <select aria-label="Server" value={chosen?.pageId ?? ""} onChange={(e) => setServer(e.target.value)} disabled={servers.length === 0}>
+            <select
+              aria-label="Server"
+              value={chosen?.pageId ?? ""}
+              onChange={(e) => setServer(e.target.value)}
+              disabled={servers.length === 0}
+            >
               {servers.map((s) => (
                 <option key={s.pageId} value={s.pageId}>
                   {s.title}
@@ -213,14 +234,24 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
           {servers.length > 1 && (
             <div className="logbook-server-filter" role="group" aria-label="Server im Verlauf">
               {servers.map((s) => (
-                <button key={s.pageId} type="button" aria-pressed={onlyServers.has(s.pageId)} className={onlyServers.has(s.pageId) ? "on" : ""} onClick={() => toggleServer(s.pageId)}>
+                <button
+                  key={s.pageId}
+                  type="button"
+                  aria-pressed={onlyServers.has(s.pageId)}
+                  className={onlyServers.has(s.pageId) ? "on" : ""}
+                  onClick={() => toggleServer(s.pageId)}
+                >
                   {s.title}
                 </button>
               ))}
             </div>
           )}
           {shown.length === 0 && (
-            <p className="logbook-none">{period === "neu" ? "Unter den neuesten Einträgen ist keiner dafür; ein Zeitraum sucht weiter zurück." : "Keine Einträge in diesem Zeitraum."}</p>
+            <p className="logbook-none">
+              {period === "neu"
+                ? "Unter den neuesten Einträgen ist keiner dafür; ein Zeitraum sucht weiter zurück."
+                : "Keine Einträge in diesem Zeitraum."}
+            </p>
           )}
           <ul aria-label="Neueste Einträge">
             {shown.map((e: LogEntry, i) => (
@@ -245,7 +276,11 @@ export function LogbookOverview({ onError }: { onError(message: string): void })
       {adding && (
         <PromptDialog
           heading="Server hinzufügen"
-          detail={data && data.books.length > 1 ? `In „${data.books.find((b) => b.id === (chosen?.bookId ?? data.books[0].id))?.title}“ (das Logbuch des gewählten Servers)` : undefined}
+          detail={
+            data && data.books.length > 1
+              ? `In „${data.books.find((b) => b.id === (chosen?.bookId ?? data.books[0].id))?.title}“ (das Logbuch des gewählten Servers)`
+              : undefined
+          }
           placeholder="Name des Servers, z. B. DC01"
           submitLabel="Hinzufügen"
           onCancel={() => setAdding(false)}

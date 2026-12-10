@@ -75,7 +75,13 @@ export function ActivityLog() {
         </div>
         <label className="activity-search">
           <Search size={14} />
-          <input type="search" aria-label="Im Protokoll suchen" placeholder="Buch, Seite, Aktion …" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input
+            type="search"
+            aria-label="Im Protokoll suchen"
+            placeholder="Buch, Seite, Aktion …"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </label>
       </div>
       {error && (
@@ -111,8 +117,8 @@ export function ActivityLog() {
         </table>
       )}
       <p className="lib-note">
-        Jeder Rechner schreibt sein eigenes Protokoll in den Regal-Ordner (versteckter Ordner <code>.buchapp/protokoll</code>); Folio
-        zeigt alle zusammen. Bearbeitungen einer Seite stehen höchstens alle 10 Minuten darin.
+        Jeder Rechner schreibt sein eigenes Protokoll in den Regal-Ordner (versteckter Ordner <code>.buchapp/protokoll</code>); Folio zeigt
+        alle zusammen. Bearbeitungen einer Seite stehen höchstens alle 10 Minuten darin.
       </p>
     </div>
   );

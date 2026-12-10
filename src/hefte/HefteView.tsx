@@ -152,9 +152,7 @@ export function HefteView({ book, shelf, onOpenPage, onChanged, onError, incomin
         importing.current = false;
       }
       setProgress(null);
-      setReport(
-        `${issues(added)} übernommen` + (skipped.length ? `, ${skipped.length} übersprungen: ${skipped.join(", ")}` : "."),
-      );
+      setReport(`${issues(added)} übernommen` + (skipped.length ? `, ${skipped.length} übersprungen: ${skipped.join(", ")}` : "."));
       if (added) {
         await onChanged();
         void runBackgroundExtraction();
@@ -312,11 +310,7 @@ function HeftCard({
   return (
     <button type="button" ref={ref} className="heft-card" aria-label={page.title} title={page.title} onClick={onOpen}>
       <span className="heft-cover">
-        {cover ? (
-          <img src={coverSrc(cover)} alt="" loading="lazy" />
-        ) : (
-          <span className="heft-cover-blank">{page.title}</span>
-        )}
+        {cover ? <img src={coverSrc(cover)} alt="" loading="lazy" /> : <span className="heft-cover-blank">{page.title}</span>}
         {percent > 0 && (
           <span className="heft-read" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Gelesen">
             <span style={{ width: `${percent}%` }} />

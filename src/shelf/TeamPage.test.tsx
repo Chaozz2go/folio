@@ -59,7 +59,9 @@ describe("TeamPage", () => {
     app.team.area = "team";
     app.requestLeave.mockImplementation((go: () => void) => go());
     api.teamMembers.mockResolvedValue(["Lisa Meier", "Tom", "Patrick Brunner"]);
-    api.pageLocks.mockResolvedValue([{ pageId: "Handbuch/01 PKI/02 CRL.md", user: "Lisa Meier", session: "s", since: now - 60_000, beat: now }]);
+    api.pageLocks.mockResolvedValue([
+      { pageId: "Handbuch/01 PKI/02 CRL.md", user: "Lisa Meier", session: "s", since: now - 60_000, beat: now },
+    ]);
     api.myTasks.mockResolvedValue([]);
     api.activityLog.mockResolvedValue([]);
     api.teamChanges.mockResolvedValue([]);
@@ -77,7 +79,11 @@ describe("TeamPage", () => {
 
   it("counts books, tasks and incidents", async () => {
     api.myTasks.mockResolvedValue([task("A", { due: "01.01.2020" }), task("B"), task("Privat", { area: "privat" })]);
-    await show([book("Handbuch", { modified: now - 3600_000 }), book("Alt", { modified: now - 30 * 86_400_000 }), book("Störungen", { kind: "incident", openIncidents: 2, modified: now - 20 * 86_400_000 })]);
+    await show([
+      book("Handbuch", { modified: now - 3600_000 }),
+      book("Alt", { modified: now - 30 * 86_400_000 }),
+      book("Störungen", { kind: "incident", openIncidents: 2, modified: now - 20 * 86_400_000 }),
+    ]);
     expect(screen.getByRole("group", { name: "Gemeinsame Bücher" }).textContent).toMatch(/3.*1 in den letzten 7 Tagen geändert/);
     expect(screen.getByRole("group", { name: "Meine offenen Aufgaben" }).textContent).toMatch(/2.*1 fällig oder überfällig/);
     expect(screen.getByRole("group", { name: "Aktive Incidents" }).textContent).toContain("2");
@@ -135,7 +141,10 @@ describe("TeamPage", () => {
         { pageId: "*", user: "Anna", session: "a", since: now, beat: Date.now() + 3_600_000 },
       ]);
       await show();
-      const names = () => within(region("Team-Mitglieder")).getAllByRole("listitem").map((m) => m.querySelector("strong")!.textContent);
+      const names = () =>
+        within(region("Team-Mitglieder"))
+          .getAllByRole("listitem")
+          .map((m) => m.querySelector("strong")!.textContent);
       // me once (not again in lower case); the one holding the shelf is listed although no person file
       expect(names()).toEqual(["Patrick Brunner (du)", "Anna", "Lisa Meier"]);
       const members = within(region("Team-Mitglieder")).getAllByRole("listitem");

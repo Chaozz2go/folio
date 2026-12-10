@@ -89,7 +89,12 @@ export function NewRunbookDialog({ system, preferBookId, onCancel, onCreate }: P
             </label>
             <label className="field">
               <span>Kapitel</span>
-              <select aria-label="Kapitel" value={chapterId} disabled={!book || book.chapters.length === 0} onChange={(e) => setChapterId(e.target.value)}>
+              <select
+                aria-label="Kapitel"
+                value={chapterId}
+                disabled={!book || book.chapters.length === 0}
+                onChange={(e) => setChapterId(e.target.value)}
+              >
                 {book?.chapters.map((c, i) => (
                   <option key={c.id} value={c.id}>
                     {i + 1}. {c.title}

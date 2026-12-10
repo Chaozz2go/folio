@@ -2,7 +2,18 @@ import { requestComment } from "../comments/openComment";
 import { requestJump } from "../search/jump";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AtSign, Check, ChevronDown, ChevronRight, ListChecks, Plus, Repeat, Users, X } from "lucide-react";
-import { addTask, completeTask, doneTasks, finishMention, forgetDone, myMentions, myTasks, readPage, reopenDone, teamMembers } from "../api/shelf";
+import {
+  addTask,
+  completeTask,
+  doneTasks,
+  finishMention,
+  forgetDone,
+  myMentions,
+  myTasks,
+  readPage,
+  reopenDone,
+  teamMembers,
+} from "../api/shelf";
 import { TaskDialog } from "../tasks/TaskDialog";
 import { rhythmOf } from "../tasks/taskLine";
 import type { DoneTask, MyMention, MyTask } from "../api/types";
@@ -64,10 +75,16 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
     myTasks().then(setTasks, (e) => onError(errText(e)));
     Promise.resolve()
       .then(myMentions)
-      .then((list) => setMentions(unseen(list ?? [])), () => setMentions([]));
+      .then(
+        (list) => setMentions(unseen(list ?? [])),
+        () => setMentions([]),
+      );
     Promise.resolve()
       .then(doneTasks)
-      .then((list) => setDone(Array.isArray(list) ? list : []), () => setDone([]));
+      .then(
+        (list) => setDone(Array.isArray(list) ? list : []),
+        () => setDone([]),
+      );
   }, [onError]);
   const seen = (...list: MyMention[]) => {
     markSeen(...list);
@@ -122,7 +139,10 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       setTasks((old) => (old ?? []).filter((x) => key(x) !== key(t)));
       void Promise.resolve()
         .then(doneTasks)
-        .then((list) => setDone(Array.isArray(list) ? list : []), () => {});
+        .then(
+          (list) => setDone(Array.isArray(list) ? list : []),
+          () => {},
+        );
       window.dispatchEvent(new CustomEvent(TASKS_CHANGED));
     } catch (e) {
       onError(`Aufgabe nicht abgehakt: ${errText(e)}`);
@@ -245,7 +265,8 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       )}
       {tasks !== null && tasks.length === 0 && (
         <p className="lib-empty">
-          Nichts offen. Eine Aufgabe erscheint hier, wenn sie dich nennt, z. B. <code>- [ ] Router tauschen — {team?.userName ?? "Name"} bis 15.12.2026</code>.
+          Nichts offen. Eine Aufgabe erscheint hier, wenn sie dich nennt, z. B.{" "}
+          <code>- [ ] Router tauschen — {team?.userName ?? "Name"} bis 15.12.2026</code>.
         </p>
       )}
       {GROUPS.filter((g) => grouped.get(g.id)?.length).map((g) => (
@@ -256,12 +277,7 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
           <ul>
             {grouped.get(g.id)!.map((t) => (
               <li key={key(t)}>
-                <input
-                  type="checkbox"
-                  aria-label={`„${t.text}“ erledigt`}
-                  disabled={busy === key(t)}
-                  onChange={() => void tick(t)}
-                />
+                <input type="checkbox" aria-label={`„${t.text}“ erledigt`} disabled={busy === key(t)} onChange={() => void tick(t)} />
                 <button type="button" className="task-text" onClick={() => open(t)} title="Seite öffnen">
                   <span>{t.text}</span>
                   <small>
@@ -302,7 +318,12 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
               {done.map((d) => (
                 <li key={`${d.area}:${d.id}`}>
                   <Check size={15} className="task-done-check" aria-hidden />
-                  <button type="button" className="task-text" onClick={() => open({ area: d.area, bookId: d.bookId, pageId: d.pageId })} title="Seite öffnen">
+                  <button
+                    type="button"
+                    className="task-text"
+                    onClick={() => open({ area: d.area, bookId: d.bookId, pageId: d.pageId })}
+                    title="Seite öffnen"
+                  >
                     <s className="task-done-text">{d.text}</s>
                     <small>
                       {d.area === "team" && (
@@ -318,7 +339,13 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
                       Wieder öffnen
                     </button>
                   )}
-                  <button type="button" className="icon-btn" aria-label={`„${d.text}“ aus der Liste nehmen`} title="Aus meiner Erledigt-Liste nehmen (die Seite bleibt, wie sie ist)" onClick={() => void forget(d)}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`„${d.text}“ aus der Liste nehmen`}
+                    title="Aus meiner Erledigt-Liste nehmen (die Seite bleibt, wie sie ist)"
+                    onClick={() => void forget(d)}
+                  >
                     <X size={14} />
                   </button>
                 </li>

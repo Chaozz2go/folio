@@ -14,14 +14,7 @@ function docOf(md: string) {
 
 describe("queryTerms", () => {
   it("keeps only the words, lowercased", () => {
-    expect(queryTerms("Wenn sie gleich bleiben, ermüden „sie“!")).toEqual([
-      "wenn",
-      "sie",
-      "gleich",
-      "bleiben",
-      "ermüden",
-      "sie",
-    ]);
+    expect(queryTerms("Wenn sie gleich bleiben, ermüden „sie“!")).toEqual(["wenn", "sie", "gleich", "bleiben", "ermüden", "sie"]);
     expect(queryTerms(" ?! ")).toEqual([]);
   });
 });
@@ -47,9 +40,7 @@ describe("findInDoc", () => {
   });
 
   it("finds the typed sentence, not the first lone word", () => {
-    const ed = docOf(
-      "Damit du sie in Word findest.\n\nAnderes. Wenn sie **gleich** bleiben, ermüden sie. Danach.\n",
-    );
+    const ed = docOf("Damit du sie in Word findest.\n\nAnderes. Wenn sie **gleich** bleiben, ermüden sie. Danach.\n");
     const r = findInDoc(ed.state.doc, queryTerms("Wenn sie gleich bleiben, ermüden sie"))!;
     expect(ed.state.doc.textBetween(r.from, r.to)).toBe("Wenn sie gleich bleiben, ermüden sie");
     ed.destroy();

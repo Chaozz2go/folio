@@ -51,14 +51,7 @@ interface Props {
 type Block = "p" | "h1" | "h2" | "h3";
 
 /** Word-like formatting bar; button states follow the current selection. */
-export function Toolbar({
-  editor,
-  onInsertImage,
-  onInsertFile,
-  onInsertReference,
-  onShowHistory,
-  disabled = false,
-}: Props) {
+export function Toolbar({ editor, onInsertImage, onInsertFile, onInsertReference, onShowHistory, disabled = false }: Props) {
   const [linkPrompt, setLinkPrompt] = useState<string | null>(null);
   const s = useEditorState({
     editor,
@@ -91,7 +84,10 @@ export function Toolbar({
 
   const setBlock = (b: Block) => {
     if (b === "p") chain().setParagraph().run();
-    else chain().setHeading({ level: Number(b[1]) as 1 | 2 | 3 }).run();
+    else
+      chain()
+        .setHeading({ level: Number(b[1]) as 1 | 2 | 3 })
+        .run();
   };
 
   const applyLink = (url: string) => {
@@ -151,13 +147,9 @@ export function Toolbar({
       {btn(<Strikethrough {...I} />, "Durchgestrichen", s.strike, () => chain().toggleStrike().run())}
       <span className="tb-sep" />
       {btn(<Code2 {...I} />, "Codeblock", s.codeBlock, () => chain().toggleCodeBlock().run())}
-      {btn(<Link {...I} />, "Link", s.link, () =>
-        setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""),
-      )}
+      {btn(<Link {...I} />, "Link", s.link, () => setLinkPrompt((editor.getAttributes("link").href as string | undefined) ?? ""))}
       {onInsertImage && btn(<Image {...I} />, "Bild einfügen", false, onInsertImage)}
-      {btn(<Table {...I} />, "Tabelle einfügen", false, () =>
-        chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-      )}
+      {btn(<Table {...I} />, "Tabelle einfügen", false, () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
       {btn(<ListChecks {...I} />, "Aufgabenliste", s.taskList, () => chain().toggleTaskList().run())}
       {btn(<List {...I} />, "Aufzählung", s.bulletList, () => chain().toggleBulletList().run())}
       {btn(<ListOrdered {...I} />, "Nummerierte Liste", s.orderedList, () => chain().toggleOrderedList().run())}

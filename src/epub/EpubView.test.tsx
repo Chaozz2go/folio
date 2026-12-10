@@ -8,7 +8,13 @@ const m = vi.hoisted(() => ({
   openEpub: vi.fn(),
   fetchPdfBytes: vi.fn(),
   openUrl: vi.fn(),
-  opts: null as null | { at: string | null; onRelocate(l: Located): void; onExternalLink(h: string): void; onKey(e: KeyboardEvent): void; onWheel(e: WheelEvent): void },
+  opts: null as null | {
+    at: string | null;
+    onRelocate(l: Located): void;
+    onExternalLink(h: string): void;
+    onKey(e: KeyboardEvent): void;
+    onWheel(e: WheelEvent): void;
+  },
 }));
 vi.mock("./foliate", () => ({ openEpub: m.openEpub }));
 vi.mock("../pdf/backgroundExtract", () => ({ fetchPdfBytes: m.fetchPdfBytes }));

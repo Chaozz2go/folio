@@ -146,10 +146,7 @@ describe("PdfView", () => {
     mocks.getDocument.mockReturnValue(docWith(["Erste Seite", "Zweite Seite"]));
     const { container } = render(<PdfView pageId={ID} title="Skript" onConverted={() => {}} onError={() => {}} />);
     await waitFor(() =>
-      expect([...container.querySelectorAll(".pdf-page .textLayer")].map((l) => l.textContent)).toEqual([
-        "Erste Seite",
-        "Zweite Seite",
-      ]),
+      expect([...container.querySelectorAll(".pdf-page .textLayer")].map((l) => l.textContent)).toEqual(["Erste Seite", "Zweite Seite"]),
     );
   });
 
@@ -162,11 +159,7 @@ describe("PdfView", () => {
     };
     requestJump(ID, "eine Körperverletzung");
     const { container } = render(<PdfView pageId={ID} title="Skript" onConverted={() => {}} onError={() => {}} />);
-    await waitFor(() =>
-      expect([...container.querySelectorAll(".pdf-mark")].map((m) => m.textContent)).toEqual([
-        "eine Körperverletzung",
-      ]),
-    );
+    await waitFor(() => expect([...container.querySelectorAll(".pdf-mark")].map((m) => m.textContent)).toEqual(["eine Körperverletzung"]));
     // only on the page with the match
     expect(container.querySelectorAll(".pdf-page")[0].querySelector(".pdf-mark")).toBeNull();
     await waitFor(() => expect(scrolled[scrolled.length - 1]).toBe(container.querySelector(".pdf-mark")));
@@ -180,12 +173,7 @@ describe("PdfView", () => {
     await screen.findAllByTestId("pdf-page");
     fireEvent.click(screen.getByRole("button", { name: "Als Text übernehmen" }));
     await waitFor(() => expect(onConverted).toHaveBeenCalledWith("B/01 K/03 Skript (Text).md"));
-    expect(api.createPage).toHaveBeenCalledWith(
-      "B/01 K",
-      "Skript (Text)",
-      ID,
-      "Eins\n\n---\n\n\\# Zwei\n",
-    );
+    expect(api.createPage).toHaveBeenCalledWith("B/01 K", "Skript (Text)", ID, "Eins\n\n---\n\n\\# Zwei\n");
   });
 });
 
@@ -199,7 +187,15 @@ describe("PdfView in full screen", () => {
     const onPastEnd = vi.fn();
     const onBeforeStart = vi.fn();
     render(
-      <PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} paged onPastEnd={onPastEnd} onBeforeStart={onBeforeStart} />,
+      <PdfView
+        pageId={ID}
+        title="Skript"
+        onConverted={vi.fn()}
+        onError={vi.fn()}
+        paged
+        onPastEnd={onPastEnd}
+        onBeforeStart={onBeforeStart}
+      />,
     );
     await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(3));
     // The pages can be in the DOM before the key listener's effect has run: let it run first.
@@ -302,7 +298,8 @@ describe("PdfView marks and comments", () => {
     render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onOpenComment={vi.fn()} onMark={onMark} />);
     await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
     const page = screen.getAllByTestId("pdf-page")[0];
-    page.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    page.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0, toJSON() {} }) as DOMRect;
     fireEvent.click(screen.getByRole("button", { name: "Bereich markieren" }));
     fireEvent.mouseDown(page, { clientX: 20, clientY: 40, button: 0 });
     fireEvent.mouseMove(page, { clientX: 120, clientY: 80 });
@@ -374,7 +371,14 @@ describe("PdfView Eingangsstempel", () => {
     expect(date.value).toBe("2026-12-01");
     fireEvent.change(date, { target: { value: "2026-12-02" } });
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
-    await waitFor(() => expect(mocks.saveStamped).toHaveBeenCalledWith(ID, expect.any(Uint8Array), { page: 0, x: 0.8, y: 0.1, date: "2026-12-02", name: "Chris" }, "f0"));
+    await waitFor(() =>
+      expect(mocks.saveStamped).toHaveBeenCalledWith(
+        ID,
+        expect.any(Uint8Array),
+        { page: 0, x: 0.8, y: 0.1, date: "2026-12-02", name: "Chris" },
+        "f0",
+      ),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Eingangsstempel" }));
     fireEvent.click(await screen.findByRole("button", { name: "Entfernen" }));
     // The file as written last is the one taken off.
@@ -382,7 +386,17 @@ describe("PdfView Eingangsstempel", () => {
   });
 
   it("placing a stamp and marking an area do not run at once", async () => {
-    render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} onMark={vi.fn()} onOpenComment={vi.fn()} stamp={{ userName: "Chris" }} />);
+    render(
+      <PdfView
+        pageId={ID}
+        title="Skript"
+        onConverted={vi.fn()}
+        onError={vi.fn()}
+        onMark={vi.fn()}
+        onOpenComment={vi.fn()}
+        stamp={{ userName: "Chris" }}
+      />,
+    );
     await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
     fireEvent.click(await screen.findByRole("button", { name: "Eingangsstempel" }));
     fireEvent.click(screen.getByRole("button", { name: "Bereich markieren" }));

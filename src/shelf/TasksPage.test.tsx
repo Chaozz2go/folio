@@ -129,8 +129,30 @@ describe("mentions in Meine Aufgaben", () => {
 
   it("lists where someone mentions me, opens it, and drops it once seen", async () => {
     api.myMentions.mockResolvedValue([
-      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 2, text: "@Chris schau dir den Router an", comment: null, by: "", at: 0 },
-      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 0, text: "@Chris passt das?", comment: "c1", by: "Anna", at: 1 },
+      {
+        area: "privat",
+        pageId: "IT/01 K/01 Netz.md",
+        bookId: "IT",
+        bookTitle: "IT",
+        pageTitle: "Netz",
+        line: 2,
+        text: "@Chris schau dir den Router an",
+        comment: null,
+        by: "",
+        at: 0,
+      },
+      {
+        area: "privat",
+        pageId: "IT/01 K/01 Netz.md",
+        bookId: "IT",
+        bookTitle: "IT",
+        pageTitle: "Netz",
+        line: 0,
+        text: "@Chris passt das?",
+        comment: "c1",
+        by: "Anna",
+        at: 1,
+      },
     ]);
     render(<TasksPage onError={vi.fn()} />);
     const list = await screen.findByRole("region", { name: "Erwähnungen" });
@@ -148,9 +170,42 @@ describe("mentions in Meine Aufgaben", () => {
 
   it("marks them all as seen at once", async () => {
     api.myMentions.mockResolvedValue([
-      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 2, text: "@Chris eins", comment: null, by: "", at: 0 },
-      { area: "privat", pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 5, text: "@Chris eins", comment: null, by: "", at: 0 },
-      { area: "team", pageId: "T/01 K/01 X.md", bookId: "T", bookTitle: "T", pageTitle: "X", line: 1, text: "@Chris zwei", comment: null, by: "", at: 0 },
+      {
+        area: "privat",
+        pageId: "IT/01 K/01 Netz.md",
+        bookId: "IT",
+        bookTitle: "IT",
+        pageTitle: "Netz",
+        line: 2,
+        text: "@Chris eins",
+        comment: null,
+        by: "",
+        at: 0,
+      },
+      {
+        area: "privat",
+        pageId: "IT/01 K/01 Netz.md",
+        bookId: "IT",
+        bookTitle: "IT",
+        pageTitle: "Netz",
+        line: 5,
+        text: "@Chris eins",
+        comment: null,
+        by: "",
+        at: 0,
+      },
+      {
+        area: "team",
+        pageId: "T/01 K/01 X.md",
+        bookId: "T",
+        bookTitle: "T",
+        pageTitle: "X",
+        line: 1,
+        text: "@Chris zwei",
+        comment: null,
+        by: "",
+        at: 0,
+      },
     ]);
     render(<TasksPage onError={vi.fn()} />);
     const list = await screen.findByRole("region", { name: "Erwähnungen" });
@@ -182,7 +237,19 @@ describe("mentions in Meine Aufgaben", () => {
   });
 
   it("lets a line that mentions me go once it is done", async () => {
-    const m = { area: "privat" as const, pageId: "B/01 K/01 S.md", bookId: "B", bookTitle: "Notizen", pageTitle: "S", line: 4, text: "@Chris mach das bitte", comment: null, by: "", at: 0, removable: true };
+    const m = {
+      area: "privat" as const,
+      pageId: "B/01 K/01 S.md",
+      bookId: "B",
+      bookTitle: "Notizen",
+      pageTitle: "S",
+      line: 4,
+      text: "@Chris mach das bitte",
+      comment: null,
+      by: "",
+      at: 0,
+      removable: true,
+    };
     api.myMentions.mockResolvedValue([m, { ...m, line: 0, text: "Kommentar @Chris", comment: "c1", by: "Anna", removable: false }]);
     api.finishMention.mockResolvedValue(undefined);
     render(<TasksPage onError={vi.fn()} />);

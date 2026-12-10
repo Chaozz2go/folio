@@ -54,7 +54,12 @@ vi.mock("@tauri-apps/api/window", () => ({
     },
   }),
 }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: (command: string, args: { id: string; select: boolean }) => { if (command === "reveal_shelf_item") return (args.select ? state.reveal : state.openPath)(args.id); return Promise.resolve(); } }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (command: string, args: { id: string; select: boolean }) => {
+    if (command === "reveal_shelf_item") return (args.select ? state.reveal : state.openPath)(args.id);
+    return Promise.resolve();
+  },
+}));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(), revealItemInDir: state.reveal, openPath: state.openPath }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("./Sidebar", () => ({
@@ -87,7 +92,6 @@ vi.mock("../state/AppState", () => ({
 async function settle() {
   for (let i = 0; i < 4; i++) await act(async () => {});
 }
-
 
 describe("turning the pages of a book", () => {
   it("turns to the next page, across chapters, and back", async () => {

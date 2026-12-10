@@ -17,7 +17,13 @@ export function areaRects(given: Box[], pageBox: Box): [number, number, number, 
   const boxes = given.map(plain);
   const page = plain(pageBox);
   const inside = boxes.filter(
-    (b) => b.width > 0 && b.height > 0 && b.left < page.left + page.width && b.left + b.width > page.left && b.top < page.top + page.height && b.top + b.height > page.top,
+    (b) =>
+      b.width > 0 &&
+      b.height > 0 &&
+      b.left < page.left + page.width &&
+      b.left + b.width > page.left &&
+      b.top < page.top + page.height &&
+      b.top + b.height > page.top,
   );
   const lines: Box[] = [];
   for (const b of [...inside].sort((x, y) => x.top - y.top || x.left - y.left)) {
@@ -31,7 +37,12 @@ export function areaRects(given: Box[], pageBox: Box): [number, number, number, 
       line.height = bottom - line.top;
     } else lines.push({ ...b });
   }
-  return lines.map((l) => [(l.left - page.left) / page.width, (l.top - page.top) / page.height, l.width / page.width, l.height / page.height]);
+  return lines.map((l) => [
+    (l.left - page.left) / page.width,
+    (l.top - page.top) / page.height,
+    l.width / page.width,
+    l.height / page.height,
+  ]);
 }
 
 /** Asks the PDF on show (if it is `pageId`) to go to a comment's place and light it up. */

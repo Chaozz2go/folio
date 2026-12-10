@@ -48,9 +48,7 @@ export function markTerms(layer: HTMLElement, terms: string[]): HTMLElement[] {
   spans.forEach((span, i) => {
     const text = span.textContent ?? "";
     const from = starts[i];
-    const own = rs
-      .map(([a, b]) => [Math.max(a, from) - from, Math.min(b, from + text.length) - from])
-      .filter(([a, b]) => a < b);
+    const own = rs.map(([a, b]) => [Math.max(a, from) - from, Math.min(b, from + text.length) - from]).filter(([a, b]) => a < b);
     if (own.length === 0) return;
     const parts: Node[] = [];
     let pos = 0;

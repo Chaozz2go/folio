@@ -24,7 +24,11 @@ function placeOf(pageId: string): { bookId: string; crumb: string; title: string
   const parts = pageId.split("/");
   const clean = (s: string) => s.replace(/^\d+\s+/, "").replace(/\.[A-Za-z0-9]{1,5}$/, "");
   const bookId = parts.slice(0, -2).join("/");
-  return { bookId, crumb: `${clean(parts[parts.length - 3] ?? "")} › ${clean(parts[parts.length - 2] ?? "")}`, title: clean(parts[parts.length - 1]) };
+  return {
+    bookId,
+    crumb: `${clean(parts[parts.length - 3] ?? "")} › ${clean(parts[parts.length - 2] ?? "")}`,
+    title: clean(parts[parts.length - 1]),
+  };
 }
 
 const initials = (name: string) =>
@@ -52,7 +56,19 @@ interface Props {
   onBookMenu?(book: BookSummary, x: number, y: number): void;
 }
 
-function Card({ title, Icon, more, wide, children }: { title: string; Icon: typeof Clock; more?: [string, () => void]; wide?: boolean; children: ReactNode }) {
+function Card({
+  title,
+  Icon,
+  more,
+  wide,
+  children,
+}: {
+  title: string;
+  Icon: typeof Clock;
+  more?: [string, () => void];
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className={`home-card${wide ? " wide" : ""}`} aria-label={title}>
       <header>
@@ -90,14 +106,31 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
 
   // A key that only changes when the incident books do (not with every new list of books).
-  const incidentKey = useMemo(() => books.filter((b) => b.kind === "incident").map((b) => b.id).join("\n"), [books]);
+  const incidentKey = useMemo(
+    () =>
+      books
+        .filter((b) => b.kind === "incident")
+        .map((b) => b.id)
+        .join("\n"),
+    [books],
+  );
   useEffect(() => {
     let live = true;
     // Each card on its own: what fails (also at once) only leaves its card away.
     const later = <T,>(f: () => Promise<T>) => Promise.resolve().then(f);
-    later(myTasks).then((t) => live && setTasks(t ?? []), () => {});
-    later(() => activityLog(7)).then((e) => live && setEdits(e ?? []), () => {});
-    if (area === "team") later(() => teamChanges(7)).then((c) => live && setChanges(c ?? []), () => {});
+    later(myTasks).then(
+      (t) => live && setTasks(t ?? []),
+      () => {},
+    );
+    later(() => activityLog(7)).then(
+      (e) => live && setEdits(e ?? []),
+      () => {},
+    );
+    if (area === "team")
+      later(() => teamChanges(7)).then(
+        (c) => live && setChanges(c ?? []),
+        () => {},
+      );
     else setChanges([]);
     // Every incident book on its own: one that cannot be read does not hide the others.
     Promise.all(
@@ -165,7 +198,11 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
   };
   const openTask = (t: MyTask) =>
     requestLeave(() => {
-      if (t.area !== area && switchArea) switchArea(t.area).then(() => openBook(t.bookId, t.pageId), (e) => setError(errText(e)));
+      if (t.area !== area && switchArea)
+        switchArea(t.area).then(
+          () => openBook(t.bookId, t.pageId),
+          (e) => setError(errText(e)),
+        );
       else openBook(t.bookId, t.pageId);
     });
 
@@ -183,10 +220,7 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
   );
 
   const myBooks = useMemo(
-    () =>
-      [...books]
-        .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.modified ?? 0) - (a.modified ?? 0))
-        .slice(0, 7),
+    () => [...books].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.modified ?? 0) - (a.modified ?? 0)).slice(0, 7),
     [books],
   );
 
@@ -199,7 +233,9 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
             {greeting()}
             {firstName ? `, ${firstName}!` : "!"}
           </h1>
-          <p>{area === "team" ? "Euer gemeinsames Regal: was ansteht und was sich getan hat." : "Dein Wissens- und Dokumentationsportal."}</p>
+          <p>
+            {area === "team" ? "Euer gemeinsames Regal: was ansteht und was sich getan hat." : "Dein Wissens- und Dokumentationsportal."}
+          </p>
         </div>
         <button type="button" className="btn-primary" onClick={onNewBook}>
           <Plus size={18} />
@@ -295,7 +331,11 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
                 const start = parseStamp(i.start);
                 return (
                   <li key={i.pageId}>
-                    <button type="button" className={`home-inc prio-${i.priority.trim().toLowerCase() || "none"}`} onClick={() => open(bookId, i.pageId)}>
+                    <button
+                      type="button"
+                      className={`home-inc prio-${i.priority.trim().toLowerCase() || "none"}`}
+                      onClick={() => open(bookId, i.pageId)}
+                    >
                       <span className="home-inc-no">{i.number}</span>
                       <span className="home-text">
                         <strong>{i.title}</strong>
@@ -343,7 +383,12 @@ export function HomePage({ books, shelfPath, onNewBook, onBookMenu }: Props) {
                   className="home-book"
                   aria-label={b.title}
                   title={`${b.title} – Strg+Klick: in neuem Tab`}
-                  {...bookClicks(b, (id) => open(id), (id) => openBook(id, null, { newTab: true }), onBookMenu)}
+                  {...bookClicks(
+                    b,
+                    (id) => open(id),
+                    (id) => openBook(id, null, { newTab: true }),
+                    onBookMenu,
+                  )}
                 >
                   <span className="home-cover">
                     <BookCover book={b} size="large" favorite={b.favorite} />

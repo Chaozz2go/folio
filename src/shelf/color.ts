@@ -44,6 +44,9 @@ export function hueSat(hex: string): { hue: number; sat: number; chroma: number 
 export function lighten(hex: string, amount: number): string {
   const c = rgb(hex);
   if (!c) return hex;
-  const ch = (v: number) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, "0");
+  const ch = (v: number) =>
+    Math.round(v + (255 - v) * amount)
+      .toString(16)
+      .padStart(2, "0");
   return `#${ch(c[0])}${ch(c[1])}${ch(c[2])}`;
 }

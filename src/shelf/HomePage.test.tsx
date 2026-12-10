@@ -148,10 +148,20 @@ describe("HomePage", () => {
   it("shows open incidents of all incident books, worst first, and keeps going when one book fails", async () => {
     api.listIncidents.mockImplementation(async (id: string) => {
       if (id === "Kaputt") throw new Error("nicht lesbar");
-      if (id === "Störungen") return [incident("INC-1", { priority: "P3" }), incident("INC-2", { priority: "P1" }), incident("INC-3", { status: "abgeschlossen", priority: "P1" })];
+      if (id === "Störungen")
+        return [
+          incident("INC-1", { priority: "P3" }),
+          incident("INC-2", { priority: "P1" }),
+          incident("INC-3", { status: "abgeschlossen", priority: "P1" }),
+        ];
       return [incident("INC-9", { priority: "P2", status: "beobachten" })];
     });
-    await show([book("Handbuch"), book("Störungen", { kind: "incident" }), book("Netz", { kind: "incident" }), book("Kaputt", { kind: "incident" })]);
+    await show([
+      book("Handbuch"),
+      book("Störungen", { kind: "incident" }),
+      book("Netz", { kind: "incident" }),
+      book("Kaputt", { kind: "incident" }),
+    ]);
     const items = within(await screen.findByRole("region", { name: "Aktive Incidents" })).getAllByRole("button", { name: /INC-/ });
     expect(items.map((b) => b.querySelector(".home-inc-no")!.textContent)).toEqual(["INC-2", "INC-9", "INC-1"]);
     expect(items[1].textContent).toContain("Beobachten");
@@ -160,7 +170,9 @@ describe("HomePage", () => {
   });
 
   it("shows no incident card without incident books, and team activity only in the team area", async () => {
-    api.teamChanges.mockResolvedValue([{ pageId: "T/01 K/01 CRL.md", bookId: "T", pageTitle: "CRL", user: "Lisa Meier", at: Date.now(), kind: "geändert" }]);
+    api.teamChanges.mockResolvedValue([
+      { pageId: "T/01 K/01 CRL.md", bookId: "T", pageTitle: "CRL", user: "Lisa Meier", at: Date.now(), kind: "geändert" },
+    ]);
     await show();
     expect(screen.queryByRole("region", { name: "Aktive Incidents" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Team-Aktivität" })).toBeNull();
@@ -198,7 +210,11 @@ describe("HomePage", () => {
     ]);
     await show();
     const card = screen.getByRole("region", { name: "Zuletzt bearbeitet" });
-    expect(within(card).getAllByRole("button").map((b) => b.querySelector("strong")?.textContent ?? b.textContent)).toEqual([expect.stringMatching(/Geänderte Bücher/), "Da"]);
+    expect(
+      within(card)
+        .getAllByRole("button")
+        .map((b) => b.querySelector("strong")?.textContent ?? b.textContent),
+    ).toEqual([expect.stringMatching(/Geänderte Bücher/), "Da"]);
     cleanup();
     api.activityLog.mockResolvedValue([]);
     await show();
@@ -229,7 +245,11 @@ describe("HomePage", () => {
   });
 
   it("puts incidents without (a known) priority or start after the others", async () => {
-    api.listIncidents.mockResolvedValue([incident("INC-1", { priority: "" }), incident("INC-2", { priority: "P4", start: "" }), incident("INC-3", { priority: "p2" })]);
+    api.listIncidents.mockResolvedValue([
+      incident("INC-1", { priority: "" }),
+      incident("INC-2", { priority: "P4", start: "" }),
+      incident("INC-3", { priority: "p2" }),
+    ]);
     await show([book("Störungen", { kind: "incident" })]);
     const items = within(await screen.findByRole("region", { name: "Aktive Incidents" })).getAllByRole("button", { name: /INC-/ });
     expect(items.map((b) => b.querySelector(".home-inc-no")!.textContent)).toEqual(["INC-3", "INC-2", "INC-1"]);
@@ -238,7 +258,9 @@ describe("HomePage", () => {
   it("names comments as comments and books by their present title", async () => {
     rememberPage("/regal", { pageId: "A/01 K/01 S.md", bookId: "A", title: "S", bookTitle: "Alter Name" });
     app.team.area = "team";
-    api.teamChanges.mockResolvedValue([{ pageId: "A/01 K/01 S.md", bookId: "A", pageTitle: "S", user: "Lisa", at: Date.now(), kind: "kommentiert" }]);
+    api.teamChanges.mockResolvedValue([
+      { pageId: "A/01 K/01 S.md", bookId: "A", pageTitle: "S", user: "Lisa", at: Date.now(), kind: "kommentiert" },
+    ]);
     await show([book("A", { title: "Neuer Name" })]);
     expect(card("Weiterlesen").textContent).toContain("Neuer Name");
     expect(card("Team-Aktivität").textContent).toContain("Lisa hat „S“ kommentiert");

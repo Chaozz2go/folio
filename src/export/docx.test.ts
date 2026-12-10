@@ -11,7 +11,9 @@ vi.mock("../editor/diagram", async (orig) => ({
 }));
 import type { ExportDoc } from "./collect";
 
-const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137]);
+const PNG = new Uint8Array([
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137,
+]);
 
 const doc: ExportDoc = {
   title: "Mein Buch",
@@ -41,8 +43,14 @@ const doc: ExportDoc = {
           {
             type: "table",
             content: [
-              { type: "tableRow", content: [{ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Kopf" }] }] }] },
-              { type: "tableRow", content: [{ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Zelle" }] }] }] },
+              {
+                type: "tableRow",
+                content: [{ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Kopf" }] }] }],
+              },
+              {
+                type: "tableRow",
+                content: [{ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Zelle" }] }] }],
+              },
             ],
           },
           { type: "image", attrs: { src: "../bilder/a.png" } },
@@ -55,9 +63,7 @@ const doc: ExportDoc = {
 };
 
 async function files() {
-  const bytes = await buildDocx(doc, async (src) =>
-    src.includes("fehlt") ? null : { data: PNG, type: "png", width: 800, height: 400 },
-  );
+  const bytes = await buildDocx(doc, async (src) => (src.includes("fehlt") ? null : { data: PNG, type: "png", width: 800, height: 400 }));
   return unzipSync(bytes);
 }
 

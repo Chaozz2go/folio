@@ -38,7 +38,16 @@ describe("Reminders", () => {
   afterEach(cleanup);
 
   it("tells Windows too, about due tasks and new mentions", () => {
-    const m = { area: "privat", pageId: "B/01 K/01 S.md", bookId: "B", bookTitle: "B", pageTitle: "S", line: 1, text: "Bitte prüfen @Chris", by: "Anna" };
+    const m = {
+      area: "privat",
+      pageId: "B/01 K/01 S.md",
+      bookId: "B",
+      bookTitle: "B",
+      pageTitle: "S",
+      line: 1,
+      text: "Bitte prüfen @Chris",
+      by: "Anna",
+    };
     const { rerender } = render(<Reminders urgentTasks={2} backupProblem={null} onShowTasks={vi.fn()} onShowBackups={vi.fn()} />);
     expect(sys.notify).toHaveBeenCalledWith("Folio: Aufgaben fällig", "2 Aufgaben sind heute fällig oder überfällig.");
     rerender(<Reminders urgentTasks={2} backupProblem={null} newMentions={[m as never]} onShowTasks={vi.fn()} onShowBackups={vi.fn()} />);
@@ -75,7 +84,18 @@ describe("Reminders", () => {
 
   it("tells about a new mention and leads to it", () => {
     const onShowTasks = vi.fn();
-    const mention = { area: "team" as const, pageId: "IT/01 K/01 Netz.md", bookId: "IT", bookTitle: "IT", pageTitle: "Netz", line: 0, text: "@Chris passt das?", comment: "c1", by: "Anna", at: 1 };
+    const mention = {
+      area: "team" as const,
+      pageId: "IT/01 K/01 Netz.md",
+      bookId: "IT",
+      bookTitle: "IT",
+      pageTitle: "Netz",
+      line: 0,
+      text: "@Chris passt das?",
+      comment: "c1",
+      by: "Anna",
+      at: 1,
+    };
     render(<Reminders urgentTasks={0} backupProblem={null} newMentions={[mention]} onShowTasks={onShowTasks} onShowBackups={vi.fn()} />);
     expect(screen.getByText("Anna hat dich erwähnt")).toBeInTheDocument();
     expect(screen.getByText(/passt das\?/)).toBeInTheDocument();
@@ -85,7 +105,14 @@ describe("Reminders", () => {
 
   it("shows a backup problem until it is closed", () => {
     const onShowBackups = vi.fn();
-    render(<Reminders urgentTasks={0} backupProblem="Die letzte Sicherung ist 9 Tage alt." onShowTasks={vi.fn()} onShowBackups={onShowBackups} />);
+    render(
+      <Reminders
+        urgentTasks={0}
+        backupProblem="Die letzte Sicherung ist 9 Tage alt."
+        onShowTasks={vi.fn()}
+        onShowBackups={onShowBackups}
+      />,
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("9 Tage alt");
     fireEvent.click(screen.getByText("Zu den Backups"));
     expect(onShowBackups).toHaveBeenCalled();

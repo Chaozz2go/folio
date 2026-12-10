@@ -33,8 +33,8 @@ export function StampDialog({ date: d0, name: n0, existing, busy, onSave, onMove
       >
         <h2>Eingangsstempel</h2>
         <p className="dialog-hint">
-          Der Stempel wird fest in die PDF geschrieben und ist auch beim Drucken und ohne Folio zu sehen. Folio hebt die Datei ohne Stempel auf, so lässt er
-          sich jederzeit ändern oder entfernen.
+          Der Stempel wird fest in die PDF geschrieben und ist auch beim Drucken und ohne Folio zu sehen. Folio hebt die Datei ohne Stempel
+          auf, so lässt er sich jederzeit ändern oder entfernen.
         </p>
         <label className="stamp-field">
           <span>Eingegangen am</span>

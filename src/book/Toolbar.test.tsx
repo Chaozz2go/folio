@@ -18,9 +18,7 @@ function setup() {
     extensions: [StarterKit, Table.configure({ resizable: false }), TableRow, TableHeader, TableCell],
     content: TABLE,
   });
-  render(
-    <Toolbar editor={editor} onInsertImage={vi.fn()} onInsertFile={vi.fn()} onInsertReference={vi.fn()} onShowHistory={vi.fn()} />,
-  );
+  render(<Toolbar editor={editor} onInsertImage={vi.fn()} onInsertFile={vi.fn()} onInsertReference={vi.fn()} onShowHistory={vi.fn()} />);
   return editor;
 }
 

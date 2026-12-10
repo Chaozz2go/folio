@@ -19,9 +19,7 @@ describe("BookCover", () => {
   afterEach(cleanup);
 
   it("renders title, subtitle and symbol; counts stand below the cover", () => {
-    const { container } = render(
-      <BookCover book={{ ...book, subtitle: "Rezepte und Tipps", icon: "chef-hat" }} size="large" />,
-    );
+    const { container } = render(<BookCover book={{ ...book, subtitle: "Rezepte und Tipps", icon: "chef-hat" }} size="large" />);
     expect(screen.getByText("Kochen")).toBeInTheDocument();
     expect(screen.getByText("Rezepte und Tipps")).toBeInTheDocument();
     expect(container.querySelector(".cover-icon svg")).not.toBeNull();
@@ -29,9 +27,7 @@ describe("BookCover", () => {
   });
 
   it("shows counts with singular forms on an own cover image", () => {
-    render(
-      <BookCover book={{ ...book, cover: "C:/R/K/cover.png", chapterCount: 1, pageCount: 1 }} size="large" />,
-    );
+    render(<BookCover book={{ ...book, cover: "C:/R/K/cover.png", chapterCount: 1, pageCount: 1 }} size="large" />);
     expect(screen.getByText("1 Kapitel · 1 Seite")).toBeInTheDocument();
   });
 
@@ -61,20 +57,14 @@ describe("BookCover", () => {
   });
 
   it("shows the cover image with overlay", () => {
-    const { container } = render(
-      <BookCover book={{ ...book, cover: "C:/R/Kochen/cover.png" }} size="large" />,
-    );
+    const { container } = render(<BookCover book={{ ...book, cover: "C:/R/Kochen/cover.png" }} size="large" />);
     const img = container.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("asset://C:/R/Kochen/cover.png");
     expect(container.querySelector(".book-cover-overlay")).not.toBeNull();
   });
 
   it("appends a cache-busting version", () => {
-    const { container } = render(
-      <BookCover book={{ ...book, cover: "C:/R/Kochen/cover.png" }} size="mini" version={5} />,
-    );
-    expect(container.querySelector("img")!.getAttribute("src")).toBe(
-      "asset://C:/R/Kochen/cover.png?v=5",
-    );
+    const { container } = render(<BookCover book={{ ...book, cover: "C:/R/Kochen/cover.png" }} size="mini" version={5} />);
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("asset://C:/R/Kochen/cover.png?v=5");
   });
 });

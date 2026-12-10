@@ -78,7 +78,10 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
       (e) => onError(errText(e)),
     );
   useShelfChanged((ids) => {
-    if (ids.length) { load(); loadLists(); }
+    if (ids.length) {
+      load();
+      loadLists();
+    }
   });
   // Files still being copied: look again in a moment.
   const settling = view?.loose.some((l) => l.settling) ?? false;
@@ -96,7 +99,8 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
   if (!view) return null;
 
   // "2 von 10": where in the stack of dropped scans the one shown is.
-  const stackPos = current && stack.length > 1 && stack.includes(current.name) ? `${stack.indexOf(current.name) + 1} von ${stack.length}` : null;
+  const stackPos =
+    current && stack.length > 1 && stack.includes(current.name) ? `${stack.indexOf(current.name) + 1} von ${stack.length}` : null;
 
   const assign = async () => {
     if (!current || !kind) return;
@@ -106,8 +110,7 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
       // The next scan of the stack, else the first one still to file.
       const ready = (name: string) => view.loose.some((l) => l.name === name && !l.settling);
       const next =
-        stack.find((n) => n !== current.name && ready(n)) ??
-        view.loose.find((l) => l.name !== current.name && !l.settling)?.name;
+        stack.find((n) => n !== current.name && ready(n)) ?? view.loose.find((l) => l.name !== current.name && !l.settling)?.name;
       setSelected(next ?? null);
       load();
     } catch (e) {
@@ -182,7 +185,9 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
       )}
       {!view.list && lists.length <= 1 && (
         <div className="akte-nolist" role="status">
-          <span>Noch keine Dokumentliste. Sie legt fest, welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen.</span>
+          <span>
+            Noch keine Dokumentliste. Sie legt fest, welche Dokumentarten es gibt und in welcher Reihenfolge sie in der Akte stehen.
+          </span>
           <button
             type="button"
             onClick={() =>

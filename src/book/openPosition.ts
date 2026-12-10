@@ -7,26 +7,18 @@ import type { Book } from "../api/types";
  */
 export type Layout = { chapterId: string; pages: string[] }[];
 
-export const layoutOf = (book: Book): Layout =>
-  book.chapters.map((c) => ({ chapterId: c.id, pages: c.pages.map((p) => p.id) }));
+export const layoutOf = (book: Book): Layout => book.chapters.map((c) => ({ chapterId: c.id, pages: c.pages.map((p) => p.id) }));
 
 /** Layout after deleting a chapter or page. */
 export const removeFromLayout = (layout: Layout, id: string): Layout =>
-  layout
-    .filter((c) => c.chapterId !== id)
-    .map((c) => ({ ...c, pages: c.pages.filter((p) => p !== id) }));
+  layout.filter((c) => c.chapterId !== id).map((c) => ({ ...c, pages: c.pages.filter((p) => p !== id) }));
 
 /** Layout after reordering the chapters to `orderedIds`. */
 export const reorderLayout = (layout: Layout, orderedIds: string[]): Layout =>
   orderedIds.flatMap((id) => layout.filter((c) => c.chapterId === id));
 
 /** Layout after moving a page to `index` of a chapter (like the backend: removed first, then inserted). */
-export function moveInLayout(
-  layout: Layout,
-  pageId: string,
-  targetChapterId: string,
-  index: number,
-): Layout {
+export function moveInLayout(layout: Layout, pageId: string, targetChapterId: string, index: number): Layout {
   const without = removeFromLayout(layout, pageId);
   return without.map((c) => {
     if (c.chapterId !== targetChapterId) return c;

@@ -12,7 +12,10 @@ const api = vi.mocked(shelfApi);
 
 let editor: Editor;
 function setup(select: boolean) {
-  editor = new Editor({ extensions: createExtensions({ resolveImage: (s) => s }), content: parseMarkdown("Der Drucker im 2. OG spinnt.\n") });
+  editor = new Editor({
+    extensions: createExtensions({ resolveImage: (s) => s }),
+    content: parseMarkdown("Der Drucker im 2. OG spinnt.\n"),
+  });
   document.body.appendChild(editor.view.dom);
   if (select) {
     // "Drucker", in the editor and as the window's selection (what the user sees marked)

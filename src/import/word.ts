@@ -66,7 +66,12 @@ function nodeBuffer(bytes: ArrayBuffer): { buffer?: unknown } {
   return B ? { buffer: B.from(bytes) } : {};
 }
 
-const safeName = (s: string) => s.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-").slice(0, 40) || "bild";
+const safeName = (s: string) =>
+  s
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 40) || "bild";
 
 /** Splits Markdown into pages at every `# ` heading (text before the first one is a page of its own). */
 export function splitAtHeading1(md: string, fallbackTitle: string): WordPage[] {

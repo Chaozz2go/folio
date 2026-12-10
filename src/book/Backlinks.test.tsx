@@ -17,9 +17,7 @@ describe("Backlinks", () => {
   afterEach(cleanup);
 
   it("lists the pages that refer here and opens one on click", async () => {
-    api.backlinks.mockResolvedValue([
-      { pageId: "Q/01 K/01 S.md", bookId: "Q", label: "Quelle › K › S" },
-    ]);
+    api.backlinks.mockResolvedValue([{ pageId: "Q/01 K/01 S.md", bookId: "Q", label: "Quelle › K › S" }]);
     const onOpen = vi.fn();
     render(<Backlinks pageId="Z/01 K/01 S.md" onOpen={onOpen} />);
     fireEvent.click(await screen.findByText("Quelle › K › S"));

@@ -72,8 +72,7 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /^Guten (Morgen|Tag|Abend)/ })).toBeInTheDocument();
     const runs = vi.mocked(runBackgroundExtraction);
     await vi.waitFor(() => expect(runs).toHaveBeenCalledTimes(1));
-    const emit = (ids: string[]) =>
-      act(() => events.handlers.forEach((h) => h({ payload: { ids } })));
+    const emit = (ids: string[]) => act(() => events.handlers.forEach((h) => h({ payload: { ids } })));
     emit(["B/01 K/01 a.pdf"]);
     expect(runs).toHaveBeenCalledTimes(2);
     emit(["B/02 Neu"]);

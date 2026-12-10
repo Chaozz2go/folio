@@ -5,10 +5,7 @@ import { withFieldTable } from "../incident/incident";
 import { mediaKind } from "../editor/media";
 
 /** What to export. */
-export type Scope =
-  | { kind: "book" }
-  | { kind: "chapter"; chapterId: string }
-  | { kind: "page"; pageId: string };
+export type Scope = { kind: "book" } | { kind: "chapter"; chapterId: string } | { kind: "page"; pageId: string };
 
 /** A rendered page of a PDF, as an image. */
 export interface PageImage {
@@ -80,8 +77,7 @@ export async function collect(book: Book, scope: Scope, deps: CollectDeps): Prom
     if (!page) throw new Error("Diese Seite gibt es nicht mehr.");
     return { title: page.title, bookId, titlePage: false, blocks: await pageBlocks(page, deps) };
   }
-  const chapters =
-    scope.kind === "book" ? book.chapters : book.chapters.filter((c) => c.id === scope.chapterId);
+  const chapters = scope.kind === "book" ? book.chapters : book.chapters.filter((c) => c.id === scope.chapterId);
   if (chapters.length === 0) throw new Error("Dieses Kapitel gibt es nicht mehr.");
   const blocks: Block[] = [];
   for (const chapter of chapters) {

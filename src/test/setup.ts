@@ -12,7 +12,7 @@ for (const proto of [Range.prototype, Element.prototype] as { getClientRects?: u
 // pdf.js uses Promise.try (in browsers and the WebView since 2024, in Node only from 23).
 if (!("try" in Promise)) {
   Object.defineProperty(Promise, "try", {
-    value: <T,>(fn: (...args: unknown[]) => T | PromiseLike<T>, ...args: unknown[]) => new Promise<T>((resolve) => resolve(fn(...args))),
+    value: <T>(fn: (...args: unknown[]) => T | PromiseLike<T>, ...args: unknown[]) => new Promise<T>((resolve) => resolve(fn(...args))),
     configurable: true,
     writable: true,
   });

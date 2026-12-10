@@ -140,7 +140,13 @@ export function AttachmentPreview({ bookId, href, onClose, onError }: Props) {
           <>
             <div className="attachment-search">
               <Search size={14} aria-hidden />
-              <input autoFocus aria-label="In der Datei suchen" placeholder="Suchen, z. B. error" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input
+                autoFocus
+                aria-label="In der Datei suchen"
+                placeholder="Suchen, z. B. error"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
               {term && <span className="attachment-count">{hits.length === 1 ? "1 Treffer" : `${hits.length} Treffer`}</span>}
               <label>
                 <input type="checkbox" checked={onlyHits} onChange={(e) => setOnlyHits(e.target.checked)} /> Nur Trefferzeilen
@@ -154,15 +160,20 @@ export function AttachmentPreview({ bookId, href, onClose, onError }: Props) {
                 </div>
               ))}
             </div>
-            {(info?.size ?? 0) > READ_MAX && <p className="attachment-note">Gezeigt wird der Anfang (5 MB). Die ganze Datei öffnet „Mit Programm öffnen“.</p>}
-            {!onlyHits && lines.length > SHOW_MAX && <p className="attachment-note">Gezeigt werden die ersten {SHOW_MAX.toLocaleString("de-DE")} Zeilen; die Suche geht durch alle.</p>}
+            {(info?.size ?? 0) > READ_MAX && (
+              <p className="attachment-note">Gezeigt wird der Anfang (5 MB). Die ganze Datei öffnet „Mit Programm öffnen“.</p>
+            )}
+            {!onlyHits && lines.length > SHOW_MAX && (
+              <p className="attachment-note">
+                Gezeigt werden die ersten {SHOW_MAX.toLocaleString("de-DE")} Zeilen; die Suche geht durch alle.
+              </p>
+            )}
           </>
         )}
         {binary && (
           <p className="attachment-note">
-            Diese Datei kann Folio nicht anzeigen.{" "}
-            {PROGRAM[ext] ? `Öffne sie mit ${PROGRAM[ext]}` : "Öffne sie mit ihrem Programm"} über „Mit Programm öffnen“; ist keins
-            eingestellt, fragt Windows nach einem.
+            Diese Datei kann Folio nicht anzeigen. {PROGRAM[ext] ? `Öffne sie mit ${PROGRAM[ext]}` : "Öffne sie mit ihrem Programm"} über
+            „Mit Programm öffnen“; ist keins eingestellt, fragt Windows nach einem.
           </p>
         )}
       </div>

@@ -96,9 +96,7 @@ describe("ShelfView", () => {
     mockView = { kind: "shelf", section: "backups" };
     render(<ShelfView />);
     fireEvent.click(screen.getByRole("button", { name: /Jetzt sichern/ }));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Gesichert: Sicherung 2026-11-30 21-44-05.zip",
-    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Gesichert: Sicherung 2026-11-30 21-44-05.zip");
     fireEvent.click(screen.getByRole("button", { name: /Sicherungen öffnen/ }));
     expect(api.openBackups).toHaveBeenCalled();
   });
@@ -151,7 +149,12 @@ describe("ShelfView", () => {
   });
 
   it("shows the incidents overview, and only the books of the kind under Akten (or says there is none)", async () => {
-    api.scanShelf.mockResolvedValue([mk("Rust"), mk("Störungen", { kind: "incident" }), mk("Personal", { kind: "akte" }), mk("Personal 2", { kind: "akte" })]);
+    api.scanShelf.mockResolvedValue([
+      mk("Rust"),
+      mk("Störungen", { kind: "incident" }),
+      mk("Personal", { kind: "akte" }),
+      mk("Personal 2", { kind: "akte" }),
+    ]);
     api.listIncidents.mockResolvedValue([]);
     api.listRunbooks.mockResolvedValue([]);
     mockView = { kind: "shelf", section: "incidents" };
@@ -181,7 +184,11 @@ describe("ShelfView", () => {
   });
 
   it("comes back as it was left: Regal, search, scroll position, the book just opened", async () => {
-    api.scanShelf.mockResolvedValue([mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }), mk("IT/Netz", { title: "Netz", regal: "IT", regalFolder: true }), mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true })]);
+    api.scanShelf.mockResolvedValue([
+      mk("Code/Rust", { title: "Rust", regal: "Code", regalFolder: true }),
+      mk("IT/Netz", { title: "Netz", regal: "IT", regalFolder: true }),
+      mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true }),
+    ]);
     api.listRegale.mockResolvedValue(["Code", "IT"]);
     const first = render(<ShelfView />);
     fireEvent.click(await screen.findByRole("tab", { name: /Code/ }));
@@ -265,7 +272,9 @@ describe("ShelfView", () => {
       fireEvent.click(screen.getByRole("button", { name: /Regal-Ordner ändern/ }));
     });
     await act(async () => {
-      fireEvent.click(within(await screen.findByRole("dialog", { name: "Programmordner" })).getByRole("button", { name: "Trotzdem diesen Ordner" }));
+      fireEvent.click(
+        within(await screen.findByRole("dialog", { name: "Programmordner" })).getByRole("button", { name: "Trotzdem diesen Ordner" }),
+      );
     });
     expect(mockSetShelfPath).toHaveBeenCalledWith("C:/Folio-Portable");
   });
@@ -390,9 +399,19 @@ describe("ShelfView", () => {
     });
 
     it("offers to put every book without a Regal folder into one", async () => {
-      api.scanShelf.mockResolvedValue([mk("Rust", { regal: "Code" }), mk("IT"), mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true })]);
+      api.scanShelf.mockResolvedValue([
+        mk("Rust", { regal: "Code" }),
+        mk("IT"),
+        mk("Code/Go", { title: "Go", regal: "Code", regalFolder: true }),
+      ]);
       api.listRegale.mockResolvedValue(["Code"]);
-      api.shelveLoose.mockResolvedValue({ moved: [["Rust", "Code/Rust"], ["IT", "Allgemein/IT"]], skipped: [] });
+      api.shelveLoose.mockResolvedValue({
+        moved: [
+          ["Rust", "Code/Rust"],
+          ["IT", "Allgemein/IT"],
+        ],
+        skipped: [],
+      });
       render(<ShelfView />);
       const hint = await screen.findByRole("region", { name: "Regale als Ordner" });
       expect(hint.textContent).toMatch(/2 Bücher stehen in keinem Regal/);
@@ -561,8 +580,7 @@ describe("ShelfView", () => {
       mk("Leer", { modified: null }),
       mk("Mitte", { modified: now - day, regal: "Arbeit" }),
     ];
-    const captions = () =>
-      Array.from(document.querySelectorAll(".folio-book-caption")).map((e) => e.textContent);
+    const captions = () => Array.from(document.querySelectorAll(".folio-book-caption")).map((e) => e.textContent);
 
     it("lists recently changed books newest first, without books that have no pages", async () => {
       api.scanShelf.mockResolvedValue(books());
@@ -617,7 +635,11 @@ describe("ShelfView", () => {
       render(<ShelfView />);
       await screen.findByText("Neu", CAPTION);
       const tabs = screen.getByRole("tablist", { name: "Regale" });
-      expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Alle Bücher4", "Arbeit1", "Unsortiert3"]);
+      expect(
+        within(tabs)
+          .getAllByRole("tab")
+          .map((t) => t.textContent),
+      ).toEqual(["Alle Bücher4", "Arbeit1", "Unsortiert3"]);
       expect(within(tabs).getByRole("tab", { name: /Alle Bücher/ })).toHaveAttribute("aria-selected", "true");
       fireEvent.click(within(tabs).getByRole("tab", { name: /Arbeit/ }));
       expect(within(tabs).getByRole("tab", { name: /Arbeit/ })).toHaveAttribute("aria-selected", "true");

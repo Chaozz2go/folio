@@ -28,7 +28,11 @@ describe("undo after deleting", () => {
   it("brings the entry back on Rückgängig", async () => {
     api.restoreDeleted.mockResolvedValue("B/01 K/02 Seite.md");
     const onRestored = vi.fn();
-    render(<UndoProvider><Deleter onRestored={onRestored} /></UndoProvider>);
+    render(
+      <UndoProvider>
+        <Deleter onRestored={onRestored} />
+      </UndoProvider>,
+    );
     fireEvent.click(screen.getByText("löschen"));
     expect(screen.getByRole("status")).toHaveTextContent("„Seite“ gelöscht");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Rückgängig/ })));
@@ -54,7 +58,11 @@ describe("undo after deleting", () => {
   it("reports a failed restore", async () => {
     api.restoreDeleted.mockRejectedValue(new Error("Kapitel fehlt"));
     const onError = vi.fn();
-    render(<UndoProvider><Deleter onError={onError} /></UndoProvider>);
+    render(
+      <UndoProvider>
+        <Deleter onError={onError} />
+      </UndoProvider>,
+    );
     fireEvent.click(screen.getByText("löschen"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Rückgängig/ })));
     expect(onError).toHaveBeenCalledWith("Zurückholen fehlgeschlagen: Kapitel fehlt");
