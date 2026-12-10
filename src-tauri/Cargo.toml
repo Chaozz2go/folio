@@ -1,8 +1,7 @@
 [package]
 name = "buch-app"
 version = "1.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Folio – ein digitales Bücherregal für Anleitungen, Notizen, Störungen und Akten"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

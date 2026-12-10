@@ -202,6 +202,8 @@ describe("PdfView in full screen", () => {
       <PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} paged onPastEnd={onPastEnd} onBeforeStart={onBeforeStart} />,
     );
     await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(3));
+    // The pages can be in the DOM before the key listener's effect has run: let it run first.
+    await act(async () => {});
     const pages = screen.getAllByTestId("pdf-page");
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(scrolled[scrolled.length - 1]).toBe(pages[1]);
@@ -223,6 +225,7 @@ describe("PdfView in full screen", () => {
     };
     render(<PdfView pageId={ID} title="Skript" onConverted={vi.fn()} onError={vi.fn()} />);
     await waitFor(() => expect(screen.getAllByTestId("pdf-page")).toHaveLength(2));
+    await act(async () => {});
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(scrolled).toEqual([]);
   });
