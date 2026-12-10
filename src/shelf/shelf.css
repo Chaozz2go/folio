@@ -80,9 +80,18 @@
   opacity: 0.85;
 }
 
+.book-cover-large {
+  container-type: inline-size;
+}
+
+/*
+ * As large as before, but never so large that a long word ("Betriebshandbuch") has to
+ * break in the middle: the longest word decides (about 0.58 em per letter in Georgia;
+ * 100cqi is the cover's width inside its padding).
+ */
 .book-cover-large .book-cover-title {
   font:
-    600 clamp(17px, 1.75vw, 24px) / 1.15 Georgia,
+    600 min(clamp(17px, 1.75vw, 24px), calc(100cqi / (0.58 * var(--longest, 1)))) / 1.15 Georgia,
     "Times New Roman",
     serif;
   overflow-wrap: anywhere;
@@ -453,6 +462,11 @@
   height: 38px;
   padding: 0 16px;
   font-size: 14px;
+}
+
+.lib-toolbar .btn-primary,
+.lib-toolbar .btn-secondary {
+  white-space: nowrap;
 }
 
 .lib-toolbar {
