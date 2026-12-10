@@ -13,13 +13,35 @@
 .home {
   max-width: 1240px;
   padding: 8px 0 40px;
+  container-type: inline-size;
 }
 
 .home-hello {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 32px;
   padding: 24px 0 22px;
+}
+
+/* A quiet action at the right edge: the daily work below gets the attention. */
+.home-new-book {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0 auto;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+
+.home-new-book:hover,
+.home-new-book:focus-visible {
+  background: var(--c-hover);
+  color: var(--accent);
 }
 
 .home-hello h1 {
@@ -53,6 +75,24 @@
 
 .home-card.wide {
   grid-column: 1 / -1;
+}
+
+/* Areas that bring their own shapes (covers, tiles) stand without a frame. */
+.home-card.plain {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.home-card.plain:not(:first-child) {
+  margin-top: 14px;
+}
+
+/* Tasks get two columns where there are enough: their titles stay readable. */
+@container (min-width: 720px) {
+  .home-card.home-tasks {
+    grid-column: span 2;
+  }
 }
 
 .home-card > header {
@@ -166,6 +206,18 @@
   flex: 1;
 }
 
+/* A task title is the content itself: wrap it (up to three lines) instead of cutting it off. */
+.home-task strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
 .home-task input {
   flex: none;
   width: 17px;
@@ -245,23 +297,68 @@
   font-weight: 600;
 }
 
-.home-reading {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+.home-card.plain > header h2 {
+  font-size: 22px;
 }
 
+.home-reading {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+/* Weiterlesen: the way in. Soft tiles instead of frames in a frame, the newest one tinted. */
 .home-read {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: transparent;
+  padding: 14px 16px 14px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--c-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
   color: var(--c-text);
   text-align: left;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+
+.home-read.first {
+  background: var(--accent-soft);
+}
+
+.home-read:hover {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+}
+
+.home-read strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-family: var(--page-font);
+  font-size: 18px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.home-read small.home-read-book {
+  order: -1;
+  margin: 0 0 3px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.home-read-go {
+  flex: none;
+  color: var(--c-text-3);
+}
+
+.home-read:hover .home-read-go {
+  color: var(--accent);
 }
 
 /* The shelf's covers, smaller (zoom keeps their inner proportions). */
@@ -272,7 +369,7 @@
 }
 
 .home-cover.small {
-  zoom: 0.3;
+  zoom: 0.38;
 }
 
 /* Every cover as wide as on the shelf (else its width follows the title). */
@@ -314,13 +411,5 @@
 }
 
 .home-book:hover > span {
-  color: var(--accent);
-}
-
-.home-book-new {
-  justify-content: center;
-  height: 150px;
-  border: 1.5px dashed var(--c-border);
-  border-radius: 8px;
   color: var(--accent);
 }
