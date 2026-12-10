@@ -39,14 +39,15 @@ pub async fn store_pdf_text(
     state: State<'_, AppState>,
     page_id: String,
     text: String,
+    ocr: Option<bool>,
 ) -> Result<(), String> {
-    store_pdf_text_in(&state, &page_id, &text)
+    store_pdf_text_in(&state, &page_id, &text, ocr.unwrap_or(false))
 }
 
 /// Writes only below `.buchapp/`, which the watcher ignores anyway; marking the
 /// book would hide external changes to it.
-pub(super) fn store_pdf_text_in(state: &AppState, page_id: &str, text: &str) -> Result<(), String> {
-    let result = s(search::store_pdf_text(&root_of(state)?, page_id, text));
+pub(super) fn store_pdf_text_in(state: &AppState, page_id: &str, text: &str, ocr: bool) -> Result<(), String> {
+    let result = s(search::store_pdf_text(&root_of(state)?, page_id, text, ocr));
     indexed(state, &[page_id], result)
 }
 

@@ -414,8 +414,15 @@ fn book_entries(root: &Path, book: &Book, only: Option<&String>) -> Vec<Entry> {
                     .and_then(|p| fs::read_to_string(p).ok())
                     .map(|s| strip_markdown(&s)),
                 PageKind::Pdf | PageKind::Epub => read_pdf_text(root, &page.id),
-                // Files are found by their name (the title, below).
-                PageKind::File => Some(page.id.rsplit('/').next().unwrap_or_default().to_string()),
+                // Files are found by their name (the title, below); scanned pictures also by
+                // their recognised text.
+                PageKind::File => {
+                    let name = page.id.rsplit('/').next().unwrap_or_default().to_string();
+                    match is_ocr_image(&page.id).then(|| read_pdf_text(root, &page.id)).flatten() {
+                        Some(text) => Some(format!("{name}\n{text}")),
+                        None => Some(name),
+                    }
+                }
             }
             .unwrap_or_default();
             let title = &book.summary.title;
@@ -550,23 +557,43 @@ fn mtime_millis(path: &Path) -> Option<u128> {
     Some(modified.duration_since(UNIX_EPOCH).ok()?.as_millis())
 }
 
-/// Cached text of a PDF page, unless missing or recorded for another mtime.
-fn read_pdf_text(root: &Path, page_id: &str) -> Option<String> {
+/// Pictures whose text is recognised (scans saved as images).
+const OCR_IMAGES: &[&str] = &["png", "jpg", "jpeg"];
+
+fn ext_of(page_id: &str) -> String {
+    page_id.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
+}
+
+fn is_ocr_image(page_id: &str) -> bool {
+    OCR_IMAGES.contains(&ext_of(page_id).as_str())
+}
+
+/// The cache of a page's text: (text, whether scanned pages were recognised), unless missing
+/// or recorded for another mtime. The first line is `<mtime>` or `<mtime> ocr`.
+fn read_text_cache(root: &Path, page_id: &str) -> Option<(String, bool)> {
     let current = mtime_millis(&resolve(root, page_id).ok()?)?;
     let cached = fs::read_to_string(cache_path(root, page_id))
         .or_else(|_| fs::read_to_string(old_cache_path(root, page_id)))
         .ok()?;
     let (first, text) = cached.split_once('\n')?;
-    (first.trim().parse::<u128>().ok()? == current).then(|| text.to_string())
+    let mut head = first.split_whitespace();
+    let mtime = head.next()?.parse::<u128>().ok()?;
+    let ocr = head.next() == Some("ocr");
+    (mtime == current).then(|| (text.to_string(), ocr))
 }
 
-/// Stores extracted PDF text; the first line records the PDF's mtime (ms).
-pub fn store_pdf_text(root: &Path, page_id: &str, text: &str) -> Result<()> {
+/// Cached text of a PDF page, unless missing or recorded for another mtime.
+fn read_pdf_text(root: &Path, page_id: &str) -> Option<String> {
+    read_text_cache(root, page_id).map(|(text, _)| text)
+}
+
+/// Stores extracted text of a PDF, EPUB or scanned picture; the first line records its mtime
+/// (ms) and, with `ocr`, that scanned pages were recognised (so they are not tried again).
+pub fn store_pdf_text(root: &Path, page_id: &str, text: &str, ocr: bool) -> Result<()> {
     let pdf = resolve(root, page_id)?;
-    let is_pdf = pdf
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub"));
-    if !is_pdf || !pdf.is_file() {
+    let ext = ext_of(page_id);
+    let known = ext == "pdf" || ext == "epub" || is_ocr_image(page_id);
+    if !known || !pdf.is_file() {
         return Err(ShelfError::NotFound(page_id.to_string()));
     }
     let mtime = mtime_millis(&pdf).ok_or_else(|| ShelfError::NotFound(page_id.to_string()))?;
@@ -574,10 +601,22 @@ pub fn store_pdf_text(root: &Path, page_id: &str, text: &str) -> Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    atomic_write(&path, format!("{mtime}\n{text}").as_bytes())
+    let mark = if ocr { " ocr" } else { "" };
+    atomic_write(&path, format!("{mtime}{mark}\n{text}").as_bytes())
 }
 
-/// PDF pages without a valid text cache.
+/// Fewer letters than this per page and a PDF counts as scanned (as `SCAN_CHARS` in the frontend).
+const SCAN_CHARS: usize = 25;
+
+/// Whether a PDF's stored text looks like scans that were never recognised: read before Folio
+/// could recognise text, with hardly any letters for its pages.
+fn unrecognised_scan(text: &str) -> bool {
+    let pages = text.split("\n\n").count().max(1);
+    text.chars().filter(|c| !c.is_whitespace()).count() < SCAN_CHARS * pages
+}
+
+/// Pages whose text is still to be read for the search: PDFs and EPUBs without a valid text
+/// cache, PDFs that look scanned and were never recognised, and pictures to recognise.
 pub fn pdfs_missing_text(root: &Path) -> Vec<String> {
     let Ok(books) = scan::scan_shelf(root) else {
         return Vec::new();
@@ -587,7 +626,15 @@ pub fn pdfs_missing_text(root: &Path) -> Vec<String> {
         .filter_map(|b| scan::load_book(root, &b.id).ok())
         .flat_map(|b| b.chapters)
         .flat_map(|c| c.pages)
-        .filter(|p| matches!(p.kind, PageKind::Pdf | PageKind::Epub) && read_pdf_text(root, &p.id).is_none())
+        .filter(|p| match p.kind {
+            PageKind::Pdf => match read_text_cache(root, &p.id) {
+                None => true,
+                Some((text, ocr)) => !ocr && unrecognised_scan(&text),
+            },
+            PageKind::Epub => read_pdf_text(root, &p.id).is_none(),
+            PageKind::File => is_ocr_image(&p.id) && read_pdf_text(root, &p.id).is_none(),
+            PageKind::Markdown => false,
+        })
         .map(|p| p.id)
         .collect()
 }
@@ -787,7 +834,7 @@ mod tests {
         let id = "B/01 K/01 doc.pdf";
         assert_eq!(pdfs_missing_text(tmp.path()), [id]);
         assert!(index(tmp.path()).query("zebra", 50).is_empty());
-        store_pdf_text(tmp.path(), id, "A zebra crossing").unwrap();
+        store_pdf_text(tmp.path(), id, "A zebra crossing", true).unwrap();
         assert!(pdfs_missing_text(tmp.path()).is_empty());
         let hits = index(tmp.path()).query("zebra", 50);
         assert_eq!(ids(&hits), [id]);
@@ -796,12 +843,44 @@ mod tests {
     }
 
     #[test]
+    fn scanned_pdfs_read_before_recognition_are_read_again_once() {
+        let tmp = TempDir::new().unwrap();
+        let id = "A/01 Akte/03 Bescheid.pdf";
+        put(tmp.path(), id, "%PDF-1.4");
+        // Read by an older Folio: two pages without text.
+        store_pdf_text(tmp.path(), id, "\n\n", false).unwrap();
+        assert_eq!(pdfs_missing_text(tmp.path()), [id]);
+        // A PDF with real text is left alone.
+        store_pdf_text(tmp.path(), id, "Sehr geehrte Damen und Herren, anbei der Bescheid über die Förderung.", false).unwrap();
+        assert!(pdfs_missing_text(tmp.path()).is_empty());
+        // Recognised (even if hardly anything was found): not again.
+        store_pdf_text(tmp.path(), id, "Stempel", true).unwrap();
+        assert!(pdfs_missing_text(tmp.path()).is_empty());
+        assert_eq!(ids(&index(tmp.path()).query("stempel", 50)), [id]);
+    }
+
+    #[test]
+    fn scanned_pictures_are_found_by_their_text() {
+        let tmp = TempDir::new().unwrap();
+        let id = "A/01 Akte/04 Ausweis.JPG";
+        put(tmp.path(), id, "jpg");
+        put(tmp.path(), "A/01 Akte/05 Liste.xlsx", "xlsx");
+        assert_eq!(pdfs_missing_text(tmp.path()), [id]);
+        store_pdf_text(tmp.path(), id, "Personalausweis Bundesrepublik", true).unwrap();
+        assert!(pdfs_missing_text(tmp.path()).is_empty());
+        assert_eq!(ids(&index(tmp.path()).query("personalausweis", 50)), [id]);
+        // Still found by its name, too.
+        assert_eq!(ids(&index(tmp.path()).query("ausweis", 50)), [id]);
+        assert!(store_pdf_text(tmp.path(), "A/01 Akte/05 Liste.xlsx", "x", true).is_err());
+    }
+
+    #[test]
     fn epub_text_searchable_like_pdf_text() {
         let tmp = TempDir::new().unwrap();
         let id = "B/01 K/01 roman.epub";
         put(tmp.path(), id, "PK");
         assert_eq!(pdfs_missing_text(tmp.path()), [id]);
-        store_pdf_text(tmp.path(), id, "Ein Zebra im Kapitel eins").unwrap();
+        store_pdf_text(tmp.path(), id, "Ein Zebra im Kapitel eins", false).unwrap();
         assert!(pdfs_missing_text(tmp.path()).is_empty());
         assert_eq!(ids(&index(tmp.path()).query("zebra", 50)), [id]);
     }
@@ -810,7 +889,7 @@ mod tests {
     fn pdf_text_survives_renumbering() {
         let tmp = TempDir::new().unwrap();
         put(tmp.path(), "B/01 K/01 doc.pdf", "%PDF-1.4");
-        store_pdf_text(tmp.path(), "B/01 K/01 doc.pdf", "zebra").unwrap();
+        store_pdf_text(tmp.path(), "B/01 K/01 doc.pdf", "zebra", true).unwrap();
         // A page was put before it and the chapter moved down: the same file, new numbers.
         fs::create_dir_all(tmp.path().join("B/02 K")).unwrap();
         fs::rename(tmp.path().join("B/01 K/01 doc.pdf"), tmp.path().join("B/02 K/03 doc.pdf")).unwrap();
@@ -824,7 +903,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let id = "B/01 K/01 doc.pdf";
         put(tmp.path(), id, "%PDF-1.4");
-        store_pdf_text(tmp.path(), id, "zebra").unwrap();
+        store_pdf_text(tmp.path(), id, "zebra", true).unwrap();
         assert!(pdfs_missing_text(tmp.path()).is_empty());
         let f = fs::File::options()
             .write(true)

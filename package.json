@@ -24,6 +24,7 @@
     "@tauri-apps/plugin-global-shortcut": "^2.4.1",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tesseract.js-data/deu": "^1.0.0",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-blockquote": "^3.35.1",
     "@tiptap/extension-code-block-lowlight": "^3.35.1",
@@ -47,7 +48,8 @@
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

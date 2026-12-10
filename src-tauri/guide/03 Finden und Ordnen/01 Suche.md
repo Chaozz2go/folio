@@ -24,5 +24,11 @@ Beim Bearbeiten öffnet `Strg + H` zusätzlich das **Ersetzen**: einen Treffer n
 - **Tippfehler verzeihen:** Unter „Ähnliche Treffer“ stehen Seiten mit ähnlichen Wörtern.
 - **Andere Wortformen** erkennen, zum Beispiel „Drucker“ und „Druckers“.
 
+## Gescannte PDFs und Bilder
+
+Ein Scan ist für den Computer nur ein Bild ohne Text. Folio liest solche Seiten deshalb im Hintergrund mit einer **Texterkennung**: gescannte PDFs (auch einzelne gescannte Seiten in einem PDF) und Bilder als PNG oder JPG, etwa in Akten. Das geschieht auf deinem Rechner, ohne Internet, und dauert je Seite etwa eine Sekunde. Danach findet die Suche auch Wörter, die nur im Scan stehen, z. B. ein Aktenzeichen.
+
+Ein Treffer im Scan öffnet das Dokument; markieren kann Folio die Stelle dort nicht, weil das Bild selbst keinen Text hat. Bei sehr langen Scans (über 150 Seiten) lässt Folio die Erkennung aus.
+
 > [!TIP]
 > Zum Verlinken gibt es eine eigene Suche: Beim Bearbeiten `[[` tippen und das Ziel suchen.
