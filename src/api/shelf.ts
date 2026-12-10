@@ -1,4 +1,6 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { attachmentName, isProgram } from "../files/programs";
 import type { StampInfo } from "../akte/stamp";
 import { renewed } from "../tasks/recur";
 import type {
@@ -134,7 +136,22 @@ export const importFile = (bookId: string, srcPath: string) => invoke<string>("i
 /** Opens `../dateien/x` or `../bilder/x` of the book with the default program. */
 /** Where a book's attachment lies and how big it is (for its preview). */
 export const attachmentInfo = (bookId: string, dest: string) => invoke<{ path: string; size: number }>("attachment_info", { bookId, dest });
-export const openAttachment = (bookId: string, dest: string) => invoke<void>("open_attachment", { bookId, dest });
+/**
+ * Opens a book's attachment with its Windows program. A program itself (setup.exe, a script,
+ * a shortcut …) only after a yes, since anybody with access to a team folder can put one there.
+ */
+export async function openAttachment(bookId: string, dest: string): Promise<void> {
+  const name = attachmentName(dest);
+  if (isProgram(name)) {
+    const yes = await ask(
+      `„${name}“ ist ein Programm. Wenn du es öffnest, wird es auf deinem Computer ausgeführt.\n\nStarte es nur, wenn du weißt, von wem es stammt.`,
+      { title: "Programm starten?", kind: "warning", okLabel: "Trotzdem starten", cancelLabel: "Abbrechen" },
+    );
+    if (!yes) return;
+    return invoke<void>("open_attachment", { bookId, dest, allowProgram: true });
+  }
+  return invoke<void>("open_attachment", { bookId, dest });
+}
 export const importPdf = (chapterId: string, src: string) => invoke<Page>("import_pdf", { chapterId, src });
 /** Imports a PDF that has no filesystem path (e.g. dropped from the file manager). */
 export const importPdfBytes = (chapterId: string, fileName: string, bytes: Uint8Array) =>
