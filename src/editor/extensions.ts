@@ -1,3 +1,4 @@
+import { Tags } from "./Tags";
 import { JumpFlash } from "./JumpFlash";
 import type { Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -42,6 +43,7 @@ export interface ExtensionOptions {
 export function createExtensions(opts: ExtensionOptions): Extensions {
   return [
     JumpFlash,
+    Tags,
     // TipTap 3's StarterKit already bundles Underline and Link; configure them here
     // instead of registering the standalone packages a second time.
     StarterKit.configure({

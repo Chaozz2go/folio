@@ -106,3 +106,26 @@
   color: #172619;
   border-color: #a6cfa1;
 }
+
+.search-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 4px;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.search-tags button {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 13px;
+}
+
+.search-tags small {
+  opacity: 0.7;
+}

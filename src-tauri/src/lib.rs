@@ -10,6 +10,7 @@ pub mod lesekopie;
 pub mod locks;
 pub mod search;
 pub mod settings;
+pub mod tags;
 pub mod tasks;
 pub mod textcache;
 pub mod shelf;
@@ -212,6 +213,7 @@ pub fn run() {
             commands::import_pdf,
             commands::import_pdf_bytes,
             commands::search,
+            commands::list_tags,
             commands::link_targets,
             commands::set_regal,
             commands::rename_regal,

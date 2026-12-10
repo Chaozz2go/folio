@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SearchPalette } from "./SearchPalette";
 import * as shelfApi from "../api/shelf";
 import type { SearchHit } from "../api/types";
 
 const openBook = vi.fn();
-vi.mock("../api/shelf", () => ({ search: vi.fn(), scanShelf: vi.fn() }));
+vi.mock("../api/shelf", () => ({ search: vi.fn(), scanShelf: vi.fn(), listTags: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => ({ openBook }) }));
 const jump = vi.hoisted(() => vi.fn());
 vi.mock("./jump", () => ({ requestJump: jump }));
@@ -211,5 +211,34 @@ describe("SearchPalette", () => {
       expect(openBook).not.toHaveBeenCalled();
       expect(screen.getByRole("alert")).toHaveTextContent("Bitte zuerst entscheiden, welche Fassung der Seite gelten soll.");
     });
+  });
+});
+
+describe("Schlagwörter in the search", () => {
+  afterEach(cleanup);
+
+  it("offers the tags, searches the one picked, and opens for a clicked tag", async () => {
+    api.listTags.mockResolvedValue([
+      { tag: "netz", pages: 4 },
+      { tag: "vpn", pages: 2 },
+      { tag: "drucker", pages: 1 },
+    ]);
+    api.search.mockResolvedValue([hit(1)]);
+    render(<SearchPalette />);
+    act(() => void window.dispatchEvent(new CustomEvent("buchapp:open-search")));
+    const tags = await screen.findByRole("group", { name: "Schlagwörter" });
+    expect(
+      within(tags)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["#netz 4", "#vpn 2", "#drucker 1"]);
+    const input = screen.getByRole("textbox", { name: "Suchbegriff" });
+    fireEvent.change(input, { target: { value: "#v" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Schlagwörter" })).getByRole("button", { name: /#vpn/ }));
+    expect(input).toHaveValue("#vpn");
+    await waitFor(() => expect(api.search).toHaveBeenCalledWith("#vpn", 50));
+    // A tag clicked on a page opens the search with it.
+    act(() => void window.dispatchEvent(new CustomEvent("buchapp:open-search", { detail: { query: "#drucker" } })));
+    expect(screen.getByRole("textbox", { name: "Suchbegriff" })).toHaveValue("#drucker");
   });
 });

@@ -24,6 +24,15 @@ Beim Bearbeiten öffnet `Strg + H` zusätzlich das **Ersetzen**: einen Treffer n
 - **Tippfehler verzeihen:** Unter „Ähnliche Treffer“ stehen Seiten mit ähnlichen Wörtern.
 - **Andere Wortformen** erkennen, zum Beispiel „Drucker“ und „Druckers“.
 
+## Schlagwörter
+
+Ein Wort mit `#` davor, etwa `#vpn` oder `#drucker`, ist ein **Schlagwort**. Es steht irgendwo im Text der Seite, so viele du willst, und verbindet Seiten über Bücher hinweg: alle Anleitungen zum VPN, egal ob im IT-Handbuch, im Incident-Buch oder in den Notizen.
+
+- Auf der Seite erscheint ein Schlagwort als kleines Feld. Ein Klick darauf (beim Bearbeiten mit `Strg`) zeigt alle Seiten mit demselben Schlagwort.
+- In der Suche (`Strg + K`) stehen die häufigsten Schlagwörter schon unter dem Suchfeld. Tippst du `#`, schlägt Folio passende vor; `#vpn` findet genau die Seiten mit diesem Schlagwort.
+- Groß- und Kleinschreibung ist egal, `#VPN` und `#vpn` sind dasselbe. Auch `#netz/außen` geht.
+- Keine Schlagwörter sind Überschriften (`# Titel`), Nummern (`#12`), Sprungmarken in Links und alles in Code.
+
 ## Gescannte PDFs und Bilder
 
 Ein Scan ist für den Computer nur ein Bild ohne Text. Folio liest solche Seiten deshalb im Hintergrund mit einer **Texterkennung**: gescannte PDFs (auch einzelne gescannte Seiten in einem PDF) und Bilder als PNG oder JPG, etwa in Akten. Das geschieht auf deinem Rechner, ohne Internet, und dauert je Seite etwa eine Sekunde. Danach findet die Suche auch Wörter, die nur im Scan stehen, z. B. ein Aktenzeichen.
