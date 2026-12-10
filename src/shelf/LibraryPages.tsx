@@ -125,7 +125,7 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
       <LibraryHeader
         icon={<Layers size={30} strokeWidth={1.4} />}
         title="Vorlagen"
-        subtitle="Seitenvorlagen für neue Seiten: hier anlegen und bearbeiten, oder im Buch über das Seitenmenü „Als Vorlage speichern…“."
+        subtitle="Seitenvorlagen für neue Seiten: hier anlegen und bearbeiten, oder im Buch über das Seitenmenü „Als Vorlage speichern…“. Platzhalter wie {{Server}} fragt Folio beim Anlegen ab; {{Datum}}, {{Ich}} und {{Titel}} füllen sich selbst."
         action={
           names && names.length > 0 ? (
             <button type="button" className="btn-primary" onClick={() => guarded(() => setCreating(true))}>

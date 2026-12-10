@@ -131,6 +131,15 @@ describe("IncidentBar with runbooks", () => {
     expect(screen.getByRole("status")).toHaveTextContent("1 Punkt aus „Shibboleth“");
   });
 
+  it("fills the runbook's placeholders with the incident's values", async () => {
+    api.readPage.mockResolvedValue("---\nart: runbook\n---\n# S\n\n- [ ] Logs von {{System}} für {{Incident}} sichern\n");
+    setup();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Checkliste übernehmen/ }));
+    });
+    expect(serializeEditor(editor)).toContain("- [ ] Logs von Shibboleth, VPN für INC-2026-0007 sichern\n");
+  });
+
   it("asks after the incident whether the runbook worked", async () => {
     setup();
     fireEvent.change(screen.getByLabelText("Phase"), { target: { value: "nachbereitung" } });
