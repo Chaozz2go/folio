@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import { createExtensions } from "./extensions";
-import {
-  hasLossyContent,
-  parseMarkdown,
-  serializeEditor,
-  serializeMarkdown,
-  splitFrontMatter,
-} from "./markdown";
+import { hasLossyContent, parseMarkdown, serializeEditor, serializeMarkdown, splitFrontMatter } from "./markdown";
 
 const fixtures = import.meta.glob<string>("./fixtures/*.md", {
   query: "?raw",
@@ -19,12 +13,7 @@ describe("markdown round-trip", () => {
   const names = Object.keys(fixtures).sort();
 
   it("finds all fixtures", () => {
-    expect(names).toEqual([
-      "./fixtures/basic.md",
-      "./fixtures/blocks.md",
-      "./fixtures/image.md",
-      "./fixtures/lists.md",
-    ]);
+    expect(names).toEqual(["./fixtures/basic.md", "./fixtures/blocks.md", "./fixtures/image.md", "./fixtures/lists.md"]);
   });
 
   for (const name of names) {
@@ -113,9 +102,7 @@ describe("markdown round-trip", () => {
   }
 
   it("keeps plain image destinations without angle brackets", () => {
-    expect(serializeMarkdown(parseMarkdown("![a](../bilder/a-2.png)\n"))).toBe(
-      "![a](../bilder/a-2.png)\n",
-    );
+    expect(serializeMarkdown(parseMarkdown("![a](../bilder/a-2.png)\n"))).toBe("![a](../bilder/a-2.png)\n");
   });
 
   it("parses <u> as underline mark", () => {

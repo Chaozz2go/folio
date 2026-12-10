@@ -7,7 +7,7 @@ const HANDLER = /(<[a-z][^>]*?)\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi;
 export function withoutScripts(html: string): string {
   let out = html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, "").replace(/<script\b[^>]*\/>/gi, "");
   // A tag can carry several handlers: until none is left.
-  for (let before = ""; before !== out; ) {
+  for (let before = ""; before !== out;) {
     before = out;
     out = out.replace(HANDLER, (_m, start: string) => start);
   }

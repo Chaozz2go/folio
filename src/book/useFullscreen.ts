@@ -9,7 +9,9 @@ const dialogOpen = () => !!document.querySelector(".dialog-overlay, [role=dialog
 function apply(on: boolean) {
   document.documentElement.classList.toggle(FULLSCREEN_CLASS, on);
   try {
-    void getCurrentWindow().setFullscreen(on).catch(() => {});
+    void getCurrentWindow()
+      .setFullscreen(on)
+      .catch(() => {});
   } catch {
     // no window (tests, preview)
   }

@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { hrefFor, newRunbookMarkdown, runbookTasks, runbooksFor } from "./runbook";
 import type { Runbook } from "../api/types";
 
-const rb = (title: string, systems: string[]): Runbook => ({ pageId: `H/01 K/${title}.md`, title, systems, owner: "", checked: "", checkedIn: "", uses: 0 });
+const rb = (title: string, systems: string[]): Runbook => ({
+  pageId: `H/01 K/${title}.md`,
+  title,
+  systems,
+  owner: "",
+  checked: "",
+  checkedIn: "",
+  uses: 0,
+});
 
 describe("runbooks", () => {
   it("links to a page like the backend does", () => {
@@ -23,7 +31,8 @@ describe("runbooks", () => {
   });
 
   it("takes the checklist without ticks, nesting and code", () => {
-    const md = "---\nart: runbook\n---\n# X\n\n- [x] IdP erreichbar\n  - [ ] LDAP-Bind geprüft\n- Hinweis\n\n```\n- [ ] kein Punkt\n```\n1. [ ] Testkonto anmelden\n";
+    const md =
+      "---\nart: runbook\n---\n# X\n\n- [x] IdP erreichbar\n  - [ ] LDAP-Bind geprüft\n- Hinweis\n\n```\n- [ ] kein Punkt\n```\n1. [ ] Testkonto anmelden\n";
     expect(runbookTasks(md)).toEqual(["- [ ] IdP erreichbar", "- [ ] LDAP-Bind geprüft", "- [ ] Testkonto anmelden"]);
   });
 

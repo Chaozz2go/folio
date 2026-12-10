@@ -75,12 +75,7 @@ export function SetupWizard({ initial, onCancel, onDone, firstRun }: Props) {
     }
   };
 
-  const canGoOn = [
-    true,
-    !!shelf,
-    !ownBackup || !!backup,
-    !withTeam || !!team,
-  ][step];
+  const canGoOn = [true, !!shelf, !ownBackup || !!backup, !withTeam || !!team][step];
 
   const finish = async () => {
     if (!shelf) return;
@@ -152,7 +147,10 @@ export function SetupWizard({ initial, onCancel, onDone, firstRun }: Props) {
               <h2>
                 <FolderOpen size={18} /> Wo soll dein Bücherregal liegen?
               </h2>
-              <p>Deine Bücher sind ganz normale Ordner und Markdown-Dateien. Du kannst einen neuen Ordner anlegen oder einen vorhandenen nehmen.</p>
+              <p>
+                Deine Bücher sind ganz normale Ordner und Markdown-Dateien. Du kannst einen neuen Ordner anlegen oder einen vorhandenen
+                nehmen.
+              </p>
               <div className="setup-choices">
                 <button type="button" onClick={() => void choose("Wo soll der Regal-Ordner angelegt werden?", setShelf, "Bücherregal")}>
                   <FolderPlus size={16} /> Neuen Regal-Ordner anlegen

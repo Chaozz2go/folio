@@ -3,7 +3,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import * as shelfApi from "../api/shelf";
 import { SetupWizard } from "./SetupWizard";
 
-vi.mock("../api/shelf", () => ({ setUserName: vi.fn(), setBackupPath: vi.fn(), setTeamPath: vi.fn(), teamInfo: vi.fn(), shelfFolderSuggestion: vi.fn() }));
+vi.mock("../api/shelf", () => ({
+  setUserName: vi.fn(),
+  setBackupPath: vi.fn(),
+  setTeamPath: vi.fn(),
+  teamInfo: vi.fn(),
+  shelfFolderSuggestion: vi.fn(),
+}));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 const app = vi.hoisted(() => ({ setShelfPath: vi.fn(), refreshTeam: vi.fn() }));
 vi.mock("../state/AppState", () => ({ useApp: () => app }));

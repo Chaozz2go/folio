@@ -32,13 +32,7 @@ export function RegalDialog({ bookTitle, current, regale, onPick, onCancel }: Pr
         <h2>{`„${bookTitle}“ in Regal stellen`}</h2>
         <div className="regal-choices">
           {regale.map((r) => (
-            <button
-              key={r}
-              type="button"
-              className={choice(r === current)}
-              aria-pressed={r === current}
-              onClick={() => onPick(r)}
-            >
+            <button key={r} type="button" className={choice(r === current)} aria-pressed={r === current} onClick={() => onPick(r)}>
               {r}
             </button>
           ))}

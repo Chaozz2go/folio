@@ -4,11 +4,7 @@ import { createExtensions } from "./extensions";
 // Parsing and serializing never render images, so no URL resolution is needed.
 const headlessExtensions = () => createExtensions({ resolveImage: (src) => src });
 
-function withHeadlessEditor<T>(
-  content: JSONContent | string,
-  contentType: "json" | "markdown" | "html",
-  fn: (editor: Editor) => T,
-): T {
+function withHeadlessEditor<T>(content: JSONContent | string, contentType: "json" | "markdown" | "html", fn: (editor: Editor) => T): T {
   const editor = new Editor({ extensions: headlessExtensions(), content, contentType });
   try {
     return fn(editor);
@@ -29,7 +25,6 @@ export function htmlToMarkdown(html: string): string {
 
 // Files end with exactly one newline; an empty document stays empty.
 const finish = (md: string) => (md.trim() === "" ? "" : md.replace(/\n*$/, "\n"));
-
 
 /** Serializes a TipTap document to GFM Markdown (with a trailing newline). */
 export function serializeMarkdown(doc: JSONContent): string {

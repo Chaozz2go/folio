@@ -203,7 +203,8 @@ export function WindowButtons() {
     let disposed = false;
     const check = () => win.isMaximized?.().then(setMaximized, () => {});
     check();
-    win.onResized?.(check)
+    win
+      .onResized?.(check)
       .then((fn) => (disposed ? fn() : (unlisten = fn)))
       .catch(() => {});
     return () => {
@@ -217,11 +218,7 @@ export function WindowButtons() {
       <button type="button" aria-label="Minimieren" onClick={() => void appWindow()?.minimize()}>
         <Minus size={16} />
       </button>
-      <button
-        type="button"
-        aria-label={maximized ? "Wiederherstellen" : "Maximieren"}
-        onClick={() => void appWindow()?.toggleMaximize()}
-      >
+      <button type="button" aria-label={maximized ? "Wiederherstellen" : "Maximieren"} onClick={() => void appWindow()?.toggleMaximize()}>
         {maximized ? <Copy size={13} /> : <Square size={13} />}
       </button>
       <button type="button" className="win-close" aria-label="Schließen" onClick={() => void appWindow()?.close()}>
@@ -296,10 +293,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       wasAway.current = false;
       // Open pages are saved first; if the folder is gone again at once, keep checking.
       if (area === "team" && switchArea)
-        requestLeave(() =>
-          void Promise.resolve()
-            .then(() => switchArea("team"))
-            .catch(() => refreshTeam?.()),
+        requestLeave(
+          () =>
+            void Promise.resolve()
+              .then(() => switchArea("team"))
+              .catch(() => refreshTeam?.()),
         );
     }
   }, [teamAway, area, switchArea, requestLeave, refreshTeam]);
@@ -484,7 +482,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Icon size={18} strokeWidth={1.6} />
       <span>{label}</span>
       {section === "tasks" && taskCount.total > 0 && (
-        <span className={`nav-count${taskCount.urgent ? " urgent" : ""}`} title={taskCount.urgent ? `${taskCount.urgent} fällig oder überfällig` : undefined}>
+        <span
+          className={`nav-count${taskCount.urgent ? " urgent" : ""}`}
+          title={taskCount.urgent ? `${taskCount.urgent} fällig oder überfällig` : undefined}
+        >
           {taskCount.total}
         </span>
       )}
@@ -538,35 +539,35 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         {!hidden.has("favorites") && (
           <>
-        <div className="nav-sep" />
-        <div className="nav-favs">
-          <div className="nav-fav-head">
-            {item({ section: "favorites", label: "Favoriten", Icon: Star })}
-            {!collapsed && (stats?.favorites.length ?? 0) > 0 && (
-              <button
-                type="button"
-                className="icon-btn nav-fav-toggle"
-                aria-label={favOpen ? "Favoritenliste einklappen" : "Favoritenliste ausklappen"}
-                aria-expanded={favOpen}
-                onClick={toggleFav}
-              >
-                {favOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-              </button>
-            )}
-          </div>
-          {!collapsed && favOpen && (stats?.favorites.length ?? 0) > 0 && (
-            <ul className="nav-fav-list" aria-label="Favoriten-Bücher">
-              {stats!.favorites.map((b) => (
-                <li key={b.id}>
-                  <button type="button" className="nav-fav" title={b.title} onClick={() => requestLeave(() => openBook(b.id))}>
-                    <span className="nav-fav-swatch" style={{ background: b.color }} aria-hidden="true" />
-                    <span>{b.title}</span>
+            <div className="nav-sep" />
+            <div className="nav-favs">
+              <div className="nav-fav-head">
+                {item({ section: "favorites", label: "Favoriten", Icon: Star })}
+                {!collapsed && (stats?.favorites.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className="icon-btn nav-fav-toggle"
+                    aria-label={favOpen ? "Favoritenliste einklappen" : "Favoritenliste ausklappen"}
+                    aria-expanded={favOpen}
+                    onClick={toggleFav}
+                  >
+                    {favOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                   </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+                )}
+              </div>
+              {!collapsed && favOpen && (stats?.favorites.length ?? 0) > 0 && (
+                <ul className="nav-fav-list" aria-label="Favoriten-Bücher">
+                  {stats!.favorites.map((b) => (
+                    <li key={b.id}>
+                      <button type="button" className="nav-fav" title={b.title} onClick={() => requestLeave(() => openBook(b.id))}>
+                        <span className="nav-fav-swatch" style={{ background: b.color }} aria-hidden="true" />
+                        <span>{b.title}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </>
         )}
         <div className="nav-sep" />
@@ -575,20 +576,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Database size={20} strokeWidth={1.4} />
           <div>
             <div>{area === "team" ? "Team-Bibliothek" : "Bibliothek"}</div>
-            <small>
-              {stats ? `${stats.books} ${stats.books === 1 ? "Buch" : "Bücher"} · ${stats.pages} Seiten` : " "}
-            </small>
+            <small>{stats ? `${stats.books} ${stats.books === 1 ? "Buch" : "Bücher"} · ${stats.pages} Seiten` : " "}</small>
           </div>
         </div>
       </aside>
       <div className="app-main">
         <header className="titlebar" data-tauri-drag-region>
           <div className="titlebar-spacer" data-tauri-drag-region />
-          <button
-            type="button"
-            className="titlebar-search"
-            onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}
-          >
+          <button type="button" className="titlebar-search" onClick={() => window.dispatchEvent(new CustomEvent("buchapp:open-search"))}>
             <Search size={16} strokeWidth={1.6} />
             <span>In allen Büchern suchen …</span>
             <kbd>Strg + K</kbd>
@@ -636,8 +631,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {area === "team" && team?.newerVersion && (
           <div className="shelf-error app-error" role="alert">
             <span>
-              Im Team-Ordner wurde schon Folio {team.newerVersion} benutzt. Bitte aktualisiere Folio, bevor du hier etwas änderst;
-              eine ältere Version kann Neues falsch lesen.
+              Im Team-Ordner wurde schon Folio {team.newerVersion} benutzt. Bitte aktualisiere Folio, bevor du hier etwas änderst; eine
+              ältere Version kann Neues falsch lesen.
             </span>
           </div>
         )}
@@ -655,10 +650,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SetupWizard
               firstRun
               // A team folder named in team.txt next to Folio is taken over.
-              initial={{ name: team.userName, shelf: team.ownShelf ?? shelfPath, backup: team.backupPath ?? null, team: team.teamPath ?? team.presetTeam ?? null }}
+              initial={{
+                name: team.userName,
+                shelf: team.ownShelf ?? shelfPath,
+                backup: team.backupPath ?? null,
+                team: team.teamPath ?? team.presetTeam ?? null,
+              }}
               onCancel={(off) => {
                 setSetupLater(true);
-                if (off) void Promise.resolve().then(() => finishSetup(true)).catch(() => {});
+                if (off)
+                  void Promise.resolve()
+                    .then(() => finishSetup(true))
+                    .catch(() => {});
               }}
               onDone={() => {
                 setSetupLater(true);

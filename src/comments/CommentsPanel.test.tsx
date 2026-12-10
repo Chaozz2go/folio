@@ -141,11 +141,22 @@ describe("CommentsPanel on a PDF", () => {
 
   it("takes marked text as the passage, and shows a comment's place on request", async () => {
     const area = { page: 0, rects: [[0.1, 0.1, 0.2, 0.02]] as [number, number, number, number][] };
-    api.listComments.mockResolvedValue([c("a", { quote: "Einkommen 2025", area }), c("b", { area: { page: 2, rects: [[0, 0, 0.5, 0.5]] } })]);
+    api.listComments.mockResolvedValue([
+      c("a", { quote: "Einkommen 2025", area }),
+      c("b", { area: { page: 2, rects: [[0, 0, 0.5, 0.5]] } }),
+    ]);
     const asked: unknown[] = [];
     const heard = (e: Event) => asked.push((e as CustomEvent).detail);
     window.addEventListener("folio:pdf-show", heard);
-    render(<CommentsPanel pageId={PDF} editor={null} userName="Chris" pendingMark={{ quote: "Datum der Antragstellung", area, n: 1 }} onError={vi.fn()} />);
+    render(
+      <CommentsPanel
+        pageId={PDF}
+        editor={null}
+        userName="Chris"
+        pendingMark={{ quote: "Datum der Antragstellung", area, n: 1 }}
+        onError={vi.fn()}
+      />,
+    );
     await act(async () => {});
     expect(screen.getByText("Zu „Datum der Antragstellung“")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "„Einkommen 2025“" }));

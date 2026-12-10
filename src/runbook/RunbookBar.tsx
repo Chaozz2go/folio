@@ -109,7 +109,8 @@ export function RunbookBar({ ctx, info, people = [], knownSystems = [], readOnly
         )}
         {info && info.uses > 0 && (
           <span className="runbook-uses">
-            {info.uses === 1 ? "1 Incident" : `${info.uses} Incidents`} mit {info.systems.length === 1 ? "diesem System" : "diesen Systemen"}
+            {info.uses === 1 ? "1 Incident" : `${info.uses} Incidents`} mit{" "}
+            {info.systems.length === 1 ? "diesem System" : "diesen Systemen"}
           </span>
         )}
         {!systems.trim() && <span className="runbook-hint">Trage die Systeme ein, dann findet jeder Incident dieses Runbook.</span>}

@@ -60,7 +60,14 @@ describe("Einstellungen", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     app.requestLeave.mockImplementation((go: () => void) => go());
-    api.backupInfo.mockResolvedValue({ dir: "C:/Regal Sicherungen", custom: false, reachable: true, last: Date.now(), count: 3, team: false });
+    api.backupInfo.mockResolvedValue({
+      dir: "C:/Regal Sicherungen",
+      custom: false,
+      reachable: true,
+      last: Date.now(),
+      count: 3,
+      team: false,
+    });
     api.activityLog.mockResolvedValue([]);
   });
   afterEach(cleanup);
@@ -68,7 +75,11 @@ describe("Einstellungen", () => {
   it("is ordered in areas: general, shelves, backups, log, shortcuts", () => {
     show();
     const nav = screen.getByRole("navigation", { name: "Bereiche der Einstellungen" });
-    expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Allgemein", "Bücherregale", "Sicherungen", "Protokoll", "Tastenkürzel"]);
+    expect(
+      within(nav)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Allgemein", "Bücherregale", "Sicherungen", "Protokoll", "Tastenkürzel"]);
     expect(screen.getByRole("heading", { name: "Darstellung" })).toBeInTheDocument();
     expect(screen.queryByText("Regal-Ordner ändern…")).toBeNull();
     fireEvent.click(within(nav).getByRole("button", { name: "Bücherregale" }));
@@ -166,7 +177,10 @@ describe("Einstellungen", () => {
       { id: "2025/Moritz", title: "Moritz, Paul" },
       { id: "Netz", title: "Netzwerk" },
     ]);
-    api.openBackupBook.mockResolvedValue({ id: "2025/Max, Anna (Sicherung 01.12.2026 08-00)", title: "Max, Anna (Sicherung 01.12.2026 08:00)" } as never);
+    api.openBackupBook.mockResolvedValue({
+      id: "2025/Max, Anna (Sicherung 01.12.2026 08-00)",
+      title: "Max, Anna (Sicherung 01.12.2026 08:00)",
+    } as never);
     show({ initialTab: "sicherungen" });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Ein Buch daraus öffnen…" }));
@@ -261,7 +275,11 @@ describe("Einstellungen", () => {
     api.activityLog.mockResolvedValue([]);
     show({ initialTab: "protokoll" });
     const range = await screen.findByRole("radiogroup", { name: "Zeitraum" });
-    expect(within(range).getAllByRole("radio").map((r) => r.textContent)).toEqual(["24 Stunden", "3 Tage", "7 Tage"]);
+    expect(
+      within(range)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["24 Stunden", "3 Tage", "7 Tage"]);
     await waitFor(() => expect(api.activityLog).toHaveBeenLastCalledWith(7));
     fireEvent.click(within(range).getByRole("radio", { name: "3 Tage" }));
     await waitFor(() => expect(api.activityLog).toHaveBeenLastCalledWith(3));
@@ -308,19 +326,25 @@ describe("Einstellungen", () => {
   });
 
   it("sets how often to back up and how many to keep", async () => {
-    api.backupInfo.mockResolvedValue({ dir: "C:/Regal Sicherungen", custom: false, reachable: true, last: Date.now(), count: 3, team: false, everyHours: 24, keep: 14 });
+    api.backupInfo.mockResolvedValue({
+      dir: "C:/Regal Sicherungen",
+      custom: false,
+      reachable: true,
+      last: Date.now(),
+      count: 3,
+      team: false,
+      everyHours: 24,
+      keep: 14,
+    });
     api.setBackupSchedule.mockResolvedValue(undefined);
     show({ initialTab: "sicherungen" });
     const often = await screen.findByRole("combobox", { name: "Automatisch sichern" });
     await waitFor(() => expect(often).toHaveValue("24"));
-    expect(within(often).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Aus",
-      "Stündlich",
-      "Alle 4 Stunden",
-      "Alle 12 Stunden",
-      "Täglich",
-      "Wöchentlich",
-    ]);
+    expect(
+      within(often)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Aus", "Stündlich", "Alle 4 Stunden", "Alle 12 Stunden", "Täglich", "Wöchentlich"]);
     await act(async () => {
       fireEvent.change(often, { target: { value: "4" } });
     });

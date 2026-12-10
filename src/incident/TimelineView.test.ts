@@ -5,7 +5,8 @@ import { parseMarkdown, serializeEditor } from "../editor/markdown";
 import { HIDDEN, IMPORTANT } from "./incident";
 import { TimelineView, findTimeline, toggleEntryFlag } from "./TimelineView";
 
-const MD = "# T\n\n## Zeitlinie\n\n- **01.12. 14:02** Tom · Entscheidung: eröffnet\n- **01.12. 14:06** Anna: Kaffee\n\n## Maßnahmen\n\n- nicht die Zeitlinie\n";
+const MD =
+  "# T\n\n## Zeitlinie\n\n- **01.12. 14:02** Tom · Entscheidung: eröffnet\n- **01.12. 14:06** Anna: Kaffee\n\n## Maßnahmen\n\n- nicht die Zeitlinie\n";
 
 describe("TimelineView", () => {
   let editor: Editor;

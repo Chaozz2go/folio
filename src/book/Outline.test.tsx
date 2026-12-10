@@ -50,7 +50,10 @@ describe("Outline", () => {
     const ed = editorWith(MD);
     render(<Outline editor={ed} />);
     act(() => {
-      ed.chain().focus("end").insertContent({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "2. Neu" }] }).run();
+      ed.chain()
+        .focus("end")
+        .insertContent({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "2. Neu" }] })
+        .run();
     });
     expect(screen.getByRole("button", { name: "2. Neu" })).toBeInTheDocument();
   });

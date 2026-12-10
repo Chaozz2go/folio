@@ -49,10 +49,7 @@ function innerScrolls(target: EventTarget | null, scroller: HTMLElement, down: b
 
 function typingIn(target: EventTarget | null): boolean {
   const el = target instanceof HTMLElement ? target : null;
-  return (
-    !!el &&
-    (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "AUDIO", "VIDEO"].includes(el.tagName))
-  );
+  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "AUDIO", "VIDEO"].includes(el.tagName));
 }
 
 /**
@@ -179,11 +176,7 @@ export function FlipBar({ state, prev, next }: { state: FlipState; prev: Page | 
   if (!target || state.progress <= 0) return null;
   const Icon = state.dir === "next" ? ChevronDown : ChevronUp;
   return (
-    <div
-      className={`flip-bar flip-${state.dir}`}
-      role="status"
-      style={state.center !== undefined ? { left: state.center } : undefined}
-    >
+    <div className={`flip-bar flip-${state.dir}`} role="status" style={state.center !== undefined ? { left: state.center } : undefined}>
       <span className="flip-fill" style={{ width: `${Math.round(state.progress * 100)}%` }} />
       <span className="flip-text">
         <Icon size={14} />

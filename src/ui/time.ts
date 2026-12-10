@@ -3,8 +3,7 @@ const day = (t: number) => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 };
 
-const date = (ms: number) =>
-  new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+const date = (ms: number) => new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 /** "Heute", "Gestern", "vor 3 Tagen" or the date. */
 export function relativeDay(ms: number, now = Date.now()): string {

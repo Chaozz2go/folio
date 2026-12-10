@@ -54,7 +54,7 @@ export function TemplateEditor({ name, markdown, startEditing = false, taken, on
   const titleProblem = !cleanTitle
     ? "Die Vorlage braucht einen Namen."
     : BAD_NAME.test(cleanTitle) || cleanTitle.length > 80
-      ? "Der Name darf keines dieser Zeichen enthalten: / \\ : * ? \" < > | und nicht mit einem Punkt beginnen oder enden."
+      ? 'Der Name darf keines dieser Zeichen enthalten: / \\ : * ? " < > | und nicht mit einem Punkt beginnen oder enden.'
       : cleanTitle !== name && taken.some((t) => t.toLowerCase() === cleanTitle.toLowerCase() && t.toLowerCase() !== name.toLowerCase())
         ? `Es gibt schon eine Vorlage „${cleanTitle}“.`
         : null;

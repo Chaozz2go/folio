@@ -7,7 +7,9 @@ afterEach(cleanup);
 
 function Box({ onKeyDown }: { onKeyDown?: (e: React.KeyboardEvent) => void }) {
   const [v, setV] = useState("");
-  return <MentionTextarea aria-label="Text" value={v} onChange={setV} people={["Anna Berg", "Chris Müller", "Max"]} onKeyDown={onKeyDown} />;
+  return (
+    <MentionTextarea aria-label="Text" value={v} onChange={setV} people={["Anna Berg", "Chris Müller", "Max"]} onKeyDown={onKeyDown} />
+  );
 }
 
 const type = (box: HTMLTextAreaElement, value: string) => {

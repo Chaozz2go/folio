@@ -17,14 +17,11 @@ describe("file drop guard", () => {
     document.body.innerHTML = "";
   });
 
-  it.each(["dragover", "drop"] as const)(
-    "prevents the webview from opening a file %s outside drop zones",
-    (type) => {
-      const e = dragEvent(type, ["Files"]);
-      document.body.dispatchEvent(e);
-      expect(e.defaultPrevented).toBe(true);
-    },
-  );
+  it.each(["dragover", "drop"] as const)("prevents the webview from opening a file %s outside drop zones", (type) => {
+    const e = dragEvent(type, ["Files"]);
+    document.body.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
 
   it("leaves text and internal drags alone", () => {
     const e = dragEvent("drop", ["text/plain"]);

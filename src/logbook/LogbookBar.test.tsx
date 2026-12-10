@@ -12,8 +12,17 @@ const api = vi.mocked(shelfApi);
 
 let editor: Editor;
 function setup(editable: boolean) {
-  editor = new Editor({ extensions: createExtensions({ resolveImage: (s) => s }), content: parseMarkdown("# DC01\n\n## Logbuch\n\n- **01.12.2026 09:00** Anna: alt\n") });
-  const ctx: PageHeaderContext = { frontMatter: "", setFrontMatter: vi.fn(), editable, editor, reload: vi.fn().mockResolvedValue(undefined) };
+  editor = new Editor({
+    extensions: createExtensions({ resolveImage: (s) => s }),
+    content: parseMarkdown("# DC01\n\n## Logbuch\n\n- **01.12.2026 09:00** Anna: alt\n"),
+  });
+  const ctx: PageHeaderContext = {
+    frontMatter: "",
+    setFrontMatter: vi.fn(),
+    editable,
+    editor,
+    reload: vi.fn().mockResolvedValue(undefined),
+  };
   render(<LogbookBar ctx={ctx} pageId="L/01 Server/01 DC01.md" bookId="L" server="DC01" userName="Chris" onError={vi.fn()} />);
   return ctx;
 }
@@ -34,7 +43,9 @@ describe("LogbookBar", () => {
     const input = screen.getByLabelText("Neuer Eintrag im Logbuch von DC01");
     fireEvent.change(input, { target: { value: "Updates eingespielt" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
-    expect(serializeEditor(editor)).toMatch(/## Logbuch\n\n- \*\*\d\d\.\d\d\.\d{4} \d\d:\d\d\*\* Chris · Wartung: Updates eingespielt\n- \*\*01\.12\.2026/);
+    expect(serializeEditor(editor)).toMatch(
+      /## Logbuch\n\n- \*\*\d\d\.\d\d\.\d{4} \d\d:\d\d\*\* Chris · Wartung: Updates eingespielt\n- \*\*01\.12\.2026/,
+    );
     expect(api.appendLog).not.toHaveBeenCalled();
   });
 

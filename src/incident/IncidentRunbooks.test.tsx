@@ -18,16 +18,35 @@ vi.mock("../api/shelf", () => ({
 vi.mock("../state/AppState", () => ({ useShelfChanged: () => {} }));
 const api = vi.mocked(shelfApi);
 
-const FM = "---\nnummer: INC-2026-0007\nstatus: beobachten\nprioritaet: P2\nsysteme: Shibboleth, VPN\nbeginn: 2026-12-01 14:02\nbehoben: 2026-12-01 15:00\n---\n";
-const SHIB: Runbook = { pageId: "IT/01 Dienste/03 Shibboleth.md", title: "Shibboleth", systems: ["Shibboleth", "LDAP"], owner: "Chris", checked: "", checkedIn: "", uses: 2 };
+const FM =
+  "---\nnummer: INC-2026-0007\nstatus: beobachten\nprioritaet: P2\nsysteme: Shibboleth, VPN\nbeginn: 2026-12-01 14:02\nbehoben: 2026-12-01 15:00\n---\n";
+const SHIB: Runbook = {
+  pageId: "IT/01 Dienste/03 Shibboleth.md",
+  title: "Shibboleth",
+  systems: ["Shibboleth", "LDAP"],
+  owner: "Chris",
+  checked: "",
+  checkedIn: "",
+  uses: 2,
+};
 let editor: Editor;
 
-const MAIL: Runbook = { pageId: "IT/01 Dienste/05 Mailserver.md", title: "Mailserver", systems: ["Exchange"], owner: "Anna", checked: "", checkedIn: "", uses: 0 };
+const MAIL: Runbook = {
+  pageId: "IT/01 Dienste/05 Mailserver.md",
+  title: "Mailserver",
+  systems: ["Exchange"],
+  owner: "Anna",
+  checked: "",
+  checkedIn: "",
+  uses: 0,
+};
 
 function setup(fm = FM, runbooks: Runbook[] = [SHIB]) {
   editor = new Editor({
     extensions: createExtensions({ resolveImage: (s) => s }),
-    content: parseMarkdown("# T\n\n## Zeitlinie\n\n- **1** a\n\n## Maßnahmen\n\n- [ ] Betroffene informieren\n\n## Folgeaufgaben\n\n- [ ] Ursache klären — Anna\n"),
+    content: parseMarkdown(
+      "# T\n\n## Zeitlinie\n\n- **1** a\n\n## Maßnahmen\n\n- [ ] Betroffene informieren\n\n## Folgeaufgaben\n\n- [ ] Ursache klären — Anna\n",
+    ),
   });
   const ctx: PageHeaderContext = { frontMatter: fm, setFrontMatter: vi.fn(), editable: true, editor, reload: vi.fn() };
   const onOpenPage = vi.fn();
@@ -132,6 +151,8 @@ describe("IncidentBar with runbooks", () => {
       fireEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
     });
     expect(api.markRunbookChecked).not.toHaveBeenCalled();
-    expect(serializeEditor(editor)).toContain("- [ ] Ursache klären — Anna\n- [ ] Runbook [Shibboleth](../../IT/01%20Dienste/03%20Shibboleth.md) korrigieren — Chris\n");
+    expect(serializeEditor(editor)).toContain(
+      "- [ ] Ursache klären — Anna\n- [ ] Runbook [Shibboleth](../../IT/01%20Dienste/03%20Shibboleth.md) korrigieren — Chris\n",
+    );
   });
 });

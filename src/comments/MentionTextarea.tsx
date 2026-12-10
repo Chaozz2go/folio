@@ -26,7 +26,16 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
     const typed = typedName(text.slice(0, caret));
     const part = typed?.part.toLowerCase() ?? "";
     const names = typed
-      ? people.filter((n) => n.toLowerCase().startsWith(part) || n.toLowerCase().split(/\s+/).some((w) => w.startsWith(part))).slice(0, 6)
+      ? people
+          .filter(
+            (n) =>
+              n.toLowerCase().startsWith(part) ||
+              n
+                .toLowerCase()
+                .split(/\s+/)
+                .some((w) => w.startsWith(part)),
+          )
+          .slice(0, 6)
       : [];
     setAt(typed && names.length ? { start: typed.start, end: caret, names } : null);
     setChosen(0);

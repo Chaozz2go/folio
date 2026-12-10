@@ -3,7 +3,9 @@ import { Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, 
 import { splitAtHeading1, titleFromFileName, wordToPages } from "./word";
 
 // 1×1 transparent PNG
-const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="), (c) => c.charCodeAt(0));
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="), (c) =>
+  c.charCodeAt(0),
+);
 
 async function sample(): Promise<ArrayBuffer> {
   const doc = new Document({
@@ -17,8 +19,12 @@ async function sample(): Promise<ArrayBuffer> {
           new Paragraph({ text: "Zweiter Punkt", bullet: { level: 0 } }),
           new Table({
             rows: [
-              new TableRow({ children: [new TableCell({ children: [new Paragraph("Gerät")] }), new TableCell({ children: [new Paragraph("Ort")] })] }),
-              new TableRow({ children: [new TableCell({ children: [new Paragraph("Switch")] }), new TableCell({ children: [new Paragraph("Flur")] })] }),
+              new TableRow({
+                children: [new TableCell({ children: [new Paragraph("Gerät")] }), new TableCell({ children: [new Paragraph("Ort")] })],
+              }),
+              new TableRow({
+                children: [new TableCell({ children: [new Paragraph("Switch")] }), new TableCell({ children: [new Paragraph("Flur")] })],
+              }),
             ],
           }),
           new Paragraph({ children: [new ImageRun({ type: "png", data: PNG, transformation: { width: 10, height: 10 } })] }),

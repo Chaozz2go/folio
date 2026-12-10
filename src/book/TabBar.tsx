@@ -78,15 +78,17 @@ export function TabBar(p: Props) {
               )}
               <span>{tab.title}</span>
             </button>
-            {p.onClose && <button
-              type="button"
-              className="tab-close"
-              aria-label={`Tab ${tab.title} schließen`}
-              disabled={tab.id === p.activeId && p.tabs.length === 1}
-              onClick={() => p.onClose?.(tab)}
-            >
-              <X size={13} />
-            </button>}
+            {p.onClose && (
+              <button
+                type="button"
+                className="tab-close"
+                aria-label={`Tab ${tab.title} schließen`}
+                disabled={tab.id === p.activeId && p.tabs.length === 1}
+                onClick={() => p.onClose?.(tab)}
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
         ))}
       </nav>

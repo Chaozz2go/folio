@@ -90,7 +90,11 @@ describe("HefteView", () => {
     const onOpenPage = vi.fn();
     show({ onOpenPage });
     const year = await screen.findByRole("region", { name: "2025" });
-    expect(within(year).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["ct.25.01", "ct.25.02"]);
+    expect(
+      within(year)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["ct.25.01", "ct.25.02"]);
     expect(screen.getByRole("region", { name: "2024" })).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "ct.25.01" }).querySelector("img")).toHaveAttribute(
@@ -134,13 +138,17 @@ describe("HefteView", () => {
     const onChanged = vi.fn();
     let finish: () => void = () => {};
     m.importHeftBytes
-      .mockImplementationOnce(() => new Promise((r) => (finish = () => r({ id: "Hefte/01 2025/03 ct.25.03.pdf", title: "ct.25.03", kind: "pdf" }))))
+      .mockImplementationOnce(
+        () => new Promise((r) => (finish = () => r({ id: "Hefte/01 2025/03 ct.25.03.pdf", title: "ct.25.03", kind: "pdf" }))),
+      )
       .mockRejectedValueOnce("„ct.25.01“ ist schon im Buch.");
     show({ onChanged });
     const view = await screen.findByRole("region", { name: "Hefte" });
     const file = (name: string) => new File(["%PDF"], name, { type: "application/pdf" });
     await act(async () => {
-      fireEvent.drop(view, { dataTransfer: { files: [file("ct.25.03.pdf"), file("notizen.txt"), file("ct.25.01.pdf")], types: ["Files"] } });
+      fireEvent.drop(view, {
+        dataTransfer: { files: [file("ct.25.03.pdf"), file("notizen.txt"), file("ct.25.01.pdf")], types: ["Files"] },
+      });
     });
     expect(await screen.findByRole("status")).toHaveTextContent("1 von 2 Heften");
     await act(async () => finish());
@@ -197,7 +205,9 @@ describe("HefteView", () => {
   it("takes EPUBs too, with the cover the e-book brings", async () => {
     const epubBook: Book = {
       ...book,
-      chapters: [{ id: "Hefte/01 2025", title: "2025", pages: [{ id: "Hefte/01 2025/01 Make 2025-01.epub", title: "Make 2025-01", kind: "epub" }] }],
+      chapters: [
+        { id: "Hefte/01 2025", title: "2025", pages: [{ id: "Hefte/01 2025/01 Make 2025-01.epub", title: "Make 2025-01", kind: "epub" }] },
+      ],
     };
     m.heftCovers.mockResolvedValue([{ pageId: "Hefte/01 2025/01 Make 2025-01.epub", cover: null }]);
     m.epubCover.mockResolvedValue(new Blob(["jpg"]));

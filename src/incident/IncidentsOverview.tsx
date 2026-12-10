@@ -3,7 +3,21 @@ import { ArrowRight, BookOpen, CircleAlert, CircleCheck, Clock, Eye, Plus, Searc
 import { createIncident, listIncidents, listRunbooks, readPage } from "../api/shelf";
 import type { BookSummary, Incident, Runbook } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
-import { duration, KINDS, parseEntry, plain, parseStamp, phaseLabel, phaseOf, PHASES, PRIORITIES, sectionText, showStamp, TIMELINE, type Entry } from "./incident";
+import {
+  duration,
+  KINDS,
+  parseEntry,
+  plain,
+  parseStamp,
+  phaseLabel,
+  phaseOf,
+  PHASES,
+  PRIORITIES,
+  sectionText,
+  showStamp,
+  TIMELINE,
+  type Entry,
+} from "./incident";
 import { NewIncidentDialog } from "./IncidentBoard";
 import { bookOfPage } from "../shelf/ids";
 import "./overview.css";
@@ -25,7 +39,10 @@ const prioRank = (p: string) => (PRIORITIES as readonly string[]).indexOf(prioOf
 const startOf = (i: Incident) => parseStamp(i.start)?.getTime() ?? null;
 
 /** A list item's Markdown as plain text: no emphasis, links as their text, escapes undone (srv\\_01 → srv_01). */
-const plainLine = (md: string) => plain(md).replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1").trim();
+const plainLine = (md: string) =>
+  plain(md)
+    .replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1")
+    .trim();
 
 /** The visible timeline entries of an incident page, oldest first. */
 function timelineOf(md: string): Entry[] {
@@ -171,7 +188,10 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
     let live = true;
     Promise.resolve()
       .then(listRunbooks)
-      .then((r) => live && setRunbooks(r ?? []), () => {});
+      .then(
+        (r) => live && setRunbooks(r ?? []),
+        () => {},
+      );
     return () => {
       live = false;
     };
@@ -190,9 +210,7 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
     const t = parseStamp(f.incident.resolved)?.getTime();
     return t !== undefined && t > now - 7 * DAY;
   }).length;
-  const longest = active
-    .filter((f) => startOf(f.incident) !== null)
-    .sort((a, b) => startOf(a.incident)! - startOf(b.incident)!)[0];
+  const longest = active.filter((f) => startOf(f.incident) !== null).sort((a, b) => startOf(a.incident)! - startOf(b.incident)!)[0];
 
   const open = useMemo(
     () =>
@@ -236,7 +254,14 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
   const maxPrio = Math.max(1, ...prioCounts.map(([, n]) => n));
 
   // Runbooks for the systems of open incidents first.
-  const affected = new Set(open.flatMap((f) => f.incident.systems.split(/[,;]/).map((s) => s.trim().toLowerCase()).filter(Boolean)));
+  const affected = new Set(
+    open.flatMap((f) =>
+      f.incident.systems
+        .split(/[,;]/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  );
   const goodRunbooks = [...runbooks]
     .sort(
       (a, b) =>
@@ -338,7 +363,13 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
             </select>
             <label className="ov-search">
               <Search size={15} />
-              <input type="search" aria-label="Incident suchen" placeholder="Incident suchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input
+                type="search"
+                aria-label="Incident suchen"
+                placeholder="Incident suchen …"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
             </label>
           </div>
           {loaded === null ? (

@@ -139,7 +139,8 @@ export function IncidentBar({
     const fields: Record<string, string> = { status: to };
     if (to !== "untersuchen" && !f.behoben) fields.behoben = stamp();
     if (to === "untersuchen" && f.behoben) fields.behoben = "";
-    const note = phase === "untersuchen" && to === "beobachten" ? "Dienst wiederhergestellt" : `Phase: ${PHASES.find((p) => p.id === to)!.label}`;
+    const note =
+      phase === "untersuchen" && to === "beobachten" ? "Dienst wiederhergestellt" : `Phase: ${PHASES.find((p) => p.id === to)!.label}`;
     change(fields, note, "entscheidung");
     // Into the follow-up: did the runbooks work?
     const after = (p: Phase) => p === "nachbereitung" || p === "abgeschlossen";
@@ -156,9 +157,18 @@ export function IncidentBar({
       }
       const added = addMissingTasks(ctx.editor, tasks);
       insertTimelineEntries(ctx.editor, [
-        timelineLine(userName, `Checkliste aus Runbook [${r.title}](${hrefFor(pageId, r.pageId)}) übernommen (${added} ${added === 1 ? "Punkt" : "Punkte"})`, new Date(), "massnahme"),
+        timelineLine(
+          userName,
+          `Checkliste aus Runbook [${r.title}](${hrefFor(pageId, r.pageId)}) übernommen (${added} ${added === 1 ? "Punkt" : "Punkte"})`,
+          new Date(),
+          "massnahme",
+        ),
       ]);
-      setTaken(added ? `${added} ${added === 1 ? "Punkt" : "Punkte"} aus „${r.title}“ unter „Maßnahmen“ eingetragen.` : `Alle Punkte aus „${r.title}“ stehen schon unter „Maßnahmen“.`);
+      setTaken(
+        added
+          ? `${added} ${added === 1 ? "Punkt" : "Punkte"} aus „${r.title}“ unter „Maßnahmen“ eingetragen.`
+          : `Alle Punkte aus „${r.title}“ stehen schon unter „Maßnahmen“.`,
+      );
     } catch (e) {
       onError(`Checkliste nicht übernommen: ${errText(e)}`);
     }
@@ -241,7 +251,10 @@ export function IncidentBar({
   const { found: bySystem, missing: notFound } = runbooksFor(allRunbooks, chosenNames);
   // Runbooks picked from the list (by title), besides those of the chosen systems.
   // Titles separated by " | " (a title may have a comma).
-  const picked = (f.runbooks ?? "").split("|").map((t) => t.trim()).filter(Boolean);
+  const picked = (f.runbooks ?? "")
+    .split("|")
+    .map((t) => t.trim())
+    .filter(Boolean);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const pickedFound = allRunbooks.filter((r) => picked.some((t) => same(t, r.title)) && !bySystem.includes(r));
   const pickedGone = picked.filter((t) => !allRunbooks.some((r) => same(r.title, t)));
@@ -249,7 +262,9 @@ export function IncidentBar({
   const pickable = allRunbooks.filter((r) => !found.includes(r));
   const setPicked = (titles: string[], note?: string) => change({ runbooks: titles.join(" | ") }, note);
   // Older books link runbooks from "Vorgaben / Systeme": still offered for systems without a runbook page.
-  const runbooks = systems.filter((s) => s.href && chosen.includes(s.name.toLowerCase()) && notFound.some((m) => m.toLowerCase() === s.name.toLowerCase()));
+  const runbooks = systems.filter(
+    (s) => s.href && chosen.includes(s.name.toLowerCase()) && notFound.some((m) => m.toLowerCase() === s.name.toLowerCase()),
+  );
   const missing = notFound.filter((m) => !runbooks.some((s) => s.name.toLowerCase() === m.toLowerCase()));
   const next = NEXT[phase];
   const plainTitle = title.startsWith(f.nummer) ? title.slice(f.nummer.length).trim() : title;
@@ -285,7 +300,11 @@ export function IncidentBar({
           </span>
         )}
         <span className="incident-spacer" />
-        <button type="button" className="incident-btn" onClick={() => setMessage(statusMessage(f, plainTitle, serializeEditor(ctx.editor)))}>
+        <button
+          type="button"
+          className="incident-btn"
+          onClick={() => setMessage(statusMessage(f, plainTitle, serializeEditor(ctx.editor)))}
+        >
           <Megaphone size={15} />
           Statusmeldung
         </button>
@@ -368,7 +387,9 @@ export function IncidentBar({
               type="button"
               className="incident-runbook-take"
               disabled={!canChange || !ctx.editable}
-              title={ctx.editable ? "Die Checkboxen des Runbooks unter „Maßnahmen“ eintragen" : "Zum Übernehmen den Incident bearbeiten (Strg+E)"}
+              title={
+                ctx.editable ? "Die Checkboxen des Runbooks unter „Maßnahmen“ eintragen" : "Zum Übernehmen den Incident bearbeiten (Strg+E)"
+              }
               onClick={() => void takeChecklist(r)}
             >
               <ListPlus size={14} />
@@ -439,7 +460,10 @@ export function IncidentBar({
           onConfirm={() => {
             const title = askRemove;
             setAskRemove(null);
-            setPicked(picked.filter((t) => !same(t, title)), `Runbook entfernt: ${title}`);
+            setPicked(
+              picked.filter((t) => !same(t, title)),
+              `Runbook entfernt: ${title}`,
+            );
           }}
         />
       )}
@@ -453,7 +477,14 @@ export function IncidentBar({
       )}
       {blockedBy && <p className="incident-blocked">{blockedBy} bearbeitet den Incident; Einträge in die Zeitlinie gehen trotzdem.</p>}
       {!readOnly && (
-        <EntryComposer bookId={bookId} draftKey={`${shelf}|incident:${pageId}`} kinds={KINDS} withImportant submit={submitEntry} onError={onError} />
+        <EntryComposer
+          bookId={bookId}
+          draftKey={`${shelf}|incident:${pageId}`}
+          kinds={KINDS}
+          withImportant
+          submit={submitEntry}
+          onError={onError}
+        />
       )}
 
       {review && <RunbookReview runbooks={review} onSkip={() => setReview(null)} onDone={(v) => void applyReview(v)} />}
@@ -486,7 +517,13 @@ function StatusMessageDialog({ text, canLog, onLog, onClose }: { text: string; c
       >
         <h2>Statusmeldung</h2>
         <p className="dialog-hint">Zum Kopieren in eine Mail oder in Teams. Du kannst den Text vorher anpassen.</p>
-        <textarea className="incident-message" aria-label="Text der Statusmeldung" value={value} rows={9} onChange={(e) => setValue(e.target.value)} />
+        <textarea
+          className="incident-message"
+          aria-label="Text der Statusmeldung"
+          value={value}
+          rows={9}
+          onChange={(e) => setValue(e.target.value)}
+        />
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             Schließen
@@ -551,9 +588,7 @@ function RunbookPicker({ runbooks, onPick, onClose }: { runbooks: Runbook[]; onP
         {shown.map((r) => (
           <li key={r.pageId} role="option" aria-selected={false} onClick={() => onPick(r)}>
             <span className="runbook-picker-title">{r.title}</span>
-            <span className="runbook-picker-meta">
-              {[r.systems.join(", "), r.owner].filter(Boolean).join(" · ")}
-            </span>
+            <span className="runbook-picker-meta">{[r.systems.join(", "), r.owner].filter(Boolean).join(" · ")}</span>
           </li>
         ))}
         {shown.length === 0 && <li className="runbook-picker-none">Kein Runbook gefunden</li>}

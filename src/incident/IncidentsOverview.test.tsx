@@ -11,7 +11,16 @@ vi.mock("../state/AppState", () => ({ useApp: () => app, useShelfChanged: () => 
 const api = vi.mocked(shelfApi);
 
 const ago = (h: number) => stamp(new Date(Date.now() - h * 3_600_000));
-const book = (id: string): BookSummary => ({ id, title: id, color: "#9b3b34", cover: null, chapterCount: 2, pageCount: 5, regal: null, kind: "incident" });
+const book = (id: string): BookSummary => ({
+  id,
+  title: id,
+  color: "#9b3b34",
+  cover: null,
+  chapterCount: 2,
+  pageCount: 5,
+  regal: null,
+  kind: "incident",
+});
 const inc = (number: string, extra: Partial<Incident> = {}): Incident => ({
   pageId: `Störungen/02 2026/${number}.md`,
   number,
@@ -43,7 +52,10 @@ const show = async (books = [book("Störungen")]) => {
   await act(async () => {});
 };
 const kpi = (label: string) => screen.getByRole("group", { name: label });
-const rows = () => within(screen.getByRole("table", { name: "Offene Incidents" })).getAllByRole("row").slice(1);
+const rows = () =>
+  within(screen.getByRole("table", { name: "Offene Incidents" }))
+    .getAllByRole("row")
+    .slice(1);
 const numbers = () => rows().map((r) => r.querySelector("td")!.textContent);
 
 describe("IncidentsOverview", () => {

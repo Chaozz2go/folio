@@ -50,8 +50,7 @@ export const restoreBackup = (path: string) => invoke<string>("restore_backup", 
 export const activityLog = (days: number) => invoke<ActivityEntry[]>("activity_log", { days });
 export const loadBook = (bookId: string) => invoke<Book>("load_book", { bookId });
 
-export const createBook = (title: string, regal: string | null = null) =>
-  invoke<BookSummary>("create_book", { title, regal });
+export const createBook = (title: string, regal: string | null = null) => invoke<BookSummary>("create_book", { title, regal });
 /** The Regale of the open shelf (folders, also empty ones). */
 export const listRegale = () => invoke<string[]>("list_regale");
 /** Removes an empty Regal folder. */
@@ -61,11 +60,9 @@ export const migrateRegale = () => invoke<MigrateResult>("migrate_regale");
 /** Puts every book still without a Regal folder into one (its older mark's, else "Allgemein"). */
 export const shelveLoose = () => invoke<MigrateResult>("shelve_loose");
 /** Moves a book into the Regal folder `regal` (or out of it); returns it under its new id. */
-export const setRegal = (bookId: string, regal: string | null) =>
-  invoke<BookSummary>("set_regal", { bookId, regal });
+export const setRegal = (bookId: string, regal: string | null) => invoke<BookSummary>("set_regal", { bookId, regal });
 export const createRegal = (name: string) => invoke<void>("create_regal", { name });
-export const renameRegal = (old: string, newName: string) =>
-  invoke<BookSummary[]>("rename_regal", { old, new: newName });
+export const renameRegal = (old: string, newName: string) => invoke<BookSummary[]>("rename_regal", { old, new: newName });
 export const updateBook = (bookId: string, title: string | null, color: string | null) =>
   invoke<BookSummary>("update_book", { bookId, title, color });
 /** A new, empty note in the book "Eingang" (created on first use); returns the page id. */
@@ -73,8 +70,7 @@ export const updateBook = (bookId: string, title: string | null, color: string |
 /** The day's note page (`title`), with a heading for `time` at its end; made if needed. */
 export const quickNote = (title: string, time: string) => invoke<{ pageId: string; area: Area }>("quick_note", { title, time });
 /** Moves a page to the end of a chapter in another book (pictures are copied); returns the new id. */
-export const movePageToBook = (pageId: string, targetChapterId: string) =>
-  invoke<string>("move_page_to_book", { pageId, targetChapterId });
+export const movePageToBook = (pageId: string, targetChapterId: string) => invoke<string>("move_page_to_book", { pageId, targetChapterId });
 /** Puts the introduction book "Willkommen bei Folio" on the shelf (a new copy each time). */
 export const createGuideBook = () => invoke<BookSummary>("create_guide_book");
 /** Takes a book out of the backups (false) or puts it back in. */
@@ -83,30 +79,20 @@ export const setBookLocked = (bookId: string, on: boolean) => invoke<BookSummary
 /** How many files of an Akte are not filed yet. */
 export const akteLooseCount = (bookId: string) => invoke<number>("akte_loose_count", { bookId });
 export const setBookBackup = (bookId: string, on: boolean) => invoke<BookSummary>("set_book_backup", { bookId, on });
-export const setFavorite = (bookId: string, on: boolean) =>
-  invoke<BookSummary>("set_favorite", { bookId, on });
+export const setFavorite = (bookId: string, on: boolean) => invoke<BookSummary>("set_favorite", { bookId, on });
 /** Returns the bookmarks of the page's book afterwards. */
-export const setBookmark = (pageId: string, on: boolean) =>
-  invoke<string[]>("set_bookmark", { pageId, on });
+export const setBookmark = (pageId: string, on: boolean) => invoke<string[]>("set_bookmark", { pageId, on });
 /** Subtitle and symbol on the cover; blank or null removes them. */
 export const setBookStyle = (bookId: string, subtitle: string | null, icon: string | null) =>
   invoke<BookSummary>("set_book_style", { bookId, subtitle, icon });
-export const setCover = (bookId: string, src: string) =>
-  invoke<BookSummary>("set_cover", { bookId, src });
+export const setCover = (bookId: string, src: string) => invoke<BookSummary>("set_cover", { bookId, src });
 export const removeCover = (bookId: string) => invoke<BookSummary>("remove_cover", { bookId });
 
-export const createChapter = (bookId: string, title: string) =>
-  invoke<Chapter>("create_chapter", { bookId, title });
-export const createPage = (
-  chapterId: string,
-  title: string,
-  after: string | null,
-  content: string,
-) => invoke<Page>("create_page", { chapterId, title, after, content });
-export const renameEntry = (id: string, title: string) =>
-  invoke<string>("rename_entry", { id, title });
-export const reorderChapters = (bookId: string, ordered: string[]) =>
-  invoke<Book>("reorder_chapters", { bookId, ordered });
+export const createChapter = (bookId: string, title: string) => invoke<Chapter>("create_chapter", { bookId, title });
+export const createPage = (chapterId: string, title: string, after: string | null, content: string) =>
+  invoke<Page>("create_page", { chapterId, title, after, content });
+export const renameEntry = (id: string, title: string) => invoke<string>("rename_entry", { id, title });
+export const reorderChapters = (bookId: string, ordered: string[]) => invoke<Book>("reorder_chapters", { bookId, ordered });
 export const movePage = (pageId: string, targetChapterId: string, index: number) =>
   invoke<Book>("move_page", { pageId, targetChapterId, index });
 /** Deletes a book, chapter or page; returns a token to take it back (see `restoreDeleted`). */
@@ -122,21 +108,17 @@ export const purgeDeleted = (token: string) => invoke<void>("purge_deleted", { t
 export const emptyDeleted = () => invoke<void>("empty_deleted");
 
 export const readPage = (pageId: string) => invoke<string>("read_page", { pageId });
-export const writePage = (pageId: string, content: string) =>
-  invoke<void>("write_page", { pageId, content });
+export const writePage = (pageId: string, content: string) => invoke<void>("write_page", { pageId, content });
 /** Byte uploads go as the raw IPC body; their string arguments as URI-encoded headers. */
 const upload = <T>(cmd: string, bytes: Uint8Array, headers: Record<string, string>) =>
   invoke<T>(cmd, bytes, {
-    headers: Object.fromEntries(
-      Object.entries(headers).map(([k, v]) => [k, encodeURIComponent(v)]),
-    ),
+    headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, encodeURIComponent(v)])),
   });
 
 export const saveImage = (bookId: string, fileName: string, bytes: Uint8Array) =>
   upload<string>("save_image", bytes, { "x-book-id": bookId, "x-file-name": fileName });
 /** Copies an image file chosen by the user into the book's `bilder/`; returns the relative src. */
-export const importImage = (bookId: string, srcPath: string) =>
-  invoke<string>("import_image", { bookId, srcPath });
+export const importImage = (bookId: string, srcPath: string) => invoke<string>("import_image", { bookId, srcPath });
 /** Stores any file in the book (images in `bilder/`, the rest in `dateien/`); returns its src. */
 export const saveFile = (bookId: string, fileName: string, bytes: Uint8Array) =>
   upload<string>("save_file", bytes, { "x-book-id": bookId, "x-file-name": fileName });
@@ -146,19 +128,14 @@ export const akteImport = (bookId: string, fileName: string, bytes: Uint8Array) 
 /** Writes a merged Akte into the temp folder ("Folio Druck") and opens it in the PDF program; returns its path. */
 export const printPdf = (fileName: string, bytes: Uint8Array) => upload<string>("save_print", bytes, { "x-file-name": fileName });
 /** Writes an exported Word file or PDF to `path` (chosen in the save dialog; must end in .docx or .pdf). */
-export const saveExport = (path: string, bytes: Uint8Array) =>
-  upload<void>("save_export", bytes, { "x-path": path });
+export const saveExport = (path: string, bytes: Uint8Array) => upload<void>("save_export", bytes, { "x-path": path });
 /** Copies a file chosen by the user into the book; returns the relative src. */
-export const importFile = (bookId: string, srcPath: string) =>
-  invoke<string>("import_file", { bookId, srcPath });
+export const importFile = (bookId: string, srcPath: string) => invoke<string>("import_file", { bookId, srcPath });
 /** Opens `../dateien/x` or `../bilder/x` of the book with the default program. */
 /** Where a book's attachment lies and how big it is (for its preview). */
-export const attachmentInfo = (bookId: string, dest: string) =>
-  invoke<{ path: string; size: number }>("attachment_info", { bookId, dest });
-export const openAttachment = (bookId: string, dest: string) =>
-  invoke<void>("open_attachment", { bookId, dest });
-export const importPdf = (chapterId: string, src: string) =>
-  invoke<Page>("import_pdf", { chapterId, src });
+export const attachmentInfo = (bookId: string, dest: string) => invoke<{ path: string; size: number }>("attachment_info", { bookId, dest });
+export const openAttachment = (bookId: string, dest: string) => invoke<void>("open_attachment", { bookId, dest });
+export const importPdf = (chapterId: string, src: string) => invoke<Page>("import_pdf", { chapterId, src });
 /** Imports a PDF that has no filesystem path (e.g. dropped from the file manager). */
 export const importPdfBytes = (chapterId: string, fileName: string, bytes: Uint8Array) =>
   upload<Page>("import_pdf_bytes", bytes, { "x-chapter-id": chapterId, "x-file-name": fileName });
@@ -175,11 +152,9 @@ export const pageFileInfo = (pageId: string) => invoke<{ path: string; size: num
 export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", { q, limit });
 /** Everything a reference can point to, with the destinations to write on the page `fromPageId`. */
 export const linkTargets = (fromPageId: string) => invoke<LinkTarget[]>("link_targets", { fromPage: fromPageId });
-export const resolveLink = (pageId: string, href: string) =>
-  invoke<ResolvedLink | null>("resolve_link", { pageId, href });
+export const resolveLink = (pageId: string, href: string) => invoke<ResolvedLink | null>("resolve_link", { pageId, href });
 export const backlinks = (pageId: string) => invoke<Backlink[]>("backlinks", { pageId });
-export const storePdfText = (pageId: string, text: string) =>
-  invoke<void>("store_pdf_text", { pageId, text });
+export const storePdfText = (pageId: string, text: string) => invoke<void>("store_pdf_text", { pageId, text });
 export const pdfsMissingText = () => invoke<string[]>("pdfs_missing_text");
 
 export const getShelfPath = () => invoke<string | null>("get_shelf_path");
@@ -204,8 +179,7 @@ export const setDocList = (pageId: string, on: boolean) => invoke<void>("set_doc
 /** What an Akte holds (sorted by its document list first). */
 export const akteView = (bookId: string) => invoke<AkteView>("akte_view", { bookId });
 /** Files `name` (relative to the Akte folder) as a document of the kind `docType`; returns its page id. */
-export const akteAssign = (bookId: string, name: string, docType: string) =>
-  invoke<string>("akte_assign", { bookId, name, docType });
+export const akteAssign = (bookId: string, name: string, docType: string) => invoke<string>("akte_assign", { bookId, name, docType });
 /** Puts a filed document back among the files to file. */
 export const akteUnassign = (pageId: string) => invoke<void>("akte_unassign", { pageId });
 /** Sets (or with null forgets) the document list of an Akte. */
@@ -219,20 +193,16 @@ export const listRunbooks = () => invoke<Runbook[]>("list_runbooks");
 export const setRunbook = (pageId: string, on: boolean, systems?: string) =>
   invoke<void>("set_runbook", { pageId, on, systems: systems ?? null });
 /** Notes in a runbook that it worked in the incident `incident` (its number) today. */
-export const markRunbookChecked = (pageId: string, incident: string) =>
-  invoke<void>("mark_runbook_checked", { pageId, incident });
+export const markRunbookChecked = (pageId: string, incident: string) => invoke<void>("mark_runbook_checked", { pageId, incident });
 export const lastEdit = (pageId: string) => invoke<Edit | null>("last_edit", { pageId });
 export const listVersions = (pageId: string) => invoke<Version[]>("list_versions", { pageId });
-export const readVersion = (pageId: string, versionId: string) =>
-  invoke<string>("read_version", { pageId, versionId });
+export const readVersion = (pageId: string, versionId: string) => invoke<string>("read_version", { pageId, versionId });
 /** Puts a version back (the current text is kept as a version) and returns its text. */
-export const restoreVersion = (pageId: string, versionId: string) =>
-  invoke<string>("restore_version", { pageId, versionId });
+export const restoreVersion = (pageId: string, versionId: string) => invoke<string>("restore_version", { pageId, versionId });
 
 export const listTemplates = () => invoke<string[]>("list_templates");
 export const readTemplate = (name: string) => invoke<string>("read_template", { name });
-export const saveTemplate = (name: string, content: string) =>
-  invoke<void>("save_template", { name, content });
+export const saveTemplate = (name: string, content: string) => invoke<void>("save_template", { name, content });
 export const deleteTemplate = (name: string) => invoke<void>("delete_template", { name });
 export const renameTemplate = (old: string, newName: string) => invoke<void>("rename_template", { old, new: newName });
 
@@ -254,8 +224,7 @@ export const unlockPage = (pageId: string) => invoke<void>("unlock_page", { page
 export const pageLocks = () => invoke<LockInfo[]>("page_locks");
 export const scanArea = (area: Area) => invoke<BookSummary[]>("scan_area", { area });
 export const loadBookIn = (area: Area, bookId: string) => invoke<Book>("load_book_in", { area, bookId });
-export const moveBookToArea = (bookId: string, area: Area) =>
-  invoke<string>("move_book_to_area", { bookId, area });
+export const moveBookToArea = (bookId: string, area: Area) => invoke<string>("move_book_to_area", { bookId, area });
 export const movePageToArea = (pageId: string, area: Area, targetChapterId: string) =>
   invoke<string>("move_page_to_area", { pageId, area, targetChapterId });
 
@@ -270,8 +239,7 @@ export const listIncidents = (bookId: string) => invoke<Incident[]>("list_incide
 export const appendTimeline = (pageId: string, text: string, kind: string | null = null, important = false, at: Date | null = null) =>
   invoke<void>("append_timeline", { pageId, text, kind, important, at: at ? at.getTime() : null });
 /** The tasks (`- [ ] …`) of the checklist for `priority` in the book's "Vorgaben". */
-export const incidentChecklist = (bookId: string, priority: string) =>
-  invoke<string[]>("incident_checklist", { bookId, priority });
+export const incidentChecklist = (bookId: string, priority: string) => invoke<string[]>("incident_checklist", { bookId, priority });
 
 /** The bytes of a Word file the user picked (`.docx` only). */
 export const readWordFile = (path: string) => invoke<ArrayBuffer>("read_word_file", { path });
@@ -342,7 +310,8 @@ export const reopenDone = (area: Area, id: string) => invoke<void>("reopen_done"
 /** Takes one (or, with nulls, every) done task off the list; the pages stay. */
 export const forgetDone = (area: Area | null, id: string | null) => invoke<void>("forget_done", { area, id });
 /** A task for someone ticked off right in the page (it went): into "Erledigt". */
-export const noteDoneLine = (pageId: string, line: string, before: string | null) => invoke<void>("note_done_line", { pageId, line, before });
+export const noteDoneLine = (pageId: string, line: string, before: string | null) =>
+  invoke<void>("note_done_line", { pageId, line, before });
 /** The books in a backup (a zip). */
 export const listBackupBooks = (path: string) => invoke<{ id: string; title: string }[]>("list_backup_books", { path });
 /** Opens one book of a backup as a copy beside the current one; the rest of the shelf stays. */

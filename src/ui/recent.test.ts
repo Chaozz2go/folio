@@ -29,16 +29,16 @@ describe("recent pages", () => {
 
   describe("Regal folders", () => {
     beforeEach(() => localStorage.clear());
-  it("follow a book into a Regal", () => {
-    rememberPage("C:/R", { pageId: "Max/01 K/01 S.md", bookId: "Max", title: "S", bookTitle: "Max" });
-    rememberPage("C:/R", { pageId: "IT/01 K/01 T.md", bookId: "IT", title: "T", bookTitle: "IT" });
-    forwardRecent("C:/R", "Max", "2025/Max");
-    const pages = recentPages("C:/R");
-    expect(pages.map((p) => [p.pageId, p.bookId])).toEqual([
-      ["IT/01 K/01 T.md", "IT"],
-      ["2025/Max/01 K/01 S.md", "2025/Max"],
-    ]);
-  });
+    it("follow a book into a Regal", () => {
+      rememberPage("C:/R", { pageId: "Max/01 K/01 S.md", bookId: "Max", title: "S", bookTitle: "Max" });
+      rememberPage("C:/R", { pageId: "IT/01 K/01 T.md", bookId: "IT", title: "T", bookTitle: "IT" });
+      forwardRecent("C:/R", "Max", "2025/Max");
+      const pages = recentPages("C:/R");
+      expect(pages.map((p) => [p.pageId, p.bookId])).toEqual([
+        ["IT/01 K/01 T.md", "IT"],
+        ["2025/Max/01 K/01 S.md", "2025/Max"],
+      ]);
+    });
   });
 
   it("the last page of a moved book follows it", () => {
@@ -48,4 +48,3 @@ describe("recent pages", () => {
     expect(localStorage.getItem(lastPageKey("C:/R", "Max"))).toBeNull();
   });
 });
-

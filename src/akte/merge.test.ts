@@ -9,9 +9,8 @@ async function pdfWith(pages: number): Promise<Uint8Array> {
 }
 
 // A 1×1 PNG.
-const PNG = Uint8Array.from(
-  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
-  (c) => c.charCodeAt(0),
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) =>
+  c.charCodeAt(0),
 );
 
 describe("mergeDocuments", () => {
@@ -38,7 +37,10 @@ describe("mergeDocuments", () => {
 
   it("draws pages it cannot copy (protected PDFs) as pictures", async () => {
     const rasterize = async () => [{ png: PNG, width: 595, height: 842 }];
-    const { pdf, skipped } = await mergeDocuments([{ name: "geschuetzt.pdf", bytes: new TextEncoder().encode("verschlüsselt"), kind: "pdf" }], { rasterize });
+    const { pdf, skipped } = await mergeDocuments(
+      [{ name: "geschuetzt.pdf", bytes: new TextEncoder().encode("verschlüsselt"), kind: "pdf" }],
+      { rasterize },
+    );
     expect(skipped).toEqual([]);
     const out = await PDFDocument.load(pdf);
     expect(out.getPageCount()).toBe(1);
@@ -64,4 +66,3 @@ describe("mergeDocuments", () => {
     expect(jpegOrientation(PNG)).toBe(1);
   });
 });
-

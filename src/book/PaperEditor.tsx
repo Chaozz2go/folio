@@ -3,27 +3,12 @@ import type { ReactNode, Ref } from "react";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import {
-  bookAbsPath,
-  fileUrl,
-  importFile,
-  importImage,
-  readPage,
-  restoreVersion,
-  saveFile,
-  writePage,
-  noteDoneLine,
-} from "../api/shelf";
+import { bookAbsPath, fileUrl, importFile, importImage, readPage, restoreVersion, saveFile, writePage, noteDoneLine } from "../api/shelf";
 import { mediaKind } from "../editor/media";
 import { findInDoc, takeJumpTarget } from "../search/jump";
 import { createExtensions } from "../editor/extensions";
 import { flashAt } from "../editor/JumpFlash";
-import {
-  hasLossyContent,
-  parseMarkdown,
-  serializeEditor,
-  splitFrontMatter,
-} from "../editor/markdown";
+import { hasLossyContent, parseMarkdown, serializeEditor, splitFrontMatter } from "../editor/markdown";
 import { useApp, useShelfChanged } from "../state/AppState";
 import { TaskDialog } from "../tasks/TaskDialog";
 import { takeText } from "./pageCache";
@@ -249,9 +234,7 @@ export function PaperEditor({
           if (!ed || ed.isDestroyed) return;
           const node = fileContent(src, name);
           const chain = ed.chain().focus();
-          (pos === undefined ? chain.insertContent(node) : chain.insertContentAt(pos, node))
-            .unsetMark("link")
-            .run();
+          (pos === undefined ? chain.insertContent(node) : chain.insertContentAt(pos, node)).unsetMark("link").run();
         }
       } catch (e) {
         callbacks.current.onError(`Datei konnte nicht gespeichert werden: ${errText(e)}`);
@@ -274,7 +257,12 @@ export function PaperEditor({
   pageIdRef.current = pageId;
   const peopleRef = useRef(people);
   peopleRef.current = people;
-  const slashActions = useRef<SlashActions>({ insertImage: () => {}, insertFile: () => {}, insertReference: () => {}, insertTask: () => {} });
+  const slashActions = useRef<SlashActions>({
+    insertImage: () => {},
+    insertFile: () => {},
+    insertReference: () => {},
+    insertTask: () => {},
+  });
   /** Where "Aufgabe für jemanden …" goes (the "/" menu's place). */
   const [taskAt, setTaskAt] = useState<number | null>(null);
   /** A name just picked after "@": where its mention stands, and the task text around it. */
@@ -298,8 +286,7 @@ export function PaperEditor({
           mentionItems(peopleRef.current, query, (name, from, to) => {
             // Offered as a task right away (due date, rhythm); "Nur erwähnen" keeps the mention.
             const ed = editorRef.current;
-            if (!readOnlyRef.current && ed && taskMayGoAt(ed, from))
-              setMentionTask({ name, from, to, text: taskTextAround(ed, from, to) });
+            if (!readOnlyRef.current && ed && taskMayGoAt(ed, from)) setMentionTask({ name, from, to, text: taskTextAround(ed, from, to) });
           }),
         onState: setSlash,
         onKey: (e) => slashKeys.current(e),
@@ -368,28 +355,22 @@ export function PaperEditor({
   editorRef.current = editor;
 
   /** Puts file content into the editor; loading is neither an update (→ save) nor an undo step. */
-  const applyContent = useCallback(
-    (raw: string) => {
-      const ed = editorRef.current;
-      if (!ed || ed.isDestroyed) return;
-      const text = normalize(raw);
-      const { frontMatter: fm, body } = splitFrontMatter(text);
-      frontMatter.current = fm;
-      setFmState(fm);
-      lastDisk.current = text;
-      const isLossy = hasLossyContent(body);
-      setLossy(isLossy);
-      // Applies before the next render, so this load already honors the lock.
-      if (isLossy && !unlockedRef.current) readOnlyRef.current = true;
-      ed.chain()
-        .setMeta("addToHistory", false)
-        .setContent(parseMarkdown(body), { emitUpdate: false })
-        .run();
-      loading.current = false;
-      ed.setEditable(!readOnlyRef.current, false);
-    },
-    [],
-  );
+  const applyContent = useCallback((raw: string) => {
+    const ed = editorRef.current;
+    if (!ed || ed.isDestroyed) return;
+    const text = normalize(raw);
+    const { frontMatter: fm, body } = splitFrontMatter(text);
+    frontMatter.current = fm;
+    setFmState(fm);
+    lastDisk.current = text;
+    const isLossy = hasLossyContent(body);
+    setLossy(isLossy);
+    // Applies before the next render, so this load already honors the lock.
+    if (isLossy && !unlockedRef.current) readOnlyRef.current = true;
+    ed.chain().setMeta("addToHistory", false).setContent(parseMarkdown(body), { emitUpdate: false }).run();
+    loading.current = false;
+    ed.setEditable(!readOnlyRef.current, false);
+  }, []);
 
   /** Opened from the search: select the match and scroll it to the middle. */
   const jumpToMatch = useCallback(() => {
@@ -592,10 +573,7 @@ export function PaperEditor({
   }
 
   // Never write past an open conflict: the user decides first (also on close).
-  const guardedFlush = useCallback(
-    () => (conflictRef.current ? Promise.reject(new UnresolvedConflictError()) : flush()),
-    [flush],
-  );
+  const guardedFlush = useCallback(() => (conflictRef.current ? Promise.reject(new UnresolvedConflictError()) : flush()), [flush]);
 
   const reload = useCallback(async () => {
     if (loading.current || conflictRef.current || hasPending()) return;
@@ -748,7 +726,6 @@ export function PaperEditor({
     }
   }
 
-
   // The spellcheck setting changed: redraw the page attributes.
   useEffect(
     () =>
@@ -835,8 +812,8 @@ export function PaperEditor({
           <ShieldAlert size={17} />
           <span>
             Das sieht nach {secrets.length === 1 ? "einem Passwort oder Schlüssel" : "Passwörtern oder Schlüsseln"} aus (
-            {secrets.map((s) => s.masked).join(", ")}). Im Team-Ordner kann das jeder mit Zugriff lesen; Zugangsdaten gehören in
-            den Passwort-Manager.
+            {secrets.map((s) => s.masked).join(", ")}). Im Team-Ordner kann das jeder mit Zugriff lesen; Zugangsdaten gehören in den
+            Passwort-Manager.
           </span>
           <button
             type="button"
@@ -852,8 +829,8 @@ export function PaperEditor({
       {locked && editing && (
         <div className="paper-locked" role="status">
           <span>
-            Diese Seite enthält Inhalte (HTML, Kommentare oder Fußnoten), die der Editor nicht
-            verlustfrei speichern kann. Bearbeiten würde sie verändern.
+            Diese Seite enthält Inhalte (HTML, Kommentare oder Fußnoten), die der Editor nicht verlustfrei speichern kann. Bearbeiten würde
+            sie verändern.
           </span>
           <button type="button" onClick={unlock}>
             Trotzdem bearbeiten
@@ -880,19 +857,13 @@ export function PaperEditor({
               if (e.target === e.currentTarget && editor?.isEditable) editor.commands.focus("end");
             }}
           >
-            {editor &&
-              header?.({ frontMatter: fmState, setFrontMatter, editable: !effectiveReadOnly, editor, reload })}
+            {editor && header?.({ frontMatter: fmState, setFrontMatter, editable: !effectiveReadOnly, editor, reload })}
             <EditorContent editor={editor} />
             <QuickComment editor={editor} pageId={pageId} onError={(m) => callbacks.current.onError(m)} />
             <LastEdit pageId={pageId} onClick={() => setShowHistory(true)} />
           </div>
           {pageView.zoom !== 1 && (
-            <button
-              type="button"
-              className="zoom-badge"
-              title="Schriftgröße zurücksetzen (Strg+0)"
-              onClick={() => pageView.setZoom(1)}
-            >
+            <button type="button" className="zoom-badge" title="Schriftgröße zurücksetzen (Strg+0)" onClick={() => pageView.setZoom(1)}>
               {Math.round(pageView.zoom * 100)} %
             </button>
           )}
@@ -939,9 +910,7 @@ export function PaperEditor({
           }}
         />
       )}
-      {conflict && (
-        <ConflictDialog onKeepMine={keepMine} onLoadOther={() => void loadOther()} />
-      )}
+      {conflict && <ConflictDialog onKeepMine={keepMine} onLoadOther={() => void loadOther()} />}
     </div>
   );
 }

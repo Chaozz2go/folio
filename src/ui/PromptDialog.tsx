@@ -15,16 +15,7 @@ interface Props {
 }
 
 /** Small in-app replacement for `window.prompt`. */
-export function PromptDialog({
-  heading,
-  initialValue = "",
-  placeholder,
-  submitLabel,
-  detail,
-  allowEmpty,
-  onSubmit,
-  onCancel,
-}: Props) {
+export function PromptDialog({ heading, initialValue = "", placeholder, submitLabel, detail, allowEmpty, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initialValue);
   const trimmed = value.trim();
   const canSubmit = allowEmpty || trimmed !== "";
@@ -33,12 +24,7 @@ export function PromptDialog({
   };
   return (
     <div className="dialog-overlay" onClick={onCancel}>
-      <div
-        className="dialog"
-        role="dialog"
-        aria-label={heading}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="dialog" role="dialog" aria-label={heading} onClick={(e) => e.stopPropagation()}>
         <h2>{heading}</h2>
         {detail && <p className="dialog-detail">{detail}</p>}
         <input

@@ -24,7 +24,11 @@ export function daysLeft(deletedMs: number, now = Date.now()): number {
 }
 
 /** The book an id belongs to (a page's id has its chapter and page behind the book). */
-const bookOf = (id: string, level: number) => id.split("/").slice(0, id.split("/").length - (level - 1)).join("/");
+const bookOf = (id: string, level: number) =>
+  id
+    .split("/")
+    .slice(0, id.split("/").length - (level - 1))
+    .join("/");
 
 /** The shelf's Papierkorb: bring deleted books, chapters and pages back, or delete them for good. */
 export function BinPage({ onError }: { onError(message: string): void }) {
@@ -114,7 +118,13 @@ export function BinPage({ onError }: { onError(message: string): void }) {
                 <button type="button" className="btn-secondary" onClick={() => void restore(e)}>
                   <RotateCcw size={15} /> Zurückholen
                 </button>
-                <button type="button" className="icon-btn bin-purge" aria-label="Endgültig löschen" title="Endgültig löschen" onClick={() => setAsk(e)}>
+                <button
+                  type="button"
+                  className="icon-btn bin-purge"
+                  aria-label="Endgültig löschen"
+                  title="Endgültig löschen"
+                  onClick={() => setAsk(e)}
+                >
                   <Trash2 size={15} />
                 </button>
               </li>

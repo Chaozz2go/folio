@@ -21,10 +21,7 @@ export interface Autosave {
  * content pending (unless newer content arrived or it was discarded meanwhile)
  * so the next flush retries it.
  */
-export function useAutosave(
-  save: (content: string) => Promise<void>,
-  delayMs = 1000,
-): Autosave {
+export function useAutosave(save: (content: string) => Promise<void>, delayMs = 1000): Autosave {
   const saveRef = useRef(save);
   saveRef.current = save;
   const pending = useRef<string | null>(null);

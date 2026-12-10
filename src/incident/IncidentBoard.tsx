@@ -57,7 +57,11 @@ export function monthFigures(incidents: Incident[], now = new Date()) {
     .filter((v): v is number => v !== null);
   const counts = new Map<string, number>();
   for (const i of inMonth)
-    for (const s of i.systems.split(",").map((x) => x.trim()).filter(Boolean)) counts.set(s, (counts.get(s) ?? 0) + 1);
+    for (const s of i.systems
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean))
+      counts.set(s, (counts.get(s) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   return {
     count: inMonth.length,
@@ -116,7 +120,11 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
   const card = (i: Incident) => {
     const start = parseStamp(i.start);
     const end = parseStamp(i.resolved);
-    const time = start ? (end ? `behoben nach ${duration(end.getTime() - start.getTime())}` : `läuft seit ${duration(Date.now() - start.getTime())}`) : "";
+    const time = start
+      ? end
+        ? `behoben nach ${duration(end.getTime() - start.getTime())}`
+        : `läuft seit ${duration(Date.now() - start.getTime())}`
+      : "";
     return (
       <button key={i.pageId} type="button" className={`incident-card prio-edge-${i.priority || "P3"}`} onClick={() => onOpen(i.pageId)}>
         <span className="incident-card-top">
@@ -268,7 +276,9 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
                 <td className="mono">{i.number}</td>
                 <td className="incident-title">{i.title}</td>
                 <td>
-                  <span className={`incident-pill phase-pill-${phaseOf(i.status)}`}>{PHASES.find((p) => p.id === phaseOf(i.status))!.label}</span>
+                  <span className={`incident-pill phase-pill-${phaseOf(i.status)}`}>
+                    {PHASES.find((p) => p.id === phaseOf(i.status))!.label}
+                  </span>
                 </td>
                 <td>
                   <span className={`incident-pill prio-${i.priority || "P3"}`}>{i.priority || "P3"}</span>
@@ -302,7 +312,9 @@ export function IncidentBoard({ bookId, title, onOpen, onCreated, onError }: Pro
                       {t.incident.number}
                       {t.owner && ` · ${t.owner}`}
                     </span>
-                    {t.due && <span className={`incident-due${late ? " late" : ""}`}>{late ? `überfällig seit ${t.due}` : `bis ${t.due}`}</span>}
+                    {t.due && (
+                      <span className={`incident-due${late ? " late" : ""}`}>{late ? `überfällig seit ${t.due}` : `bis ${t.due}`}</span>
+                    )}
                   </button>
                 </li>
               );
@@ -366,7 +378,13 @@ export function NewIncidentDialog({
         )}
         <label className="field">
           <span>Was ist gestört?</span>
-          <input autoFocus aria-label="Titel" placeholder="z. B. Mailserver nicht erreichbar" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            autoFocus
+            aria-label="Titel"
+            placeholder="z. B. Mailserver nicht erreichbar"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <div className="field">
           <span>Priorität</span>
@@ -389,7 +407,12 @@ export function NewIncidentDialog({
         </div>
         <label className="field">
           <span>Betroffene Systeme</span>
-          <input aria-label="Betroffene Systeme" placeholder="z. B. Exchange, VPN" value={systems} onChange={(e) => setSystems(e.target.value)} />
+          <input
+            aria-label="Betroffene Systeme"
+            placeholder="z. B. Exchange, VPN"
+            value={systems}
+            onChange={(e) => setSystems(e.target.value)}
+          />
         </label>
         <div className="dialog-actions">
           <button type="button" onClick={onCancel}>

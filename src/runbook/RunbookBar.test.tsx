@@ -22,7 +22,9 @@ describe("RunbookBar", () => {
   });
 
   it("shows systems, owner and when it last worked, and edits them", () => {
-    const ctx = ctxWith("---\nart: runbook\nsysteme: Shibboleth\nverantwortlich: Chris\ngeprueft: 2026-11-28\ngeprueft_bei: INC-2026-0041\n---\n");
+    const ctx = ctxWith(
+      "---\nart: runbook\nsysteme: Shibboleth\nverantwortlich: Chris\ngeprueft: 2026-11-28\ngeprueft_bei: INC-2026-0041\n---\n",
+    );
     render(
       <RunbookBar
         ctx={ctx}
@@ -38,7 +40,9 @@ describe("RunbookBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /Kein Runbook mehr/ }));
     // only after asking
     expect(vi.mocked(ctx.setFrontMatter).mock.calls).toHaveLength(1);
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook-Markierung entfernen" })).getByRole("button", { name: "Markierung entfernen" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Runbook-Markierung entfernen" })).getByRole("button", { name: "Markierung entfernen" }),
+    );
     expect(vi.mocked(ctx.setFrontMatter).mock.calls[1][0]).not.toContain("art:");
   });
 

@@ -68,8 +68,8 @@ export function TeamSettings() {
           <Users size={16} /> Team-Ordner
         </h2>
         <p>
-          Ein gemeinsamer Ordner, meist auf einem Netzlaufwerk wie <code>\\server\folio</code>. Seine Bücher erscheinen unter
-          „Team“, deine eigenen bleiben privat auf diesem Rechner. Wer eine Team-Seite bearbeitet, sperrt sie so lange für die anderen.
+          Ein gemeinsamer Ordner, meist auf einem Netzlaufwerk wie <code>\\server\folio</code>. Seine Bücher erscheinen unter „Team“, deine
+          eigenen bleiben privat auf diesem Rechner. Wer eine Team-Seite bearbeitet, sperrt sie so lange für die anderen.
         </p>
         <div className="field-row">
           <input
@@ -87,7 +87,9 @@ export function TeamSettings() {
           <button
             type="button"
             disabled={!folder.trim() || folder.trim() === (team.teamPath ?? "")}
-            onClick={() => void run(() => setTeamPath(folder.trim()), "Team-Ordner eingerichtet. Oben links wechselst du zwischen „Privat“ und „Team“.")}
+            onClick={() =>
+              void run(() => setTeamPath(folder.trim()), "Team-Ordner eingerichtet. Oben links wechselst du zwischen „Privat“ und „Team“.")
+            }
           >
             Übernehmen
           </button>
@@ -104,7 +106,9 @@ export function TeamSettings() {
           </p>
         )}
         {team.teamPath && !team.teamReachable && (
-          <p className="lib-warn">Der Team-Ordner ist gerade nicht erreichbar (Netzwerk oder VPN?). Deine eigenen Bücher funktionieren weiter.</p>
+          <p className="lib-warn">
+            Der Team-Ordner ist gerade nicht erreichbar (Netzwerk oder VPN?). Deine eigenen Bücher funktionieren weiter.
+          </p>
         )}
         {error && (
           <p className="lib-warn" role="alert">

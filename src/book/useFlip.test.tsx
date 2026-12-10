@@ -171,7 +171,9 @@ describe("useFlip", () => {
     render(
       <Harness onFlip={onFlip}>
         <div className="paper-bg" data-testid="page">
-          <pre data-testid="code" style={{ overflow: "auto" }}>code</pre>
+          <pre data-testid="code" style={{ overflow: "auto" }}>
+            code
+          </pre>
         </div>
         <aside data-testid="panel">Gliederung</aside>
       </Harness>,

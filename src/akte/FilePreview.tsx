@@ -62,7 +62,8 @@ export function FilePreview({ path, name }: { path: string; name: string }) {
       </div>
     );
   }
-  if (ext !== "pdf") return <div className="akte-preview akte-preview-none">Keine Vorschau für diese Art von Datei; sie wird nicht mitgedruckt.</div>;
+  if (ext !== "pdf")
+    return <div className="akte-preview akte-preview-none">Keine Vorschau für diese Art von Datei; sie wird nicht mitgedruckt.</div>;
   return (
     <div className="akte-preview">
       {error && <p className="akte-preview-none">{error}</p>}

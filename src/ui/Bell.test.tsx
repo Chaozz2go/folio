@@ -57,7 +57,16 @@ describe("Bell", () => {
 
   it("tells about a newer Folio and opens its download page", () => {
     const onUpdate = vi.fn();
-    render(<Bell mentions={[]} urgent={0} backup={null} update={{ version: "0.21.0", url: "https://github.com/Chaozz2go/folio/releases/tag/v0.21.0" }} onUpdate={onUpdate} {...props()} />);
+    render(
+      <Bell
+        mentions={[]}
+        urgent={0}
+        backup={null}
+        update={{ version: "0.21.0", url: "https://github.com/Chaozz2go/folio/releases/tag/v0.21.0" }}
+        onUpdate={onUpdate}
+        {...props()}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Benachrichtigungen (1 neu)" }));
     fireEvent.click(screen.getByRole("button", { name: /Folio 0\.21\.0 ist da/ }));
     expect(onUpdate).toHaveBeenCalled();

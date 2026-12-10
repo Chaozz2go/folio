@@ -191,13 +191,7 @@ export function EpubView({ pageId, title, shelf, active, onPastEnd, onBeforeStar
   return (
     <div className="epub-view" ref={viewRef}>
       <div className="toolbar">
-        <button
-          type="button"
-          className="tb-btn"
-          aria-expanded={tocOpen}
-          disabled={!toc.length}
-          onClick={() => setTocOpen((o) => !o)}
-        >
+        <button type="button" className="tb-btn" aria-expanded={tocOpen} disabled={!toc.length} onClick={() => setTocOpen((o) => !o)}>
           <List size={15} />
           Inhalt
         </button>

@@ -156,9 +156,7 @@ describe("BookView window close", () => {
     mocks.flush.mockRejectedValue(new Error("Datei gesperrt"));
     await renderAndClose();
     expect(mocks.destroy).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Änderungen konnten nicht gespeichert werden. Trotzdem schließen?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Änderungen konnten nicht gespeichert werden. Trotzdem schließen?")).toBeInTheDocument();
     expect(screen.getByText("Datei gesperrt")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Trotzdem schließen"));
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
@@ -195,9 +193,7 @@ describe("BookView window close", () => {
 describe("BookView switching books", () => {
   const other: Book = {
     summary: { ...book.summary, id: "C", title: "C" },
-    chapters: [
-      { id: "C/01 K", title: "K", pages: [{ id: "C/01 K/01 Neu.md", title: "Neu", kind: "markdown" }] },
-    ],
+    chapters: [{ id: "C/01 K", title: "K", pages: [{ id: "C/01 K/01 Neu.md", title: "Neu", kind: "markdown" }] }],
   };
 
   beforeEach(() => {
@@ -209,9 +205,7 @@ describe("BookView switching books", () => {
 
   it("ignores a late load of the previous book", async () => {
     let finishB!: (b: Book) => void;
-    api.loadBook.mockImplementation((id: string) =>
-      id === "B" ? new Promise<Book>((r) => (finishB = r)) : Promise.resolve(other),
-    );
+    api.loadBook.mockImplementation((id: string) => (id === "B" ? new Promise<Book>((r) => (finishB = r)) : Promise.resolve(other)));
     const view = render(<BookView />);
     mocks.view = { kind: "book", bookId: "C", pageId: "C/01 K/01 Neu.md" };
     view.rerender(<BookView />);
@@ -221,9 +215,7 @@ describe("BookView switching books", () => {
   });
 
   it("clears the error of the previous book", async () => {
-    api.loadBook.mockImplementation((id: string) =>
-      id === "B" ? Promise.reject(new Error("B kaputt")) : Promise.resolve(other),
-    );
+    api.loadBook.mockImplementation((id: string) => (id === "B" ? Promise.reject(new Error("B kaputt")) : Promise.resolve(other)));
     const view = render(<BookView />);
     expect(await screen.findByRole("alert")).toHaveTextContent("B kaputt");
     mocks.view = { kind: "book", bookId: "C", pageId: "C/01 K/01 Neu.md" };
@@ -465,7 +457,6 @@ describe("BookView with an old Akten folder", () => {
   });
 });
 
-
 describe("BookView path", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -488,13 +479,23 @@ describe("BookView path", () => {
     api.loadBook.mockResolvedValue({
       ...book,
       summary: { ...book.summary, id: "Allgemein/Eingang", title: "Eingang", regal: "Allgemein" },
-      chapters: [{ id: "Allgemein/Eingang/01 Aufgaben", title: "Aufgaben", pages: [{ id: "Allgemein/Eingang/01 Aufgaben/01 Aufgaben.md", title: "Aufgaben", kind: "markdown" }] }],
+      chapters: [
+        {
+          id: "Allgemein/Eingang/01 Aufgaben",
+          title: "Aufgaben",
+          pages: [{ id: "Allgemein/Eingang/01 Aufgaben/01 Aufgaben.md", title: "Aufgaben", kind: "markdown" }],
+        },
+      ],
     });
     mocks.view = { kind: "book", bookId: "Allgemein/Eingang", pageId: "Allgemein/Eingang/01 Aufgaben/01 Aufgaben.md" };
     render(<BookView />);
     await screen.findByText("Editor");
     const path = screen.getByRole("navigation", { name: "Pfad" });
-    expect(Array.from(path.querySelectorAll("button, span.crumb")).map((e) => e.textContent)).toEqual(["Bücherregal", "Eingang", "Aufgaben"]);
+    expect(Array.from(path.querySelectorAll("button, span.crumb")).map((e) => e.textContent)).toEqual([
+      "Bücherregal",
+      "Eingang",
+      "Aufgaben",
+    ]);
   });
 
   it("says what each step of the path is", async () => {
@@ -531,7 +532,9 @@ describe("BookView path", () => {
 describe("BookView Akte drop", () => {
   const akte: Book = {
     summary: { id: "2025/Max", title: "Max", color: "#7a5c3e", cover: null, chapterCount: 1, pageCount: 1, regal: "2025", kind: "akte" },
-    chapters: [{ id: "2025/Max/01 Akte", title: "Akte", pages: [{ id: "2025/Max/01 Akte/01 Notiz.md", title: "Notiz", kind: "markdown" }] }],
+    chapters: [
+      { id: "2025/Max/01 Akte", title: "Akte", pages: [{ id: "2025/Max/01 Akte/01 Notiz.md", title: "Notiz", kind: "markdown" }] },
+    ],
   };
   const pdf = (name: string) => {
     const f = new File(["%PDF-1.4"], name, { type: "application/pdf" });

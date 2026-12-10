@@ -1,0 +1,5 @@
+# Reine Formatierungs-Commits: git blame überspringt sie
+# (GitHub automatisch, lokal: git config blame.ignoreRevsFile .git-blame-ignore-revs)
+
+# Code einmal mit Prettier formatiert
+ca456b3e66e2c92f77f3ab19a9a5b7411be3d024

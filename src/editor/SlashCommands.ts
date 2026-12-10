@@ -41,7 +41,11 @@ export function slashItems(actions: SlashActions): SlashItem[] {
     hint: "Hinweisbox",
     icon: `callout-${c.id}`,
     keywords: ["hinweisbox", "box", "callout", c.id],
-    run: (e, r) => del(e, r).setParagraph().setCallout(c.id as CalloutType).run(),
+    run: (e, r) =>
+      del(e, r)
+        .setParagraph()
+        .setCallout(c.id as CalloutType)
+        .run(),
   }));
   return [
     { id: "p", label: "Text", icon: "text", keywords: ["absatz", "normal"], run: (e, r) => del(e, r).setParagraph().run() },
@@ -49,8 +53,20 @@ export function slashItems(actions: SlashActions): SlashItem[] {
     { id: "h2", label: "Überschrift 2", icon: "h2", keywords: ["h2"], run: (e, r) => del(e, r).setHeading({ level: 2 }).run() },
     { id: "h3", label: "Überschrift 3", icon: "h3", keywords: ["h3"], run: (e, r) => del(e, r).setHeading({ level: 3 }).run() },
     { id: "ul", label: "Aufzählung", icon: "list", keywords: ["liste", "punkte"], run: (e, r) => del(e, r).toggleBulletList().run() },
-    { id: "ol", label: "Nummerierte Liste", icon: "list-ordered", keywords: ["liste", "nummer", "zahlen"], run: (e, r) => del(e, r).toggleOrderedList().run() },
-    { id: "todo", label: "Aufgabenliste", icon: "checklist", keywords: ["checkliste", "todo", "aufgabe"], run: (e, r) => del(e, r).toggleTaskList().run() },
+    {
+      id: "ol",
+      label: "Nummerierte Liste",
+      icon: "list-ordered",
+      keywords: ["liste", "nummer", "zahlen"],
+      run: (e, r) => del(e, r).toggleOrderedList().run(),
+    },
+    {
+      id: "todo",
+      label: "Aufgabenliste",
+      icon: "checklist",
+      keywords: ["checkliste", "todo", "aufgabe"],
+      run: (e, r) => del(e, r).toggleTaskList().run(),
+    },
     {
       id: "task",
       label: "Aufgabe für jemanden …",
@@ -60,8 +76,20 @@ export function slashItems(actions: SlashActions): SlashItem[] {
       run: (e, r) => (del(e, r).run(), actions.insertTask()),
     },
     ...callouts,
-    { id: "quote", label: "Zitat", icon: "quote", keywords: ["blockquote"], run: (e, r) => del(e, r).setParagraph().toggleBlockquote().run() },
-    { id: "code", label: "Codeblock", icon: "code", keywords: ["code", "programm", "skript"], run: (e, r) => del(e, r).setCodeBlock().run() },
+    {
+      id: "quote",
+      label: "Zitat",
+      icon: "quote",
+      keywords: ["blockquote"],
+      run: (e, r) => del(e, r).setParagraph().toggleBlockquote().run(),
+    },
+    {
+      id: "code",
+      label: "Codeblock",
+      icon: "code",
+      keywords: ["code", "programm", "skript"],
+      run: (e, r) => del(e, r).setCodeBlock().run(),
+    },
     {
       id: "mermaid",
       label: "Diagramm",
@@ -77,11 +105,31 @@ export function slashItems(actions: SlashActions): SlashItem[] {
           })
           .run(),
     },
-    { id: "table", label: "Tabelle", icon: "table", keywords: ["tabelle"], run: (e, r) => del(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    {
+      id: "table",
+      label: "Tabelle",
+      icon: "table",
+      keywords: ["tabelle"],
+      run: (e, r) => del(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+    },
     { id: "hr", label: "Trennlinie", icon: "minus", keywords: ["linie", "trenner"], run: (e, r) => del(e, r).setHorizontalRule().run() },
     { id: "image", label: "Bild", icon: "image", keywords: ["foto", "grafik"], run: (e, r) => (del(e, r).run(), actions.insertImage()) },
-    { id: "file", label: "Datei", hint: "Musik, Video, Dokument", icon: "file", keywords: ["anhang", "musik", "video"], run: (e, r) => (del(e, r).run(), actions.insertFile()) },
-    { id: "ref", label: "Verweis", hint: "auf Buch, Kapitel oder Seite", icon: "ref", keywords: ["link", "seite"], run: (e, r) => (del(e, r).run(), actions.insertReference()) },
+    {
+      id: "file",
+      label: "Datei",
+      hint: "Musik, Video, Dokument",
+      icon: "file",
+      keywords: ["anhang", "musik", "video"],
+      run: (e, r) => (del(e, r).run(), actions.insertFile()),
+    },
+    {
+      id: "ref",
+      label: "Verweis",
+      hint: "auf Buch, Kapitel oder Seite",
+      icon: "ref",
+      keywords: ["link", "seite"],
+      run: (e, r) => (del(e, r).run(), actions.insertReference()),
+    },
   ];
 }
 
@@ -166,7 +214,13 @@ export const Mentions = SlashCommands.extend({ name: "mentions" });
  */
 export function mentionItems(people: string[], query: string, onPicked?: (name: string, from: number, to: number) => void): SlashItem[] {
   const q = norm(query.trim());
-  const starts = people.filter((p) => norm(p).startsWith(q) || norm(p).split(/\s+/).some((w) => w.startsWith(q)));
+  const starts = people.filter(
+    (p) =>
+      norm(p).startsWith(q) ||
+      norm(p)
+        .split(/\s+/)
+        .some((w) => w.startsWith(q)),
+  );
   const contains = people.filter((p) => !starts.includes(p) && norm(p).includes(q));
   return [...starts, ...contains].slice(0, 8).map((name) => ({
     id: `person-${name}`,

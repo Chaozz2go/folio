@@ -68,12 +68,7 @@ export function LinkPicker({ fromPageId, onPick, onClose }: Props) {
 
   return (
     <div className="search-overlay" onMouseDown={onClose}>
-      <div
-        className="search-palette"
-        role="dialog"
-        aria-label="Verweis einfügen"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+      <div className="search-palette" role="dialog" aria-label="Verweis einfügen" onMouseDown={(e) => e.stopPropagation()}>
         <input
           autoFocus
           placeholder="Buch, Kapitel oder Seite suchen…"

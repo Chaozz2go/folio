@@ -2,7 +2,16 @@ import { OPEN_COMMENT, takeComment } from "../comments/openComment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookOfChapter, bookOfPage } from "../shelf/ids";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { commentCounts as fetchCommentCounts, createPage, loadBook, openAttachment, readPage, resolveLink, setBookmark, setRunbook } from "../api/shelf";
+import {
+  commentCounts as fetchCommentCounts,
+  createPage,
+  loadBook,
+  openAttachment,
+  readPage,
+  resolveLink,
+  setBookmark,
+  setRunbook,
+} from "../api/shelf";
 import { neighbors } from "./flip";
 import { FlipBar, useFlip, type FlipDir } from "./useFlip";
 import { forget, forgetAll, keep, prefetch } from "./pageCache";
@@ -55,7 +64,19 @@ const allPages = (book: Book): Page[] => book.chapters.flatMap((c) => c.pages);
 
 /** One open book: sidebar on the left, the open page on paper on the right. */
 export function BookView() {
-  const { view, openBook, openShelf, shelfPath, setLeaveGuard, team, paneKey, paneActive = true, paneSplit = false, setTabTitle, setCloser } = useApp();
+  const {
+    view,
+    openBook,
+    openShelf,
+    shelfPath,
+    setLeaveGuard,
+    team,
+    paneKey,
+    paneActive = true,
+    paneSplit = false,
+    setTabTitle,
+    setCloser,
+  } = useApp();
   const paneActiveRef = useRef(paneActive);
   paneActiveRef.current = paneActive;
   /** Read-ahead belongs to this half (two halves keep each other's neighbours). */
@@ -189,15 +210,17 @@ export function BookView() {
   const around = book && page ? neighbors(allPages(book), page.id) : { prev: null, next: null };
   useEffect(() => {
     if (!page) return;
-    keep(cacheOwner, [around.prev?.id, page.id, around.next?.id].filter((id): id is string => !!id));
+    keep(
+      cacheOwner,
+      [around.prev?.id, page.id, around.next?.id].filter((id): id is string => !!id),
+    );
     if (around.next) prefetch(around.next, "start");
     if (around.prev) prefetch(around.prev, "end");
   }, [page?.id, around.prev?.id, around.next?.id, aheadGen]);
 
   // Bookmarks live in the book's buch.json and follow their pages through renames.
   const bookmarks = book?.bookmarks ?? [];
-  const setBookmarks = (ids: string[]) =>
-    setBook((b) => (b && b.summary.id === bookIdRef.current ? { ...b, bookmarks: ids } : b));
+  const setBookmarks = (ids: string[]) => setBook((b) => (b && b.summary.id === bookIdRef.current ? { ...b, bookmarks: ids } : b));
   function toggleBookmark(id: string) {
     const on = !bookmarks.includes(id);
     const before = bookmarks;
@@ -244,7 +267,11 @@ export function BookView() {
   const positionKey = lastPageKey(shelfPath, bookId);
   useEffect(() => {
     if (!page || !book) return;
-    try { localStorage.setItem(positionKey, page.id); } catch { /* storage full or off: not remembered */ }
+    try {
+      localStorage.setItem(positionKey, page.id);
+    } catch {
+      /* storage full or off: not remembered */
+    }
     rememberPage(shelfPath, { pageId: page.id, bookId, title: page.title, bookTitle: book.summary.title });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page?.id, positionKey]);
@@ -285,8 +312,12 @@ export function BookView() {
       return;
     }
     let remembered: string | null = null;
-    try { remembered = localStorage.getItem(positionKey); } catch { /* storage off */ }
-    const first = allPages(book).find(p => p.id === remembered) ?? allPages(book)[0];
+    try {
+      remembered = localStorage.getItem(positionKey);
+    } catch {
+      /* storage off */
+    }
+    const first = allPages(book).find((p) => p.id === remembered) ?? allPages(book)[0];
     if (first) openBook(bookId, first.id);
     else if (pageId !== null) openBook(bookId, null);
   }, [book, page, pageId, bookId, openBook, positionKey, adoptable]);
@@ -357,9 +388,7 @@ export function BookView() {
     }
     if (/^<?\.\.\/(bilder|dateien)\//.test(href)) {
       // A file of this book (music, video, document …): open it with its Windows program.
-      openAttachment(bookId, href).catch((e) =>
-        setError(`Datei konnte nicht geöffnet werden: ${errText(e)}`),
-      );
+      openAttachment(bookId, href).catch((e) => setError(`Datei konnte nicht geöffnet werden: ${errText(e)}`));
       return;
     }
     if (!from) return;
@@ -405,9 +434,7 @@ export function BookView() {
       await flushAll();
       next();
     } catch (e) {
-      setError(
-        e instanceof UnresolvedConflictError ? e.message : `Speichern fehlgeschlagen: ${errText(e)}`,
-      );
+      setError(e instanceof UnresolvedConflictError ? e.message : `Speichern fehlgeschlagen: ${errText(e)}`);
     }
   }
 
@@ -438,10 +465,11 @@ export function BookView() {
   };
   // Shared shelf: editing needs the page's lock.
   const readOnlyArea = shared && !!team?.readOnly;
-  const { state: lock, retry: retryLock, takeOver } = usePageLock(
-    page?.kind === "markdown" && !readOnlyArea ? page.id : null,
-    shared && editing,
-  );
+  const {
+    state: lock,
+    retry: retryLock,
+    takeOver,
+  } = usePageLock(page?.kind === "markdown" && !readOnlyArea ? page.id : null, shared && editing);
   const otherLocks = useOtherLocks(shared);
   const canEdit = editing && !readOnlyArea && (!shared || lock.kind === "mine");
 
@@ -582,9 +610,7 @@ export function BookView() {
   useEffect(loadDocLists, [loadDocLists, bookId]);
   // Incident books: the systems (with their runbooks) from "Vorgaben / Systeme".
   const systemsPageId =
-    (incidentBook &&
-      book?.chapters.find((c) => c.title === "Vorgaben")?.pages.find((p) => p.title === "Systeme")?.id) ||
-    null;
+    (incidentBook && book?.chapters.find((c) => c.title === "Vorgaben")?.pages.find((p) => p.title === "Systeme")?.id) || null;
   const [systems, setSystems] = useState<SystemEntry[]>([]);
   useEffect(() => {
     if (!systemsPageId) {
@@ -685,7 +711,6 @@ export function BookView() {
       />
     ) : null;
 
-
   const [akteDropping, setAkteDropping] = useState(false);
   const [akteRev, setAkteRev] = useState(0);
   const [akteNew, setAkteNew] = useState<string[] | null>(null);
@@ -742,7 +767,9 @@ export function BookView() {
         <button
           type="button"
           // Incident book and Akte start with their overview, any other book with its first page.
-          onClick={() => void leave(() => openBook(bookId, incidentBook || akteBook || hefteBook || !book ? null : (allPages(book)[0]?.id ?? null)))}
+          onClick={() =>
+            void leave(() => openBook(bookId, incidentBook || akteBook || hefteBook || !book ? null : (allPages(book)[0]?.id ?? null)))
+          }
           title={`Buch „${book?.summary.title ?? ""}“: zum Anfang`}
         >
           {book?.summary.title ?? ""}
@@ -751,7 +778,11 @@ export function BookView() {
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
             {page ? (
-              <button type="button" onClick={() => void leave(() => openBook(bookId, null))} title={akteBook ? "Zur Akte" : hefteBook ? "Alle Hefte" : "Alle Incidents"}>
+              <button
+                type="button"
+                onClick={() => void leave(() => openBook(bookId, null))}
+                title={akteBook ? "Zur Akte" : hefteBook ? "Alle Hefte" : "Alle Incidents"}
+              >
                 Übersicht
               </button>
             ) : (
@@ -762,14 +793,19 @@ export function BookView() {
           </>
         )}
         {/* A chapter named like its page ("Aufgaben" › "Aufgaben") would only say it twice. */}
-        {page && chapterOfPage && !incidentBook && !akteBook && !hefteBook && chapterOfPage.title.toLowerCase() !== page.title.toLowerCase() && (
-          <>
-            <ChevronRight size={15} strokeWidth={1.6} />
-            <span className="crumb" title={`Kapitel „${chapterOfPage.title}“`}>
-              {chapterOfPage.title}
-            </span>
-          </>
-        )}
+        {page &&
+          chapterOfPage &&
+          !incidentBook &&
+          !akteBook &&
+          !hefteBook &&
+          chapterOfPage.title.toLowerCase() !== page.title.toLowerCase() && (
+            <>
+              <ChevronRight size={15} strokeWidth={1.6} />
+              <span className="crumb" title={`Kapitel „${chapterOfPage.title}“`}>
+                {chapterOfPage.title}
+              </span>
+            </>
+          )}
         {page && (
           <>
             <ChevronRight size={15} strokeWidth={1.6} />
@@ -817,69 +853,71 @@ export function BookView() {
         )}
         {book && !focused && !treeHidden && (
           <CommentCountsContext.Provider value={commentCounts}>
-          <OtherLocksContext.Provider value={otherLocks}>
-          <Sidebar
-            book={book}
-            onHide={() => setTreeHidden(true)}
-            onMovedAway={(b, p) => openBook(b, p)}
-            activePageId={page?.id ?? null}
-            activeDirty={dirty}
-            onBack={() => void leave(() => openShelf())}
-            // Save first, so the export has the latest text.
-            onExport={() => void leave(() => setShowExport(true))}
-            onOpenPage={(id, opts) => {
-              if (opts?.newTab) void leave(() => openBook(bookId, id, { newTab: true }));
-              else if (id !== pageId) void leave(() => openBook(bookId, id));
-            }}
-            onReveal={reveal}
-            onBeforeChange={async () => {
-              setBusy(true);
-              await flushAll();
-            }}
-            mayChange={mayChange}
-            lockState={book.summary.locked ? (lockedNow ? "locked" : "open") : null}
-            onToggleLock={() =>
-              void setBookLocked(bookId, !book.summary.locked).then(
-                (summary) => {
-                  setBook((b) => (b && b.summary.id === summary.id ? { ...b, summary } : b));
-                  if (summary.locked) {
-                    setUnlockedBook(null);
-                    setEditingBook(null);
-                  }
-                },
-                (e) => setError(errText(e)),
-              )
-            }
-            overview={akteBook ? { count: akteLoose, active: !page, onOpen: () => void leave(() => openBook(bookId, null)) } : undefined}
-            onBookChanged={(fresh, active) => {
-              setBusy(false);
-              setBook(fresh);
-              if (active !== pageId) openBook(bookId, active);
-            }}
-            onError={(msg) => {
-              setBusy(false);
-              setError(msg);
-            }}
-            runbookIds={runbookIds}
-            docListIds={docListIds}
-            onToggleDocList={
-              incidentBook || akteBook
-                ? undefined
-                : (id, on) =>
-                    void (async () => {
-                      try {
-                        if (id === page?.id) await flushAll();
-                        await setDocList(id, on);
-                        loadDocLists();
-                        if (id === page?.id) await editorRef.current?.reload?.();
-                      } catch (e) {
-                        setError(errText(e));
+            <OtherLocksContext.Provider value={otherLocks}>
+              <Sidebar
+                book={book}
+                onHide={() => setTreeHidden(true)}
+                onMovedAway={(b, p) => openBook(b, p)}
+                activePageId={page?.id ?? null}
+                activeDirty={dirty}
+                onBack={() => void leave(() => openShelf())}
+                // Save first, so the export has the latest text.
+                onExport={() => void leave(() => setShowExport(true))}
+                onOpenPage={(id, opts) => {
+                  if (opts?.newTab) void leave(() => openBook(bookId, id, { newTab: true }));
+                  else if (id !== pageId) void leave(() => openBook(bookId, id));
+                }}
+                onReveal={reveal}
+                onBeforeChange={async () => {
+                  setBusy(true);
+                  await flushAll();
+                }}
+                mayChange={mayChange}
+                lockState={book.summary.locked ? (lockedNow ? "locked" : "open") : null}
+                onToggleLock={() =>
+                  void setBookLocked(bookId, !book.summary.locked).then(
+                    (summary) => {
+                      setBook((b) => (b && b.summary.id === summary.id ? { ...b, summary } : b));
+                      if (summary.locked) {
+                        setUnlockedBook(null);
+                        setEditingBook(null);
                       }
-                    })()
-            }
-            onToggleRunbook={incidentBook ? undefined : (id, on) => void toggleRunbook(id, on)}
-          />
-          </OtherLocksContext.Provider>
+                    },
+                    (e) => setError(errText(e)),
+                  )
+                }
+                overview={
+                  akteBook ? { count: akteLoose, active: !page, onOpen: () => void leave(() => openBook(bookId, null)) } : undefined
+                }
+                onBookChanged={(fresh, active) => {
+                  setBusy(false);
+                  setBook(fresh);
+                  if (active !== pageId) openBook(bookId, active);
+                }}
+                onError={(msg) => {
+                  setBusy(false);
+                  setError(msg);
+                }}
+                runbookIds={runbookIds}
+                docListIds={docListIds}
+                onToggleDocList={
+                  incidentBook || akteBook
+                    ? undefined
+                    : (id, on) =>
+                        void (async () => {
+                          try {
+                            if (id === page?.id) await flushAll();
+                            await setDocList(id, on);
+                            loadDocLists();
+                            if (id === page?.id) await editorRef.current?.reload?.();
+                          } catch (e) {
+                            setError(errText(e));
+                          }
+                        })()
+                }
+                onToggleRunbook={incidentBook ? undefined : (id, on) => void toggleRunbook(id, on)}
+              />
+            </OtherLocksContext.Provider>
           </CommentCountsContext.Provider>
         )}
         <main className="book-main" ref={mainRef}>
@@ -893,7 +931,13 @@ export function BookView() {
                 {book.summary.title}
                 {page && <> · {page.title}</>}
               </span>
-              <button type="button" className="icon-btn" aria-label="Nächste Seite" disabled={!around.next} onClick={() => turnPage("next")}>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Nächste Seite"
+                disabled={!around.next}
+                onClick={() => turnPage("next")}
+              >
                 <ChevronRight size={18} />
               </button>
               <button type="button" className="fullscreen-exit" onClick={fullscreen.exit}>
@@ -1031,14 +1075,14 @@ export function BookView() {
                         />
                       )
                     : (ctx) => (
-                      <RunbookBar
-                        ctx={ctx}
-                        info={runbooks.find((r) => r.pageId === page.id)}
-                        people={people}
-                        knownSystems={[...new Set(runbooks.flatMap((r) => r.systems))]}
-                        readOnly={readOnlyArea || !!editedByOther}
-                      />
-                    )
+                        <RunbookBar
+                          ctx={ctx}
+                          info={runbooks.find((r) => r.pageId === page.id)}
+                          people={people}
+                          knownSystems={[...new Set(runbooks.flatMap((r) => r.systems))]}
+                          readOnly={readOnlyArea || !!editedByOther}
+                        />
+                      )
               }
             />
           )}
@@ -1074,8 +1118,8 @@ export function BookView() {
           {(adoptable ?? 0) > 0 && !page && (
             <div className="book-placeholder book-adopt">
               <p>
-                Dieser Ordner enthält {adoptable} Unterordner mit Dateien. Sollen daraus Akten werden? Die
-                Dateien bleiben, wo sie sind, und stehen danach unter „Noch zuzuordnen“.
+                Dieser Ordner enthält {adoptable} Unterordner mit Dateien. Sollen daraus Akten werden? Die Dateien bleiben, wo sie sind, und
+                stehen danach unter „Noch zuzuordnen“.
               </p>
               <button
                 type="button"
@@ -1163,11 +1207,7 @@ export function BookView() {
       {showExport && book && (
         <ExportDialog
           book={book}
-          current={
-            page
-              ? { chapterId: book.chapters.find((c) => c.pages.some((p) => p.id === page.id))!.id, pageId: page.id }
-              : undefined
-          }
+          current={page ? { chapterId: book.chapters.find((c) => c.pages.some((p) => p.id === page.id))!.id, pageId: page.id } : undefined}
           onClose={() => setShowExport(false)}
         />
       )}

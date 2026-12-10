@@ -86,6 +86,23 @@
   list-style: none;
 }
 
-.search-modes { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
-.search-modes button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
-.search-modes button[aria-pressed="true"] { background: #a6cfa1; color: #172619; border-color: #a6cfa1; }
+.search-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.search-modes button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.search-modes button[aria-pressed="true"] {
+  background: #a6cfa1;
+  color: #172619;
+  border-color: #a6cfa1;
+}

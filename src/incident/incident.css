@@ -36,14 +36,30 @@
   cursor: default;
 }
 
-.phase-pill-untersuchen { --pill: #d9534f; }
-.phase-pill-beobachten { --pill: #2f9d95; }
-.phase-pill-nachbereitung { --pill: #8a63c7; }
-.phase-pill-abgeschlossen { --pill: #8a867f; }
-.prio-P1 { --pill: #d9534f; }
-.prio-P2 { --pill: #e07b30; }
-.prio-P3 { --pill: #4a86c5; }
-.prio-P4 { --pill: #8a867f; }
+.phase-pill-untersuchen {
+  --pill: #d9534f;
+}
+.phase-pill-beobachten {
+  --pill: #2f9d95;
+}
+.phase-pill-nachbereitung {
+  --pill: #8a63c7;
+}
+.phase-pill-abgeschlossen {
+  --pill: #8a867f;
+}
+.prio-P1 {
+  --pill: #d9534f;
+}
+.prio-P2 {
+  --pill: #e07b30;
+}
+.prio-P3 {
+  --pill: #4a86c5;
+}
+.prio-P4 {
+  --pill: #8a867f;
+}
 
 /* On the page */
 .incident-bar {
@@ -101,7 +117,6 @@
   white-space: nowrap;
 }
 
-
 .incident-blocked {
   margin: 8px 0 0;
   color: var(--c-warn-text);
@@ -154,10 +169,18 @@
   border-left: 4px solid var(--phase, var(--c-border));
 }
 
-.incident-bar.phase-untersuchen { --phase: #d9534f; }
-.incident-bar.phase-beobachten { --phase: #2f9d95; }
-.incident-bar.phase-nachbereitung { --phase: #8a63c7; }
-.incident-bar.phase-abgeschlossen { --phase: #8a867f; }
+.incident-bar.phase-untersuchen {
+  --phase: #d9534f;
+}
+.incident-bar.phase-beobachten {
+  --phase: #2f9d95;
+}
+.incident-bar.phase-nachbereitung {
+  --phase: #8a63c7;
+}
+.incident-bar.phase-abgeschlossen {
+  --phase: #8a867f;
+}
 
 .incident-roles,
 .incident-systems {
@@ -215,14 +238,24 @@
 }
 
 .kind-beobachtung,
-.tl-beobachtung { --kind: #4a86c5; }
+.tl-beobachtung {
+  --kind: #4a86c5;
+}
 .kind-massnahme,
-.tl-massnahme { --kind: #3f9d58; }
+.tl-massnahme {
+  --kind: #3f9d58;
+}
 .kind-entscheidung,
-.tl-entscheidung { --kind: #8a63c7; }
+.tl-entscheidung {
+  --kind: #8a63c7;
+}
 .kind-kommunikation,
-.tl-kommunikation { --kind: #e0a030; }
-.tl-note { --kind: #8a867f; }
+.tl-kommunikation {
+  --kind: #e0a030;
+}
+.tl-note {
+  --kind: #8a867f;
+}
 
 .incident-star {
   display: grid;
@@ -436,10 +469,18 @@
   border-left-color: var(--edge, var(--c-border-strong));
 }
 
-.prio-edge-P1 { --edge: #d9534f; }
-.prio-edge-P2 { --edge: #e07b30; }
-.prio-edge-P3 { --edge: #4a86c5; }
-.prio-edge-P4 { --edge: #8a867f; }
+.prio-edge-P1 {
+  --edge: #d9534f;
+}
+.prio-edge-P2 {
+  --edge: #e07b30;
+}
+.prio-edge-P3 {
+  --edge: #4a86c5;
+}
+.prio-edge-P4 {
+  --edge: #8a867f;
+}
 
 .incident-card-top {
   display: flex;
@@ -935,15 +976,25 @@
 
 /* Server logbook kinds */
 .kind-wartung,
-.tl-wartung { --kind: #3f9d58; }
+.tl-wartung {
+  --kind: #3f9d58;
+}
 .kind-aenderung,
-.tl-aenderung { --kind: #4a86c5; }
+.tl-aenderung {
+  --kind: #4a86c5;
+}
 .kind-stoerung,
-.tl-stoerung { --kind: #c8513f; }
+.tl-stoerung {
+  --kind: #c8513f;
+}
 .kind-notiz,
-.tl-notiz { --kind: #8a867f; }
+.tl-notiz {
+  --kind: #8a867f;
+}
 .tl-note .kind-dot,
-.kind-dot.tl-note { --kind: #8a867f; }
+.kind-dot.tl-note {
+  --kind: #8a867f;
+}
 
 .incident-entry-row .incident-when {
   flex: 0 0 auto;

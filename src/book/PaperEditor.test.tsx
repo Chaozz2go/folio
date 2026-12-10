@@ -162,7 +162,11 @@ describe("PaperEditor", () => {
     const ed = ref.current!.editor!;
     act(() => {
       // At the end of the checkbox's text ("Band wechseln " starts at 3).
-      ed.chain().focus().setTextSelection(3 + "Band wechseln".length).insertContent(" @Pa").run();
+      ed.chain()
+        .focus()
+        .setTextSelection(3 + "Band wechseln".length)
+        .insertContent(" @Pa")
+        .run();
     });
     await act(() => vi.advanceTimersByTimeAsync(0));
     const option = screen.getByRole("option", { name: /Patrick/ });
@@ -209,7 +213,11 @@ describe("PaperEditor", () => {
     const { ref } = await renderEditor("# Titel \n", { people: ["Patrick"] });
     const ed = ref.current!.editor!;
     act(() => {
-      ed.chain().focus().setTextSelection(1 + "Titel".length).insertContent(" @Pa").run();
+      ed.chain()
+        .focus()
+        .setTextSelection(1 + "Titel".length)
+        .insertContent(" @Pa")
+        .run();
     });
     await act(() => vi.advanceTimersByTimeAsync(0));
     const option = screen.getByRole("option", { name: /Patrick/ });
@@ -373,10 +381,7 @@ describe("PaperEditor", () => {
     expect(api.saveFile).toHaveBeenCalledWith("B", "lied.mp3", expect.any(Uint8Array));
     expect(api.writePage).toHaveBeenLastCalledWith(PAGE, "![lied.mp3](../dateien/lied.mp3)\n");
     await paste(ref, new File(["z"], "notes.zip", { type: "application/zip" }));
-    expect(api.writePage).toHaveBeenLastCalledWith(
-      PAGE,
-      expect.stringContaining("[📎 notes.zip](../dateien/notes.zip)"),
-    );
+    expect(api.writePage).toHaveBeenLastCalledWith(PAGE, expect.stringContaining("[📎 notes.zip](../dateien/notes.zip)"));
   });
 
   it("follows a link on Ctrl+click", async () => {
@@ -400,9 +405,7 @@ describe("PaperEditor", () => {
   });
 
   it("does not save tables, task lists or CRLF files on load", async () => {
-    await renderEditor(
-      "| a | b |\r\n| --- | --- |\r\n| 1 | 2 |\r\n\r\n- [ ] offen\r\n- [x] fertig\r\n",
-    );
+    await renderEditor("| a | b |\r\n| --- | --- |\r\n| 1 | 2 |\r\n\r\n- [ ] offen\r\n- [x] fertig\r\n");
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(api.writePage).not.toHaveBeenCalled();
   });
@@ -521,7 +524,6 @@ describe("PaperEditor", () => {
       expect(names).toContain(n);
     }
   });
-
 
   it("replaces the content silently when the page changed externally and is clean", async () => {
     await renderEditor("Alt\n");

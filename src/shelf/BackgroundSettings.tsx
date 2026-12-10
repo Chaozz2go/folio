@@ -57,9 +57,8 @@ export function BackgroundSettings() {
     <section className="lib-card">
       <h2>Im Hintergrund</h2>
       <p>
-        Läuft Folio im Infobereich (unten rechts neben der Uhr) weiter, kommen Erinnerungen, Erwähnungen und Sicherungen
-        auch bei geschlossenem Fenster. Ein Klick auf das Symbol öffnet Folio wieder, <strong>Beenden</strong> im Menü des
-        Symbols schließt es ganz.
+        Läuft Folio im Infobereich (unten rechts neben der Uhr) weiter, kommen Erinnerungen, Erwähnungen und Sicherungen auch bei
+        geschlossenem Fenster. Ein Klick auf das Symbol öffnet Folio wieder, <strong>Beenden</strong> im Menü des Symbols schließt es ganz.
       </p>
       <label className="switch-row">
         <input type="checkbox" checked={tray} onChange={(e) => void switchTray(e.target.checked)} />
@@ -93,8 +92,12 @@ export function BackgroundSettings() {
         />
         <span>Strg+Alt+N auch in anderen Programmen</span>
       </label>
-      <p className="lib-note">Strg+Alt+N gilt nach dem nächsten Start von Folio. Belegt ein anderes Programm die Tasten schon, geht es nur in Folio.</p>
-      {atLogin && !tray && !portable && <p className="lib-note">Tipp: Mit „Im Infobereich weiterlaufen“ startet Folio unauffällig, ohne Fenster.</p>}
+      <p className="lib-note">
+        Strg+Alt+N gilt nach dem nächsten Start von Folio. Belegt ein anderes Programm die Tasten schon, geht es nur in Folio.
+      </p>
+      {atLogin && !tray && !portable && (
+        <p className="lib-note">Tipp: Mit „Im Infobereich weiterlaufen“ startet Folio unauffällig, ohne Fenster.</p>
+      )}
       {error && (
         <div className="backup-problem" role="alert">
           {error}

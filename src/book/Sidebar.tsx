@@ -1,21 +1,9 @@
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { bookOfPage } from "../shelf/ids";
 import { useFitMenu } from "../ui/useFitMenu";
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  pointerWithin,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { DndContext, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors } from "@dnd-kit/core";
 import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   createChapter,
@@ -40,15 +28,25 @@ import {
 } from "../api/shelf";
 import type { Area, Book, Chapter, Page } from "../api/types";
 import { extractAndStore, fetchPdfBytes, runBackgroundExtraction } from "../pdf/backgroundExtract";
-import { BookOpen, BookOpenText, ChevronDown, FileText, FileType, FileUp, FolderOpen, Layers, Lock, LockOpen, MessageSquare, MoreVertical, PanelLeftClose, PencilLine, Paperclip, Plus } from "lucide-react";
 import {
-  type Layout,
-  idAtPosition,
-  layoutOf,
-  moveInLayout,
-  removeFromLayout,
-  reorderLayout,
-} from "./openPosition";
+  BookOpen,
+  BookOpenText,
+  ChevronDown,
+  FileText,
+  FileType,
+  FileUp,
+  FolderOpen,
+  Layers,
+  Lock,
+  LockOpen,
+  MessageSquare,
+  MoreVertical,
+  PanelLeftClose,
+  PencilLine,
+  Paperclip,
+  Plus,
+} from "lucide-react";
+import { type Layout, idAtPosition, layoutOf, moveInLayout, removeFromLayout, reorderLayout } from "./openPosition";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PromptDialog } from "../ui/PromptDialog";
 import { splitFrontMatter } from "../editor/markdown";
@@ -101,15 +99,11 @@ interface Props {
 
 type DragData = { type: "chapter" } | { type: "page"; chapterId: string };
 type Entry = { id: string; title: string };
-type Editing =
-  | { kind: "rename"; id: string }
-  | { kind: "newPage"; chapterId: string }
-  | { kind: "newChapter" };
+type Editing = { kind: "rename"; id: string } | { kind: "newPage"; chapterId: string } | { kind: "newChapter" };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const isWithin = (id: string | null, entry: string) =>
-  id !== null && (id === entry || id.startsWith(`${entry}/`));
+const isWithin = (id: string | null, entry: string) => id !== null && (id === entry || id.startsWith(`${entry}/`));
 
 const dragTransform = (t: { x: number; y: number } | null) =>
   t ? `translate3d(${Math.round(t.x)}px, ${Math.round(t.y)}px, 0)` : undefined;
@@ -118,8 +112,7 @@ const dragTransform = (t: { x: number; y: number } | null) =>
 // chapters only ever land on chapters.
 const collision: CollisionDetection = (args) => {
   const type = (args.active.data.current as DragData | undefined)?.type;
-  const of = (t: DragData["type"]) =>
-    args.droppableContainers.filter((c) => (c.data.current as DragData | undefined)?.type === t);
+  const of = (t: DragData["type"]) => args.droppableContainers.filter((c) => (c.data.current as DragData | undefined)?.type === t);
   if (type === "chapter") return closestCenter({ ...args, droppableContainers: of("chapter") });
   const pages = of("page");
   const onPage = pointerWithin({ ...args, droppableContainers: pages });
@@ -129,15 +122,7 @@ const collision: CollisionDetection = (args) => {
   return closestCenter({ ...args, droppableContainers: pages });
 };
 
-function InlineInput({
-  initial,
-  onCommit,
-  onCancel,
-}: {
-  initial: string;
-  onCommit(value: string): void;
-  onCancel(): void;
-}) {
+function InlineInput({ initial, onCommit, onCancel }: { initial: string; onCommit(value: string): void; onCancel(): void }) {
   const [value, setValue] = useState(initial);
   return (
     <input
@@ -203,11 +188,7 @@ function PageRow(p: PageRowProps) {
       }}
     >
       {p.renaming ? (
-        <InlineInput
-          initial={p.page.title}
-          onCommit={(t) => p.onRename(t)}
-          onCancel={() => p.onRename(null)}
-        />
+        <InlineInput initial={p.page.title} onCommit={(t) => p.onRename(t)} onCancel={() => p.onRename(null)} />
       ) : (
         <>
           {p.page.kind === "pdf" ? (
@@ -266,8 +247,10 @@ interface ChapterBlockProps {
 
 function ChapterBlock(p: ChapterBlockProps) {
   const { chapter: c } = p;
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
-    useSortable({ id: c.id, data: { type: "chapter" } satisfies DragData });
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: c.id,
+    data: { type: "chapter" } satisfies DragData,
+  });
   const renamingChapter = p.editing?.kind === "rename" && p.editing.id === c.id;
   const addingPage = p.editing?.kind === "newPage" && p.editing.chapterId === c.id;
   const stopEditing = () => p.setEditing(null);
@@ -322,23 +305,24 @@ function ChapterBlock(p: ChapterBlockProps) {
         )}
       </div>
       <SortableContext items={p.collapsed ? [] : c.pages.map((pg) => pg.id)} strategy={verticalListSortingStrategy}>
-        {!p.collapsed && c.pages.map((pg) => (
-          <PageRow
-            key={pg.id}
-            page={pg}
-            chapterId={c.id}
-            active={pg.id === p.activePageId}
-            dirty={p.activeDirty}
-            renaming={p.editing?.kind === "rename" && p.editing.id === pg.id}
-            onOpen={(newTab) => (newTab ? p.onOpenPage(pg.id, { newTab: true }) : p.onOpenPage(pg.id))}
-            onStartRename={() => p.setEditing({ kind: "rename", id: pg.id })}
-            onRename={(t) => {
-              stopEditing();
-              if (t !== null) p.onRename(pg, t);
-            }}
-            onMenu={(x, y) => p.onMenu(pg, x, y)}
-          />
-        ))}
+        {!p.collapsed &&
+          c.pages.map((pg) => (
+            <PageRow
+              key={pg.id}
+              page={pg}
+              chapterId={c.id}
+              active={pg.id === p.activePageId}
+              dirty={p.activeDirty}
+              renaming={p.editing?.kind === "rename" && p.editing.id === pg.id}
+              onOpen={(newTab) => (newTab ? p.onOpenPage(pg.id, { newTab: true }) : p.onOpenPage(pg.id))}
+              onStartRename={() => p.setEditing({ kind: "rename", id: pg.id })}
+              onRename={(t) => {
+                stopEditing();
+                if (t !== null) p.onRename(pg, t);
+              }}
+              onMenu={(x, y) => p.onMenu(pg, x, y)}
+            />
+          ))}
       </SortableContext>
       {p.collapsed ? null : addingPage ? (
         <div className="sb-page">
@@ -353,27 +337,13 @@ function ChapterBlock(p: ChapterBlockProps) {
         </div>
       ) : (
         <div className="sb-add-row">
-          <button
-            type="button"
-            className="sb-add"
-            onClick={() => p.setEditing({ kind: "newPage", chapterId: c.id })}
-          >
+          <button type="button" className="sb-add" onClick={() => p.setEditing({ kind: "newPage", chapterId: c.id })}>
             <Plus size={13} /> Seite
           </button>
-          <button
-            type="button"
-            className="sb-add"
-            title="PDF als Seite importieren"
-            onClick={() => p.onImportPdf(c.id)}
-          >
+          <button type="button" className="sb-add" title="PDF als Seite importieren" onClick={() => p.onImportPdf(c.id)}>
             <FileUp size={13} /> PDF importieren…
           </button>
-          <button
-            type="button"
-            className="sb-add"
-            title="Word-Datei (.docx) als Seite übernehmen"
-            onClick={() => p.onImportWord(c.id)}
-          >
+          <button type="button" className="sb-add" title="Word-Datei (.docx) als Seite übernehmen" onClick={() => p.onImportWord(c.id)}>
             <FileText size={13} /> Word importieren…
           </button>
           <button
@@ -385,12 +355,7 @@ function ChapterBlock(p: ChapterBlockProps) {
             <Paperclip size={13} /> Datei ablegen…
           </button>
           {p.onFromTemplate && (
-            <button
-              type="button"
-              className="sb-add"
-              title="Neue Seite aus einer Vorlage"
-              onClick={() => p.onFromTemplate!(c.id)}
-            >
+            <button type="button" className="sb-add" title="Neue Seite aus einer Vorlage" onClick={() => p.onFromTemplate!(c.id)}>
               <Layers size={13} /> Aus Vorlage…
             </button>
           )}
@@ -495,10 +460,7 @@ export function Sidebar(props: Props) {
         newId = await renameEntry(entry.id, title);
         return loadBook(bookId);
       },
-      () =>
-        isWithin(activePageId, entry.id)
-          ? newId + activePageId!.slice(entry.id.length)
-          : activePageId,
+      () => (isWithin(activePageId, entry.id) ? newId + activePageId!.slice(entry.id.length) : activePageId),
     );
   }
 
@@ -711,25 +673,18 @@ export function Sidebar(props: Props) {
       const to = ids.indexOf(o.type === "chapter" ? overId : o.chapterId);
       if (from < 0 || to < 0 || from === to) return;
       const ordered = arrayMove(ids, from, to);
-      void change(
-        () => reorderChapters(bookId, ordered),
-        atPosition(reorderLayout(layoutOf(book), ordered)),
-      );
+      void change(() => reorderChapters(bookId, ordered), atPosition(reorderLayout(layoutOf(book), ordered)));
       return;
     }
 
     const targetId = o.type === "page" ? o.chapterId : overId;
     const target = book.chapters.find((c) => c.id === targetId);
     if (!target) return;
-    const index =
-      o.type === "page" ? target.pages.findIndex((pg) => pg.id === overId) : target.pages.length;
+    const index = o.type === "page" ? target.pages.findIndex((pg) => pg.id === overId) : target.pages.length;
     if (a.chapterId === targetId && target.pages.findIndex((pg) => pg.id === activeId) === index) {
       return;
     }
-    void change(
-      () => movePage(activeId, targetId, index),
-      atPosition(moveInLayout(layoutOf(book), activeId, targetId, index)),
-    );
+    void change(() => movePage(activeId, targetId, index), atPosition(moveInLayout(layoutOf(book), activeId, targetId, index)));
   }
 
   return (
@@ -743,7 +698,12 @@ export function Sidebar(props: Props) {
           </span>
         )}
         {props.lockState === "open" && (
-          <span className="sb-lock open" role="img" aria-label="Für diesmal entsperrt" title="Für diesmal entsperrt; beim Verlassen des Buchs wieder gesperrt">
+          <span
+            className="sb-lock open"
+            role="img"
+            aria-label="Für diesmal entsperrt"
+            title="Für diesmal entsperrt; beim Verlassen des Buchs wieder gesperrt"
+          >
             <LockOpen size={14} />
           </span>
         )}
@@ -800,74 +760,71 @@ export function Sidebar(props: Props) {
         </>
       )}
       <div className="sb-tree">
-      {props.overview && (
-        <button
-          type="button"
-          className={`sb-overview${props.overview.active ? " active" : ""}`}
-          title={props.overview.count ? `${props.overview.count} ${props.overview.count === 1 ? "Datei" : "Dateien"} noch zuzuordnen` : "Übersicht der Akte"}
-          onClick={props.overview.onOpen}
-        >
-          <FolderOpen size={15} strokeWidth={1.7} />
-          <span>Übersicht</span>
-          {props.overview.count > 0 && <b className="sb-overview-count">{props.overview.count}</b>}
-        </button>
-      )}
-      <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
-        <SortableContext
-          items={book.chapters.map((c) => c.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          {book.chapters.map((c, i) => (
-            <ChapterBlock
-              key={c.id}
-              chapter={c}
-              number={i + 1}
-              collapsed={folded.has(c.id)}
-              onToggle={() =>
-                setFolded((f) => {
-                  const next = new Set(f);
-                  if (next.has(c.id)) next.delete(c.id);
-                  else next.add(c.id);
-                  return next;
-                })
-              }
-              activePageId={activePageId}
-              activeDirty={props.activeDirty}
-              editing={editing}
-              setEditing={setEditing}
-              onOpenPage={props.onOpenPage}
-              onRename={rename}
-              onCreatePage={(chapterId, title) => addPage(chapterId, title)}
-              onFromTemplate={templates.length ? setPickFor : undefined}
-              onImportPdf={(id) => void pickPdf(id)}
-              onImportWord={(id) => void pickWord(id)}
-              onAddFiles={(id) => void pickFiles(id)}
-              onDropFiles={dropFiles}
-              onMenu={(entry, x, y) => setMenu({ entry, x, y })}
+        {props.overview && (
+          <button
+            type="button"
+            className={`sb-overview${props.overview.active ? " active" : ""}`}
+            title={
+              props.overview.count
+                ? `${props.overview.count} ${props.overview.count === 1 ? "Datei" : "Dateien"} noch zuzuordnen`
+                : "Übersicht der Akte"
+            }
+            onClick={props.overview.onOpen}
+          >
+            <FolderOpen size={15} strokeWidth={1.7} />
+            <span>Übersicht</span>
+            {props.overview.count > 0 && <b className="sb-overview-count">{props.overview.count}</b>}
+          </button>
+        )}
+        <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
+          <SortableContext items={book.chapters.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+            {book.chapters.map((c, i) => (
+              <ChapterBlock
+                key={c.id}
+                chapter={c}
+                number={i + 1}
+                collapsed={folded.has(c.id)}
+                onToggle={() =>
+                  setFolded((f) => {
+                    const next = new Set(f);
+                    if (next.has(c.id)) next.delete(c.id);
+                    else next.add(c.id);
+                    return next;
+                  })
+                }
+                activePageId={activePageId}
+                activeDirty={props.activeDirty}
+                editing={editing}
+                setEditing={setEditing}
+                onOpenPage={props.onOpenPage}
+                onRename={rename}
+                onCreatePage={(chapterId, title) => addPage(chapterId, title)}
+                onFromTemplate={templates.length ? setPickFor : undefined}
+                onImportPdf={(id) => void pickPdf(id)}
+                onImportWord={(id) => void pickWord(id)}
+                onAddFiles={(id) => void pickFiles(id)}
+                onDropFiles={dropFiles}
+                onMenu={(entry, x, y) => setMenu({ entry, x, y })}
+              />
+            ))}
+          </SortableContext>
+        </DndContext>
+        {editing?.kind === "newChapter" ? (
+          <div className="sb-chapter-head">
+            <InlineInput
+              initial="Neues Kapitel"
+              onCommit={(t) => {
+                setEditing(null);
+                addChapter(t);
+              }}
+              onCancel={() => setEditing(null)}
             />
-          ))}
-        </SortableContext>
-      </DndContext>
-      {editing?.kind === "newChapter" ? (
-        <div className="sb-chapter-head">
-          <InlineInput
-            initial="Neues Kapitel"
-            onCommit={(t) => {
-              setEditing(null);
-              addChapter(t);
-            }}
-            onCancel={() => setEditing(null)}
-          />
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="sb-add sb-add-chapter"
-          onClick={() => setEditing({ kind: "newChapter" })}
-        >
-          + Kapitel
-        </button>
-      )}
+          </div>
+        ) : (
+          <button type="button" className="sb-add sb-add-chapter" onClick={() => setEditing({ kind: "newChapter" })}>
+            + Kapitel
+          </button>
+        )}
       </div>
       {book.chapters.length > 0 && (
         <button

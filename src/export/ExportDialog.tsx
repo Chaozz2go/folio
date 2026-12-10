@@ -64,12 +64,7 @@ export function ExportDialog({ book, current, onClose }: Props) {
             <legend>Was?</legend>
             {options.map((o) => (
               <label key={o.key}>
-                <input
-                  type="radio"
-                  name="export-scope"
-                  checked={choice === o.key}
-                  onChange={() => setChoice(o.key)}
-                />
+                <input type="radio" name="export-scope" checked={choice === o.key} onChange={() => setChoice(o.key)} />
                 {o.label}
               </label>
             ))}
@@ -77,8 +72,8 @@ export function ExportDialog({ book, current, onClose }: Props) {
         )}
         {options.length === 1 && <p>{options[0].label}</p>}
         <p className="export-hint">
-          PDF öffnet die Druckvorschau: dort „Als PDF speichern“ wählen oder direkt drucken. Musik und
-          Videos erscheinen als kurzer Hinweis mit ihrem Namen.
+          PDF öffnet die Druckvorschau: dort „Als PDF speichern“ wählen oder direkt drucken. Musik und Videos erscheinen als kurzer Hinweis
+          mit ihrem Namen.
         </p>
         {error && (
           <p className="history-error" role="alert">

@@ -25,7 +25,9 @@ describe("server logbook", () => {
     try {
       expect(insertLogEntries(editor, [logLine("Chris", "neu", d, "aenderung")])).toBe(true);
       const md = serializeEditor(editor);
-      expect(md).toContain("## Logbuch\n\n- **04.12.2026 13:10** Chris · Änderung: neu\n- **01.12.2026 09:00** Anna · Wartung: alt\n\n## Zugang");
+      expect(md).toContain(
+        "## Logbuch\n\n- **04.12.2026 13:10** Chris · Änderung: neu\n- **01.12.2026 09:00** Anna · Wartung: alt\n\n## Zugang",
+      );
       const tl = findTimeline(editor.state.doc)!;
       expect(tl.entries.map((e) => e.entry.kind)).toEqual(["aenderung", "wartung"]);
       expect(editor.view.dom.querySelector(".tl-aenderung")).not.toBeNull();
@@ -44,7 +46,9 @@ describe("server logbook", () => {
     });
     try {
       insertLogEntries(editor, [logLine("Chris", "neu", d, null)]);
-      expect(serializeEditor(editor)).toContain("# Logbuch\n\nDer Server heißt so.\n\n## Logbuch\n\n- **04.12.2026 13:10** Chris: neu\n- **1** a");
+      expect(serializeEditor(editor)).toContain(
+        "# Logbuch\n\nDer Server heißt so.\n\n## Logbuch\n\n- **04.12.2026 13:10** Chris: neu\n- **1** a",
+      );
     } finally {
       editor.destroy();
     }

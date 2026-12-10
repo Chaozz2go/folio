@@ -31,7 +31,12 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
   const [busy, setBusy] = useState(false);
   const [skipped, setSkipped] = useState<string[]>([]);
   /** Built, but not every chosen document could be read: out only once the user says so. */
-  const [held, setHeld] = useState<{ how: "print" | "save"; merged: { pdf: Uint8Array; skipped: string[] }; ready: number; wanted: number } | null>(null);
+  const [held, setHeld] = useState<{
+    how: "print" | "save";
+    merged: { pdf: Uint8Array; skipped: string[] };
+    ready: number;
+    wanted: number;
+  } | null>(null);
 
   const toggle = (id: string) => {
     setHeld(null);
@@ -111,23 +116,41 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
 
   return (
     <div className="dialog-overlay" onClick={onClose}>
-      <div className="dialog akte-print" role="dialog" aria-label="Akte drucken" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div
+        className="dialog akte-print"
+        role="dialog"
+        aria-label="Akte drucken"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
         <h2>Akte drucken</h2>
-        <p className="dialog-hint">Folio fügt die gewählten Dokumente in dieser Reihenfolge zu einer PDF zusammen und öffnet sie in deinem PDF-Programm zum Drucken.</p>
+        <p className="dialog-hint">
+          Folio fügt die gewählten Dokumente in dieser Reihenfolge zu einer PDF zusammen und öffnet sie in deinem PDF-Programm zum Drucken.
+        </p>
         <div className="akte-print-choose">
           <span>
             {chosen.size} von {printable.length} ausgewählt
           </span>
-          <button type="button" className="link-btn" disabled={busy} onClick={() => {
+          <button
+            type="button"
+            className="link-btn"
+            disabled={busy}
+            onClick={() => {
               setHeld(null);
               setChosen(new Set(printable.map((d) => d.pageId)));
-            }}>
+            }}
+          >
             Alle
           </button>
-          <button type="button" className="link-btn" disabled={busy} onClick={() => {
+          <button
+            type="button"
+            className="link-btn"
+            disabled={busy}
+            onClick={() => {
               setHeld(null);
               setChosen(new Set());
-            }}>
+            }}
+          >
             Keine
           </button>
         </div>
@@ -141,7 +164,9 @@ export function PrintDialog({ title, docs, onClose, onError }: Props) {
             </li>
           ))}
         </ul>
-        {docs.length > printable.length && <p className="dialog-hint">Dateien, die keine PDF oder kein Bild sind, werden nicht gedruckt.</p>}
+        {docs.length > printable.length && (
+          <p className="dialog-hint">Dateien, die keine PDF oder kein Bild sind, werden nicht gedruckt.</p>
+        )}
         {held ? (
           <div className="dialog-detail akte-print-held" role="alert">
             <p>

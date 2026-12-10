@@ -85,7 +85,7 @@ function phraseIn(text: string, terms: string[]): Span | null {
   const n = terms.length;
   if (n < 2) return null;
   const words: [number, number][] = [];
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     if (isWordChar(text[i])) {
       const s = i;
       while (i < text.length && isWordChar(text[i])) i++;
@@ -146,7 +146,7 @@ const bitCount = (m: number) => {
 
 function wordSpans(text: string): [number, number][] {
   const words: [number, number][] = [];
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     if (isWordChar(text[i])) {
       const s = i;
       while (i < text.length && isWordChar(text[i])) i++;

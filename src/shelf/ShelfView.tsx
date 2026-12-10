@@ -125,7 +125,6 @@ function groupByRegal(books: BookSummary[], folders: string[] = []): Group[] {
   return groups;
 }
 
-
 type SortKey = "title" | "modified" | "pages";
 const SORT_KEY = "folio.shelfSort";
 
@@ -175,7 +174,12 @@ async function migrateFavorites(shelfPath: string | null, books: BookSummary[]):
 }
 
 function readIds(key: string): string[] {
-  try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Where each part of the shelf was left, for this session: back from a book, it is as it was. */
@@ -236,9 +240,7 @@ export function ShelfView() {
       // only a convenience
     }
   };
-  const [layout, setLayoutState] = useState<"grid" | "list">(() =>
-    readPref("folio.shelfLayout") === "list" ? "list" : "grid",
-  );
+  const [layout, setLayoutState] = useState<"grid" | "list">(() => (readPref("folio.shelfLayout") === "list" ? "list" : "grid"));
   const setLayout = (l: "grid" | "list") => {
     setLayoutState(l);
     try {
@@ -378,8 +380,7 @@ export function ShelfView() {
     }
   }
 
-  const replaceBook = (oldId: string, updated: BookSummary) =>
-    setBooks((bs) => bs.map((b) => (b.id === oldId ? updated : b)));
+  const replaceBook = (oldId: string, updated: BookSummary) => setBooks((bs) => bs.map((b) => (b.id === oldId ? updated : b)));
 
   async function changeFolder() {
     await run(async () => {
@@ -435,9 +436,7 @@ export function ShelfView() {
           ? books.filter((b) => b.kind === (section === "incidents" ? "incident" : section === "akten" ? "akte" : "hefte"))
           : books;
   const needle = query.trim().toLowerCase();
-  const found = needle
-    ? sectionBooks.filter((b) => `${b.title}\n${b.subtitle ?? ""}`.toLowerCase().includes(needle))
-    : sectionBooks;
+  const found = needle ? sectionBooks.filter((b) => `${b.title}\n${b.subtitle ?? ""}`.toLowerCase().includes(needle)) : sectionBooks;
   // "Zuletzt bearbeitet" keeps its own order (newest first).
   const visibleBooks = section === "recent" ? found : sortBooks(found, sort);
   const groups: Group[] =
@@ -630,7 +629,13 @@ export function ShelfView() {
       <div className="lib-toolbar">
         <label className="lib-search">
           <Search size={16} strokeWidth={1.6} />
-          <input type="search" aria-label="Bücher durchsuchen" placeholder="Bücher durchsuchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input
+            type="search"
+            aria-label="Bücher durchsuchen"
+            placeholder="Bücher durchsuchen …"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </label>
         <div className="lib-toolbar-right">
           {sec !== "recent" && (
@@ -645,14 +650,28 @@ export function ShelfView() {
             </label>
           )}
           <div className="view-toggle" role="group" aria-label="Ansicht">
-            <button type="button" className="icon-btn" aria-label="Raster" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Raster"
+              aria-pressed={layout === "grid"}
+              onClick={() => setLayout("grid")}
+            >
               <LayoutGrid size={17} />
             </button>
-            <button type="button" className="icon-btn" aria-label="Liste" aria-pressed={layout === "list"} onClick={() => setLayout("list")}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Liste"
+              aria-pressed={layout === "list"}
+              onClick={() => setLayout("list")}
+            >
               <List size={17} />
             </button>
           </div>
-          <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: "createRegal" })}><Plus size={18} /> Regal erstellen</button>
+          <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: "createRegal" })}>
+            <Plus size={18} /> Regal erstellen
+          </button>
           <button
             type="button"
             className="btn-primary"
@@ -676,14 +695,20 @@ export function ShelfView() {
           <h2>Neu im Team</h2>
           <div className="continue-row">
             {changes.slice(0, 6).map((c) => (
-              <button key={`${c.pageId}-${c.user}`} type="button" className={`continue-card${unseen(c) ? " unseen" : ""}`} onClick={() => openBook(c.bookId, c.pageId)}>
+              <button
+                key={`${c.pageId}-${c.user}`}
+                type="button"
+                className={`continue-card${unseen(c) ? " unseen" : ""}`}
+                onClick={() => openBook(c.bookId, c.pageId)}
+              >
                 <span className="news-avatar" aria-hidden="true">
                   {c.user.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="continue-text">
                   <span className="continue-title">{c.pageTitle}</span>
                   <span className="continue-meta">
-                    {c.user} hat {c.kind === "neu" ? "sie angelegt" : c.kind === "kommentiert" ? "sie kommentiert" : "sie geändert"} · {bookTitle(c.bookId)} · {relativeTime(c.at)}
+                    {c.user} hat {c.kind === "neu" ? "sie angelegt" : c.kind === "kommentiert" ? "sie kommentiert" : "sie geändert"} ·{" "}
+                    {bookTitle(c.bookId)} · {relativeTime(c.at)}
                   </span>
                 </span>
               </button>
@@ -729,20 +754,21 @@ export function ShelfView() {
             {needle && sectionBooks.length > 0 && shownCount === 0
               ? `Kein Buch passt zu „${query.trim()}“.`
               : sec === "favorites"
-              ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
-              : sec === "recent"
-                ? "Noch nichts bearbeitet."
-                : sec === "incidents"
-                  ? "Noch kein Incident-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Incident-Buch“."
-                  : sec === "akten"
-                    ? "Noch kein Akten-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Akte“."
-                    : sec === "hefte"
-                      ? "Noch kein Hefte-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Hefte“."
-                    : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
+                ? "Noch keine Favoriten. Klicke auf das Lesezeichen oben rechts auf einem Einband."
+                : sec === "recent"
+                  ? "Noch nichts bearbeitet."
+                  : sec === "incidents"
+                    ? "Noch kein Incident-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Incident-Buch“."
+                    : sec === "akten"
+                      ? "Noch kein Akten-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Akte“."
+                      : sec === "hefte"
+                        ? "Noch kein Hefte-Buch. Lege mit „Neues Buch“ eins an und wähle dort „Hefte“."
+                        : "Noch keine Bücher. Lege mit „Neues Buch“ dein erstes an."}
           </p>
         </div>
       )}
-      {visibleBooks.length > 0 && (!needle || shownCount > 0) &&
+      {visibleBooks.length > 0 &&
+        (!needle || shownCount > 0) &&
         groups.map(({ regal, books: shelfBooks }) => {
           const name = regal ?? UNSORTED;
           const isCollapsed = withHeadings && collapsed.has(name);
@@ -782,11 +808,7 @@ export function ShelfView() {
               {!isCollapsed && shelfBooks.length === 0 && regal !== null && (
                 <div className="shelf-empty-regal">
                   <span>Leeres Regal</span>
-                  <button
-                    type="button"
-                    aria-label={`Regal ${regal} entfernen`}
-                    onClick={() => setDialog({ kind: "removeRegal", regal })}
-                  >
+                  <button type="button" aria-label={`Regal ${regal} entfernen`} onClick={() => setDialog({ kind: "removeRegal", regal })}>
                     Regal entfernen
                   </button>
                 </div>
@@ -853,9 +875,8 @@ export function ShelfView() {
           <section className="regal-hint" aria-label="Regale als Ordner">
             <FolderTree size={18} />
             <span>
-              {looseCount === 1 ? "1 Buch steht" : `${looseCount} Bücher stehen`} in keinem Regal-Ordner. Folio stellt sie in
-              ihr bisheriges Regal oder in „Allgemein“, damit die Ordnung im Explorer immer gleich aussieht; Verweise passt
-              Folio dabei an.
+              {looseCount === 1 ? "1 Buch steht" : `${looseCount} Bücher stehen`} in keinem Regal-Ordner. Folio stellt sie in ihr bisheriges
+              Regal oder in „Allgemein“, damit die Ordnung im Explorer immer gleich aussieht; Verweise passt Folio dabei an.
             </span>
             <button
               type="button"
@@ -907,7 +928,10 @@ export function ShelfView() {
             }
           />
         ) : section === "incidents" && books.some((b) => b.kind === "incident") ? (
-          <IncidentsOverview books={books.filter((b) => b.kind === "incident")} onNewBook={() => setDialog({ kind: "new", regal: null, bookKind: "incident" })} />
+          <IncidentsOverview
+            books={books.filter((b) => b.kind === "incident")}
+            onNewBook={() => setDialog({ kind: "new", regal: null, bookKind: "incident" })}
+          />
         ) : section === "team" ? (
           <TeamPage books={books} onBookMenu={(b, x, y) => setMenu({ book: b, x, y })} />
         ) : section === "home" ? (
@@ -929,9 +953,7 @@ export function ShelfView() {
           favorite={favorites.includes(menuBook.id)}
           onToggleFavorite={() => toggleFavorite(menuBook.id)}
           backup={menuBook.backup !== false}
-          onToggleBackup={() =>
-            void run(async () => replaceBook(menuBook.id, await setBookBackup(menuBook.id, menuBook.backup === false)))
-          }
+          onToggleBackup={() => void run(async () => replaceBook(menuBook.id, await setBookBackup(menuBook.id, menuBook.backup === false)))}
           locked={!!menuBook.locked}
           onToggleLock={() => void run(async () => replaceBook(menuBook.id, await setBookLocked(menuBook.id, !menuBook.locked)))}
           onStyle={() => setDialog({ kind: "style", book: menuBook })}
@@ -943,24 +965,18 @@ export function ShelfView() {
           moveAreaLabel={team?.area === "team" ? "In Privat verschieben…" : "Ins Team verschieben…"}
           onChangeCover={() => void changeCover(menuBook)}
           onRemoveCover={() => setDialog({ kind: "removeCover", book: menuBook })}
-          onColor={(c) =>
-            void run(async () => replaceBook(menuBook.id, await updateBook(menuBook.id, null, c)))
-          }
+          onColor={(c) => void run(async () => replaceBook(menuBook.id, await updateBook(menuBook.id, null, c)))}
           onReveal={() =>
             void run(async () => {
               if (shelfPath) await revealItemInDir(bookAbsPath(shelfPath, menuBook.id));
             })
           }
           onDelete={() => setDialog({ kind: "delete", book: menuBook })}
-          onExport={() =>
-            void run(async () => setDialog({ kind: "export", book: await loadBook(menuBook.id) }))
-          }
+          onExport={() => void run(async () => setDialog({ kind: "export", book: await loadBook(menuBook.id) }))}
         />
       )}
 
-      {dialog?.kind === "export" && (
-        <ExportDialog book={dialog.book} onClose={() => setDialog(null)} />
-      )}
+      {dialog?.kind === "export" && <ExportDialog book={dialog.book} onClose={() => setDialog(null)} />}
       {dialog?.kind === "new" && (
         <NewBookDialog
           heading="Neues Buch"
@@ -1018,7 +1034,18 @@ export function ShelfView() {
         />
       )}
       {dialog?.kind === "createRegal" && (
-        <NewBookDialog heading="Regal erstellen" submitLabel="Erstellen" onCancel={() => setDialog(null)} onSubmit={(name) => { setDialog(null); void run(async () => { await createRegal(name); await refresh(); }); }} />
+        <NewBookDialog
+          heading="Regal erstellen"
+          submitLabel="Erstellen"
+          onCancel={() => setDialog(null)}
+          onSubmit={(name) => {
+            setDialog(null);
+            void run(async () => {
+              await createRegal(name);
+              await refresh();
+            });
+          }}
+        />
       )}
       {dialog?.kind === "rename" && (
         <NewBookDialog

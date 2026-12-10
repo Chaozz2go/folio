@@ -30,8 +30,7 @@ const onlyDueAndPerson = (tail: string) =>
       .replace(/[—–]\s*[\p{L}' -]+/gu, ""),
   );
 
-const rhythmMatch = (text: string) =>
-  [...text.matchAll(RHYTHM)].find((x) => onlyDueAndPerson(text.slice((x.index ?? 0) + x[0].length)));
+const rhythmMatch = (text: string) => [...text.matchAll(RHYTHM)].find((x) => onlyDueAndPerson(text.slice((x.index ?? 0) + x[0].length)));
 
 /** The task's rhythm as written ("jeden Montag", "alle 2 Wochen"), or null if it does not recur. */
 export function rhythmOf(text: string): string | null {
@@ -45,7 +44,7 @@ function stepOf(text: string): Step | null {
   const what = m[1].toLowerCase();
   if (m[2]) {
     const day = WEEKDAYS.indexOf(m[2].toLowerCase());
-    return (d) => addDays(d, ((day - d.getDay() + 7) % 7) || 7);
+    return (d) => addDays(d, (day - d.getDay() + 7) % 7 || 7);
   }
   if (m[3]) {
     const n = Math.max(1, Number(m[3]));
@@ -65,8 +64,7 @@ function stepOf(text: string): Step | null {
 const DUE = /\bbis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})?/i;
 const DATE = /(\d{1,2})\.(\d{1,2})\.(\d{4})/;
 
-const fmt = (d: Date) =>
-  `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
 
 /** The task as it comes back after ticking it off, or null if it does not recur. */
 export function renewed(text: string, today = new Date()): string | null {

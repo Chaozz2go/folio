@@ -6,7 +6,9 @@ describe("a task from the form", () => {
   it("writes the line the task list reads", () => {
     expect(taskLine({ text: "Router tauschen", who: "", due: "", repeat: "" })).toBe("Router tauschen");
     expect(taskLine({ text: "Router tauschen", who: "@Anna", due: "", repeat: "" })).toBe("Router tauschen @Anna");
-    expect(taskLine({ text: " Router tauschen ", who: "Anna Müller", due: "2026-12-15", repeat: "" })).toBe("Router tauschen @Anna Müller bis 15.12.2026");
+    expect(taskLine({ text: " Router tauschen ", who: "Anna Müller", due: "2026-12-15", repeat: "" })).toBe(
+      "Router tauschen @Anna Müller bis 15.12.2026",
+    );
     expect(taskLine({ text: "Backup-Band wechseln", who: "Chris", due: "2026-12-07", repeat: "jeden Montag" })).toBe(
       "Backup-Band wechseln @Chris jeden Montag bis 07.12.2026",
     );

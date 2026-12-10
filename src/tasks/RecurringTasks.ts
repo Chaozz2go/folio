@@ -113,9 +113,10 @@ export const RecurringTasks = Extension.create<{
             const next = renewed(line);
             const end = pos + node.nodeSize;
             const following = newState.doc.resolve(end).nodeAfter;
-            const nextItem = next && !(following?.type.name === "taskItem" && lineOf(following) === next)
-              ? schema.nodes.taskItem.create({ checked: false }, schema.nodes.paragraph.create(null, schema.text(next)))
-              : null;
+            const nextItem =
+              next && !(following?.type.name === "taskItem" && lineOf(following) === next)
+                ? schema.nodes.taskItem.create({ checked: false }, schema.nodes.paragraph.create(null, schema.text(next)))
+                : null;
             // A task for someone goes, unless it has subtasks of its own.
             if (!keepTicked() && hasMention(textOutsideCode(node)) && node.childCount === 1) {
               if (nextItem) tr.replaceWith(pos, end, nextItem);
@@ -145,7 +146,9 @@ function fileLines(editor: { markdown?: unknown }, doc: PmNode, pos: number, ite
   if (!md?.serialize) return null;
   const write = (content: unknown[]) => md.serialize({ type: "doc", content });
   const open = { ...item.toJSON(), attrs: { ...item.attrs, checked: false } };
-  const own = write([{ type: "taskList", content: [open] }]).split("\n")[0].trim();
+  const own = write([{ type: "taskList", content: [open] }])
+    .split("\n")[0]
+    .trim();
   const $pos = doc.resolve(pos);
   const top = $pos.node(1);
   const lines = write([top.toJSON()]).split("\n");
@@ -158,7 +161,9 @@ function fileLines(editor: { markdown?: unknown }, doc: PmNode, pos: number, ite
     // The first line of its block: the end of the block above.
     const index = $pos.index(0);
     if (index > 0) {
-      const above = write([doc.child(index - 1).toJSON()]).split("\n").filter((l) => l.trim());
+      const above = write([doc.child(index - 1).toJSON()])
+        .split("\n")
+        .filter((l) => l.trim());
       before = above.length ? above[above.length - 1] : null;
     }
   }

@@ -5,7 +5,6 @@ import { EntryComposer, forgetDrafts } from "./EntryComposer";
 const m = vi.hoisted(() => ({ saveFile: vi.fn(), saveImage: vi.fn() }));
 vi.mock("../api/shelf", () => ({ saveFile: m.saveFile, saveImage: m.saveImage }));
 
-
 const KINDS = [
   { id: "beobachtung", label: "Beobachtung" },
   { id: "massnahme", label: "Maßnahme" },

@@ -23,7 +23,8 @@ export function backupProblem(info: BackupInfo | null, now = Date.now()): string
   // Weekly backups are fine for a week and a bit; without automatic ones, a week is the limit.
   const every = info.everyHours ?? 24;
   const stale = every === 168 ? 10 * 86_400_000 : every === 0 ? 7 * 86_400_000 : STALE_MS;
-  if (now - info.last > stale) return `Die letzte Sicherung ist ${days} Tage alt.${every === 0 ? " Automatische Sicherungen sind ausgeschaltet." : ""}`;
+  if (now - info.last > stale)
+    return `Die letzte Sicherung ist ${days} Tage alt.${every === 0 ? " Automatische Sicherungen sind ausgeschaltet." : ""}`;
   return null;
 }
 

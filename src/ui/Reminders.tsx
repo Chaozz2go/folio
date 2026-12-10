@@ -49,7 +49,11 @@ export function Reminders({ urgentTasks, backupProblem, newMentions = [], onShow
     setMentioned(newMentions);
     const first = newMentions[0];
     void notify(
-      newMentions.length > 1 ? `${newMentions.length} neue Erwähnungen` : first.by ? `${first.by} hat dich erwähnt` : `Erwähnt in „${first.pageTitle}“`,
+      newMentions.length > 1
+        ? `${newMentions.length} neue Erwähnungen`
+        : first.by
+          ? `${first.by} hat dich erwähnt`
+          : `Erwähnt in „${first.pageTitle}“`,
       newMentions.length > 1 ? "In Folio unter Meine Aufgaben" : first.text,
     );
   }, [newMentions]);

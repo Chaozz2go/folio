@@ -94,13 +94,7 @@ describe("Sidebar", () => {
     renderSidebar();
     expect(screen.getByText("Rust Grundlagen", { selector: "b" })).toBeInTheDocument();
     const items = screen.getAllByTestId(/^(chapter|page)-title$/).map((e) => e.textContent);
-    expect(items).toEqual([
-      "Einstieg",
-      "Installation",
-      "Erstes Programm",
-      "Variablen",
-      "Spickzettel",
-    ]);
+    expect(items).toEqual(["Einstieg", "Installation", "Erstes Programm", "Variablen", "Spickzettel"]);
     expect(screen.getByText("Spickzettel").closest(".sb-page")!.querySelector('[aria-label="PDF"]')).not.toBeNull();
     expect(screen.getByText("Installation").closest(".sb-page")!.querySelector('[aria-label="PDF"]')).toBeNull();
     expect(screen.getByText("Installation").closest(".sb-page")).toHaveClass("active");
@@ -144,7 +138,9 @@ describe("Sidebar", () => {
     fireEvent.contextMenu(screen.getByText("Erstes Programm"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Kein Runbook mehr" }));
     expect(onToggleRunbook).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Runbook-Markierung entfernen" })).getByRole("button", { name: "Markierung entfernen" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Runbook-Markierung entfernen" })).getByRole("button", { name: "Markierung entfernen" }),
+    );
     expect(onToggleRunbook).toHaveBeenCalledWith(id, false);
     fireEvent.contextMenu(screen.getByText("Installation"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Als Runbook markieren" }));
@@ -462,9 +458,7 @@ describe("Sidebar", () => {
     renderSidebar();
     fireEvent.contextMenu(screen.getByText("Erstes Programm"));
     fireEvent.click(screen.getByText("Löschen"));
-    expect(
-      screen.getByText("„Erstes Programm“ in den Papierkorb verschieben?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("„Erstes Programm“ in den Papierkorb verschieben?")).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByText("In den Papierkorb"));
     });

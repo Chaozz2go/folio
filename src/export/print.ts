@@ -5,8 +5,7 @@ import { isDiagram, renderDiagram } from "../editor/diagram";
 import type { ExportDoc } from "./collect";
 import "./print.css";
 
-const esc = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** Colors the code blocks of generated HTML like in the editor. */
 function highlightCode(html: string): string {
@@ -45,11 +44,8 @@ export function renderHtml(doc: ExportDoc, resolveImage: (src: string) => string
   for (const b of doc.blocks) {
     if (b.kind === "chapter") parts.push(`<h1 class="ex-chapter">${esc(b.text)}</h1>`);
     else if (b.kind === "page") parts.push(`<h2 class="ex-page-title">${esc(b.text)}</h2>`);
-    else if (b.kind === "doc")
-      parts.push(`<div class="ex-content paper-content">${highlightCode(generateHTML(b.doc, extensions))}</div>`);
-    else
-      for (const img of b.images)
-        parts.push(`<img class="ex-pdf-page" src="${esc(img.src)}" alt="" />`);
+    else if (b.kind === "doc") parts.push(`<div class="ex-content paper-content">${highlightCode(generateHTML(b.doc, extensions))}</div>`);
+    else for (const img of b.images) parts.push(`<img class="ex-pdf-page" src="${esc(img.src)}" alt="" />`);
   }
   return parts.join("\n");
 }
@@ -66,11 +62,7 @@ export async function printExport(doc: ExportDoc, resolveImage: (src: string) =>
   document.body.appendChild(root);
   await drawDiagrams(root);
   // Images must be loaded, or they print as empty boxes.
-  await Promise.all(
-    [...root.querySelectorAll("img")].map((img) =>
-      img.complete ? Promise.resolve() : img.decode?.().catch(() => {}),
-    ),
-  );
+  await Promise.all([...root.querySelectorAll("img")].map((img) => (img.complete ? Promise.resolve() : img.decode?.().catch(() => {}))));
   const title = document.title;
   window.addEventListener(
     "afterprint",

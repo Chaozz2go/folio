@@ -61,12 +61,7 @@ describe("runBackgroundExtraction", () => {
       active--;
       return ["B/01 K/01 a.pdf"];
     });
-    await Promise.all([
-      runBackgroundExtraction(),
-      runBackgroundExtraction(),
-      runBackgroundExtraction(),
-      runBackgroundExtraction(),
-    ]);
+    await Promise.all([runBackgroundExtraction(), runBackgroundExtraction(), runBackgroundExtraction(), runBackgroundExtraction()]);
     // the first run, plus exactly one queued run for the three later requests
     expect(api.pdfsMissingText).toHaveBeenCalledTimes(2);
     expect(maxActive).toBe(1);
@@ -74,9 +69,7 @@ describe("runBackgroundExtraction", () => {
 
   it("the queued run sees pdfs that appeared during the first run", async () => {
     extract.mockResolvedValue(["x"]);
-    api.pdfsMissingText
-      .mockResolvedValueOnce(["B/01 K/01 a.pdf"])
-      .mockResolvedValueOnce(["B/02 L/01 a.pdf"]);
+    api.pdfsMissingText.mockResolvedValueOnce(["B/01 K/01 a.pdf"]).mockResolvedValueOnce(["B/02 L/01 a.pdf"]);
     const first = runBackgroundExtraction();
     const second = runBackgroundExtraction();
     await Promise.all([first, second]);

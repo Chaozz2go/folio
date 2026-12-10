@@ -38,19 +38,16 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const live = useRef<Offer | null>(null);
 
-  const offer = useCallback(
-    (o: Offer) => {
-      // A new deletion takes the place of the previous offer (that one stays in the Papierkorb).
-      clearTimeout(timer.current);
-      live.current = o;
-      setCurrent(o);
-      timer.current = setTimeout(() => {
-        live.current = null;
-        setCurrent(null);
-      }, UNDO_MS);
-    },
-    [],
-  );
+  const offer = useCallback((o: Offer) => {
+    // A new deletion takes the place of the previous offer (that one stays in the Papierkorb).
+    clearTimeout(timer.current);
+    live.current = o;
+    setCurrent(o);
+    timer.current = setTimeout(() => {
+      live.current = null;
+      setCurrent(null);
+    }, UNDO_MS);
+  }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

@@ -94,9 +94,7 @@ export function toggleEntryFlag(view: EditorView, itemPos: number, flag: typeof 
 function decorations(state: EditorState): DecorationSet {
   const tl = findTimeline(state.doc);
   if (!tl) return DecorationSet.empty;
-  const decos: Decoration[] = [
-    Decoration.node(tl.listPos, tl.listPos + tl.list.nodeSize, { class: "incident-timeline" }),
-  ];
+  const decos: Decoration[] = [Decoration.node(tl.listPos, tl.listPos + tl.list.nodeSize, { class: "incident-timeline" })];
   for (const f of tl.entries) {
     const item = state.doc.nodeAt(f.itemPos);
     if (!item) continue;

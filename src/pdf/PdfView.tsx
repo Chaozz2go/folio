@@ -106,10 +106,9 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
   useEffect(() => {
     const el = holder.current;
     if (!el || visible) return;
-    const io = new IntersectionObserver(
-      (entries) => entries.some((e) => e.isIntersecting) && setVisible(true),
-      { rootMargin: "400px 0px" },
-    );
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setVisible(true), {
+      rootMargin: "400px 0px",
+    });
     io.observe(el);
     return () => io.disconnect();
   }, [visible]);
@@ -194,7 +193,12 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     return { x: clamp((e.clientX - b.left) / (b.width || 1)), y: clamp((e.clientY - b.top) / (b.height || 1)) };
   };
-  const dragRect = (d: NonNullable<typeof drag>): Rect => [Math.min(d.x, d.x2), Math.min(d.y, d.y2), Math.abs(d.x2 - d.x), Math.abs(d.y2 - d.y)];
+  const dragRect = (d: NonNullable<typeof drag>): Rect => [
+    Math.min(d.x, d.x2),
+    Math.min(d.y, d.y2),
+    Math.abs(d.x2 - d.x),
+    Math.abs(d.y2 - d.y),
+  ];
 
   // The place a comment asked for: into view (once per request).
   const flashBox = useRef<HTMLDivElement>(null);
@@ -259,7 +263,12 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
       {drag && (
         <div
           className="pdf-note-drawing"
-          style={{ left: pct(dragRect(drag)[0]), top: pct(dragRect(drag)[1]), width: pct(dragRect(drag)[2]), height: pct(dragRect(drag)[3]) }}
+          style={{
+            left: pct(dragRect(drag)[0]),
+            top: pct(dragRect(drag)[1]),
+            width: pct(dragRect(drag)[2]),
+            height: pct(dragRect(drag)[3]),
+          }}
         />
       )}
     </div>
@@ -267,7 +276,20 @@ function PdfPage({ doc, num, zoom, marks, notes = [], onOpenNote, flash, drawing
 }
 
 /** A PDF page: all pages in a column on a gray background, rendered lazily. */
-export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd, onBeforeStart, shelf, onMark, onOpenComment, stamp, mayChange }: Props) {
+export function PdfView({
+  pageId,
+  title,
+  onConverted,
+  onError,
+  paged,
+  onPastEnd,
+  onBeforeStart,
+  shelf,
+  onMark,
+  onOpenComment,
+  stamp,
+  mayChange,
+}: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
@@ -543,8 +565,7 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
     }
   }
 
-  const changeZoom = (delta: number) =>
-    setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((z + delta) * 100) / 100)));
+  const changeZoom = (delta: number) => setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((z + delta) * 100) / 100)));
   // Ctrl + mouse wheel zooms; a native listener, since React's wheel events cannot stop scrolling.
   useEffect(() => {
     const el = scrollerRef.current;
@@ -561,32 +582,15 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
   return (
     <div className="pdf-view">
       <div className="toolbar">
-        <button
-          type="button"
-          className="tb-btn"
-          aria-label="Verkleinern"
-          disabled={zoom <= MIN_ZOOM}
-          onClick={() => changeZoom(-STEP)}
-        >
+        <button type="button" className="tb-btn" aria-label="Verkleinern" disabled={zoom <= MIN_ZOOM} onClick={() => changeZoom(-STEP)}>
           −
         </button>
         <span className="pdf-zoom">{Math.round((zoom / DEFAULT_ZOOM) * 100)} %</span>
-        <button
-          type="button"
-          className="tb-btn"
-          aria-label="Vergrößern"
-          disabled={zoom >= MAX_ZOOM}
-          onClick={() => changeZoom(STEP)}
-        >
+        <button type="button" className="tb-btn" aria-label="Vergrößern" disabled={zoom >= MAX_ZOOM} onClick={() => changeZoom(STEP)}>
           +
         </button>
         <span className="tb-sep" />
-        <button
-          type="button"
-          className="tb-btn"
-          disabled={converting || !doc}
-          onClick={() => void convert()}
-        >
+        <button type="button" className="tb-btn" disabled={converting || !doc} onClick={() => void convert()}>
           Als Text übernehmen
         </button>
         {stamp && (
@@ -596,7 +600,11 @@ export function PdfView({ pageId, title, onConverted, onError, paged, onPastEnd,
               type="button"
               className={`tb-btn${placing ? " on" : ""}`}
               aria-pressed={!!placing}
-              title={stamped ? "Eingangsstempel ändern, verschieben oder entfernen" : "Eingangsstempel setzen: danach auf die Stelle der Seite klicken"}
+              title={
+                stamped
+                  ? "Eingangsstempel ändern, verschieben oder entfernen"
+                  : "Eingangsstempel setzen: danach auf die Stelle der Seite klicken"
+              }
               disabled={!doc || stamping || seen === null}
               onClick={() =>
                 void (async () => {

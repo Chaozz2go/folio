@@ -65,12 +65,33 @@ function Palette({ onClose }: { onClose(): void }) {
   };
   const catalog = useRef<Promise<BookSummary[]> | null>(null);
   const names = async (q: string, scope: typeof mode): Promise<SearchHit[]> => {
-    catalog.current ??= scanShelf().catch(e => { catalog.current = null; throw e; });
-    const normalize = (s: string) => s.toLocaleLowerCase("de").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
-    const words = normalize(q).split(/[,\s]+/).filter(Boolean);
-    return (await catalog.current).filter(b => (scope === "all" || (scope === "akte" ? b.kind === "akte" : b.kind !== "akte")) && words.every(w => normalize(b.title).includes(w)))
-      .sort((a,b) => a.title.localeCompare(b.title, "de"))
-      .map(b => ({ pageId: "", bookId: b.id, bookTitle: b.title, chapterTitle: b.regal ?? "", pageTitle: b.kind === "akte" ? "Akte" : "Buch", snippet: "", ranges: [], exact: true, words: [] }));
+    catalog.current ??= scanShelf().catch((e) => {
+      catalog.current = null;
+      throw e;
+    });
+    const normalize = (s: string) =>
+      s.toLocaleLowerCase("de").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+    const words = normalize(q)
+      .split(/[,\s]+/)
+      .filter(Boolean);
+    return (await catalog.current)
+      .filter(
+        (b) =>
+          (scope === "all" || (scope === "akte" ? b.kind === "akte" : b.kind !== "akte")) &&
+          words.every((w) => normalize(b.title).includes(w)),
+      )
+      .sort((a, b) => a.title.localeCompare(b.title, "de"))
+      .map((b) => ({
+        pageId: "",
+        bookId: b.id,
+        bookTitle: b.title,
+        chapterTitle: b.regal ?? "",
+        pageTitle: b.kind === "akte" ? "Akte" : "Buch",
+        snippet: "",
+        ranges: [],
+        exact: true,
+        words: [],
+      }));
   };
   const [hits, setHits] = useState<SearchHit[]>([]);
   /** The trimmed query `hits` belong to (null: no result yet). */
@@ -91,7 +112,12 @@ function Palette({ onClose }: { onClose(): void }) {
       return;
     }
     const timer = setTimeout(() => {
-      const pending = mode === "content" ? search(trimmed, LIMIT) : mode === "all" ? Promise.all([names(trimmed, mode), search(trimmed, LIMIT)]).then(([a,b]) => [...a,...b]) : names(trimmed, mode);
+      const pending =
+        mode === "content"
+          ? search(trimmed, LIMIT)
+          : mode === "all"
+            ? Promise.all([names(trimmed, mode), search(trimmed, LIMIT)]).then(([a, b]) => [...a, ...b])
+            : names(trimmed, mode);
       pending.then(
         (result) => {
           if (mine !== seq.current) return; // a newer query superseded this one
@@ -147,12 +173,7 @@ function Palette({ onClose }: { onClose(): void }) {
 
   return (
     <div className="search-overlay" onMouseDown={onClose}>
-      <div
-        className="search-palette"
-        role="dialog"
-        aria-label="Suche"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+      <div className="search-palette" role="dialog" aria-label="Suche" onMouseDown={(e) => e.stopPropagation()}>
         <input
           autoFocus
           placeholder="Alles durchsuchen…"
@@ -162,7 +183,30 @@ function Palette({ onClose }: { onClose(): void }) {
           onKeyDown={onKeyDown}
         />
         <div className="search-modes" role="group" aria-label="Suchmodus">
-          {([["all","Alle"],["akte","Aktenname"],["book","Buchtitel"],["content","Inhalt"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => { ++seq.current; setHits([]); setAnswered(null); setSelected(0); setError(null); setMode(id); }}>{label}</button>)}
+          {(
+            [
+              ["all", "Alle"],
+              ["akte", "Aktenname"],
+              ["book", "Buchtitel"],
+              ["content", "Inhalt"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => {
+                ++seq.current;
+                setHits([]);
+                setAnswered(null);
+                setSelected(0);
+                setError(null);
+                setMode(id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {error && (
           <p className="search-error" role="alert">
@@ -191,7 +235,9 @@ function Palette({ onClose }: { onClose(): void }) {
                 <div className="search-hit-path">
                   {hit.pageId ? `${hit.bookTitle} › ${hit.chapterTitle} › ${hit.pageTitle}` : hit.bookTitle}
                 </div>
-                <div className="search-hit-snippet">{hit.pageId ? highlight(hit.snippet, hit.ranges) : [hit.chapterTitle, hit.pageTitle].filter(Boolean).join(" · ")}</div>
+                <div className="search-hit-snippet">
+                  {hit.pageId ? highlight(hit.snippet, hit.ranges) : [hit.chapterTitle, hit.pageTitle].filter(Boolean).join(" · ")}
+                </div>
               </li>,
             ])}
           </ul>

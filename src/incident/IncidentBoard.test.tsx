@@ -66,7 +66,11 @@ describe("IncidentBoard", () => {
   it("filters the list", async () => {
     await show();
     fireEvent.click(screen.getByRole("radio", { name: /Liste/ }));
-    const rows = () => screen.queryAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[1].textContent);
+    const rows = () =>
+      screen
+        .queryAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell")[1].textContent);
     expect(rows()).toEqual(["Mail weg"]);
     fireEvent.click(screen.getByRole("radio", { name: /Behoben & Nachbereitung/ }));
     expect(rows()).toEqual(["Drucker 2", "VPN langsam"]);
@@ -94,7 +98,7 @@ describe("IncidentBoard", () => {
 
   it("counts the month", () => {
     const f = monthFigures(data(), new Date(2026, 11, 15));
-    expect(f).toEqual({ count: 4, p1: 1, avgFix: (30 + 60 + 120) / 3 * 60_000, topSystem: "VPN (3)" });
+    expect(f).toEqual({ count: 4, p1: 1, avgFix: ((30 + 60 + 120) / 3) * 60_000, topSystem: "VPN (3)" });
     expect(monthFigures(data(), new Date(2027, 0, 1)).count).toBe(0);
   });
 

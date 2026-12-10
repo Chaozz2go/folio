@@ -48,7 +48,9 @@
 
 /* Editing right now: a green ring (from a live page lock, not a guess). */
 .home-initials.busy {
-  box-shadow: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--accent);
+  box-shadow:
+    0 0 0 2px var(--c-surface),
+    0 0 0 4px var(--accent);
 }
 
 .team-kpis {

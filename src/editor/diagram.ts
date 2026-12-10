@@ -81,7 +81,10 @@ export async function renderDiagram(code: string, look: "dark" | "light" = scree
 export async function svgToPng(svg: string, scale = 2): Promise<{ data: Uint8Array; width: number; height: number }> {
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const el = doc.documentElement;
-  const box = el.getAttribute("viewBox")?.split(/[\s,]+/).map(Number);
+  const box = el
+    .getAttribute("viewBox")
+    ?.split(/[\s,]+/)
+    .map(Number);
   const width = Math.ceil(box?.[2] || parseFloat(el.getAttribute("width") ?? "") || 600);
   const height = Math.ceil(box?.[3] || parseFloat(el.getAttribute("height") ?? "") || 400);
   el.setAttribute("width", String(width));

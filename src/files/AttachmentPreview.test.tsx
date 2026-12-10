@@ -7,11 +7,15 @@ vi.mock("../api/shelf", () => ({ attachmentInfo: vi.fn(), openAttachment: vi.fn(
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn(() => Promise.resolve()) }));
 const api = vi.mocked(shelfApi);
 
-const LOG = "12:00:01 postfix started\n12:00:05 connect from mx1\n12:00:07 ERROR relay denied\n12:00:09 disconnect\n12:01:00 ERROR timeout\n";
+const LOG =
+  "12:00:01 postfix started\n12:00:05 connect from mx1\n12:00:07 ERROR relay denied\n12:00:09 disconnect\n12:01:00 ERROR timeout\n";
 
 function serve(bytes: Uint8Array | string) {
   const body = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(body.buffer.slice(0)) })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(body.buffer.slice(0)) })),
+  );
 }
 
 describe("AttachmentPreview", () => {

@@ -120,8 +120,14 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
     if (!inTeam) return;
     let live = true;
     const later = <T,>(f: () => Promise<T>) => Promise.resolve().then(f);
-    later(myTasks).then((t) => live && setTasks((t ?? []).filter((x) => x.area === "team")), () => {});
-    later(() => activityLog(7)).then((e) => live && setLog(e ?? []), () => {});
+    later(myTasks).then(
+      (t) => live && setTasks((t ?? []).filter((x) => x.area === "team")),
+      () => {},
+    );
+    later(() => activityLog(7)).then(
+      (e) => live && setLog(e ?? []),
+      () => {},
+    );
     return () => {
       live = false;
     };
@@ -132,11 +138,17 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
     let live = true;
     Promise.resolve()
       .then(teamMembers)
-      .then((m) => live && setMembers(m ?? []), () => {});
+      .then(
+        (m) => live && setMembers(m ?? []),
+        () => {},
+      );
     const readLocks = () =>
       Promise.resolve()
         .then(pageLocks)
-        .then((l) => live && setLocks(l ?? []), () => {});
+        .then(
+          (l) => live && setLocks(l ?? []),
+          () => {},
+        );
     void readLocks();
     const every = setInterval(() => void readLocks(), LOCKS_EVERY_MS);
     return () => {
@@ -159,7 +171,6 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
   const editing = (name: string) => liveLocks.find((l) => same(l.user, name));
 
   const open = (bookId: string, pageId?: string) => requestLeave(() => (pageId ? openBook(bookId, pageId) : openBook(bookId)));
-
 
   const taskKey = (t: MyTask) => `${t.pageId}|${t.line}`;
   const tick = async (t: MyTask) => {
@@ -246,7 +257,12 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
                   className="home-book"
                   aria-label={b.title}
                   title={`${b.title} – Strg+Klick: in neuem Tab`}
-                  {...bookClicks(b, (id) => open(id), (id) => openBook(id, null, { newTab: true }), onBookMenu)}
+                  {...bookClicks(
+                    b,
+                    (id) => open(id),
+                    (id) => openBook(id, null, { newTab: true }),
+                    onBookMenu,
+                  )}
                 >
                   <span className="home-cover">
                     <BookCover book={b} size="large" favorite={b.favorite} />

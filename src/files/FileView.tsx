@@ -36,7 +36,10 @@ export function FileView({ pageId, title, modified, onError }: Props) {
         if (group === "text" && i.size <= TEXT_PREVIEW) {
           fetch(fileUrl(i.path))
             .then((r) => r.text())
-            .then((t) => !cancelled && setText(t), () => {});
+            .then(
+              (t) => !cancelled && setText(t),
+              () => {},
+            );
         }
       },
       (e) => !cancelled && onError(errText(e)),
@@ -80,7 +83,9 @@ export function FileView({ pageId, title, modified, onError }: Props) {
       {src && group === "video" && <video className="file-preview-media" src={src} controls />}
       {text !== null && <pre className="file-preview-text">{text}</pre>}
       {group !== "image" && group !== "audio" && group !== "video" && text === null && (
-        <p className="file-hint">„Öffnen“ startet die Datei mit dem Programm, das Windows dafür vorsieht. Sie liegt im Ordner dieses Kapitels.</p>
+        <p className="file-hint">
+          „Öffnen“ startet die Datei mit dem Programm, das Windows dafür vorsieht. Sie liegt im Ordner dieses Kapitels.
+        </p>
       )}
     </div>
   );

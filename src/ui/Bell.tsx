@@ -100,12 +100,7 @@ export function Bell({ mentions, urgent, backup, onMention, onTasks, onBackups, 
             </button>
           )}
           {mentions.map((m) => (
-            <button
-              type="button"
-              key={`${mentionKey(m)}|${m.line}`}
-              className="bell-item"
-              onClick={go(() => onMention(m))}
-            >
+            <button type="button" key={`${mentionKey(m)}|${m.line}`} className="bell-item" onClick={go(() => onMention(m))}>
               <AtSign size={16} />
               <span>
                 <strong>{m.by ? `${m.by} hat dich erwähnt` : `Erwähnt in „${m.pageTitle}“`}</strong>

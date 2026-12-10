@@ -22,9 +22,9 @@ export function useLastEdit(pageId: string): Edit | null {
     Promise.resolve()
       .then(() => lastEdit(pageId))
       .then(
-      (e) => !cancelled && setEdit(e ?? null),
-      () => !cancelled && setEdit(null),
-    );
+        (e) => !cancelled && setEdit(e ?? null),
+        () => !cancelled && setEdit(null),
+      );
     return () => {
       cancelled = true;
     };

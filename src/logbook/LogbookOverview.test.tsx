@@ -44,7 +44,13 @@ const DATA: Data = {
   books: [{ id: "L", title: "Server-Logbuch" }],
   servers: [
     { bookId: "L", pageId: "L/01 Server/DC01.md", title: "DC01", count: 2, last: entry("DC01", "02.12.2026 10:15", null, "Neustart") },
-    { bookId: "L", pageId: "L/01 Server/FS01.md", title: "FS01", count: 1, last: entry("FS01", "03.12.2026 08:30", "Störung", "Platte voll", { attachments: true }) },
+    {
+      bookId: "L",
+      pageId: "L/01 Server/FS01.md",
+      title: "FS01",
+      count: 1,
+      last: entry("FS01", "03.12.2026 08:30", "Störung", "Platte voll", { attachments: true }),
+    },
   ],
   recent: [
     entry("FS01", "03.12.2026 08:30", "Störung", "Platte voll", { attachments: true }),
@@ -138,7 +144,11 @@ describe("LogbookOverview", () => {
     const list = await screen.findByRole("list", { name: "Neueste Einträge" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Störung" }));
-    expect(within(list).getAllByRole("listitem").map((l) => l.textContent)).toEqual([expect.stringContaining("Platte voll")]);
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual([expect.stringContaining("Platte voll")]);
   });
 
   it("adds a server", async () => {

@@ -167,9 +167,7 @@ describe("SearchPalette", () => {
 
   it("ignores stale responses", async () => {
     let resolveSlow!: (h: SearchHit[]) => void;
-    api.search
-      .mockReturnValueOnce(new Promise((r) => (resolveSlow = r)))
-      .mockResolvedValueOnce([hit(2, "Neu")]);
+    api.search.mockReturnValueOnce(new Promise((r) => (resolveSlow = r))).mockResolvedValueOnce([hit(2, "Neu")]);
     const input = await openPalette();
     await type(input, "a");
     await type(input, "ab");
@@ -211,9 +209,7 @@ describe("SearchPalette", () => {
       document.body.appendChild(marker); // conflict appears while the palette is open
       fireEvent.keyDown(input, { key: "Enter" });
       expect(openBook).not.toHaveBeenCalled();
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Bitte zuerst entscheiden, welche Fassung der Seite gelten soll.",
-      );
+      expect(screen.getByRole("alert")).toHaveTextContent("Bitte zuerst entscheiden, welche Fassung der Seite gelten soll.");
     });
   });
 });

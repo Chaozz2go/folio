@@ -39,10 +39,7 @@ export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Pr
     readPage(pageId).then(setCurrent, (e) => setError(errText(e)));
   }, [compare, current, pageId]);
 
-  const diff = useMemo(
-    () => (compare && text !== null && current !== null ? diffLines(text, current) : null),
-    [compare, text, current],
-  );
+  const diff = useMemo(() => (compare && text !== null && current !== null ? diffLines(text, current) : null), [compare, text, current]);
 
   useEffect(() => {
     listVersions(pageId).then(
@@ -97,8 +94,8 @@ export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Pr
         )}
         {versions && versions.length === 0 && (
           <p>
-            Noch keine früheren Fassungen. Folio merkt sich die vorige Fassung, sobald du die Seite
-            änderst (höchstens alle 10 Minuten) und behält sie 30 Tage.
+            Noch keine früheren Fassungen. Folio merkt sich die vorige Fassung, sobald du die Seite änderst (höchstens alle 10 Minuten) und
+            behält sie 30 Tage.
           </p>
         )}
         {versions && versions.length > 0 && (
@@ -148,8 +145,8 @@ export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Pr
         )}
         {compare && diff && (
           <p className="history-legend">
-            <span className="diff-removed">rot</span> stand in dieser Fassung und ist heute weg,{" "}
-            <span className="diff-added">grün</span> ist seitdem dazugekommen.
+            <span className="diff-removed">rot</span> stand in dieser Fassung und ist heute weg, <span className="diff-added">grün</span>{" "}
+            ist seitdem dazugekommen.
           </p>
         )}
         <div className="dialog-actions">
@@ -157,19 +154,12 @@ export function HistoryDialog({ pageId, onRestore, onClose, initial = null }: Pr
             Schließen
           </button>
           {versions && versions.length > 0 && (
-            <button
-              type="button"
-              aria-label="Diese Fassung wiederherstellen"
-              disabled={busy || !chosen}
-              onClick={() => void restore()}
-            >
+            <button type="button" aria-label="Diese Fassung wiederherstellen" disabled={busy || !chosen} onClick={() => void restore()}>
               Wiederherstellen
             </button>
           )}
         </div>
-        {versions && versions.length > 0 && (
-          <p className="history-hint">Die jetzige Fassung wird vorher selbst gesichert.</p>
-        )}
+        {versions && versions.length > 0 && <p className="history-hint">Die jetzige Fassung wird vorher selbst gesichert.</p>}
       </div>
     </div>
   );

@@ -75,14 +75,18 @@ describe("timeline entries", () => {
     expect(timelineLine("Anna", "- a\n- b", d)).toBe("**01.12. 09:05** Anna:\n\n  - a\n  - b");
     // Not a list: "o weiter", "-> x", "+1"
     expect(timelineLine("Anna", "a\no weiter\n-> x\n+1", d)).toBe("**01.12. 09:05** Anna: a  \n  o weiter  \n  -> x  \n  +1");
-    const doc = parseMarkdown(`## Zeitlinie\n\n- ${timelineLine("Anna", pasted, d)}\n- **2** b\n`) as { content: { type: string; content?: unknown[] }[] };
+    const doc = parseMarkdown(`## Zeitlinie\n\n- ${timelineLine("Anna", pasted, d)}\n- **2** b\n`) as {
+      content: { type: string; content?: unknown[] }[];
+    };
     expect(doc.content.find((n) => n.type === "bulletList")!.content).toHaveLength(2);
   });
 
   it("escape only what would really start Markdown of its own", () => {
     const d = new Date(2026, 11, 1, 9, 5);
     const line = timelineLine("Anna", "a\n**Ursache:** DNS\n-> weiter\n#3 offen\n+1\n# Titel\n```\n---", d);
-    expect(line).toBe("**01.12. 09:05** Anna: a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\# Titel  \n  \\```  \n  \\---");
+    expect(line).toBe(
+      "**01.12. 09:05** Anna: a  \n  **Ursache:** DNS  \n  -> weiter  \n  #3 offen  \n  +1  \n  \\# Titel  \n  \\```  \n  \\---",
+    );
   });
 
   it("are taken over whole into an open editor, also with more lines", () => {
@@ -95,7 +99,8 @@ describe("timeline entries", () => {
   });
 
   it("a line starting with # inside an entry does not end the timeline", () => {
-    const body = "## Zeitlinie\n\n- **01.12. 09:05** Anna · ausgeblendet: geheim  \nPasswort 1234  \n#4711 eröffnet\n- **01.12. 09:10** Max: offen\n- **01.12. 09:20** Anna · ausgeblendet: auch geheim  \n  weiter geheim\n\n## Ursache\n\nDNS\n";
+    const body =
+      "## Zeitlinie\n\n- **01.12. 09:05** Anna · ausgeblendet: geheim  \nPasswort 1234  \n#4711 eröffnet\n- **01.12. 09:10** Max: offen\n- **01.12. 09:20** Anna · ausgeblendet: auch geheim  \n  weiter geheim\n\n## Ursache\n\nDNS\n";
     const out = withFieldTable(FM, body);
     expect(out).not.toContain("geheim");
     expect(out).not.toContain("1234");
@@ -111,7 +116,14 @@ describe("timeline entries", () => {
     expect(timelineLine("Anna", " Server neu\ngestartet ", d)).toBe("**01.12. 09:05** Anna: Server neu  \n  gestartet");
     expect(timelineLine("Anna", "Neustart", d, "massnahme", true)).toBe("**01.12. 09:05** Anna · Maßnahme · wichtig: Neustart");
     const e = parseEntry("01.12. 09:05 Anna · Maßnahme · ausgeblendet: Neustart: jetzt")!;
-    expect(e).toMatchObject({ time: "01.12. 09:05", user: "Anna", kind: "massnahme", important: false, hidden: true, text: "Neustart: jetzt" });
+    expect(e).toMatchObject({
+      time: "01.12. 09:05",
+      user: "Anna",
+      kind: "massnahme",
+      important: false,
+      hidden: true,
+      text: "Neustart: jetzt",
+    });
     expect("01.12. 09:05 Anna · Maßnahme · ausgeblendet: x".slice(e.headFrom, e.headTo)).toBe("Anna · Maßnahme · ausgeblendet");
     expect(entryHead({ ...e, important: true, hidden: false })).toBe("Anna · Maßnahme · wichtig");
     expect(parseEntry("Nur ein Satz: ohne Zeit")).toBeNull();
@@ -191,7 +203,9 @@ describe("texts made from an incident", () => {
   });
 
   it("reads the systems page", () => {
-    expect(readSystems("# Systeme\n\nText\n\n- [Exchange](../../IT/01%20A/01%20Mail.md)\n- VPN\n- [Firewall](<../../IT/x y.md>)\n")).toEqual([
+    expect(
+      readSystems("# Systeme\n\nText\n\n- [Exchange](../../IT/01%20A/01%20Mail.md)\n- VPN\n- [Firewall](<../../IT/x y.md>)\n"),
+    ).toEqual([
       { name: "Exchange", href: "../../IT/01%20A/01%20Mail.md" },
       { name: "VPN", href: null },
       { name: "Firewall", href: "../../IT/x y.md" },
