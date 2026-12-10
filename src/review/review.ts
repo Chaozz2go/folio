@@ -56,6 +56,11 @@ export function dueText(due: string, today = new Date()): string {
   return `in ${days} Tagen fällig`;
 }
 
+/** Every page the user is to check (theirs, or nobody's), with its date, soonest first: a page shows up as soon as it gets a Prüfdatum. */
+export function myReviews(pages: ReviewPage[]): ReviewPage[] {
+  return pages.filter((p) => p.mine).sort((a, b) => a.due.localeCompare(b.due) || a.pageTitle.localeCompare(b.pageTitle));
+}
+
 /** What the user should check now: their pages (or nobody's) that are due or soon due, soonest first. */
 export function toCheck(pages: ReviewPage[], today = new Date()): ReviewPage[] {
   return pages

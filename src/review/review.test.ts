@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewPage } from "../api/types";
-import { daysUntil, dueText, monthsOf, reviewState, rhythmText, toCheck } from "./review";
+import { daysUntil, dueText, monthsOf, myReviews, reviewState, rhythmText, toCheck } from "./review";
 
 const today = new Date(2026, 11, 10);
 
@@ -53,5 +53,14 @@ describe("Prüfdatum", () => {
       today,
     );
     expect(list.map((p) => p.pageTitle)).toEqual(["Überfällig", "Bald"]);
+  });
+
+  it("lists all of the user's pages with a Prüfdatum, soonest first", () => {
+    const list = myReviews([
+      page({ pageTitle: "Später", due: "2027-05-01" }),
+      page({ pageTitle: "Fremd", due: "2026-11-01", mine: false }),
+      page({ pageTitle: "Überfällig", due: "2026-11-01" }),
+    ]);
+    expect(list.map((p) => p.pageTitle)).toEqual(["Überfällig", "Später"]);
   });
 });
