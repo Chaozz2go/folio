@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag, z. B. v0.2.0 (muss zur Version in tauri.conf.json passen)"
+        description: "Tag, z. B. v0.2.0 (muss zur Version in package.json passen)"
         required: true
 
 permissions:
@@ -29,6 +29,11 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+      - name: Tag passt zur Version in package.json
+        shell: bash
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if [ "v$v" != "$TAG" ]; then echo "::error::Tag $TAG passt nicht zu package.json ($v). Erst: npm run set-version ${TAG#v}"; exit 1; fi
       - run: npm ci --no-audit --no-fund
       - run: npm test
 
@@ -107,7 +112,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $version = (Get-Content package.json | ConvertFrom-Json).version
           $dir = "portable"
           New-Item -ItemType Directory -Force $dir | Out-Null
           Copy-Item src-tauri/target/release/Folio.exe $dir/

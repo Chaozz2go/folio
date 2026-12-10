@@ -30,6 +30,7 @@ import { useTheme, type Theme } from "../ui/theme";
 import { NAV_CHOICES, navHidden, setNavShown, setSpellcheck, setUpdateCheck, spellcheckOn, updateCheckOn } from "../ui/prefs";
 import { TeamSettings } from "./TeamSettings";
 import { BackgroundSettings } from "./BackgroundSettings";
+import { APP_VERSION } from "../version";
 import { useApp } from "../state/AppState";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -584,6 +585,9 @@ export function SettingsPage({
               <BackgroundSettings />
               <section className="lib-card">
                 <h2>Neue Versionen</h2>
+                <p className="settings-version">
+                  Installiert ist <strong>Folio {APP_VERSION}</strong>.
+                </p>
                 <p>
                   Fragt beim Start und einmal am Tag bei GitHub nach, ob es eine neuere Folio-Version gibt, und meldet sie in der
                   Glocke. Dabei wird nur die Versionsnummer abgefragt, nichts aus deinen Büchern verschickt.

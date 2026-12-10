@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as shelfApi from "../api/shelf";
 import { SettingsPage } from "./LibraryPages";
+import pkg from "../../package.json";
 
 const app = vi.hoisted(() => ({
   shelfPath: "C:/Regal",
@@ -73,6 +74,11 @@ describe("Einstellungen", () => {
     fireEvent.click(within(nav).getByRole("button", { name: "Bücherregale" }));
     expect(screen.getByText("Regal-Ordner ändern…")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Darstellung" })).toBeNull();
+  });
+
+  it("shows which version of Folio is installed", () => {
+    show();
+    expect(screen.getByText(`Folio ${pkg.version}`)).toBeInTheDocument();
   });
 
   it("keeps Folio running in the background if wanted", async () => {
