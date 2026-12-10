@@ -11,6 +11,7 @@ import { findMatches } from "../editor/FindReplace";
 import { relativeTime } from "../ui/time";
 import { commentMarksKey } from "./CommentMarks";
 import "./comments.css";
+import { scrollBehavior } from "../ui/motion";
 
 /** Comments of others appear without reloading (they live outside the watched files). */
 export const COMMENTS_POLL_MS = 20_000;
@@ -49,7 +50,7 @@ function showPassage(editor: Editor | null, quote: string) {
   editor.chain().setTextSelection(m).run();
   const { node } = editor.view.domAtPos(m.from);
   const el = node instanceof Element ? node : node.parentElement;
-  el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  el?.scrollIntoView?.({ block: "center", behavior: scrollBehavior() });
 }
 
 /** Comments in the margin: on a passage or the page, with answers; marking done keeps them. */
