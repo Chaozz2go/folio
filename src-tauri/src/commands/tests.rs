@@ -108,7 +108,7 @@ fn store_pdf_text_does_not_suppress_book_events() {
     std::fs::create_dir_all(tmp.path().join("B/01 K")).unwrap();
     std::fs::write(tmp.path().join(pdf), "%PDF").unwrap();
     let (state, rx) = state_with_watcher(tmp.path());
-    store_pdf_text_in(&state, pdf, "Text").unwrap();
+    store_pdf_text_in(&state, pdf, "Text", false).unwrap();
     std::fs::write(tmp.path().join("B/01 K/02 b.md"), "x").unwrap();
     assert!(reported(&rx, "B/01 K/02 b.md"));
 }

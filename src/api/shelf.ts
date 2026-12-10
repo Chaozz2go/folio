@@ -171,7 +171,8 @@ export const search = (q: string, limit = 50) => invoke<SearchHit[]>("search", {
 export const linkTargets = (fromPageId: string) => invoke<LinkTarget[]>("link_targets", { fromPage: fromPageId });
 export const resolveLink = (pageId: string, href: string) => invoke<ResolvedLink | null>("resolve_link", { pageId, href });
 export const backlinks = (pageId: string) => invoke<Backlink[]>("backlinks", { pageId });
-export const storePdfText = (pageId: string, text: string) => invoke<void>("store_pdf_text", { pageId, text });
+/** Stores the text of a PDF, EPUB or picture for search; `ocr`: scanned pages were recognised (not again). */
+export const storePdfText = (pageId: string, text: string, ocr = false) => invoke<void>("store_pdf_text", { pageId, text, ocr });
 export const pdfsMissingText = () => invoke<string[]>("pdfs_missing_text");
 
 export const getShelfPath = () => invoke<string | null>("get_shelf_path");

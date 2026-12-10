@@ -10,6 +10,9 @@ vi.mock("../api/shelf", () => ({
 }));
 vi.mock("./extractText", () => ({ extractText: vi.fn() }));
 vi.mock("../epub/foliate", () => ({ epubText: vi.fn(async () => "Text des Romans") }));
+const ocr = vi.hoisted(() => ({ recognize: vi.fn(), stopOcr: vi.fn(), ocrScannedPages: vi.fn() }));
+vi.mock("../ocr/ocr", () => ({ recognize: ocr.recognize, stopOcr: ocr.stopOcr }));
+vi.mock("../ocr/ocrPdf", () => ({ ocrScannedPages: ocr.ocrScannedPages }));
 
 import * as shelfApi from "../api/shelf";
 import { extractText } from "./extractText";
@@ -22,6 +25,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   api.getShelfPath.mockResolvedValue("/shelf");
+  ocr.stopOcr.mockResolvedValue(undefined);
+  // By default the recognition finds nothing new.
+  ocr.ocrScannedPages.mockImplementation(async (_data: ArrayBuffer, texts: string[]) => texts);
   api.pdfsMissingText.mockResolvedValue(["B/01 K/01 a.pdf", "B/01 K/02 b.pdf"]);
   vi.stubGlobal(
     "fetch",
@@ -33,15 +39,15 @@ describe("runBackgroundExtraction", () => {
   it("stores text for every pdf without text", async () => {
     extract.mockResolvedValue(["eins", "zwei"]);
     await runBackgroundExtraction();
-    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/01 a.pdf", "eins\n\nzwei");
-    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/02 b.pdf", "eins\n\nzwei");
+    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/01 a.pdf", "eins\n\nzwei", true);
+    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/02 b.pdf", "eins\n\nzwei", true);
   });
 
   it("a failing pdf does not stop the next one", async () => {
     extract.mockRejectedValueOnce(new Error("kaputt")).mockResolvedValueOnce(["ok"]);
     await runBackgroundExtraction();
     expect(api.storePdfText).toHaveBeenCalledTimes(1);
-    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/02 b.pdf", "ok");
+    expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/02 b.pdf", "ok", true);
   });
 
   it("a failing store does not stop the next one", async () => {
@@ -74,7 +80,7 @@ describe("runBackgroundExtraction", () => {
     const first = runBackgroundExtraction();
     const second = runBackgroundExtraction();
     await Promise.all([first, second]);
-    expect(api.storePdfText).toHaveBeenCalledWith("B/02 L/01 a.pdf", "x");
+    expect(api.storePdfText).toHaveBeenCalledWith("B/02 L/01 a.pdf", "x", true);
   });
 
   it("runs again after a finished run", async () => {
@@ -89,5 +95,34 @@ describe("runBackgroundExtraction", () => {
     await runBackgroundExtraction();
     expect(extract).not.toHaveBeenCalled();
     expect(api.storePdfText).toHaveBeenCalledWith("B/01 K/01 roman.epub", "Text des Romans");
+  });
+});
+
+describe("text recognition for scans", () => {
+  it("fills in scanned pages and marks the text as recognised", async () => {
+    api.pdfsMissingText.mockResolvedValue(["A/01 Akte/03 Bescheid.pdf"]);
+    extract.mockResolvedValue(["", "Seite zwei"]);
+    ocr.ocrScannedPages.mockResolvedValue(["Bescheid vom 03.11.2026", "Seite zwei"]);
+    await runBackgroundExtraction();
+    expect(ocr.ocrScannedPages).toHaveBeenCalledWith(expect.any(ArrayBuffer), ["", "Seite zwei"]);
+    expect(api.storePdfText).toHaveBeenCalledWith("A/01 Akte/03 Bescheid.pdf", "Bescheid vom 03.11.2026\n\nSeite zwei", true);
+    expect(ocr.stopOcr).toHaveBeenCalled();
+  });
+
+  it("keeps the text layer without the mark when the recognition cannot run", async () => {
+    api.pdfsMissingText.mockResolvedValue(["A/01 Akte/03 Bescheid.pdf"]);
+    extract.mockResolvedValue(["", "Seite zwei"]);
+    ocr.ocrScannedPages.mockRejectedValue(new Error("kein WebAssembly"));
+    await runBackgroundExtraction();
+    expect(api.storePdfText).toHaveBeenCalledWith("A/01 Akte/03 Bescheid.pdf", "\n\nSeite zwei", false);
+  });
+
+  it("reads the text of a scanned picture", async () => {
+    api.pdfsMissingText.mockResolvedValue(["A/01 Akte/04 Ausweis.JPG"]);
+    ocr.recognize.mockResolvedValue("Personalausweis");
+    await runBackgroundExtraction();
+    expect(ocr.recognize).toHaveBeenCalledWith(expect.any(Blob));
+    expect(extract).not.toHaveBeenCalled();
+    expect(api.storePdfText).toHaveBeenCalledWith("A/01 Akte/04 Ausweis.JPG", "Personalausweis", true);
   });
 });
