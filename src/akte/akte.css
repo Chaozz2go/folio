@@ -31,6 +31,12 @@
   font-size: 13px;
 }
 
+.akte button.akte-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .akte button.primary {
   display: inline-flex;
   align-items: center;
@@ -92,6 +98,11 @@
   color: var(--c-text);
   text-align: left;
   font-size: 13px;
+}
+
+.akte-loose-list button > svg,
+.akte-doc > svg {
+  flex: none;
 }
 
 .akte-loose-list button span,

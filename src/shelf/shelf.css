@@ -993,13 +993,11 @@
   max-width: 1100px;
 }
 
+/* Straight on the page, like the navigation: only the preview beside it has a frame. */
 .template-list {
   margin: 0;
-  padding: 6px;
+  padding: 0;
   list-style: none;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: var(--c-surface);
   align-self: stretch;
 }
 

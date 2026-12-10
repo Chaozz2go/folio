@@ -114,6 +114,15 @@ describe("AkteView", () => {
     expect(screen.getByText("1 von 2")).toBeInTheDocument();
   });
 
+  it("makes printing the main action only once nothing waits to be filed", async () => {
+    await show();
+    expect(screen.getByRole("button", { name: /Akte drucken/ })).not.toHaveClass("primary");
+    cleanup();
+    api.akteView.mockResolvedValue({ ...VIEW, loose: [] });
+    render(<AkteView bookId="2025/Max" title="Max" onOpenPage={vi.fn()} onError={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: /Akte drucken/ })).toHaveClass("primary");
+  });
+
   it("waits for files still being copied", async () => {
     await show();
     fireEvent.click(screen.getByText("neu.pdf"));

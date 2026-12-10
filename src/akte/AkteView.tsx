@@ -168,7 +168,13 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
             )}
           </p>
         </div>
-        <button type="button" className="primary" disabled={view.filed.length === 0} onClick={() => setPrinting(true)}>
+        {/* The main action while nothing waits to be filed; else "Zuordnen" below is. */}
+        <button
+          type="button"
+          className={view.loose.length === 0 ? "primary" : "akte-print-btn"}
+          disabled={view.filed.length === 0}
+          onClick={() => setPrinting(true)}
+        >
           <Printer size={16} /> Akte drucken
         </button>
       </header>
@@ -214,7 +220,7 @@ export function AkteView({ bookId, title, stack: dropped = null, onOpenPage, onE
                 <li key={l.name}>
                   <button type="button" className={l.name === selected ? "on" : undefined} onClick={() => setSelected(l.name)}>
                     <FileText size={15} />
-                    <span>{l.name}</span>
+                    <span title={l.name}>{l.name}</span>
                     {l.settling && <small>wird noch kopiert …</small>}
                   </button>
                 </li>
