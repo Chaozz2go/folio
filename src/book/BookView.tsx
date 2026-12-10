@@ -42,7 +42,8 @@ import { UnresolvedConflictError } from "./ConflictDialog";
 import { PdfView } from "../pdf/PdfView";
 import { Sidebar } from "./Sidebar";
 import { ExportDialog } from "../export/ExportDialog";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { CloseAnywayDialog, TakeOverDialog, UnlockBookDialog } from "./BookDialogs";
+import { useEditMode } from "./useEditMode";
 import { allPages, errText } from "./bookViewUtil";
 import { useBookmarks } from "./useBookmarks";
 import { useCloseGuard } from "./useCloseGuard";
@@ -87,32 +88,7 @@ export function BookView() {
   const [dirty, setDirty] = useState(false);
   /** A structural sidebar operation is running: the editor must not take input. */
   const [busy, setBusy] = useState(false);
-  /**
-   * A book opens for reading; "Bearbeiten" switches to editing until "Fertig".
-   * Edit mode stays across the pages of the book and ends when another book opens.
-   */
-  const [editingBook, setEditingBook] = useState<string | null>(null);
-  // Another book was opened: it starts in reading mode, and so does this one when it returns.
-  if (editingBook !== null && editingBook !== bookId) setEditingBook(null);
-  const editing = editingBook === bookId;
-  /**
-   * A locked book ("Buch sperren") changes only after a question; the answer holds until
-   * another book opens (then it is locked again).
-   */
-  const [unlockedBook, setUnlockedBook] = useState<string | null>(null);
-  if (unlockedBook !== null && unlockedBook !== bookId) setUnlockedBook(null);
-  const lockedNow = !!book?.summary.locked && unlockedBook !== bookId;
-  const [askUnlock, setAskUnlock] = useState<((ok: boolean) => void) | null>(null);
-  // Asked a moment later: the Enter that confirmed a name must not land on the question's buttons.
-  const mayChange = (): Promise<boolean> =>
-    lockedNow ? new Promise((answer) => setTimeout(() => setAskUnlock(() => answer), 0)) : Promise.resolve(true);
-  const setEditing = (on: boolean) => {
-    if (on && lockedNow) {
-      void mayChange().then((ok) => ok && setEditingBook(bookId));
-      return;
-    }
-    setEditingBook(on ? bookId : null);
-  };
+  const { editing, setEditing, lockedNow, mayChange, unlockAsked, answerUnlock, relock } = useEditMode(bookId, !!book?.summary.locked);
   /** Set when saving failed while the window was closing. */
   const [closeError, setCloseError] = useState<string | null>(null);
   const editorRef = useRef<PaperEditorHandle>(null);
@@ -580,10 +556,7 @@ export function BookView() {
                   void setBookLocked(bookId, !book.summary.locked).then(
                     (summary) => {
                       setBook((b) => (b && b.summary.id === summary.id ? { ...b, summary } : b));
-                      if (summary.locked) {
-                        setUnlockedBook(null);
-                        setEditingBook(null);
-                      }
+                      if (summary.locked) relock();
                     },
                     (e) => setError(errText(e)),
                   )
@@ -871,12 +844,8 @@ export function BookView() {
         />
       )}
       {confirmTakeOver && lock.kind === "taken" && (
-        <ConfirmDialog
-          label="Sperre aufheben"
-          message={`Die Sperre von ${lock.by.user} aufheben und die Seite selbst bearbeiten?`}
-          detail={`Nur tun, wenn ${lock.by.user} nicht mehr daran arbeitet (z. B. die Seite offen gelassen hat). Was ${lock.by.user} noch nicht gespeichert hat, wird dann nicht mehr gespeichert.`}
-          confirmLabel="Sperre aufheben"
-          danger
+        <TakeOverDialog
+          by={lock.by}
           onCancel={() => setConfirmTakeOver(false)}
           onConfirm={() => {
             setConfirmTakeOver(false);
@@ -884,29 +853,10 @@ export function BookView() {
           }}
         />
       )}
-      {askUnlock && (
-        <ConfirmDialog
-          label="Buch gesperrt"
-          message={`„${book?.summary.title ?? ""}“ ist gesperrt, damit nichts aus Versehen geändert wird. Trotzdem bearbeiten? Sobald du das Buch verlässt, ist es wieder gesperrt; ganz aufheben geht im Buchmenü.`}
-          confirmLabel="Für diesmal entsperren"
-          onCancel={() => {
-            askUnlock(false);
-            setAskUnlock(null);
-          }}
-          onConfirm={() => {
-            setUnlockedBook(bookId);
-            askUnlock(true);
-            setAskUnlock(null);
-          }}
-        />
-      )}
+      {unlockAsked && <UnlockBookDialog title={book?.summary.title ?? ""} onAnswer={answerUnlock} />}
       {closeError !== null && (
-        <ConfirmDialog
-          label="Schließen"
-          message="Änderungen konnten nicht gespeichert werden. Trotzdem schließen?"
+        <CloseAnywayDialog
           detail={closeError}
-          confirmLabel="Trotzdem schließen"
-          danger
           onCancel={() => setCloseError(null)}
           onConfirm={() => {
             setCloseError(null);
