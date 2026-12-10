@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Activity, BookOpen, CircleAlert, ListChecks, MessageSquare, Users } from "lucide-react";
+import { Activity, BookOpen, CircleAlert, ListChecks, MessageSquare, Users, UsersRound } from "lucide-react";
+import { LibraryHeader } from "./LibraryPages";
 import { activityLog, completeTask, myTasks, pageLocks, teamMembers } from "../api/shelf";
 import type { ActivityEntry, BookSummary, LockInfo, MyTask } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -203,12 +204,11 @@ export function TeamPage({ books, onBookMenu }: { books: BookSummary[]; onBookMe
 
   return (
     <div className="home team-page">
-      <div className="home-hello">
-        <div>
-          <h1>Team-Übersicht</h1>
-          <p>Gemeinsam dokumentieren, planen und Vorfälle lösen.</p>
-        </div>
-      </div>
+      <LibraryHeader
+        icon={<UsersRound size={30} strokeWidth={1.4} />}
+        title="Team-Übersicht"
+        subtitle="Gemeinsam dokumentieren, planen und Vorfälle lösen."
+      />
       {error && (
         <div className="shelf-error" role="alert">
           <span>{error}</span>

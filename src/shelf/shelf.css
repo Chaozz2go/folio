@@ -434,6 +434,27 @@
   font-size: 14px;
 }
 
+.lib-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lib-header-action {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+}
+
+.lib-header-action > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
 .lib-toolbar {
   display: flex;
   align-items: center;
@@ -996,7 +1017,6 @@
   align-self: start;
 }
 
-.template-new,
 .lib-empty button.primary,
 .template-actions button {
   display: inline-flex;
@@ -1006,10 +1026,6 @@
   height: 34px;
   padding: 0 13px;
   font-size: 13px;
-}
-
-.template-new {
-  width: 100%;
 }
 
 .lib-empty button.primary,
@@ -1776,12 +1792,6 @@
   margin: 0 0 14px;
 }
 
-.bin-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
 .bin-empty {
   color: var(--c-text-3);
   font-size: 14px;
@@ -1831,27 +1841,15 @@
   font-size: 12.5px;
 }
 
-.bin-list .btn-secondary,
-.bin-actions .btn-secondary {
+.bin-list .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.bin-purge:hover {
+.bin-purge:hover,
+.bin-empty-all:hover {
   color: #c0392b;
-}
-
-.task-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin: -8px 0 14px;
-}
-
-.task-toolbar .btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .task-repeat {

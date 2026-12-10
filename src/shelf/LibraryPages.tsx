@@ -46,14 +46,19 @@ import { useApp } from "../state/AppState";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function LibraryHeader({ icon, title, subtitle }: { icon: ReactNode; title: string; subtitle: string }) {
+/**
+ * The head of every page left of the book: icon, title, one line on what the page is for,
+ * and (right) the page's one main action, so it sits in the same place everywhere.
+ */
+export function LibraryHeader({ icon, title, subtitle, action }: { icon: ReactNode; title: string; subtitle: string; action?: ReactNode }) {
   return (
     <header className="lib-header">
       <span className="lib-header-icon">{icon}</span>
-      <div>
+      <div className="lib-header-text">
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
+      {action && <div className="lib-header-action">{action}</div>}
     </header>
   );
 }
@@ -116,6 +121,13 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
         icon={<Layers size={30} strokeWidth={1.4} />}
         title="Vorlagen"
         subtitle="Seitenvorlagen für neue Seiten: hier anlegen und bearbeiten, oder im Buch über das Seitenmenü „Als Vorlage speichern…“."
+        action={
+          names && names.length > 0 ? (
+            <button type="button" className="btn-primary" onClick={() => guarded(() => setCreating(true))}>
+              <Plus size={16} /> Neue Vorlage
+            </button>
+          ) : undefined
+        }
       />
       {names && names.length === 0 && !creating && (
         <div className="lib-empty">
@@ -132,9 +144,6 @@ export function TemplatesPage({ onError }: { onError(message: string): void }) {
       {names && (names.length > 0 || creating) && (
         <div className="templates">
           <div className="template-side">
-            <button type="button" className="template-new" onClick={() => guarded(() => setCreating(true))}>
-              <Plus size={15} /> Neue Vorlage
-            </button>
             <ul className="template-list">
               {creating && (
                 <li className="on">

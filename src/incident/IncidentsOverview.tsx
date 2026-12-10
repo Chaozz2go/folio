@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, BookOpen, CircleAlert, CircleCheck, Clock, Eye, Plus, Search, Siren } from "lucide-react";
+import { ArrowRight, BookOpen, CircleAlert, CircleCheck, Clock, Eye, Plus, Search, TriangleAlert } from "lucide-react";
+import { LibraryHeader } from "../shelf/LibraryPages";
 import { createIncident, listIncidents, listRunbooks, readPage } from "../api/shelf";
 import type { BookSummary, Incident, Runbook } from "../api/types";
 import { useApp, useShelfChanged } from "../state/AppState";
@@ -275,19 +276,17 @@ export function IncidentsOverview({ books, onNewBook }: { books: BookSummary[]; 
 
   return (
     <div className="ov">
-      <div className="ov-head">
-        <span className="lib-header-icon">
-          <Siren size={30} strokeWidth={1.4} />
-        </span>
-        <div>
-          <h1>Incidents</h1>
-          <p>Störungen, Ausfälle und Beeinträchtigungen aller Incident-Bücher auf einen Blick.</p>
-        </div>
-        <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-          <Plus size={18} />
-          Incident erstellen
-        </button>
-      </div>
+      <LibraryHeader
+        icon={<TriangleAlert size={30} strokeWidth={1.4} />}
+        title="Incidents"
+        subtitle="Störungen, Ausfälle und Beeinträchtigungen aller Incident-Bücher auf einen Blick."
+        action={
+          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+            <Plus size={16} />
+            Incident erstellen
+          </button>
+        }
+      />
 
       <nav className="ov-books" aria-label="Incident-Bücher">
         <span>Incident-Bücher:</span>

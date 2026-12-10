@@ -203,13 +203,13 @@ export function TasksPage({ onError }: { onError(message: string): void }) {
       <LibraryHeader
         icon={<ListChecks size={30} strokeWidth={1.4} />}
         title="Meine Aufgaben"
-        subtitle="Wo dich jemand mit @Name erwähnt, offene Aufgaben, die dich nennen (@Name oder „— Name“), und Aufgaben mit Datum aus deinen eigenen Büchern."
+        subtitle="Erwähnungen, Aufgaben für dich (@Name) und Aufgaben mit Datum aus deinen eigenen Büchern."
+        action={
+          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+            <Plus size={16} /> Neue Aufgabe
+          </button>
+        }
       />
-      <div className="task-toolbar">
-        <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-          <Plus size={16} /> Neue Aufgabe
-        </button>
-      </div>
       {creating && (
         <TaskDialog
           me={team?.userName ?? ""}

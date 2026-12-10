@@ -16,34 +16,6 @@
   padding: 8px 0 40px;
 }
 
-.ov-head {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 26px 0 22px;
-}
-
-.ov-head h1 {
-  margin: 0;
-  font-family: var(--page-font);
-  font-size: 34px;
-  font-weight: 600;
-}
-
-.ov-head p {
-  margin: 4px 0 0;
-  color: var(--c-text-3);
-  font-size: 14px;
-}
-
-.ov-head .btn-primary {
-  margin-left: auto;
-}
-
-.ov-head .lib-header-icon {
-  color: #c0392b;
-}
-
 .ov-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

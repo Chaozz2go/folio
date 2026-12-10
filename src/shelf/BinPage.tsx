@@ -78,6 +78,13 @@ export function BinPage({ onError }: { onError(message: string): void }) {
         icon={<Trash2 size={30} strokeWidth={1.4} />}
         title="Papierkorb"
         subtitle={`Gelöschte Bücher, Kapitel und Seiten bleiben ${KEEP_DAYS} Tage hier und lassen sich zurückholen. Danach entfernt Folio sie endgültig.`}
+        action={
+          entries && entries.length > 0 ? (
+            <button type="button" className="btn-secondary bin-empty-all" onClick={() => setAsk("all")}>
+              <Trash2 size={15} /> Papierkorb leeren
+            </button>
+          ) : undefined
+        }
       />
       {back && (
         <div className="shelf-notice" role="status">
@@ -88,13 +95,6 @@ export function BinPage({ onError }: { onError(message: string): void }) {
             onClick={() => requestLeave(() => openBook(back.bookId, back.level === 3 ? back.id : undefined))}
           >
             Öffnen
-          </button>
-        </div>
-      )}
-      {entries && entries.length > 0 && (
-        <div className="bin-actions">
-          <button type="button" className="btn-secondary" onClick={() => setAsk("all")}>
-            <Trash2 size={15} /> Papierkorb leeren
           </button>
         </div>
       )}
