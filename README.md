@@ -271,8 +271,9 @@ Welche Pakete dafür nötig sind, steht oben im Skript.
 
 GitHub baut alle Varianten (Windows-Installer, MSI, portable ZIP, AppImage, .deb) automatisch:
 
-1. Versionsnummer in `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` erhöhen
-   (dann `npm install` und `cargo check` im Ordner `src-tauri`, damit die Lock-Dateien mitziehen).
+1. Versionsnummer setzen: `npm run set-version 1.2.0`. Die Version steht an einer Stelle, in `package.json`;
+   `tauri.conf.json` und die App lesen sie von dort, das Skript trägt sie in die Lock-Dateien und `Cargo.toml` nach.
+   Unter **Einstellungen → Allgemein → Neue Versionen** zeigt Folio, welche Version installiert ist.
 2. Committen und pushen, dann unter **Actions → Release → Run workflow** das Tag eintragen (z. B. `v0.21.0`),
    oder ein passendes Tag pushen: `git tag v0.21.0 && git push origin v0.21.0`.
 3. Der Workflow testet und baut alles (ca. 15–20 Minuten). Danach liegt unter **Releases** ein Entwurf mit allen Dateien.
