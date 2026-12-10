@@ -12,6 +12,7 @@ vi.mock("../api/shelf", () => ({
   appendTimeline: vi.fn(),
   incidentChecklist: vi.fn(),
   readPage: vi.fn(),
+  writePage: vi.fn(),
   markRunbookChecked: vi.fn(),
   listRunbooks: vi.fn(),
 }));
@@ -41,14 +42,14 @@ const MAIL: Runbook = {
   uses: 0,
 };
 
-function setup(fm = FM, runbooks: Runbook[] = [SHIB]) {
+function setup(fm = FM, runbooks: Runbook[] = [SHIB], editable = true) {
   editor = new Editor({
     extensions: createExtensions({ resolveImage: (s) => s }),
     content: parseMarkdown(
       "# T\n\n## Zeitlinie\n\n- **1** a\n\n## Maßnahmen\n\n- [ ] Betroffene informieren\n\n## Folgeaufgaben\n\n- [ ] Ursache klären — Anna\n",
     ),
   });
-  const ctx: PageHeaderContext = { frontMatter: fm, setFrontMatter: vi.fn(), editable: true, editor, reload: vi.fn() };
+  const ctx: PageHeaderContext = { frontMatter: fm, setFrontMatter: vi.fn(), editable, editor, reload: vi.fn() };
   const onOpenPage = vi.fn();
   const onCreateRunbook = vi.fn();
   render(
@@ -128,6 +129,34 @@ describe("IncidentBar with runbooks", () => {
     const md = serializeEditor(editor);
     expect(md).toContain("- [ ] Betroffene informieren\n- [ ] IdP erreichbar\n");
     expect(md).toContain("Checkliste aus Runbook [Shibboleth](../../IT/01%20Dienste/03%20Shibboleth.md) übernommen (1 Punkt)");
+    expect(screen.getByRole("status")).toHaveTextContent("1 Punkt aus „Shibboleth“");
+  });
+
+  it("takes the checklist also while the incident is only being read", async () => {
+    const INCIDENT = `${FM}# T\n\n## Zeitlinie\n\n- **1** a\n\n## Maßnahmen\n\n- [ ] Betroffene informieren\n\n## Folgeaufgaben\n\n- [ ] Ursache klären — Anna\n`;
+    api.readPage.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === SHIB.pageId ? "---\nart: runbook\n---\n# S\n\n- [x] IdP erreichbar\n- [ ] Betroffene informieren\n" : INCIDENT,
+      ),
+    );
+    const { ctx } = setup(FM, [SHIB], false);
+    const take = screen.getByRole("button", { name: /Checkliste übernehmen/ });
+    expect(take).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(take);
+    });
+    expect(api.writePage).toHaveBeenCalledWith(
+      "I/02 2026/07 X.md",
+      expect.stringContaining("## Maßnahmen\n\n- [ ] Betroffene informieren\n- [ ] IdP erreichbar\n\n## Folgeaufgaben"),
+    );
+    expect(api.appendTimeline).toHaveBeenCalledWith(
+      "I/02 2026/07 X.md",
+      "Checkliste aus Runbook [Shibboleth](../../IT/01%20Dienste/03%20Shibboleth.md) übernommen (1 Punkt)",
+      "massnahme",
+      false,
+      expect.any(Date),
+    );
+    expect(ctx.reload).toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("1 Punkt aus „Shibboleth“");
   });
 

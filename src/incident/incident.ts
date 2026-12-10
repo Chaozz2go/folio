@@ -359,6 +359,44 @@ export function addMissingTasks(editor: Editor, tasks: string[]): number {
   return missing.length;
 }
 
+const TASK_LINE = /^\s*[-*+]\s+\[[ xX]\]\s+(.*\S)\s*$/;
+const taskKey = (text: string) => plain(text).trim().toLowerCase();
+
+/**
+ * The Markdown variant of `addMissingTasks`, for a page that is not open for editing: adds the
+ * checklist tasks (`- [ ] …`) that are not on the page yet to the end of "Maßnahmen" (made when missing).
+ */
+export function addMissingTasksToMarkdown(md: string, tasks: string[], title = "Maßnahmen"): { md: string; added: number } {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const have = new Set<string>();
+  for (const l of lines) {
+    const m = TASK_LINE.exec(l);
+    if (m) have.add(taskKey(m[1]));
+  }
+  const missing: string[] = [];
+  for (const t of tasks) {
+    const key = taskKey(t.replace(/^- \[[ xX]\] /, ""));
+    if (have.has(key)) continue;
+    have.add(key);
+    missing.push(t);
+  }
+  if (missing.length === 0) return { md, added: 0 };
+  const head = lines.findIndex((l) => /^#{2,6}\s/.test(l) && l.replace(/^#+/, "").trim().toLowerCase() === title.toLowerCase());
+  if (head < 0) {
+    const out = `${lines.join("\n").replace(/\n+$/, "")}\n\n## ${title}\n\n${missing.join("\n")}\n`;
+    return { md: out, added: missing.length };
+  }
+  let end = lines.findIndex((l, i) => i > head && isHeading(l));
+  if (end < 0) end = lines.length;
+  let last = end - 1;
+  while (last > head && lines[last].trim() === "") last--;
+  // Right below the section's task list; after anything else (or nothing), as a list of its own.
+  const block = last > head && TASK_LINE.test(lines[last]) ? missing : ["", ...missing];
+  if (last + 1 >= end && end < lines.length) block.push("");
+  lines.splice(last + 1, 0, ...block);
+  return { md: lines.join("\n"), added: missing.length };
+}
+
 /** The text of a `## title` section of Markdown (without the heading). */
 export function sectionText(md: string, title: string): string {
   const out: string[] = [];

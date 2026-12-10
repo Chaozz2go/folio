@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpenText, Clock, ListPlus, Megaphone, Plus, Search, UserCheck, X } from "lucide-react";
-import { appendTimeline, incidentChecklist, markRunbookChecked, readPage } from "../api/shelf";
+import { appendTimeline, incidentChecklist, markRunbookChecked, readPage, writePage } from "../api/shelf";
 import { EntryComposer } from "./EntryComposer";
 import type { Runbook } from "../api/types";
 import { hrefFor, runbookTasks, runbooksFor } from "../runbook/runbook";
@@ -18,6 +18,7 @@ import {
   PRIORITIES,
   PRIORITY_HINT,
   addMissingTasks,
+  addMissingTasksToMarkdown,
   duration,
   insertTimelineEntries,
   phaseOf,
@@ -165,15 +166,20 @@ export function IncidentBar({
         setTaken(`Das Runbook „${r.title}“ hat keine Checkliste.`);
         return;
       }
-      const added = addMissingTasks(ctx.editor, tasks);
-      insertTimelineEntries(ctx.editor, [
-        timelineLine(
-          userName,
-          `Checkliste aus Runbook [${r.title}](${hrefFor(pageId, r.pageId)}) übernommen (${added} ${added === 1 ? "Punkt" : "Punkte"})`,
-          new Date(),
-          "massnahme",
-        ),
-      ]);
+      const note = (n: number) =>
+        `Checkliste aus Runbook [${r.title}](${hrefFor(pageId, r.pageId)}) übernommen (${n} ${n === 1 ? "Punkt" : "Punkte"})`;
+      let added: number;
+      if (ctx.editable) {
+        added = addMissingTasks(ctx.editor, tasks);
+        insertTimelineEntries(ctx.editor, [timelineLine(userName, note(added), new Date(), "massnahme")]);
+      } else {
+        // Reading: straight into the file (as entries from the composer), then the page loads again.
+        const result = addMissingTasksToMarkdown(await readPage(pageId), tasks);
+        added = result.added;
+        if (added > 0) await writePage(pageId, result.md);
+        await appendTimeline(pageId, note(added), "massnahme", false, new Date());
+        await ctx.reload();
+      }
       setTaken(
         added
           ? `${added} ${added === 1 ? "Punkt" : "Punkte"} aus „${r.title}“ unter „Maßnahmen“ eingetragen.`
@@ -396,10 +402,8 @@ export function IncidentBar({
             <button
               type="button"
               className="incident-runbook-take"
-              disabled={!canChange || !ctx.editable}
-              title={
-                ctx.editable ? "Die Checkboxen des Runbooks unter „Maßnahmen“ eintragen" : "Zum Übernehmen den Incident bearbeiten (Strg+E)"
-              }
+              disabled={!canChange}
+              title="Die Checkboxen des Runbooks unter „Maßnahmen“ eintragen"
               onClick={() => void takeChecklist(r)}
             >
               <ListPlus size={14} />
