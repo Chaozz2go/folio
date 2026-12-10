@@ -26,6 +26,7 @@ vi.mock("../api/shelf", () => ({
   setBookBackup: vi.fn(),
   setBookLocked: vi.fn(),
   createGuideBook: vi.fn(),
+  createSampleBook: vi.fn(),
   removeCover: vi.fn(),
   deleteEntry: vi.fn(),
   loadBook: vi.fn(),
@@ -764,6 +765,15 @@ describe("ShelfView", () => {
       render(<ShelfView />);
       fireEvent.click(await screen.findByRole("button", { name: /Einführungsbuch anlegen/ }));
       await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Willkommen bei Folio"));
+    });
+
+    it("puts the sample book on the shelf from the settings and opens it", async () => {
+      api.createSampleBook.mockResolvedValue(mk("Beispiel-Handbuch"));
+      mockView = { kind: "shelf", section: "settings" };
+      render(<ShelfView />);
+      fireEvent.click(await screen.findByRole("button", { name: /Beispielbuch anlegen/ }));
+      await waitFor(() => expect(mockOpenBook).toHaveBeenCalledWith("Beispiel-Handbuch"));
+      expect(api.createGuideBook).not.toHaveBeenCalled();
     });
   });
 

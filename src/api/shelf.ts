@@ -87,6 +87,8 @@ export const quickNote = (title: string, time: string) => invoke<{ pageId: strin
 export const movePageToBook = (pageId: string, targetChapterId: string) => invoke<string>("move_page_to_book", { pageId, targetChapterId });
 /** Puts the introduction book "Willkommen bei Folio" on the shelf (a new copy each time). */
 export const createGuideBook = () => invoke<BookSummary>("create_guide_book");
+/** Puts the sample book "Beispiel-Handbuch" on the shelf (a new copy each time). */
+export const createSampleBook = () => invoke<BookSummary>("create_sample_book");
 /** Takes a book out of the backups (false) or puts it back in. */
 /** Locks a book against changes by mistake, or takes the lock off. */
 export const setBookLocked = (bookId: string, on: boolean) => invoke<BookSummary>("set_book_locked", { bookId, on });

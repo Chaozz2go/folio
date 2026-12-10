@@ -15,6 +15,7 @@ import {
   shelveLoose,
   scanShelf,
   createGuideBook,
+  createSampleBook,
   setCover,
   setFavorite,
   updateBook,
@@ -555,6 +556,13 @@ export function ShelfView() {
                 const guide = await createGuideBook();
                 setBooks((bs) => [...bs, guide]);
                 openBook(guide.id);
+              })
+            }
+            onCreateSample={() =>
+              void run(async () => {
+                const sample = await createSampleBook();
+                setBooks((bs) => [...bs, sample]);
+                openBook(sample.id);
               })
             }
           />

@@ -190,6 +190,7 @@ pub fn run() {
             commands::set_book_locked,
             commands::akte_loose_count,
             commands::create_guide_book,
+            commands::create_sample_book,
             commands::restore_deleted,
             commands::quick_note,
             commands::move_page_to_book,

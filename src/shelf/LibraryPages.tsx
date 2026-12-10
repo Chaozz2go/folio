@@ -7,6 +7,7 @@ import {
   ArchiveRestore,
   BookCopy,
   FileText,
+  FlaskConical,
   FolderInput,
   FolderOpen,
   Globe,
@@ -603,6 +604,7 @@ export function SettingsPage({
   shelfPath,
   onChangeFolder,
   onCreateGuide,
+  onCreateSample,
   onImported,
   initialTab = "allgemein",
   ...backups
@@ -611,6 +613,8 @@ export function SettingsPage({
   onChangeFolder(): void;
   /** Puts the introduction book on the shelf and opens it. */
   onCreateGuide(): void;
+  /** Puts the sample book "Beispiel-Handbuch" on the shelf and opens it. */
+  onCreateSample?(): void;
   /** A book came in from a folder of notes (the shelf reads its books again). */
   onImported?(): void;
   initialTab?: SettingsTab;
@@ -724,11 +728,22 @@ export function SettingsPage({
               </section>
               <section className="lib-card">
                 <h2>Einführung</h2>
-                <p>Das Buch „Willkommen bei Folio“ zeigt alles, was Folio kann, zum Ausprobieren. Es wird als neues Buch angelegt.</p>
-                <button type="button" onClick={onCreateGuide}>
-                  <Lightbulb size={16} />
-                  Einführungsbuch anlegen
-                </button>
+                <p>
+                  Das Buch „Willkommen bei Folio“ erklärt alles, was Folio kann. Das „Beispiel-Handbuch“ ist ein kleines IT-Handbuch zum
+                  Ausprobieren, mit Verweisen, Aufgaben, Tabellen, Code, Diagrammen und Anhängen. Beide werden als neues Buch angelegt.
+                </p>
+                <div className="lib-card-actions">
+                  <button type="button" onClick={onCreateGuide}>
+                    <Lightbulb size={16} />
+                    Einführungsbuch anlegen
+                  </button>
+                  {onCreateSample && (
+                    <button type="button" onClick={onCreateSample}>
+                      <FlaskConical size={16} />
+                      Beispielbuch anlegen
+                    </button>
+                  )}
+                </div>
               </section>
               <ImportNotesCard onImported={onImported} />
             </div>

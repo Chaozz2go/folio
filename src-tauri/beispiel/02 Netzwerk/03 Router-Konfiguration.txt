@@ -1,0 +1,24 @@
+! Beispiel: Auszug aus einer Router-Konfiguration
+! Diese Datei liegt als ganz normale Datei im Kapitel "Netzwerk".
+! Folio zeigt sie in der Kapitelleiste wie eine Seite, mit ".txt" dahinter.
+! Ein Klick zeigt die Vorschau, "Öffnen" startet den Editor von Windows.
+!
+hostname rt-buero
+!
+interface lan0
+ description Buero und Server
+ ip address 10.0.10.1 255.255.255.0
+!
+interface lan1
+ description Server
+ ip address 10.0.20.1 255.255.255.0
+!
+interface vpn0
+ description Homeoffice
+ ip address 10.0.99.1 255.255.255.0
+!
+ip route 0.0.0.0 0.0.0.0 wan0
+!
+ntp server 10.0.20.10
+!
+end
